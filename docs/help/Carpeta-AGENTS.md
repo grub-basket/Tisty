@@ -156,7 +156,7 @@ Tisty la busca tan abajo como la busca cada agente. Por ejemplo, guardas una ski
 | :-- | :-- | :-- |
 | Claude Code | `~/.claude/skills` | justo adentro, como `skills/pr/` |
 | Codex | `~/.agents/skills`, que comparte con Copilot, Gemini, DeepSeek Harness y Cursor | hasta seis carpetas más abajo, como `skills/trabajo/pr/` |
-| DeepSeek Harness | `~/.agents/skills`, que comparte con Codex, Copilot, Gemini y Cursor | hasta seis carpetas más abajo, como `skills/trabajo/pr/` |
+| DeepSeek Harness | `~/.agents/skills`, que comparte con Codex, Copilot, Gemini y Cursor | justo adentro, como `skills/pr/` |
 | GitHub Copilot CLI | `~/.copilot/skills` | justo adentro |
 | Gemini CLI | `~/.gemini/skills` | justo adentro |
 | Cursor | `~/.cursor/skills`, y `~/.agents/skills` con Codex y los demás | en cualquier carpeta de categoría |
@@ -463,7 +463,8 @@ Agentes
   - una terminal verde azulado para Codex;
   - unas llaves de código índigo para Copilot;
   - una brújula verde para Gemini;
-  - un puntero café para Cursor.
+  - un puntero café para Cursor;
+  - una órbita gris para DeepSeek Harness.
 - Los mismos iconos aparecen en la lista de la primera vez y en **Configuración › Agentes › Carpeta Agentes**.
 - Una subcarpeta a la que le pusiste un icono tuyo lo conserva.
 
@@ -705,7 +706,7 @@ Para sumar reglas a un agente, haz otro archivo que ese agente lea. No sumes má
 
 - **Claude Code** lee cada archivo de `~/.claude/rules`. Escribe un documento con `agent: claude/rule/rules/pruebas.md`, en la carpeta **Claude** de tu equipo, y Tisty escribe `~/.claude/rules/pruebas.md`.
 - **Copilot** hace lo mismo con su carpeta `instructions`: `agent: copilot/rule/instructions/rust.instructions.md`.
-- **Codex y Gemini** leen un solo archivo de reglas, así que lo que quieras sumarles va en ese mismo documento.
+- **Codex, Gemini y DeepSeek Harness** leen un solo archivo de reglas, así que lo que quieras sumarles va en ese mismo documento.
 
 Un nombre que el agente no lee no se escribe en ninguna parte. Por ejemplo, `agent: claude/rule/notas.md` deja la ficha diciendo «Ningún agente de este equipo lee este documento todavía.».
 
@@ -721,10 +722,11 @@ Crea un documento con **Regla nueva** dentro de la carpeta de un agente de tu eq
 | **Codex** | `agent: codex/rule/AGENTS.md` mientras ningún documento lo tenga |
 | **Copilot** | `agent: copilot/rule/copilot-instructions.md` mientras ningún documento lo tenga; después, `copilot/rule/instructions/rule.instructions.md`, `rule-2.instructions.md`… |
 | **Gemini** | `agent: gemini/rule/tisty-rules.md` mientras ningún documento lo tenga |
+| **DeepSeek Harness** | `agent: dsh/rule/AGENTS.md` mientras ningún documento lo tenga |
 | **Global**, **Cursor**, Agentes misma o una carpeta tuya dentro de Agentes | Ninguna: es un documento común |
 
 - En cada caso Tisty le suma la marca del equipo.
-- **Codex y Gemini leen un solo archivo de reglas.** Cuando un documento ya lo tiene, **Regla nueva** en su carpeta no crea otro. Abre ese mismo documento, para que sumes ahí lo nuevo.
+- **Codex, Gemini y DeepSeek Harness leen un solo archivo de reglas.** Cuando un documento ya lo tiene, **Regla nueva** en su carpeta no crea otro. Abre ese mismo documento, para que sumes ahí lo nuevo.
 - **Cursor** no tiene un archivo de reglas propio, así que un documento nuevo en su carpeta también empieza común. Sus skills las traes con **Traer otro archivo**.
 
 **Un ejemplo.** Marisol tiene Agentes sincronizando y acaba de instalar Gemini CLI. En la barra aparece **Agentes › Este equipo · Casa › Gemini**, con su brújula verde, vacía.
@@ -762,7 +764,7 @@ agent: global/skill/pdf/scripts/extraer.py
 
 Una skill de Global se escribe una sola vez donde la leen varios a la vez:
 
-- En `~/.agents/skills/pdf/`, una sola copia que leen Codex, Copilot, Gemini, DeepSeek Harness y Cursor. También la leen OpenCode, Kilo Code, Factory Droid, Amp, Qwen Code, Roo Code y Windsurf, así que se escribe aunque uno de ellos sea el único agente del equipo.
+- En `~/.agents/skills/pdf/`, una sola copia que leen Codex, Copilot, Gemini, DeepSeek Harness y Cursor. También la leen OpenCode, Kilo Code, Factory Droid, Amp, Qwen Code, Roo Code, Windsurf y Devin Desktop, así que se escribe aunque uno de ellos sea el único agente del equipo.
 - En `~/.claude/skills/pdf/`, para Claude Code, el único agente que no lee esa carpeta.
 
 `~/.agents/skills` es la carpeta del estándar [Agent Skills](https://agentskills.io), que ya leen la mayoría de los agentes.
@@ -834,7 +836,7 @@ El script se guarda en un bloque de código y se escribe tal cual, sin el bloque
 
 - Se escribe aunque no esté Codex, siempre que haya en este equipo un agente que lea esa carpeta:
   - Copilot, Gemini, DeepSeek Harness o Cursor;
-  - o, si no hay ninguno de ellos, OpenCode, Kilo Code, Factory Droid, Amp, Qwen Code, Roo Code o Windsurf.
+  - o, si no hay ninguno de ellos, OpenCode, Kilo Code, Factory Droid, Amp, Qwen Code, Roo Code, Windsurf o Devin Desktop.
 - La escribe su propio agente si está aquí: Codex en una skill de Codex, DeepSeek Harness en una suya. Si no, la escribe el primero de esa lista que esté aquí. Si pausas al que la escribe, se detiene.
 - Cuando solo hay agentes del segundo grupo, también se ofrecen para traer las skills que ya hay en esa carpeta, como de Codex.
 - Una regla de Codex sigue esperando a Codex.
@@ -936,6 +938,7 @@ Tisty solo trabaja con un agente cuya carpeta existe en este equipo.
 | **GitHub Copilot CLI** | `~/.copilot` | `COPILOT_HOME` | `copilot-instructions.md` y lo que va en `instructions/` | `skills/` en su carpeta; las de Global, en `~/.agents/skills/` | — |
 | **Gemini CLI** | `~/.gemini` | `GEMINI_CLI_HOME`, la carpeta que contiene `.gemini` | `tisty-rules.md`, y la línea `@tisty-rules.md` en `GEMINI.md` | `skills/` en su carpeta; las de Global, en `~/.agents/skills/` | `GEMINI.md` |
 | **Cursor** | `~/.cursor` | — | Ninguna: sus reglas viven en sus ajustes | `skills/` en su carpeta; las de Global, en `~/.agents/skills/` | — |
+| **DeepSeek Harness** | `~/.dsh` | `DSH_HOME` | `AGENTS.md` | `~/.agents/skills/` | — |
 
 Lo que hace Tisty con cada uno:
 
@@ -953,6 +956,9 @@ Lo que hace Tisty con cada uno:
   - No toca nada más de ese archivo. Si la línea ya está, no la repite.
   - Si después la borras, Tisty no la vuelve a poner. Gemini queda [en pausa](#gemini-en-pausa) hasta que tú lo decides.
 - **Cursor.** Solo skills, propias o de Global.
+- **DeepSeek Harness.** Trae y escribe el `AGENTS.md` de su carpeta.
+  - Sus skills van a `~/.agents/skills`, que `DSH_HOME` no mueve.
+  - Tisty toma `DSH_AGENTS_HOME` como el lugar de esa carpeta compartida `~/.agents` para todos los agentes, no solo para DeepSeek Harness.
 
 Un agente cuenta en cada equipo por separado. Tisty solo escribe lo de un agente cuya carpeta existe en ese equipo.
 
@@ -1116,7 +1122,7 @@ Mientras no eliges, Tisty no escribe ese archivo, aunque cambies el documento.
 Aparece cuando el archivo es de ese solo documento. Un documento es el archivo entero, así que lo que cambió en el archivo pasa tal cual al documento.
 
 - Si estás editando, Tisty guarda lo que escribiste y cierra la edición antes de traerlo.
-- Si un `CLAUDE.md` junta varias reglas, no aparece. Eliges con **Sobrescribir con Tisty**, o editas el documento.
+- Si dos documentos nombran el mismo archivo, no aparece. Eliges con **Sobrescribir con Tisty**, o editas el documento.
 - Bajo el aviso, «Líneas distintas: 3» dice cuánto cambió.
 
 ### Un cambio que llega a todas las copias
@@ -1931,24 +1937,10 @@ Por ejemplo, le pides a Claude Code «¿Qué reglas mías lees?». Esto es lo qu
 
 **1. Lee su guía.**
 
-`workspace_help` con `kind: "rules"` y `topic: "documents/agents"` trae la sección sobre la carpeta:
+`workspace_help` con `kind: "rules"` y `topic: "documents/agents"` trae la sección «Assistants' files in AGENTS», que resume [La carpeta Agentes](Herramientas-MCP#la-carpeta-agentes):
 
 ```json
 { "name": "workspace_help", "arguments": { "kind": "rules", "topic": "documents/agents" } }
-```
-
-```text
-## Assistants' files in AGENTS
-
-A document whose properties hold an `agent:` line is an assistant's own file kept in the folder
-AGENTS — a rule file such as `CLAUDE.md`, a skill, a script — and Tisty writes its text, byte for
-byte, to the file that assistant reads, on each computer where AGENTS syncs and the person applied
-it. `workspace_read` gives the text the person approved. You change one only by proposing: `doc_edit`
-(`mode: "rewrite"` with `print`, `mode: "patch"`, or `mode: "append"`) keeps your text apart, and nothing
-reaches any file until the person approves it on the document's card: say so, never call it done.
-A later write goes on top of your proposal, which `workspace_read` shows in `proposal`. Keep the `agent:`
-line: any other tool that names these documents or the folder AGENTS is refused, as is adding or
-changing an `agent:` line anywhere: tell the person what to write. …
 ```
 
 **2. Busca el documento.**
@@ -2331,7 +2323,7 @@ Escribe una regla con **Regla nueva** en la carpeta de un agente de tu equipo. O
 
 **Un agente no aparece en la lista.**
 
-Tisty solo ve un agente cuya carpeta existe: `~/.claude`, `~/.codex`, `~/.copilot`, `~/.gemini` o `~/.cursor`.
+Tisty solo ve un agente cuya carpeta existe: `~/.claude`, `~/.codex`, `~/.copilot`, `~/.gemini`, `~/.cursor` o `~/.dsh`.
 
 - Si la moviste con una variable como `CODEX_HOME`, defínela como variable de tu usuario y vuelve a abrir Tisty.
 - Si nunca usaste ese agente en este equipo, ábrelo una vez para que cree su carpeta.
@@ -2466,7 +2458,7 @@ Tisty no la vuelve a poner por su cuenta, porque borrarla es tu decisión. Mira 
 
 **No aparece Traer el cambio.**
 
-El archivo no es de ese solo documento, como cuando un `CLAUDE.md` junta varias reglas. Elige con **Sobrescribir con Tisty**, o edita el documento. Mira [Cuándo aparece Traer el cambio](#cuándo-aparece-traer-el-cambio).
+El archivo no es de ese solo documento: lo nombran dos documentos. Elige con **Sobrescribir con Tisty**, o edita el documento. Mira [Cuándo aparece Traer el cambio](#cuándo-aparece-traer-el-cambio).
 
 **«El archivo cambió mientras Tisty lo escribía, así que no lo tocó.»**
 

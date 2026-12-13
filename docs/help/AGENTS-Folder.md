@@ -156,7 +156,7 @@ Tisty looks for it as deep as each agent does. For example, you keep a skill ins
 | :-- | :-- | :-- |
 | Claude Code | `~/.claude/skills` | right inside, such as `skills/pr/` |
 | Codex | `~/.agents/skills`, which it shares with Copilot, Gemini, DeepSeek Harness and Cursor | up to six folders down, such as `skills/work/pr/` |
-| DeepSeek Harness | `~/.agents/skills`, which it shares with Codex, Copilot, Gemini and Cursor | up to six folders down, such as `skills/work/pr/` |
+| DeepSeek Harness | `~/.agents/skills`, which it shares with Codex, Copilot, Gemini and Cursor | right inside, such as `skills/pr/` |
 | GitHub Copilot CLI | `~/.copilot/skills` | right inside |
 | Gemini CLI | `~/.gemini/skills` | right inside |
 | Cursor | `~/.cursor/skills`, and `~/.agents/skills` with Codex and the others | in any category folder |
@@ -463,7 +463,8 @@ Agents
   - a teal terminal for Codex;
   - indigo code braces for Copilot;
   - a green compass for Gemini;
-  - a brown pointer for Cursor.
+  - a brown pointer for Cursor;
+  - a grey orbit for DeepSeek Harness.
 - The same icons show in the first-time list and in **Settings › Agents › Agents folder**.
 - A subfolder you gave an icon of your own keeps it.
 
@@ -705,7 +706,7 @@ To add rules to an agent, make another file that agent reads. Do not add more te
 
 - **Claude Code** reads every file in `~/.claude/rules`. Write a document with `agent: claude/rule/rules/tests.md`, in your computer's **Claude** folder, and Tisty writes `~/.claude/rules/tests.md`.
 - **Copilot** does the same with its `instructions` folder: `agent: copilot/rule/instructions/rust.instructions.md`.
-- **Codex and Gemini** read one rules file, so what you want to add goes in that same document.
+- **Codex, Gemini and DeepSeek Harness** read one rules file, so what you want to add goes in that same document.
 
 A name the agent does not read is written nowhere. For example, `agent: claude/rule/notes.md` leaves the card saying «No agent on this computer reads this document yet.».
 
@@ -721,10 +722,11 @@ Make a document with **New rule** inside an agent's folder on your computer. It 
 | **Codex** | `agent: codex/rule/AGENTS.md` while no document has it |
 | **Copilot** | `agent: copilot/rule/copilot-instructions.md` while no document has it; after that, `copilot/rule/instructions/rule.instructions.md`, `rule-2.instructions.md`… |
 | **Gemini** | `agent: gemini/rule/tisty-rules.md` while no document has it |
+| **DeepSeek Harness** | `agent: dsh/rule/AGENTS.md` while no document has it |
 | **Global**, **Cursor**, Agents itself or a folder of your own inside Agents | None: it is a plain document |
 
 - In each case Tisty adds the computer's mark.
-- **Codex and Gemini read one rules file.** When a document already has it, **New rule** in their folder does not make another. It opens that same document, so you add what is new there.
+- **Codex, Gemini and DeepSeek Harness read one rules file.** When a document already has it, **New rule** in their folder does not make another. It opens that same document, so you add what is new there.
 - **Cursor** has no rules file of its own, so a new document in its folder also starts plain. You bring its skills with **Bring another file**.
 
 **An example.** Marisol has Agents syncing and has just installed Gemini CLI. In the sidebar **Agents › This computer · Home › Gemini** appears, with its green compass, empty.
@@ -762,7 +764,7 @@ agent: global/skill/pdf/scripts/extract.py
 
 A Global skill is written once where several read it at a time:
 
-- In `~/.agents/skills/pdf/`, one copy that Codex, Copilot, Gemini, DeepSeek Harness and Cursor all read. OpenCode, Kilo Code, Factory Droid, Amp, Qwen Code, Roo Code and Windsurf read it too, so it is written even when one of these is the only agent on this computer.
+- In `~/.agents/skills/pdf/`, one copy that Codex, Copilot, Gemini, DeepSeek Harness and Cursor all read. OpenCode, Kilo Code, Factory Droid, Amp, Qwen Code, Roo Code, Windsurf and Devin Desktop read it too, so it is written even when one of these is the only agent on this computer.
 - In `~/.claude/skills/pdf/`, for Claude Code, the one agent that does not read that folder.
 
 `~/.agents/skills` is the folder of the [Agent Skills](https://agentskills.io) standard, which most agents already read.
@@ -834,7 +836,7 @@ The script is kept in a code block and written as is, without the block. The car
 
 - It is written even without Codex, whenever an agent that reads that folder is on this computer:
   - Copilot, Gemini, DeepSeek Harness or Cursor;
-  - or, with none of them, OpenCode, Kilo Code, Factory Droid, Amp, Qwen Code, Roo Code or Windsurf.
+  - or, with none of them, OpenCode, Kilo Code, Factory Droid, Amp, Qwen Code, Roo Code, Windsurf or Devin Desktop.
 - Its own agent writes it when it is here: Codex for a Codex skill, DeepSeek Harness for its own. If not, the first agent of that list that is here writes it. Pausing the one that writes it holds it.
 - When only agents of the second group are here, the skills already in that folder are offered to bring in too, as Codex's.
 - A Codex rule still waits for Codex.
@@ -936,6 +938,7 @@ Tisty only works with an agent whose folder exists on this computer.
 | **GitHub Copilot CLI** | `~/.copilot` | `COPILOT_HOME` | `copilot-instructions.md` and what goes in `instructions/` | `skills/` in its folder; Global's, in `~/.agents/skills/` | — |
 | **Gemini CLI** | `~/.gemini` | `GEMINI_CLI_HOME`, the folder that holds `.gemini` | `tisty-rules.md`, and the line `@tisty-rules.md` in `GEMINI.md` | `skills/` in its folder; Global's, in `~/.agents/skills/` | `GEMINI.md` |
 | **Cursor** | `~/.cursor` | — | None: its rules live in its settings | `skills/` in its folder; Global's, in `~/.agents/skills/` | — |
+| **DeepSeek Harness** | `~/.dsh` | `DSH_HOME` | `AGENTS.md` | `~/.agents/skills/` | — |
 
 What Tisty does with each one:
 
@@ -953,6 +956,9 @@ What Tisty does with each one:
   - It touches nothing else in that file. If the line is already there, it does not add it again.
   - If you later delete it, Tisty does not put it back. Gemini stays [paused](#gemini-paused) until you decide.
 - **Cursor.** Skills only, its own or Global ones.
+- **DeepSeek Harness.** It brings in and writes `AGENTS.md` in its folder.
+  - Its skills go to `~/.agents/skills`, which `DSH_HOME` does not move.
+  - Tisty takes `DSH_AGENTS_HOME` as the place of that shared `~/.agents` folder for every agent, not only for DeepSeek Harness.
 
 An agent counts on each computer separately. Tisty writes an agent's files only on a computer where its folder exists.
 
@@ -1116,7 +1122,7 @@ Until you choose, Tisty does not write that file, even if you change the documen
 It shows when the file belongs to that one document. A document is the whole file, so what changed in the file passes into the document as it is.
 
 - If you are editing, Tisty saves what you wrote and closes the editing before bringing it in.
-- If a `CLAUDE.md` joins several rules, it does not show. You choose with **Overwrite with Tisty**, or you edit the document.
+- If two documents name the same file, it does not show. You choose with **Overwrite with Tisty**, or you edit the document.
 - Under the notice, «Lines that differ: 3» says how much changed.
 
 ### A change that reaches every copy
@@ -1931,24 +1937,10 @@ For example, you ask Claude Code «Which of my rules do you read?». This is wha
 
 **1. It reads its guide.**
 
-`workspace_help` with `kind: "rules"` and `topic: "documents/agents"` brings the section on the folder:
+`workspace_help` with `kind: "rules"` and `topic: "documents/agents"` brings the section «Assistants' files in AGENTS», which [The Agents folder](MCP-Tools#the-agents-folder) sums up:
 
 ```json
 { "name": "workspace_help", "arguments": { "kind": "rules", "topic": "documents/agents" } }
-```
-
-```text
-## Assistants' files in AGENTS
-
-A document whose properties hold an `agent:` line is an assistant's own file kept in the folder
-AGENTS — a rule file such as `CLAUDE.md`, a skill, a script — and Tisty writes its text, byte for
-byte, to the file that assistant reads, on each computer where AGENTS syncs and the person applied
-it. `workspace_read` gives the text the person approved. You change one only by proposing: `doc_edit`
-(`mode: "rewrite"` with `print`, `mode: "patch"`, or `mode: "append"`) keeps your text apart, and nothing
-reaches any file until the person approves it on the document's card: say so, never call it done.
-A later write goes on top of your proposal, which `workspace_read` shows in `proposal`. Keep the `agent:`
-line: any other tool that names these documents or the folder AGENTS is refused, as is adding or
-changing an `agent:` line anywhere: tell the person what to write. …
 ```
 
 **2. It looks for the document.**
@@ -2331,7 +2323,7 @@ Write a rule with **New rule** in an agent's folder on your computer. Or bring a
 
 **An agent is missing from the list.**
 
-Tisty only sees an agent whose folder exists: `~/.claude`, `~/.codex`, `~/.copilot`, `~/.gemini` or `~/.cursor`.
+Tisty only sees an agent whose folder exists: `~/.claude`, `~/.codex`, `~/.copilot`, `~/.gemini`, `~/.cursor` or `~/.dsh`.
 
 - If you moved it with a variable such as `CODEX_HOME`, set it as a user variable and open Tisty again.
 - If you never used that agent on this computer, open it once so it makes its folder.
@@ -2466,7 +2458,7 @@ Tisty does not put it back on its own, because deleting it is your decision. See
 
 **Bring the change in does not show.**
 
-The file does not belong to that one document alone, as when a `CLAUDE.md` joins several rules. Choose with **Overwrite with Tisty**, or edit the document. See [When Bring the change in shows](#when-bring-the-change-in-shows).
+The file does not belong to that one document alone: two documents name it. Choose with **Overwrite with Tisty**, or edit the document. See [When Bring the change in shows](#when-bring-the-change-in-shows).
 
 **«The file changed while Tisty was writing, so it was left alone.»**
 
