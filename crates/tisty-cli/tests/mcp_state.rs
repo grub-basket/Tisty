@@ -1284,7 +1284,7 @@ fn done_is_refused_while_a_failed_branch_with_no_link_is_open() {
     );
 
     assert!(
-        refused.contains("still has the failed branch \"Try it\" (pr-"),
+        refused.contains("still has the failed PR record \"Try it\" with no link or branch (pr-"),
         "{refused}"
     );
     assert!(!resolved_mark(&served, &task));
@@ -1380,7 +1380,9 @@ fn done_with_a_branch_without_a_pull_request_reads_as_not_published() {
 
     let text = texted(&said);
     assert!(
-        text.starts_with("Said done, not published: branch \"feat/payments\" with no PR (pr-"),
+        text.starts_with(
+            "Said done, not published: PR record \"feat/payments\" with no link or branch (pr-"
+        ),
         "{text}"
     );
     assert!(text.contains("PR \"Move payments\" (open, pr-"), "{text}");

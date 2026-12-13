@@ -241,8 +241,8 @@ in the repo's folder when it knows it: it learns it when the MCP server runs ins
 that repo, or when the hook sees a record written from one. Where it knows none, or the record \
 names no `repo`, the answer says git was not read, and nothing is refused for it. When it reads, \
 the first `done` while one shows commits not pushed or changes not committed is refused, naming \
-them; push or commit and say done again, or send `why` it is not this task's to publish, which \
-goes on the proof the person reads. \
+them; say done again with `why` when it stays unpublished on purpose, or once it is published, \
+which may be the person's to do; `why` goes on the proof the person reads. \
 When a task should not be done, call `task_resolve` (`outcome` «not_doing»), with the reason. Neither closes anything: the task stays open, marked, until \
 the person decides. Until then `outcome` «withdraw» takes back a mark you gave through this same \
 client on this computer, keeping `body` as a note, and «reopen» on that open task does the same; \

@@ -40,7 +40,7 @@ expression: tool
         "type": "string"
       },
       "why": {
-        "description": "`done`, after the unpublished-git refusal: why it is not this task's, <=500 chars; added to the proof",
+        "description": "`done`, on the second try after git showed work unpublished: why that is fine (not this task's, closed hours), <=500 chars; added to the proof",
         "type": "string"
       }
     },

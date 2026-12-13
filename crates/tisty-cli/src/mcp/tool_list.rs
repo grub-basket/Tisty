@@ -238,7 +238,7 @@ fn task_tools(items: Items) -> Vec<Value> {
                     "body": { "type": "string", "description": "The proof: what you did and how you know it holds, why not, or what was not met" },
                     "branch": { "type": "string", "description": "`done`: branch the work is on, one line" },
                     "pr": { "type": "string", "description": "`done`: number or link of the PR where it landed" },
-                    "why": { "type": "string", "description": "`done`, after the unpublished-git refusal: why it is not this task's, <=500 chars; added to the proof" }
+                    "why": { "type": "string", "description": "`done`, on the second try after git showed work unpublished: why that is fine (not this task's, closed hours), <=500 chars; added to the proof" }
                 }),
                 &["outcome", "body"],
             )

@@ -270,6 +270,14 @@ fn fix_and_close_a_done_over_unpushed_commits_is_refused_then_accepted_once_push
     );
     assert!(refused.contains("is not said done yet"), "{refused}");
     assert!(
+        !refused.contains("Push"),
+        "pushing may be the person's: {refused}"
+    );
+    assert!(
+        refused.contains("say done again now with `why`"),
+        "{refused}"
+    );
+    assert!(
         refused.contains("branch \"feat/x\"") || refused.contains("PR \"Export the data\""),
         "{refused}"
     );

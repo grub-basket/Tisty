@@ -522,3 +522,404 @@ fn the_catch_up_is_silent_about_a_hidden_closed_task_and_about_a_merged_record()
             .contains("Closed with records")
     );
 }
+
+fn texted(said: &Value) -> &str {
+    said["content"][0]["text"].as_str().unwrap()
+}
+
+fn tick(talk: &mut Connection, task: &str, step: &str) -> Value {
+    talk.call(
+        "task_edit_steps",
+        json!({ "action": "tick", "task": task, "step": step }),
+    )
+}
+
+fn discard(talk: &mut Connection, task: &str, step: &str, why: &str) {
+    talk.call(
+        "task_edit_steps",
+        json!({ "action": "discard", "task": task, "step": step, "why": why }),
+    );
+}
+
+fn said_done(talk: &mut Connection, task: &str) -> Value {
+    talk.call(
+        "task_resolve",
+        json!({ "outcome": "done", "task": task, "body": "Done." }),
+    )
+}
+
+#[test]
+fn a_branch_record_is_named_by_its_branch_in_the_done_answer() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    talk.call(
+        "task_note",
+        note(
+            &task,
+            "Pushed",
+            json!({ "kind": "pr", "stage": "open", "repo": REPO, "branch": "fix/x", "title": "Fix it" }),
+        ),
+    );
+    tick(&mut talk, &task, "one");
+    tick(&mut talk, &task, "two");
+
+    let said = said_done(&mut talk, &task);
+
+    let text = texted(&said);
+    assert!(
+        text.starts_with("Said done, not published: branch `fix/x`, \"Fix it\" with no PR (pr-"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_pr_record_with_neither_url_nor_branch_is_named_as_such_and_one_with_a_url_stays_a_pr() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    talk.call(
+        "task_note",
+        note(
+            &task,
+            "Noted",
+            json!({ "kind": "pr", "stage": "open", "title": "Loose one" }),
+        ),
+    );
+    talk.call(
+        "task_note",
+        note(
+            &task,
+            "Opened",
+            json!({ "kind": "pr", "stage": "open", "url": URL, "title": "Linked one" }),
+        ),
+    );
+    tick(&mut talk, &task, "one");
+    tick(&mut talk, &task, "two");
+
+    let said = said_done(&mut talk, &task);
+
+    let text = texted(&said);
+    assert!(
+        text.contains("PR record \"Loose one\" with no link or branch (pr-"),
+        "{text}"
+    );
+    assert!(text.contains("PR \"Linked one\" (open, pr-"), "{text}");
+}
+
+#[test]
+fn a_failed_record_is_named_by_its_branch_or_as_a_pr_in_the_refusal() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    talk.call(
+        "task_note",
+        note(
+            &task,
+            "Pushed",
+            json!({ "kind": "pr", "stage": "failed", "repo": REPO, "branch": "fix/x", "title": "Fix it" }),
+        ),
+    );
+    talk.call(
+        "task_note",
+        note(
+            &task,
+            "Opened",
+            json!({ "kind": "pr", "stage": "failed", "url": URL, "title": "Linked one" }),
+        ),
+    );
+    tick(&mut talk, &task, "one");
+    tick(&mut talk, &task, "two");
+
+    let refused = talk.refused(
+        "task_resolve",
+        json!({ "outcome": "done", "task": task, "body": "Done." }),
+    );
+
+    assert!(
+        refused.contains("the failed branch `fix/x`, \"Fix it\" (pr-"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("the failed PR \"Linked one\" (pr-"),
+        "{refused}"
+    );
+}
+
+#[test]
+fn done_with_one_discarded_step_names_it_and_lists_it_in_the_structure() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    tick(&mut talk, &task, "one");
+    discard(&mut talk, &task, "two", "Nothing needs it now");
+
+    let said = said_done(&mut talk, &task);
+
+    let text = texted(&said);
+    assert!(
+        text.contains(" 1 step(s) were discarded, not done: \"two\" (s-"),
+        "{text}"
+    );
+    assert!(text.contains(", why: \"Nothing needs it now\")."), "{text}");
+    let listed = shown(&said)["discarded"].as_array().unwrap();
+    assert_eq!(listed.len(), 1, "{said}");
+    assert_eq!(listed[0]["text"], "two");
+    assert_eq!(listed[0]["why"], "Nothing needs it now");
+    assert!(
+        listed[0]["ref"].as_str().unwrap().starts_with("s-"),
+        "{said}"
+    );
+}
+
+#[test]
+fn done_with_six_discarded_steps_names_five_and_counts_the_rest() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let said = talk.call(
+        "task_create",
+        json!({ "for": "agent", "title": "Many", "list": "Personal",
+                "steps": ["a1", "b2", "c3", "d4", "e5", "f6", "keep"] }),
+    );
+    let task = shown(&said)["id"].as_str().unwrap().to_string();
+    tick(&mut talk, &task, "keep");
+    for step in ["a1", "b2", "c3", "d4", "e5", "f6"] {
+        discard(&mut talk, &task, step, "Moot");
+    }
+
+    let said = said_done(&mut talk, &task);
+
+    let text = texted(&said);
+    assert!(
+        text.contains(" 6 step(s) were discarded, not done: "),
+        "{text}"
+    );
+    assert!(text.contains("\"e5\" (s-"), "{text}");
+    assert!(!text.contains("\"f6\""), "{text}");
+    assert!(text.contains(", and 1 more."), "{text}");
+    assert_eq!(
+        shown(&said)["discarded"].as_array().unwrap().len(),
+        6,
+        "{said}"
+    );
+}
+
+#[test]
+fn not_doing_and_a_done_with_nothing_discarded_carry_no_discarded_line() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    discard(&mut talk, &task, "two", "Nothing needs it now");
+
+    let said = talk.call(
+        "task_resolve",
+        json!({ "outcome": "not_doing", "task": task, "body": "Dropped." }),
+    );
+    assert!(!texted(&said).contains("were discarded"), "{said}");
+    assert!(shown(&said).get("discarded").is_none(), "{said}");
+
+    let other = proposed(&mut talk, "Plan the month");
+    tick(&mut talk, &other, "one");
+    tick(&mut talk, &other, "two");
+    let said = said_done(&mut talk, &other);
+    assert!(!texted(&said).contains("were discarded"), "{said}");
+    assert!(shown(&said).get("discarded").is_none(), "{said}");
+}
+
+fn branch_filed(talk: &mut Connection, task: &str) -> String {
+    let said = talk.call(
+        "task_note",
+        note(
+            task,
+            "Pushed",
+            json!({ "kind": "pr", "stage": "open", "repo": REPO, "branch": "feat/x", "title": "Old" }),
+        ),
+    );
+    shown(&said)["record"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn a_record_met_by_its_branch_alone_says_so_and_keeps_its_title() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    let record = branch_filed(&mut talk, &task);
+
+    let said = talk.call(
+        "task_note",
+        note(
+            &task,
+            "Moved",
+            json!({ "kind": "pr", "stage": "fixed", "repo": REPO, "branch": "feat/x", "title": "New" }),
+        ),
+    );
+
+    let text = texted(&said);
+    assert!(
+        text.starts_with(&format!(
+            "Same branch `feat/x` as {record}, so this moved that record rather than filing another."
+        )),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "Its title stays \"Old\", not \"New\": send its `ref` with `title` to rename it."
+        ),
+        "{text}"
+    );
+    assert_eq!(shown(&said)["met_by"], "branch", "{said}");
+    let records = records_of(&served, &task);
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].title, "Old");
+    assert_eq!(records[0].stage, RecordStage::Fixed);
+}
+
+#[test]
+fn a_record_met_by_its_branch_with_no_new_title_has_no_title_line() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    branch_filed(&mut talk, &task);
+
+    let said = talk.call(
+        "task_note",
+        note(
+            &task,
+            "Moved",
+            json!({ "kind": "pr", "stage": "fixed", "repo": REPO, "branch": "feat/x" }),
+        ),
+    );
+
+    let text = texted(&said);
+    assert!(text.starts_with("Same branch `feat/x` as "), "{text}");
+    assert!(!text.contains("Its title stays"), "{text}");
+    assert_eq!(shown(&said)["met_by"], "branch", "{said}");
+}
+
+#[test]
+fn a_record_with_its_ref_and_a_title_is_renamed_and_not_said_met_by_branch() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    let record = branch_filed(&mut talk, &task);
+
+    let said = talk.call(
+        "task_note",
+        note(
+            &task,
+            "Renamed",
+            json!({ "ref": record, "stage": "fixed", "title": "New" }),
+        ),
+    );
+
+    assert!(!texted(&said).contains("Same branch"), "{said}");
+    assert!(shown(&said).get("met_by").is_none(), "{said}");
+    assert_eq!(records_of(&served, &task)[0].title, "New");
+}
+
+fn on_a_step(talk: &mut Connection, task: &str, url: &str) -> String {
+    let said = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Opened", "step": "one",
+                "record": { "kind": "pr", "stage": "open", "url": url, "title": "Export" } }),
+    );
+    shown(&said)["record"].as_str().unwrap().to_string()
+}
+
+#[test]
+fn merging_or_discarding_the_last_open_record_of_an_open_step_suggests_what_the_step_may_want() {
+    for (stage, tail) in [
+        (
+            "merged",
+            "is still open: tick it with `task_edit_steps` if the merge was all it asked.",
+        ),
+        (
+            "discarded",
+            "is still open: discard or reword it if nothing replaces this pull request.",
+        ),
+    ] {
+        let served = Served::new();
+        let mut talk = served.connect();
+        let task = proposed(&mut talk, "Plan the week");
+        let record = on_a_step(&mut talk, &task, URL);
+
+        let said = talk.call(
+            "task_note",
+            note(&task, "Moved", json!({ "ref": record, "stage": stage })),
+        );
+
+        let text = texted(&said);
+        assert!(text.contains(" Its step \"one\" (s-"), "{stage}: {text}");
+        assert!(text.contains(tail), "{stage}: {text}");
+    }
+}
+
+#[test]
+fn merging_says_nothing_of_the_step_once_it_is_ticked_or_while_another_record_is_open_on_it() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    let record = on_a_step(&mut talk, &task, URL);
+    tick(&mut talk, &task, "one");
+    let said = talk.call(
+        "task_note",
+        note(&task, "Landed", json!({ "ref": record, "stage": "merged" })),
+    );
+    assert!(!texted(&said).contains("Its step"), "{said}");
+
+    let other = proposed(&mut talk, "Plan the month");
+    let first = on_a_step(&mut talk, &other, URL);
+    on_a_step(&mut talk, &other, "https://github.com/owner/repo/pull/8");
+    let said = talk.call(
+        "task_note",
+        note(&other, "Landed", json!({ "ref": first, "stage": "merged" })),
+    );
+    assert!(!texted(&said).contains("Its step"), "{said}");
+}
+
+#[test]
+fn a_done_naming_a_branch_no_record_holds_says_where_to_file_it_and_otherwise_stays_silent() {
+    let line = "Branch `feat/y` is not among its records: `task_note` with `record` (`kind: \"pr\"`, `stage: \"open\"`, `branch`, `repo`) puts it there.";
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    tick(&mut talk, &task, "one");
+    tick(&mut talk, &task, "two");
+    let said = talk.call(
+        "task_resolve",
+        json!({ "outcome": "done", "task": task, "body": "Done.", "branch": "feat/y" }),
+    );
+    assert!(texted(&said).contains(line), "{said}");
+
+    let held = proposed(&mut talk, "Plan the month");
+    talk.call(
+        "task_note",
+        note(
+            &held,
+            "Pushed",
+            json!({ "kind": "pr", "stage": "open", "repo": REPO, "branch": "feat/y" }),
+        ),
+    );
+    tick(&mut talk, &held, "one");
+    tick(&mut talk, &held, "two");
+    let said = talk.call(
+        "task_resolve",
+        json!({ "outcome": "done", "task": held, "body": "Done.", "branch": "feat/y" }),
+    );
+    assert!(
+        !texted(&said).contains("is not among its records"),
+        "{said}"
+    );
+
+    let linked = proposed(&mut talk, "Plan the year");
+    tick(&mut talk, &linked, "one");
+    tick(&mut talk, &linked, "two");
+    let said = talk.call(
+        "task_resolve",
+        json!({ "outcome": "done", "task": linked, "body": "Done.", "branch": "feat/y", "pr": URL }),
+    );
+    assert!(
+        !texted(&said).contains("Branch `feat/y` is not among"),
+        "{said}"
+    );
+}

@@ -63,7 +63,7 @@ pub(super) fn filed(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "task") else {
         return Err(Refused::Tool("a record needs a `task` id.".into()));
     };
-    let asked = asked(args)?;
+    let mut asked = asked(args)?;
     let (state, store) = opened(paths)?;
     let Ok(id) = said.parse::<TaskId>() else {
         return Err(Refused::Tool(not_a_task_id(&state, &said)));
@@ -79,6 +79,15 @@ pub(super) fn filed(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     if !task.is_open() {
         return after_closing(store, task, &refs, held, &asked, args, &body);
     }
+    // Met by its branch alone, a record is moved, never renamed: only its `ref` names which to rename.
+    let by_branch = asked.by_ref.is_none() && held.is_some() && by_link(task, &asked).is_none();
+    let kept_title = match by_branch {
+        true => asked
+            .title
+            .take()
+            .filter(|said| held.is_some_and(|one| one.title != *said)),
+        false => None,
+    };
     let step = match text(args, "step") {
         Some(one) => Some(step_noted(task, &one)?.id),
         None => None,
@@ -107,6 +116,10 @@ pub(super) fn filed(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let answer = match placed {
         Some((line, at)) => placed_said(answer, &line, at),
         None => answer,
+    };
+    let answer = match (by_branch, held) {
+        (true, Some(record)) => met_by_branch(answer, &refs, record, kept_title.as_deref()),
+        _ => answer,
     };
     Ok(git_label::filed(paths, git, answer))
 }
@@ -417,6 +430,7 @@ fn moved_on(
         (false, false) => {}
     }
     said.push_str(&swapped(record, asked));
+    said.push_str(&step_left(task, refs, record, asked.stage));
     let mut kept = json!({
         "id": id.to_string(),
         "title": task.title,
@@ -656,14 +670,42 @@ fn held_record<'a>(
             ))),
         };
     }
-    let by_link = asked.url.as_deref().and_then(|url| {
+    Ok(by_link(task, asked).or_else(|| on_its_branch(task, asked)))
+}
+
+fn by_link<'a>(task: &'a Task, asked: &Asked) -> Option<&'a Record> {
+    asked.url.as_deref().and_then(|url| {
         task.record(record_id(task.id, url)).or_else(|| {
             task.records
                 .iter()
                 .find(|one| one.url.as_deref().is_some_and(|had| same_link(had, url)))
         })
-    });
-    Ok(by_link.or_else(|| on_its_branch(task, asked)))
+    })
+}
+
+// The answer opens with how the record was met, so a move is never read as a new record.
+fn met_by_branch(mut answer: Value, refs: &Refs, record: &Record, title: Option<&str>) -> Value {
+    let named = refs.of_id(record.id);
+    let mut line = format!(
+        "Same branch `{}` as {named}, so this moved that record rather than filing another.",
+        record.branch.as_deref().unwrap_or_default()
+    );
+    if let Some(title) = title {
+        line.push_str(&format!(
+            " Its title stays {:?}, not {title:?}: send its `ref` with `title` to rename it.",
+            record.title
+        ));
+    }
+    if let Some(text) = answer["content"][0]["text"].as_str() {
+        answer["content"][0]["text"] = json!(format!("{line} {text}"));
+    }
+    if let Some(said) = answer["structuredContent"]["said"].as_str() {
+        answer["structuredContent"]["said"] = json!(format!("{line} {said}"));
+    }
+    if answer["structuredContent"].is_object() {
+        answer["structuredContent"]["met_by"] = json!("branch");
+    }
+    answer
 }
 
 // A branch noted before its pull request opened is the same record once the link comes.
@@ -772,6 +814,38 @@ fn stage_word(stage: RecordStage) -> &'static str {
         RecordStage::Merged => "merged",
         RecordStage::Solved => "solved",
         RecordStage::Discarded => "discarded",
+    }
+}
+
+// A record closed on a step still open says what the step may want, once, when it moves.
+fn step_left(task: &Task, refs: &Refs, record: &Record, stage: RecordStage) -> String {
+    if record.stage == stage || !matches!(stage, RecordStage::Merged | RecordStage::Discarded) {
+        return String::new();
+    }
+    let Some(step) = record
+        .step
+        .and_then(|one| task.step(one))
+        .filter(|one| one.open())
+    else {
+        return String::new();
+    };
+    let others_open = task
+        .records
+        .iter()
+        .any(|one| one.id != record.id && one.step == Some(step.id) && one.stage.open());
+    if others_open {
+        return String::new();
+    }
+    let at = format!("{:?} ({})", step.text, refs.of_id(step.id));
+    match stage {
+        RecordStage::Merged => format!(
+            " Its step {at} is still open: tick it with `task_edit_steps` if the merge was all \
+             it asked."
+        ),
+        _ => format!(
+            " Its step {at} is still open: discard or reword it if nothing replaces this {}.",
+            kind_said(record.kind)
+        ),
     }
 }
 
