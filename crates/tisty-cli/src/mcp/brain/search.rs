@@ -16,7 +16,7 @@ use super::super::unpathing::{PATH_MARK, fenced_in};
 use super::super::{
     Refused, alike, already, doc_named, hitch, lists, named_doc, opened, said, scoped,
 };
-use super::ranking::{Ranked, newest_line, newest_paper_line, ranked};
+use super::ranking::{Ranked, newest_paper_line, newest_said, ranked};
 use super::tally::{Tally, what_to_try};
 
 pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refused> {
@@ -106,33 +106,14 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
     });
     let hits: Vec<&Task> = hits.into_iter().skip(past).take(most).collect();
     let mut hid = false;
-    let wheres: Vec<Option<(&str, String)>> = hits
-        .iter()
-        .map(|task| {
-            if !with_lines {
-                return None;
-            }
-            let (kind, (shown, unpathed)) = match lined.get(&task.id) {
-                Some(line) => ("document", quoted(line, kept_here(line), &terms)),
-                None => {
-                    let (kind, line) = newest_line(task, &terms)?;
-                    let kept = kept_where(task, kind, &line);
-                    let by = tisty_core::view::unnamed(task, &terms);
-                    (kind, quoted(&line, kept, &by))
-                }
-            };
-            hid |= unpathed;
-            Some((kind, shown))
-        })
-        .collect();
+    let wheres = wheres_of(&hits, &lined, &terms, with_lines, &mut hid);
     let found: Vec<Value> = hits
         .iter()
         .zip(&wheres)
         .map(|(task, said)| {
             let mut one = brief(task, &state, today);
-            if let Some((kind, line)) = said {
-                one["in"] = json!(kind);
-                one["line"] = json!(line);
+            if let Some(said) = said {
+                said.put(&mut one);
             }
             one
         })
@@ -165,12 +146,14 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
         .iter()
         .zip(&wheres)
         .map(|(task, said)| match said {
-            Some((kind, line)) => format!(
-                "{:?} {} ({}) [{}]\n  {kind}: {line}",
+            Some(said) => format!(
+                "{:?} {} ({}) [{}]\n  {}: {}",
                 task.title,
                 placed(&state, task),
                 standing_said(task, today),
-                task.id
+                task.id,
+                said.label(),
+                said.line
             ),
             None => format!(
                 "{:?} {} ({}) [{}]",
@@ -208,6 +191,10 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
     let asked = super::super::quoting::clip(&query.clone().unwrap_or_else(|| sifted.said()));
     if hid {
         lines.push(UNPATHED.to_string());
+    }
+    let reaches = wheres.iter().flatten().any(Where::reaches);
+    if reaches {
+        lines.push(REACH.to_string());
     }
     let mut whole = json!({
         "matches": found,
@@ -260,6 +247,9 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
     );
     if hid {
         whole["unpathed"] = json!(UNPATHED);
+    }
+    if reaches {
+        whole["reach"] = json!(REACH);
     }
     super::super::each::said_once(&mut whole, &["matches", "docs"]);
     Ok(mirrored(
@@ -710,6 +700,106 @@ fn indented(lines: &str) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+const REACH: &str = "A line found in a note names it by its `note` id, and a step's line or a \
+     note on a step names that step's `ref`: `workspace_read` with the task and that `ref` (or the \
+     `note` id as the `ref`) opens just it, instead of its index and every step.";
+
+/// Where a task's line was found: the note it sits in and the step, so one read reaches it.
+struct Where {
+    kind: &'static str,
+    line: String,
+    note: Option<String>,
+    step: Option<String>,
+}
+
+impl Where {
+    fn at(kind: &'static str) -> Self {
+        Self {
+            kind,
+            line: String::new(),
+            note: None,
+            step: None,
+        }
+    }
+
+    // A `ref` opens a note or a step only on a task kept in layers; read whole, it holds them all,
+    // so neither is named there.
+    fn of(task: &Task, said: &super::ranking::Said) -> Self {
+        let layered = task.read_in_layers();
+        let refs = super::super::layer_refs::Refs::of(task);
+        Self {
+            kind: said.kind,
+            line: String::new(),
+            note: said.note.filter(|_| layered).map(|id| id.to_string()),
+            step: said
+                .step
+                .filter(|_| layered)
+                .map(|id| refs.of_id(id))
+                .filter(|one| !one.is_empty()),
+        }
+    }
+
+    fn reaches(&self) -> bool {
+        self.note.is_some() || self.step.is_some()
+    }
+
+    fn label(&self) -> String {
+        let mut said = self.kind.to_string();
+        let mut at: Vec<String> = Vec::new();
+        if let Some(note) = &self.note {
+            at.push(format!("note {note}"));
+        }
+        if let Some(step) = &self.step {
+            at.push(format!("`ref` {step}"));
+        }
+        if !at.is_empty() {
+            said.push_str(&format!(" ({})", at.join(", ")));
+        }
+        said
+    }
+
+    fn put(&self, one: &mut Value) {
+        one["in"] = json!(self.kind);
+        one["line"] = json!(self.line);
+        if let Some(note) = &self.note {
+            one["note"] = json!(note);
+        }
+        if let Some(step) = &self.step {
+            one["ref"] = json!(step);
+        }
+    }
+}
+
+fn wheres_of(
+    hits: &[&Task],
+    lined: &std::collections::HashMap<TaskId, String>,
+    terms: &[String],
+    with_lines: bool,
+    hid: &mut bool,
+) -> Vec<Option<Where>> {
+    hits.iter()
+        .map(|task| {
+            if !with_lines {
+                return None;
+            }
+            let (whereabouts, (shown, unpathed)) = match lined.get(&task.id) {
+                Some(line) => (Where::at("document"), quoted(line, kept_here(line), terms)),
+                None => {
+                    let said = newest_said(task, terms)?;
+                    let kept = kept_where(task, said.kind, &said.line);
+                    let by = tisty_core::view::unnamed(task, terms);
+                    (Where::of(task, &said), quoted(&said.line, kept, &by))
+                }
+            };
+            *hid |= unpathed;
+            Some(Where {
+                line: shown,
+                ..whereabouts
+            })
+        })
+        .collect()
+}
+
 /// A line `brain` quotes is read as it sits where it came from: inside a fence it is an example.
 fn kept_where(task: &Task, kind: &str, line: &str) -> String {
     let fenced = match kind {

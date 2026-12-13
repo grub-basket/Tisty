@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use tisty_core::docs::Sighting;
-use tisty_core::model::{Task, TaskId};
+use tisty_core::model::{LogId, StepId, Task, TaskId};
 use tisty_core::view::Scope;
 use tisty_core::{Paths, State};
 
@@ -205,7 +205,20 @@ fn gathered<'a>(
 }
 
 // The newest note that still holds, so a decision taken back is never quoted as standing.
+#[cfg(test)]
 pub(super) fn newest_line(task: &Task, terms: &[String]) -> Option<(&'static str, String)> {
+    newest_said(task, terms).map(|said| (said.kind, said.line))
+}
+
+/// Where a task's best line sits: the note it is in, and the step that note or line is about.
+pub(super) struct Said {
+    pub(super) kind: &'static str,
+    pub(super) line: String,
+    pub(super) note: Option<LogId>,
+    pub(super) step: Option<StepId>,
+}
+
+pub(super) fn newest_said(task: &Task, terms: &[String]) -> Option<Said> {
     let unnamed = tisty_core::view::unnamed(task, terms);
     if unnamed.is_empty() {
         return None;
@@ -219,22 +232,36 @@ pub(super) fn newest_line(task: &Task, terms: &[String]) -> Option<(&'static str
     notes.sort_by_key(|one| std::cmp::Reverse(one.at));
     let said = notes
         .into_iter()
-        .map(|one| ("journal", one.body.as_str()))
-        .chain(task.description.as_deref().map(|one| ("description", one)))
-        .chain(task.steps.iter().map(|one| ("step", one.text.as_str())));
-    let mut best: Option<(usize, &'static str, &str)> = None;
-    for (kind, text) in said {
+        .map(|one| ("journal", one.body.as_str(), Some(one.id), one.step))
+        .chain(
+            task.description
+                .as_deref()
+                .map(|one| ("description", one, None, None)),
+        )
+        .chain(
+            task.steps
+                .iter()
+                .map(|one| ("step", one.text.as_str(), None, Some(one.id))),
+        );
+    let mut best: Option<(usize, Said)> = None;
+    for (kind, text, note, step) in said {
         for line in text.lines().map(str::trim) {
             let saying = counted(line, &unnamed);
+            let here = || Said {
+                kind,
+                line: line.to_string(),
+                note,
+                step,
+            };
             if saying == unnamed.len() {
-                return Some((kind, line.to_string()));
+                return Some(here());
             }
-            if saying > best.map_or(0, |(most, _, _)| most) {
-                best = Some((saying, kind, line));
+            if saying > best.as_ref().map_or(0, |(most, _)| *most) {
+                best = Some((saying, here()));
             }
         }
     }
-    best.map(|(_, kind, line)| (kind, line.to_string()))
+    best.map(|(_, said)| said)
 }
 
 // A log grows at its end, so the last line saying the most is the newest word on it.
