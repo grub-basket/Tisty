@@ -828,3 +828,90 @@ fn reopen_on_an_open_task_marked_by_another_client_is_refused_without_naming_wit
     assert!(!why.contains("withdraw"), "{why}");
     assert!(served.task(&id).resolved.is_some(), "{why}");
 }
+
+fn said_done(served: &Served, id: &str) {
+    answered(&served.call(
+        "task_resolve",
+        json!({ "task": id, "outcome": "done", "body": "did it" }),
+    ));
+    assert!(served.task(id).resolved.is_some());
+}
+
+#[test]
+fn a_task_said_done_still_moves_its_deadline_and_priority_and_says_where_they_were() {
+    let served = Served::new();
+    let id = served.mine("sign the lease");
+    answered(&served.call(
+        "task_update",
+        json!({ "task": id, "deadline": "2026-12-20", "priority": "do" }),
+    ));
+    said_done(&served, &id);
+
+    let said = served.call(
+        "task_update",
+        json!({ "task": id, "deadline": "2026-12-28", "priority": "decide" }),
+    );
+
+    let kept = answered(&said);
+    assert!(kept.get("was").is_some(), "{said}");
+    let task = served.task(&id);
+    assert_eq!(
+        task.deadline.map(|d| d.date().to_string()),
+        Some("2026-12-28".into())
+    );
+    assert_eq!(format!("{:?}", task.priority).to_lowercase(), "decide");
+    assert!(task.resolved.is_some());
+}
+
+#[test]
+fn a_task_said_done_still_takes_a_deadline_with_a_reminder() {
+    let served = Served::new();
+    let id = served.mine("sign the lease");
+    said_done(&served, &id);
+    let remind = jiff::ZonedDateTime::now()
+        .checked_add(jiff::Span::new().try_days(2).unwrap())
+        .unwrap()
+        .date();
+
+    let said = served.call(
+        "task_update",
+        json!({ "task": id, "deadline": "2026-12-30", "add_reminders": [format!("{remind}T09:00")] }),
+    );
+
+    answered(&said);
+    assert_eq!(
+        served.task(&id).deadline.map(|d| d.date().to_string()),
+        Some("2026-12-30".into())
+    );
+}
+
+#[test]
+fn a_task_said_done_still_refuses_a_title_a_step_state_and_a_note_reword_naming_withdraw() {
+    let served = Served::new();
+    let id = served.mine("sign the lease");
+    answered(&served.call(
+        "task_note",
+        json!({ "action": "add", "task": id, "body": "first draft" }),
+    ));
+    let note = served.task(&id).log[0].id.to_string();
+    said_done(&served, &id);
+
+    for (tool, args) in [
+        (
+            "task_update",
+            json!({ "task": id, "title": "sign the new lease" }),
+        ),
+        (
+            "task_edit_steps",
+            json!({ "action": "set_state", "task": id, "state": "Half written." }),
+        ),
+        (
+            "task_note",
+            json!({ "action": "reword", "task": id, "note": note, "body": "second draft" }),
+        ),
+    ] {
+        let said = served.call(tool, args);
+        assert!(refused(&said).contains("withdraw"), "{tool}: {said}");
+    }
+    assert_eq!(served.task(&id).title, "sign the lease");
+}

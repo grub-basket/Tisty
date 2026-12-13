@@ -1257,7 +1257,9 @@ pub(super) fn already_said_done(task: &Task, doing: &str) -> Option<Refused> {
     task.resolved.as_ref().map(|said| {
         Refused::Tool(format!(
             "{:?} has already been said {}, so {doing} now would speak over a mark nobody has \
-             looked at yet. Say what you have learnt with `task_note` and leave the task to the \
+             looked at yet. If that mark is yours and the work is not finished after all, take \
+             it back first with `task_resolve` (`outcome: \"withdraw\"`, `body`: why), then \
+             write. Otherwise say what you learnt with `task_note` and leave the task to the \
              person.",
             task.title,
             marked_as(said)

@@ -5,7 +5,7 @@ use tisty_core::{Paths, State, order};
 use ulid::Ulid;
 
 use super::asked::{strings, text};
-use super::chores::{reaching, steps_fit, steps_named, still_in_sight};
+use super::chores::{already_said_done, reaching, steps_fit, steps_named, still_in_sight};
 use super::jsonrpc::told;
 use super::{Refused, hitch, moved, opened};
 
@@ -72,17 +72,6 @@ fn paged_again(paths: &Paths, store: &mut tisty_core::Store, id: TaskId) -> &'st
     })
 }
 
-fn written_on(task: &Task) -> Option<Refused> {
-    task.resolved.as_ref().map(|_| {
-        Refused::Tool(format!(
-            "{:?} has already been said done, and its steps wait under that mark. If the word is \
-             yours, take it back with `task_resolve` (`outcome: \"withdraw\"`) first; another \
-             agent's stays, and what you found goes in `task_note`.",
-            task.title
-        ))
-    })
-}
-
 pub(super) fn plan_beside(paths: &Paths, args: &Value) -> Result<Option<Value>, Refused> {
     let Some(at) = beside(args)? else {
         return Ok(None);
@@ -99,7 +88,7 @@ pub(super) fn plan_beside(paths: &Paths, args: &Value) -> Result<Option<Value>, 
     steps_fit(&steps)?;
     let (state, mut store) = opened(paths)?;
     let (id, task) = reaching(&state, &said)?;
-    if let Some(refusal) = written_on(task) {
+    if let Some(refusal) = already_said_done(task, "planning its steps") {
         return Err(refusal);
     }
     let (Beside::Before(name) | Beside::After(name)) = &at;
@@ -160,7 +149,7 @@ pub(super) fn move_step(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     };
     let (state, mut store) = opened(paths)?;
     let (id, task) = reaching(&state, &said)?;
-    if let Some(refusal) = written_on(task) {
+    if let Some(refusal) = already_said_done(task, "moving a step") {
         return Err(refusal);
     }
     let step = steps_named(task, &[which], "moved", |one| !one.done)?[0];

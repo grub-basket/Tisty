@@ -5929,10 +5929,6 @@ fn what_would_speak_over_a_mark_is_refused_and_a_bell_still_rings() {
     for (name, args) in [
         (
             "task_update",
-            serde_json::json!({ "task": &task, "date": "2026-12-01" }),
-        ),
-        (
-            "task_update",
             serde_json::json!({ "task": &task, "description": "otra cosa" }),
         ),
         (
@@ -5947,6 +5943,16 @@ fn what_would_speak_over_a_mark_is_refused_and_a_bell_still_rings() {
             "{name} spoke over a mark nobody has looked at: {said}"
         );
     }
+
+    let moved = served.call(
+        "task_update",
+        serde_json::json!({ "task": &task, "date": "2026-12-01" }),
+    );
+    assert_ne!(
+        moved["result"]["isError"].as_bool(),
+        Some(true),
+        "a mark judges the work, not the person's plan, so the day still moves: {moved}"
+    );
 
     let rang = served.call(
         "task_update",

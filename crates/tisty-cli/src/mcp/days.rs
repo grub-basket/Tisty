@@ -5,7 +5,7 @@ use tisty_core::event::{Op, TaskPatch};
 use tisty_core::model::DateSpec;
 
 use super::asked::{day, in_order, text};
-use super::chores::{already_said_done, seen_task, still_in_sight};
+use super::chores::{seen_task, still_in_sight};
 use super::jsonrpc::told;
 use super::{Refused, history, hitch, moved, opened};
 
@@ -26,9 +26,7 @@ pub(super) fn reschedule(paths: &Paths, args: &Value) -> Result<Value, Refused> 
     if !task.is_open() {
         return Err(history(task));
     }
-    if let Some(why) = already_said_done(task, "moving its day") {
-        return Err(why);
-    }
+    // A mark said done judges the work, not the person's plan, so its days still move.
     if !super::owning::plans_reach(&state, task) {
         let asked: Vec<&str> = DAYS
             .into_iter()
@@ -80,7 +78,6 @@ pub(super) fn reschedule(paths: &Paths, args: &Value) -> Result<Value, Refused> 
             let held = State::replay(events);
             held.tasks.get(&id).is_none_or(|now| {
                 !still_in_sight(now)
-                    || now.resolved.is_some()
                     || day_of(&now.date) != had_on
                     || day_of(&now.deadline) != had_owed
             })

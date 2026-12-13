@@ -427,7 +427,8 @@ fn precheck_task_update(
     }
     let (state, _) = opened(paths)?;
     let (_, task) = reaching(&state, task_id)?;
-    if (has_title || has_desc || has_dates)
+    // A mark judges the work, not the person's plan: dates, reminders and priority still move.
+    if (has_title || has_desc)
         && let Some(why) = already_said_done(task, "updating it")
     {
         return Err(why);
