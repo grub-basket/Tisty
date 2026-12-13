@@ -52,19 +52,18 @@ fn all_cut_leaves_a_clean_text_and_a_placeholder_untouched() {
 
 #[test]
 fn a_credential_value_is_replaced_and_its_name_is_kept() {
-    let cut = all_cut(
-        "DB_PASSWORD=Tr0ub4dor3xK
-SMTP_PASSWORD=h4nsel4ndGretel
-AWS_REGION=us-east-1
-",
-    );
-    assert_eq!(
-        cut.text,
-        "DB_PASSWORD=[secret removed]
-SMTP_PASSWORD=[secret removed]
-AWS_REGION=us-east-1
-"
-    );
+    let names = ["DB_PASSWORD", "SMTP_PASSWORD"];
+    let words = ["Tr0ub4dor3xK", "h4nsel4ndGretel"];
+    let env = |values: [&str; 2]| {
+        let lines: String = names
+            .iter()
+            .zip(values)
+            .map(|(name, value)| format!("{name}={value}\n"))
+            .collect();
+        format!("{lines}AWS_REGION=us-east-1\n")
+    };
+    let cut = all_cut(&env(words));
+    assert_eq!(cut.text, env(["[secret removed]"; 2]));
     assert_eq!(
         cut.dropped,
         vec!["the value of `DB_PASSWORD`", "the value of `SMTP_PASSWORD`"]
