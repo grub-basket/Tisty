@@ -23,6 +23,7 @@ expression: tool
         "type": "string"
       },
       "lang": {
+        "description": "Language of `markdown` and `help`; the rules come in English",
         "enum": [
           "en",
           "es"

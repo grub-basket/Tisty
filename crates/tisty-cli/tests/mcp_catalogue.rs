@@ -919,3 +919,35 @@ fn two_skills_asked_in_one_process_share_their_lines_once_but_keep_redacting_who
                 .count()
     );
 }
+
+const RULES_LINE: &str =
+    "The rules come in English only; `lang` picks the language of `markdown` and `help`.";
+
+fn help_said(arguments: Value) -> String {
+    let said = ask(&[request(
+        "tools/call",
+        &json!({ "name": "workspace_help", "arguments": arguments }),
+    )]);
+    said[0]["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn the_rules_asked_for_in_spanish_say_they_come_in_english_when_no_kind_is_given() {
+    let said = help_said(json!({ "topic": "ideas", "lang": "es" }));
+    assert!(said.starts_with(RULES_LINE), "{said}");
+    let plain = help_said(json!({ "topic": "ideas" }));
+    assert!(!plain.contains(RULES_LINE));
+    assert!(said.ends_with(&plain));
+}
+
+#[test]
+fn markdown_and_help_in_spanish_never_carry_the_rules_line() {
+    let markdown = help_said(json!({ "kind": "markdown", "lang": "es" }));
+    assert!(!markdown.contains(RULES_LINE), "{markdown}");
+    let help = help_said(json!({ "kind": "help", "topic": "sync-and-backup", "lang": "es" }));
+    assert!(!help.contains(RULES_LINE), "{help}");
+    assert!(help.starts_with("# Sincronizar y respaldar"), "{help}");
+}

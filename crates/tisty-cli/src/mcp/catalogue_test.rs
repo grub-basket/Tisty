@@ -104,3 +104,33 @@ fn nothing_tisty_hands_an_agent_names_a_tool_by_its_old_name() {
         }
     }
 }
+
+const RULES_LINE: &str =
+    "The rules come in English only; `lang` picks the language of `markdown` and `help`.";
+
+#[test]
+fn a_language_other_than_english_is_told_the_rules_come_in_english_and_gets_the_same_text() {
+    for topic in [None, Some("ideas")] {
+        let mut plain = serde_json::Map::new();
+        if let Some(one) = topic {
+            plain.insert("topic".into(), serde_json::json!(one));
+        }
+        let without = texts_of(&rules(&serde_json::Value::Object(plain.clone())));
+        assert!(!without.contains(RULES_LINE), "{topic:?}");
+        plain.insert("lang".into(), serde_json::json!("es"));
+        let with = texts_of(&rules(&serde_json::Value::Object(plain)));
+        assert_eq!(with, format!("{RULES_LINE}\n\n{without}"), "{topic:?}");
+    }
+}
+
+#[test]
+fn english_in_any_spelling_or_no_language_gets_no_such_line() {
+    for lang in ["en", "en-GB", "EN", "en_US", "", " en "] {
+        let said = texts_of(&rules(
+            &serde_json::json!({ "topic": "ideas", "lang": lang }),
+        ));
+        assert!(!said.contains(RULES_LINE), "lang {lang:?}");
+    }
+    let said = texts_of(&rules(&serde_json::json!({ "topic": "ideas" })));
+    assert!(!said.contains(RULES_LINE));
+}

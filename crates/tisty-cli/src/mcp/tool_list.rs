@@ -124,7 +124,7 @@ fn workspace_tools() -> Vec<Value> {
                 "properties": {
                     "kind": { "type": "string", "enum": ["rules", "markdown", "help"], "description": "Default `rules`" },
                     "topic": { "type": "string", "description": "Basics, tasks, documents, tidying, ideas, `tasks/<section>`, a recipe (plan, catch-up, tidy), a `tisty-*` skill or its short name (handoff), all; help: a page" },
-                    "lang": { "type": "string", "enum": ["en", "es"] }
+                    "lang": { "type": "string", "enum": ["en", "es"], "description": "Language of `markdown` and `help`; the rules come in English" }
                 }
             }))
         }),

@@ -920,7 +920,21 @@ pub(super) fn rules(args: &Value) -> Value {
             (None, None) => super::recipes::guided(asked).unwrap_or_else(|| unknown(asked)),
         },
     };
-    super::jsonrpc::said_alone(said)
+    super::jsonrpc::said_alone(match in_english(args) {
+        true => said,
+        false => format!("{RULES_IN_ENGLISH}\n\n{said}"),
+    })
+}
+
+// The rules are written once, in English; `lang` reaches only `markdown` and `help`.
+const RULES_IN_ENGLISH: &str =
+    "The rules come in English only; `lang` picks the language of `markdown` and `help`.";
+
+fn in_english(args: &Value) -> bool {
+    args["lang"].as_str().is_none_or(|lang| {
+        let lang = lang.trim().to_ascii_lowercase();
+        lang.is_empty() || lang == "en" || lang.starts_with("en-") || lang.starts_with("en_")
+    })
 }
 
 /// What a call does to what the person keeps, which hosts read to decide what to ask about first.
