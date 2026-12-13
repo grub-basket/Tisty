@@ -12,6 +12,10 @@ pub(super) struct Ranked<'a> {
     pub(super) lined: HashMap<TaskId, String>,
     pub(super) papers: Vec<Sighting>,
     pub(super) every_word: bool,
+    /// Short of every word, how many of how many each hit holds at the least.
+    pub(super) at_least: Option<(usize, usize)>,
+    /// Of how many words some hits held fewer than half, when that left nothing.
+    pub(super) under_half: Option<usize>,
 }
 
 struct Held {
@@ -39,22 +43,19 @@ pub(super) fn ranked<'a>(
         None,
     );
     let none = whole.0.is_empty() && whole.2.is_empty();
-    let (found, lined, papers) = match none && terms.len() > 1 {
+    let ((found, lined, papers), least, cut) = match none && terms.len() > 1 {
         true => {
             let each: Vec<(String, usize)> = terms.iter().map(|one| (asked(one), 1)).collect();
-            nearest(gathered(
-                paths,
-                state,
-                &each,
-                scope,
-                keeps,
-                paper_kept,
-                Some(&terms),
-            ))
+            nearest(
+                gathered(paths, state, &each, scope, keeps, paper_kept, Some(&terms)),
+                terms.len(),
+            )
         }
-        false => whole,
+        false => (whole, 0, false),
     };
     let every_word = found.is_empty() && papers.is_empty() || !(none && terms.len() > 1);
+    let at_least = (!every_word).then_some((least, terms.len()));
+    let under_half = (cut && found.is_empty() && papers.is_empty()).then_some(terms.len());
     let query_words = bare_words(query);
     let exact = |title: &str| !query_words.is_empty() && bare_words(title) == query_words;
     let mut tasks: Vec<(&Task, usize)> = found.into_values().collect();
@@ -89,6 +90,8 @@ pub(super) fn ranked<'a>(
         lined,
         papers: papers.into_iter().map(|one| one.sighting).collect(),
         every_word,
+        at_least,
+        under_half,
     }
 }
 
@@ -109,8 +112,8 @@ fn asked(term: &str) -> String {
     }
 }
 
-// One common word alone would bring half the store, so only what comes within a word of the best stays.
-fn nearest(gathered: Gathered<'_>) -> Gathered<'_> {
+// One common word alone would bring half the store, so only what comes within a word of the best stays; from three words on, what holds fewer than half of them is noise too.
+fn nearest(gathered: Gathered<'_>, words: usize) -> (Gathered<'_>, usize, bool) {
     let (mut tasks, lined, mut papers) = gathered;
     let best = tasks
         .values()
@@ -118,10 +121,16 @@ fn nearest(gathered: Gathered<'_>) -> Gathered<'_> {
         .chain(papers.values().map(|one| one.found))
         .max()
         .unwrap_or(0);
-    let least = best.saturating_sub(1).max(1);
+    let half = match words >= 3 {
+        true => words.div_ceil(2),
+        false => 1,
+    };
+    let least = best.saturating_sub(1).max(half);
+    let before = tasks.len() + papers.len();
     tasks.retain(|_, (_, found)| *found >= least);
     papers.retain(|_, one| one.found >= least);
-    (tasks, lined, papers)
+    let cut = tasks.len() + papers.len() < before;
+    ((tasks, lined, papers), least, cut)
 }
 
 type Gathered<'a> = (

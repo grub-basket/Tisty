@@ -74,6 +74,8 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
         lined,
         papers: seen,
         every_word,
+        at_least,
+        under_half,
     } = match &query {
         Some(query) => ranked(paths, &state, query, scope, &keeps, &paper_kept),
         None => {
@@ -88,6 +90,8 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
                 lined: Default::default(),
                 papers: tagged_papers(&state, &here, sifted.only_tag()),
                 every_word: true,
+                at_least: None,
+                under_half: None,
             }
         }
     };
@@ -133,7 +137,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
             one
         })
         .collect();
-    let (papers, papers_all) = papers_matching(&seen, &here, most);
+    let (papers, papers_all) = papers_matching(&seen, &here, past, most);
     let papers: Vec<Value> = papers
         .into_iter()
         .map(|mut one| {
@@ -211,10 +215,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
         "docs": papers,
         "docsTotal": papers_all,
     });
-    if !every_word {
-        whole["every_word"] = json!(false);
-        lines.insert(0, NOT_EVERY_WORD.to_string());
-    }
+    short_of_every_word(&mut lines, &mut whole, every_word, at_least, under_half);
     if let Some(tally) = tally.filter(|one| one.worth_saying(found.len())) {
         whole["counts"] = tally.counts();
         lines.insert(0, tally.told());
@@ -247,12 +248,16 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
             lines.push(hint);
         }
     }
-    if past + found.len() < all {
-        whole["next"] = json!(format!(
-            "`after` {} brings the next of the {all} tasks.",
-            past + found.len()
-        ));
-    }
+    paged(
+        &mut lines,
+        &mut whole,
+        Page {
+            past,
+            most,
+            shown: (found.len(), papers.len()),
+            of: (all, papers_all),
+        },
+    );
     if hid {
         whole["unpathed"] = json!(UNPATHED);
     }
@@ -271,6 +276,84 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
         whole,
     ))
 }
+// Short of every word, the answer says how many each hit still holds, or that the few it held were not enough.
+fn short_of_every_word(
+    lines: &mut Vec<String>,
+    whole: &mut Value,
+    every_word: bool,
+    at_least: Option<(usize, usize)>,
+    under_half: Option<usize>,
+) {
+    if !every_word {
+        whole["every_word"] = json!(false);
+        lines.insert(
+            0,
+            match at_least {
+                Some((least, of)) if of >= 3 => format!(
+                    "{NOT_EVERY_WORD} Each holds at least {} of the {of}.",
+                    least.min(of - 1)
+                ),
+                _ => NOT_EVERY_WORD.to_string(),
+            },
+        );
+    }
+    if let Some(of) = under_half {
+        whole["under_half"] = json!(true);
+        lines.push(format!(
+            "Some hold a word or two, but fewer than half of the {of}: drop the words that are \
+             not needed, or search them apart."
+        ));
+    }
+}
+
+struct Page {
+    past: usize,
+    most: usize,
+    shown: (usize, usize),
+    of: (usize, usize),
+}
+
+// `after` skips tasks and documents alike, so each side says what is left and where an emptied one went.
+fn paged(lines: &mut Vec<String>, whole: &mut Value, page: Page) {
+    let Page {
+        past,
+        most,
+        shown: (tasks, docs),
+        of: (all, papers_all),
+    } = page;
+    let next = past + most;
+    let on = match (past + tasks < all, past + docs < papers_all) {
+        (true, true) => Some(format!(
+            "`after` {next} brings the next of the {all} tasks and {papers_all} documents."
+        )),
+        (true, false) => Some(format!(
+            "`after` {next} brings the next of the {all} tasks."
+        )),
+        (false, true) => Some(format!(
+            "`after` {next} brings the next of the {papers_all} documents."
+        )),
+        (false, false) => None,
+    };
+    if let Some(on) = on {
+        lines.push(on.clone());
+        whole["next"] = json!(on);
+    }
+    let behind = |shown: usize, of: usize, what: &str| {
+        (past > 0 && shown == 0 && of > 0)
+            .then(|| format!("The {of} {what} matching came on the pages before `after` {past}."))
+    };
+    if tasks > 0 || docs > 0 {
+        lines.extend(behind(tasks, all, "task(s)"));
+        lines.extend(behind(docs, papers_all, "document(s)"));
+    } else if past > 0 && (all > 0 || papers_all > 0) {
+        whole["past_end"] = json!(true);
+        lines.push(format!(
+            "Nothing past {past}: {all} task(s) and {papers_all} document(s) match, so `after` \
+             goes below that."
+        ));
+    }
+}
+
 // What to try when nothing matched, and, asked what is due, how wide that window is.
 fn found_nothing(
     state: &State,
@@ -417,6 +500,7 @@ pub(super) fn inside_a_doc(
     let named = doc_named(state, which);
     let body = tisty_core::docs::read(&paths.docs(), which).map_err(hitch)?;
     let most = how_many(args, FOUND_BY_DEFAULT, FOUND_AT_MOST);
+    let past = args.get("after").and_then(Value::as_u64).unwrap_or(0) as usize;
 
     let terms = tisty_core::text::terms(&query);
     if terms.is_empty() {
@@ -451,7 +535,7 @@ pub(super) fn inside_a_doc(
         .get("around")
         .and_then(Value::as_u64)
         .map_or(AROUND_A_HIT, |asked| (asked as usize).min(AROUND_AT_MOST));
-    let shown: Vec<usize> = at.iter().copied().take(most).collect();
+    let shown: Vec<usize> = at.iter().copied().skip(past).take(most).collect();
     let mut room = 0usize;
     let found: Vec<Value> = neighbourhoods(&shown, reach, lines.len())
         .into_iter()
@@ -498,8 +582,19 @@ pub(super) fn inside_a_doc(
              is matched whole."
         ),
     };
+    let next = (past + found.len() < all).then(|| {
+        format!(
+            "`after` {} brings the next of the {all} lines; or narrow the words, or read on \
+             with `workspace_read` `from` a line.",
+            past + found.len()
+        )
+    });
     let said = match all {
         0 => format!("Nothing in {named} says {cited:?}.{whole_names}"),
+        _ if found.is_empty() => format!(
+            "{all} line(s) of {named} say {cited:?}; nothing past {past}, so `after` goes below \
+             {all}.{whole_names}"
+        ),
         _ => {
             format!(
                 "{all} line(s) of {named} say {cited:?}; showing {}.\n{}{}",
@@ -524,12 +619,8 @@ pub(super) fn inside_a_doc(
                     })
                     .collect::<Vec<_>>()
                     .join("\n"),
-                match all > found.len() {
-                    true => {
-                        "\nThe rest: narrow the words, or read on with `workspace_read` `from` a line."
-                    }
-                    false => "",
-                }
+                next.as_ref()
+                    .map_or_else(String::new, |on| format!("\n{on}"))
             ) + &whole_names
         }
     };
@@ -541,6 +632,12 @@ pub(super) fn inside_a_doc(
     });
     if longer > 0 {
         kept["longer"] = json!(longer);
+    }
+    if let Some(on) = next {
+        kept["next"] = json!(on);
+    }
+    if all > 0 && found.is_empty() {
+        kept["past_end"] = json!(true);
     }
     super::super::each::said_once(&mut kept, &["lines"]);
     Ok(mirrored(said, kept))
@@ -692,7 +789,12 @@ fn tagged_papers(state: &State, here: &Here, tagged: bool) -> Vec<Sighting> {
 }
 
 // What was marked old waits for the person, so it comes after whatever still holds.
-fn papers_matching(seen: &[Sighting], here: &Here, most: usize) -> (Vec<Value>, usize) {
+fn papers_matching(
+    seen: &[Sighting],
+    here: &Here,
+    past: usize,
+    most: usize,
+) -> (Vec<Value>, usize) {
     let mut seen: Vec<&Sighting> = seen
         .iter()
         .filter(|one| here.contains_key(&one.id))
@@ -701,6 +803,7 @@ fn papers_matching(seen: &[Sighting], here: &Here, most: usize) -> (Vec<Value>, 
     let all = seen.len();
     let shown = seen
         .into_iter()
+        .skip(past)
         .take(most)
         .map(|one| {
             let (archived, page_of, marked) =

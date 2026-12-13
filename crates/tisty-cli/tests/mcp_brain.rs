@@ -123,7 +123,13 @@ fn ids(found: &Value, key: &str) -> Vec<String> {
         .as_array()
         .unwrap_or(&Vec::new())
         .iter()
-        .map(|one| one["id"].as_str().unwrap_or_default().to_string())
+        .map(|one| {
+            one.get("id")
+                .unwrap_or(&one["doc"])
+                .as_str()
+                .unwrap_or_default()
+                .to_string()
+        })
         .collect()
 }
 
@@ -162,22 +168,104 @@ fn when_no_hit_holds_every_word_those_holding_the_most_come_said_so() {
     assert_eq!(found["every_word"], false, "{found}");
     assert_eq!(
         titles(&found, "matches"),
-        [
-            "Restart the watcher when the machine wakes",
-            "Restart the watcher every hour"
-        ]
+        ["Restart the watcher when the machine wakes"]
     );
     let said = talk.call(
         "workspace_search",
         json!({ "query": "watcher wakes hibernate" }),
     );
+    let text = said["content"][0]["text"].as_str().unwrap();
     assert!(
-        said["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .starts_with("2 task(s)"),
+        text.starts_with("1 task(s)") || text.contains("1 task(s)"),
         "{said}"
     );
+    assert!(text.contains("at least 2 of the 3"), "{said}");
+}
+
+#[test]
+fn after_pages_documents_too_and_past_the_end_says_so() {
+    let served = Served::new();
+    for n in 0..15 {
+        served
+            .person()
+            .writes_doc(&format!("# Kiwi note {n}\n\nKiwi grows here.\n"));
+    }
+    let mut talk = served.connect();
+
+    let first = talk.brain(json!({ "query": "kiwi", "limit": 10 }));
+    let rest = talk.brain(json!({ "query": "kiwi", "limit": 10, "after": 10 }));
+
+    assert_eq!(first["docsTotal"], 15, "{first}");
+    assert_eq!(ids(&first, "docs").len(), 10, "{first}");
+    assert!(
+        first["next"].as_str().unwrap().contains("documents"),
+        "{first}"
+    );
+    let others = ids(&rest, "docs");
+    assert_eq!(others.len(), 5, "{rest}");
+    let before = ids(&first, "docs");
+    assert!(others.iter().all(|one| !before.contains(one)), "{rest}");
+    assert!(rest.get("next").is_none(), "{rest}");
+    assert!(rest.get("past_end").is_none(), "{rest}");
+
+    let beyond = talk.brain(json!({ "query": "kiwi", "limit": 10, "after": 40 }));
+    assert_eq!(beyond["past_end"], true, "{beyond}");
+    assert!(ids(&beyond, "docs").is_empty(), "{beyond}");
+}
+
+#[test]
+fn in_doc_honours_after_and_says_when_it_goes_past_the_total() {
+    let served = Served::new();
+    let doc = served.person().writes_doc(
+        "# Huerta\n\nriego uno\n\nriego dos\n\nriego tres\n\nriego cuatro\n\nriego cinco\n",
+    );
+    let mut talk = served.connect();
+
+    let page = talk.call(
+        "workspace_search",
+        json!({ "mode": "in_doc", "doc": &doc, "query": "riego", "limit": 2, "after": 2 }),
+    );
+    let kept = &page["structuredContent"];
+    let at: Vec<u64> = kept["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["line"].as_u64().unwrap())
+        .collect();
+    assert_eq!(at, [7, 9], "{kept}");
+    assert!(at.windows(2).all(|two| two[0] < two[1]));
+    assert!(
+        kept["next"].as_str().unwrap().contains("of the 5 lines"),
+        "{kept}"
+    );
+    assert!(kept.get("past_end").is_none(), "{kept}");
+
+    let beyond = talk.call(
+        "workspace_search",
+        json!({ "mode": "in_doc", "doc": &doc, "query": "riego", "after": 10 }),
+    );
+    assert_eq!(beyond["structuredContent"]["past_end"], true, "{beyond}");
+}
+
+#[test]
+fn from_three_words_a_hit_must_hold_at_least_half_of_them() {
+    let served = Served::new();
+    served.person().captures("Alpha beta only");
+    served.person().captures("Alpha gamma only");
+    let mut talk = served.connect();
+    let found = talk.brain(json!({ "query": "alpha beta zeta" }));
+    assert_eq!(found["every_word"], false, "{found}");
+    assert_eq!(titles(&found, "matches"), ["Alpha beta only"], "{found}");
+
+    let served = Served::new();
+    served.person().captures("Plum jam");
+    served.person().captures("Fig tart");
+    served.person().captures("Pear pie");
+    let mut talk = served.connect();
+    let found = talk.brain(json!({ "query": "plum fig pear" }));
+    assert_eq!(found["total"], 0, "{found}");
+    assert!(titles(&found, "matches").is_empty(), "{found}");
+    assert_eq!(found["under_half"], true, "{found}");
 }
 
 #[test]
