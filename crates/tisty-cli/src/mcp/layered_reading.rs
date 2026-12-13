@@ -354,6 +354,9 @@ impl Reading<'_> {
             told.push_str(&format!(" ({})", corrected.join(", ")));
             kept["corrected"] = json!(corrected);
         }
+        if step.open() {
+            self.step_pr_marks(step, &mut told, &mut kept);
+        }
         let mut counts = Vec::new();
         for (key, word) in [
             ("prs", "open PR(s)"),
@@ -388,6 +391,51 @@ impl Reading<'_> {
             told.push_str(&format!("; {}", counts.join(", ")));
         }
         (told, kept)
+    }
+
+    // An open step whose PRs all closed, or whose words name a PR no record holds, says so: what
+    // it asks may be done already, or its PR is missing from the task.
+    fn step_pr_marks(&self, step: &Step, told: &mut String, kept: &mut Value) {
+        let prs: Vec<&Record> = self
+            .task
+            .records
+            .iter()
+            .filter(|one| one.step == Some(step.id) && one.kind == RecordKind::Pr)
+            .filter(|one| !one.is_branch())
+            .collect();
+        if !prs.is_empty() && prs.iter().all(|one| !one.stage.open()) {
+            let all = |stage: RecordStage| prs.iter().all(|one| one.stage == stage);
+            let (word, said) = match (all(RecordStage::Merged), all(RecordStage::Discarded)) {
+                (true, _) => ("merged", "its PR merged"),
+                (_, true) => ("discarded", "its PR discarded"),
+                _ => ("closed", "its PRs merged or discarded"),
+            };
+            told.push_str(&format!(" ({said})"));
+            kept["prs_closed"] = json!(word);
+        }
+        let held: Vec<u64> = self
+            .task
+            .records
+            .iter()
+            .filter(|one| one.kind == RecordKind::Pr)
+            .filter_map(|one| {
+                one.url
+                    .as_deref()
+                    .and_then(tisty_core::record_link::pull_number)
+            })
+            .collect();
+        let unrecorded: Vec<u64> = tisty_core::record_link::pulls_named(&step.text)
+            .into_iter()
+            .filter(|number| !held.contains(number))
+            .collect();
+        if !unrecorded.is_empty() {
+            let named: Vec<String> = unrecorded.iter().map(|one| format!("PR #{one}")).collect();
+            told.push_str(&format!(
+                " (names {} with no record: file it with `task_note` `record` on this step)",
+                named.join(", ")
+            ));
+            kept["unrecorded_prs"] = json!(unrecorded);
+        }
     }
 
     fn record_line(&self, refs: &Refs, record: &Record, why: bool) -> (String, Value) {

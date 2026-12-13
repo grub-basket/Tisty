@@ -535,3 +535,57 @@ fn a_route_in_the_fragment_stays_when_its_secret_goes() {
         vec!["token=Abc123XyZ987"]
     );
 }
+
+#[test]
+fn pull_number_reads_pulls_and_merge_requests_of_each_host() {
+    assert_eq!(pull_number("https://github.com/o/r/pull/430"), Some(430));
+    assert_eq!(
+        pull_number("https://gitlab.com/o/r/-/merge_requests/12"),
+        Some(12)
+    );
+    assert_eq!(
+        pull_number("https://bitbucket.org/o/r/pull-requests/8"),
+        Some(8)
+    );
+}
+
+#[test]
+fn pull_number_is_none_for_an_issue_or_a_non_link() {
+    assert_eq!(pull_number("https://github.com/o/r/issues/7"), None);
+    assert_eq!(pull_number("not a link"), None);
+}
+
+#[test]
+fn pulls_named_finds_links_bare_or_in_markdown() {
+    assert_eq!(
+        pulls_named("see https://github.com/o/r/pull/430 now"),
+        [430]
+    );
+    assert_eq!(
+        pulls_named("see [the PR](https://github.com/o/r/pull/12)."),
+        [12]
+    );
+    assert!(pulls_named("see https://github.com/o/r/issues/12").is_empty());
+}
+
+#[test]
+fn pulls_named_finds_pr_marks_in_any_case() {
+    assert_eq!(pulls_named("Mergear PR #430"), [430]);
+    assert_eq!(pulls_named("merge pr#7 soon"), [7]);
+    assert_eq!(pulls_named("Listo (PR #12)."), [12]);
+}
+
+#[test]
+fn pulls_named_sorts_and_dedups_several() {
+    assert_eq!(
+        pulls_named("PR #9, pr #3, https://github.com/o/r/pull/9 and PR#3 and PR #20"),
+        [3, 9, 20]
+    );
+}
+
+#[test]
+fn pulls_named_names_nothing_for_a_bare_number_or_a_longer_word() {
+    for text in ["Revisar #123", "ver #tag", "spr #3", "prueba #4", "PR 430"] {
+        assert!(pulls_named(text).is_empty(), "{text}");
+    }
+}

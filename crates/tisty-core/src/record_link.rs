@@ -59,6 +59,49 @@ pub fn read(url: &str) -> Option<Link> {
     })
 }
 
+/// The number of the pull or merge request a link names, never an issue's.
+pub fn pull_number(url: &str) -> Option<u64> {
+    read(url)
+        .filter(|link| link.pulled)
+        .and_then(|link| link.number)
+}
+
+/// The pull requests a text names: a link to one, or «PR #N» (also «PR#N»). A bare «#N» could be
+/// an issue or a tag, so it names none.
+pub fn pulls_named(text: &str) -> Vec<u64> {
+    let mut named = Vec::new();
+    for word in text.split_whitespace() {
+        let Some(at) = word.find("http") else {
+            continue;
+        };
+        let link = word[at..].trim_end_matches(|one: char| ")]>\"'.,;:".contains(one));
+        if let Some(number) = pull_number(link) {
+            named.push(number);
+        }
+    }
+    let lower = text.to_ascii_lowercase();
+    let bytes = lower.as_bytes();
+    let mut from = 0;
+    while let Some(found) = lower[from..].find("pr") {
+        let at = from + found;
+        from = at + 2;
+        if at > 0 && bytes[at - 1].is_ascii_alphanumeric() {
+            continue;
+        }
+        let rest = lower[at + 2..].trim_start_matches(char::is_whitespace);
+        let Some(digits) = rest.strip_prefix('#') else {
+            continue;
+        };
+        let number: String = digits.chars().take_while(char::is_ascii_digit).collect();
+        if let Ok(number) = number.parse() {
+            named.push(number);
+        }
+    }
+    named.sort_unstable();
+    named.dedup();
+    named
+}
+
 pub fn is_web(url: &str) -> bool {
     read(url).is_some()
 }
