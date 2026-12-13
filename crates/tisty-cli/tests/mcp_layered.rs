@@ -3936,3 +3936,106 @@ fn a_note_on_a_step_already_under_way_says_neither() {
         assert!(shown(&said).get("step_begun").is_none(), "{said}");
     }
 }
+
+const PULL: &str = "https://github.com/acme/widgets/pull/7";
+
+#[test]
+fn a_record_filed_on_a_todo_step_says_the_step_now_reads_as_begun() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let said = talk.call(
+        "task_note",
+        json!({
+            "action": "add", "task": task, "body": "Opened the PR", "step": "one",
+            "record": { "kind": "pr", "stage": "open", "url": PULL, "title": "Export the data" },
+        }),
+    );
+
+    assert!(
+        told(&said).contains("The step \"one\" now reads as begun."),
+        "{said}"
+    );
+    assert_eq!(shown(&said)["step_begun"], true, "{said}");
+    let read = talk.call("workspace_read", json!({ "task": task }));
+    assert!(told(&read).contains("[doing] one"), "{read}");
+}
+
+#[test]
+fn a_second_record_on_a_step_already_under_way_does_not_say_it_begun() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    talk.call(
+        "task_note",
+        json!({
+            "action": "add", "task": task, "body": "Opened the PR", "step": "one",
+            "record": { "kind": "pr", "stage": "open", "url": PULL, "title": "Export the data" },
+        }),
+    );
+
+    let said = talk.call(
+        "task_note",
+        json!({
+            "action": "add", "task": task, "body": "Filed the issue", "step": "one",
+            "record": {
+                "kind": "issue", "stage": "open",
+                "url": "https://github.com/acme/widgets/issues/9", "title": "Slow export",
+            },
+        }),
+    );
+
+    assert!(!told(&said).contains("begun"), "{said}");
+    assert!(shown(&said).get("step_begun").is_none(), "{said}");
+}
+
+#[test]
+fn a_record_filed_with_no_step_does_not_say_a_step_begun() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let said = talk.call(
+        "task_note",
+        json!({
+            "action": "add", "task": task, "body": "Opened the PR",
+            "record": { "kind": "pr", "stage": "open", "url": PULL, "title": "Export the data" },
+        }),
+    );
+
+    assert!(!told(&said).contains("begun"), "{said}");
+    assert!(shown(&said).get("step_begun").is_none(), "{said}");
+    let read = talk.call("workspace_read", json!({ "task": task }));
+    assert!(told(&read).contains("[todo] one"), "{read}");
+}
+
+#[test]
+fn a_record_sent_again_with_a_todo_step_says_that_step_now_reads_as_begun() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    talk.call(
+        "task_note",
+        json!({
+            "action": "add", "task": task, "body": "Opened the PR",
+            "record": { "kind": "pr", "stage": "open", "url": PULL, "title": "Export the data" },
+        }),
+    );
+
+    let said = talk.call(
+        "task_note",
+        json!({
+            "action": "add", "task": task, "body": "CI failed", "step": "two",
+            "record": { "stage": "failed", "url": PULL },
+        }),
+    );
+
+    assert!(
+        told(&said).contains("The step \"two\" now reads as begun."),
+        "{said}"
+    );
+    assert_eq!(shown(&said)["step_begun"], true, "{said}");
+    let read = talk.call("workspace_read", json!({ "task": task }));
+    assert!(told(&read).contains("[doing] two"), "{read}");
+}
