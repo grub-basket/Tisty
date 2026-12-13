@@ -1965,6 +1965,86 @@ fn reading_as_another_shape_takes_the_whole_document_and_only_shapes_it_knows() 
 }
 
 #[test]
+fn a_document_past_what_a_conversation_carries_is_refused_as_markdown_and_says_where_to_go() {
+    let served = Served::new();
+    let long = (1..=900)
+        .map(|n| format!("Linea {n} con bastante texto detras para que ocupe lo suyo."))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let doc = served.wrote(&format!("# Largo\n\n{long}"), None);
+
+    let why = served.refused(
+        "workspace_read",
+        serde_json::json!({ "doc": doc, "view": "markdown" }),
+    );
+
+    assert!(why.contains("nothing was handed over"), "{why}");
+    assert!(why.contains("past the 40000"), "{why}");
+    assert!(why.contains("`view: \"content\"`"), "{why}");
+    assert!(why.contains("export_doc"), "{why}");
+}
+
+#[test]
+fn a_section_read_with_lines_beside_it_says_which_lines_were_left_aside() {
+    let served = Served::new();
+    let doc = served.wrote(
+        "# Acta\n\nUno.\n\n## Riego\n\nDos.\n\n## Porton\n\nTres.\n",
+        None,
+    );
+
+    let both = served.call(
+        "workspace_read",
+        serde_json::json!({ "doc": doc, "section": 1, "from": 1, "to": 2 }),
+    );
+    let kept = &both["result"]["structuredContent"];
+    assert!(kept["body"].as_str().unwrap().contains("Dos."), "{both}");
+    assert_eq!(
+        kept["left_aside"],
+        serde_json::json!(["from", "to"]),
+        "{both}"
+    );
+    let words = both["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(words.contains("`section` names this part"), "{words}");
+    assert!(words.contains("`from` and `to` were left aside"), "{words}");
+
+    let one = served.call(
+        "workspace_read",
+        serde_json::json!({ "doc": doc, "section": 1, "from": 1 }),
+    );
+    assert_eq!(
+        one["result"]["structuredContent"]["left_aside"],
+        serde_json::json!(["from"]),
+        "{one}"
+    );
+    let words = one["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(words.contains("`from` was left aside"), "{words}");
+
+    let alone = served.call(
+        "workspace_read",
+        serde_json::json!({ "doc": doc, "section": 1 }),
+    );
+    assert!(
+        alone["result"]["structuredContent"]
+            .get("left_aside")
+            .is_none(),
+        "{alone}"
+    );
+    let words = alone["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(!words.contains("left aside"), "{words}");
+
+    let lines = served.call(
+        "workspace_read",
+        serde_json::json!({ "doc": doc, "from": 1, "to": 2 }),
+    );
+    assert!(
+        lines["result"]["structuredContent"]
+            .get("left_aside")
+            .is_none(),
+        "{lines}"
+    );
+}
+
+#[test]
 fn a_page_that_leaves_for_another_document_says_the_old_line_is_still_there() {
     let served = Served::new();
     let one = served.wrote("# Libro uno\n\nintro", None);

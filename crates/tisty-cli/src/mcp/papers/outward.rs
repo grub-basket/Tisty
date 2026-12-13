@@ -41,11 +41,13 @@ pub(super) fn carried(
     mut kept_of: Map<String, Value>,
 ) -> Result<Value, Refused> {
     let turned = tisty_markdown::to_standard(body, &|_| None);
-    if turned.chars().count() > AT_MOST {
+    let size = turned.chars().count();
+    if size > AT_MOST {
         return Err(Refused::Tool(format!(
-            "in standard Markdown this document is past the {AT_MOST} characters a conversation \
-             carries well. `file_transfer` (`action: \"export_doc\"`) writes it out as files \
-             instead."
+            "in standard Markdown this document is {size} characters, past the {AT_MOST} a \
+             conversation carries well, so nothing was handed over. Read it in parts with \
+             `view: \"content\"` (`section`, `from` and `to`, or `chars`), in Tisty's own words, \
+             or write it out whole as files with `file_transfer` (`action: \"export_doc\"`)."
         )));
     }
     let mut lost = lost(body, pages);
