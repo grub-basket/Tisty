@@ -113,17 +113,34 @@ pub(super) fn reschedule(paths: &Paths, args: &Value) -> Result<Value, Refused> 
     .collect::<Vec<_>>()
     .join(", ");
 
+    let due = standing(&owed, "deadline", &task.deadline);
+    let gone = due.as_ref().map(DateSpec::date).filter(|due| {
+        tisty_core::standing::standing_on(None, Some(*due), jiff::ZonedDateTime::now().date())
+            == tisty_core::standing::Standing::Overdue
+    });
+    let mut kept = json!({
+        "id": id.to_string(),
+        "title": task.title,
+        "date": standing(&on, "date", &task.date).map(|one| one.date().to_string()),
+        "deadline": due.as_ref().map(|one| one.date().to_string()),
+        "moved": true,
+        "was": { "date": was.0, "deadline": was.1 },
+    });
+    // Said only when this call set the deadline: one kept from before is not news.
+    let gone = gone.filter(|_| owed.is_some());
+    if gone.is_some() {
+        kept["overdue"] = json!(true);
+    }
     Ok(told(
-        format!("Moved {:?}: {said}.", task.title),
-        json!({
-            "id": id.to_string(),
-            "title": task.title,
-            "date": standing(&on, "date", &task.date).map(|one| one.date().to_string()),
-            "deadline": standing(&owed, "deadline", &task.deadline)
-                .map(|one| one.date().to_string()),
-            "moved": true,
-            "was": { "date": was.0, "deadline": was.1 },
-        }),
+        match gone {
+            Some(day) => format!(
+                "Moved {:?}: {said}. Its deadline, {day}, has already gone, so it reads as \
+                 overdue.",
+                task.title
+            ),
+            None => format!("Moved {:?}: {said}.", task.title),
+        },
+        kept,
     ))
 }
 

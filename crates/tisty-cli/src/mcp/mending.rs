@@ -54,7 +54,7 @@ pub(super) fn rename(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     }
     Ok(told(
         format!("Renamed {had:?} to {title:?}."),
-        json!({ "id": id.to_string(), "title": title }),
+        json!({ "id": id.to_string(), "title": title, "was": { "title": had } }),
     ))
 }
 

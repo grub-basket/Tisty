@@ -89,6 +89,9 @@ pub(super) fn after(paths: &Paths, tool: &str, answer: &Value, before: Before) -
             }
         }
     }
+    if before.holder.is_none() {
+        seen.parts_along(&mut backs);
+    }
     backs
 }
 
@@ -153,6 +156,37 @@ impl<'a> Seen<'a> {
     fn section(&self, kept: &Kept, after: &str) -> Option<String> {
         let body = tisty_core::docs::read(&self.paths.docs(), &kept.file).ok()?;
         section_in(&body, after)
+    }
+
+    /// Parts written in the same call as their whole go where its card goes: a part that names
+    /// no document of its own still belongs beside its whole there.
+    fn parts_along(&self, backs: &mut Vec<Back>) {
+        let wholes: Vec<Back> = backs.iter().filter(|one| one.from_task).cloned().collect();
+        for whole in wholes {
+            let target = Node::Doc(whole.doc.clone());
+            let mut parts: Vec<&Task> = self
+                .state
+                .tasks
+                .values()
+                .filter(|one| one.part_of == Some(whole.task) && !one.folded() && one.is_open())
+                .filter(|one| {
+                    backs
+                        .iter()
+                        .all(|had| !(had.task == one.id && had.doc == whole.doc))
+                })
+                .collect();
+            parts.sort_by(|a, b| a.order.cmp(&b.order));
+            for part in parts {
+                if self.ties_of(&target).contains(&Node::Task(part.id)) {
+                    continue;
+                }
+                backs.push(Back {
+                    task: part.id,
+                    task_title: part.title.clone(),
+                    ..whole.clone()
+                });
+            }
+        }
     }
 
     fn names(&self, node: &Node) -> BTreeSet<Node> {

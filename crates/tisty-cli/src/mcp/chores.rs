@@ -159,7 +159,11 @@ pub(super) fn propose(
                         } else {
                             String::new()
                         };
-                        format!("{:?}{id}{hidden}{idea}{parts}", said(one, "title"))
+                        let gone = match one.get("overdue") == Some(&json!(true)) {
+                            true => ", past its deadline already, so read as overdue",
+                            false => "",
+                        };
+                        format!("{:?}{id}{hidden}{gone}{idea}{parts}", said(one, "title"))
                     }
                 })
                 .collect::<Vec<_>>()
@@ -270,10 +274,9 @@ pub(super) fn proposed(
     let mine = drafted(&state, args, &title, whole, for_person)?;
     let parts = super::wholes::parts_drafted(&state, taken, args, &mine, again)?;
     let (id, planned) = (mine.id, mine.planned);
-    let parted: Vec<Value> = parts
-        .iter()
-        .map(|one| json!({ "id": one.id.to_string(), "title": one.title }))
-        .collect();
+    let gone = super::filed_said::deadline_gone(&mine);
+    let tagged = super::filed_said::tags_said(&mine, for_person);
+    let (parted, parts_gone) = super::filed_said::parts_told(&parts);
     let sourced: Vec<String> = parts.iter().filter_map(|one| one.source.clone()).collect();
     let part_sources: Vec<(String, String)> = parts
         .iter()
@@ -376,12 +379,20 @@ pub(super) fn proposed(
     if !parted.is_empty() {
         kept.insert("parts".into(), json!(parted));
     }
-    let mut parts_said = match parted.len() {
+    let mut parts_said = match &gone {
+        Some(day) => {
+            kept.insert("overdue".into(), json!(true));
+            format!(" Its deadline, {day}, has already gone, so it reads as overdue.")
+        }
+        None => String::new(),
+    };
+    parts_said.push_str(&match parted.len() {
         0 => String::new(),
         n => format!(
             " It holds {n} part(s), each a task of its own: `workspace_read` it to see them."
         ),
-    };
+    });
+    parts_said.push_str(&parts_gone);
     if landed.is_none() && whole.is_none() {
         parts_said.push_str(&super::placing::loose_task(&state, &title));
     }
@@ -405,9 +416,13 @@ pub(super) fn proposed(
     if for_person {
         return Ok(told(
             format!(
-                "Created the task {title:?} {where_at} for the person{}: it waits among theirs, \
+                "Created the task {title:?} {where_at} for the person{}{}: it waits among theirs, \
                  and a `task_edit_steps` (`action: \"tick\"`) of yours on it only gives your \
                  word.{parts_said} [{id}]",
+                match tagged.is_empty() {
+                    true => String::new(),
+                    false => format!(", tagged {tagged}"),
+                },
                 match planned {
                     0 => String::new(),
                     n => format!(", with {n} step(s)"),
@@ -419,10 +434,10 @@ pub(super) fn proposed(
     Ok(told(
         match planned {
             0 => format!(
-                "Created the task {title:?} {where_at}, tagged #{INBOX_TAG}.{parts_said} [{id}]"
+                "Created the task {title:?} {where_at}, tagged {tagged}.{parts_said} [{id}]"
             ),
             n => format!(
-                "Created the task {title:?} {where_at}, tagged #{INBOX_TAG}, with {n} step(s): \
+                "Created the task {title:?} {where_at}, tagged {tagged}, with {n} step(s): \
                  tick each with `task_edit_steps` as you do it, `task_resolve` (`outcome: \"done\"`) \
                  when all are.{parts_said} [{id}]"
             ),
@@ -717,9 +732,10 @@ pub(super) fn describe(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let page = super::worded::worded(paths, &mut store, id, |was, _| {
         Some(tisty_core::task_docs::described(was, &body))
     });
+    let (said_was, was) = super::filed_said::replaced(had.as_deref());
     Ok(told(
-        format!("Described {:?}.{page}", task.title),
-        json!({ "id": id.to_string(), "title": task.title }),
+        format!("Described {:?}{said_was}.{page}", task.title),
+        json!({ "id": id.to_string(), "title": task.title, "was": was }),
     ))
 }
 
@@ -736,13 +752,8 @@ pub(super) fn plan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     steps_fit(&steps)?;
     let (state, mut store) = opened(paths)?;
     let (id, task) = reaching(&state, &said)?;
-    if let Some(said) = &task.resolved {
-        return Err(Refused::Tool(format!(
-            "{:?} has already been said {}, and a step added now would stand under that mark \
-             unlooked at. Say what is still left with `task_note` and leave the task to the person.",
-            task.title,
-            marked_as(said)
-        )));
+    if let Some(refusal) = already_said_done(task, "adding a step") {
+        return Err(refusal);
     }
     let mut ops = Vec::with_capacity(steps.len());
     let mut order = state.step_order_between(id, task.steps.last().map(|s| s.id), None);

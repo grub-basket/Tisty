@@ -624,3 +624,34 @@ Texto.
 
     no_back(&said);
 }
+
+#[test]
+fn a_mother_naming_a_document_with_plain_parts_is_told_to_link_back() {
+    let served = Served::new();
+    let doc = served.person().writes_doc("# Despensa: diseño\n\nIdea.\n");
+    let mut talk = served.connect();
+
+    let said = talk.call(
+        "task_create",
+        json!({ "for": "agent", "title": "Build it", "list": "Work",
+            "description": format!("Sigue [el diseño](tisty:doc/{doc})."),
+            "parts": [{ "title": "Uno" }, { "title": "Dos" }, { "title": "Tres" }],
+        }),
+    );
+
+    let all = back(&said).as_array().unwrap();
+    assert_eq!(all.len(), 1, "{said}");
+    assert_eq!(all[0]["doc"], json!(doc), "{said}");
+    let titles: Vec<&str> = all[0]["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["title"].as_str().unwrap())
+        .collect();
+    assert!(titles.contains(&"Build it"), "{said}");
+    assert!(
+        titles.contains(&"Uno") && titles.contains(&"Dos") && titles.contains(&"Tres"),
+        "link_back: {}",
+        back(&said)
+    );
+}
