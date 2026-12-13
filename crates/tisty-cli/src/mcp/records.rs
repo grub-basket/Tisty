@@ -17,6 +17,7 @@ use super::mistaken::not_a_task_id;
 use super::saying::git_label;
 use super::task_notes::too_long_a_note;
 use super::{Refused, hitch, moved, opened};
+use tisty_core::local_git::{CommitAt, commit_at};
 
 const TITLE_AT_MOST: usize = 200;
 // A first line this short reads as a status, not a name, so the answer says how to give one.
@@ -90,6 +91,7 @@ pub(super) fn filed(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             .replacing(replaces)
             .on_step(step),
     };
+    let placed = commit_placed(paths, task, held, &asked)?;
     let git = git_asked(&asked, held);
     let answer = match held {
         Some(record) => moved_on(
@@ -102,7 +104,77 @@ pub(super) fn filed(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         ),
         None => fresh(store, task, &asked, step, &body, note(step)),
     }?;
+    let answer = match placed {
+        Some((line, at)) => placed_said(answer, &line, at),
+        None => answer,
+    };
     Ok(git_label::filed(paths, git, answer))
+}
+
+// A commit the clone does not know is held once; one only on this computer is said, with where the one it replaces lives.
+fn commit_placed(
+    paths: &Paths,
+    task: &Task,
+    held: Option<&Record>,
+    asked: &Asked,
+) -> Result<Option<(String, &'static str)>, Refused> {
+    let Some(commit) = asked.commit.as_deref() else {
+        return Ok(None);
+    };
+    let kept = held.and_then(|one| one.commit.as_deref());
+    if asked.kind.or(held.map(|one| one.kind)) != Some(RecordKind::Pr) || kept == Some(commit) {
+        return Ok(None);
+    }
+    let Some(repo) = asked
+        .repo()
+        .or_else(|| held.and_then(|one| one.url.as_deref().and_then(repo_of).or(one.repo.clone())))
+    else {
+        return Ok(None);
+    };
+    let Some(root) = git_label::folder(paths.cache(), &repo) else {
+        return Ok(None);
+    };
+    let deadline = git_label::deadline();
+    let short = git_label::short(commit);
+    // Where the new commit lives is in the git label read after writing; this says only what it lacks.
+    match commit_at(&root, commit, deadline) {
+        CommitAt::Missing if git_label::held_before(task.id, commit) => Ok(Some((
+            " It is filed as you sent it again.".to_string(),
+            "missing",
+        ))),
+        CommitAt::Missing => Err(Refused::Tool(format!(
+            "`{short}` is not a commit this computer's clone of {repo} knows, as of its last \
+             `git fetch`, so it is held this once. Nothing was written. Check it with `git \
+             rev-parse HEAD` on the PR's branch; if it was pushed from another computer, run `git \
+             fetch` and send it again; if it lives only there, say so in the `body` and send it, \
+             and it is filed."
+        ))),
+        CommitAt::OnlyHere => Ok(Some((
+            kept.filter(|one| commit_at(&root, one, deadline) == CommitAt::Remote)
+                .map(|one| {
+                    format!(
+                        " `{}`, the commit it replaces, is on the remote.",
+                        git_label::short(one)
+                    )
+                })
+                .unwrap_or_default(),
+            "only_here",
+        ))),
+        CommitAt::Remote | CommitAt::Unchecked => Ok(None),
+    }
+}
+
+fn placed_said(mut answer: Value, line: &str, at: &str) -> Value {
+    if let Some(text) = answer["content"][0]["text"].as_str() {
+        answer["content"][0]["text"] = json!(format!("{text}{line}"));
+    }
+    if let Some(said) = answer["structuredContent"]["said"].as_str() {
+        answer["structuredContent"]["said"] = json!(format!("{said}{line}"));
+    }
+    if answer["structuredContent"].is_object() {
+        answer["structuredContent"]["commit_at"] = json!(at);
+    }
+    answer
 }
 
 fn git_asked(asked: &Asked, held: Option<&Record>) -> Option<git_label::Asked> {
@@ -191,6 +263,29 @@ fn fresh(
         }
         (false, _) => String::new(),
     };
+    if kind == RecordKind::Pr && asked.stage.open() {
+        let nothing_to_read = asked.url.is_none()
+            && asked.repo().is_none()
+            && asked.branch.is_none()
+            && asked.commit.is_none();
+        let wanted: Vec<&str> = [
+            (nothing_to_read, "`repo` (`host/owner/name`)"),
+            (
+                asked.commit.is_none(),
+                "`commit` (the full hash of the last commit on its branch)",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(wanted, name)| wanted.then_some(name))
+        .collect();
+        if !wanted.is_empty() {
+            cut_said.push_str(&format!(
+                " Send its {} with this record's `ref` once you have them: Tisty reads git on \
+                 this computer by them.",
+                wanted.join(" and ")
+            ));
+        }
+    }
     if step.is_none() && kind != RecordKind::Pending && task.steps.iter().any(|one| one.open()) {
         cut_said.push_str(
             " It sits on no step, so it never comes up in what is up next: a record of one step \

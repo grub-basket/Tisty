@@ -269,3 +269,48 @@ fn a_deadline_already_passed_leaves_it_unchecked() {
     assert_eq!(read.said, Said::Unchecked);
     assert_eq!(read.dirty_in, None);
 }
+
+#[test]
+fn a_hash_the_clone_does_not_have_is_missing() {
+    let fx = Fixture::new();
+    let nowhere = "0123456789abcdef0123456789abcdef01234567";
+    assert_eq!(commit_at(&fx.work, nowhere, soon()), CommitAt::Missing);
+}
+
+#[test]
+fn a_commit_on_no_remote_branch_is_only_here() {
+    let fx = Fixture::new();
+    let tip = fx.feature();
+    assert_eq!(commit_at(&fx.work, &tip, soon()), CommitAt::OnlyHere);
+}
+
+#[test]
+fn a_commit_on_a_remote_branch_is_remote_and_stays_so_after_the_branch_moves_on() {
+    let fx = Fixture::new();
+    let tip = fx.pushed_feature();
+    assert_eq!(commit_at(&fx.work, &tip, soon()), CommitAt::Remote);
+    let next = fx.commit("d.txt", "d\n", "add d");
+    assert_eq!(commit_at(&fx.work, &next, soon()), CommitAt::OnlyHere);
+    assert_eq!(commit_at(&fx.work, &tip, soon()), CommitAt::Remote);
+}
+
+#[test]
+fn a_commit_given_in_short_form_is_found_too() {
+    let fx = Fixture::new();
+    let tip = fx.pushed_feature();
+    assert_eq!(commit_at(&fx.work, &tip[..8], soon()), CommitAt::Remote);
+}
+
+#[test]
+fn what_is_no_hash_or_cannot_be_read_is_unchecked() {
+    let fx = Fixture::new();
+    assert_eq!(commit_at(&fx.work, "feat/x", soon()), CommitAt::Unchecked);
+    assert_eq!(commit_at(&fx.work, "", soon()), CommitAt::Unchecked);
+    assert_eq!(commit_at(&fx.work, "--all", soon()), CommitAt::Unchecked);
+    let tmp = tempfile::tempdir().unwrap();
+    let hash = "0123456789abcdef0123456789abcdef01234567";
+    assert_eq!(commit_at(tmp.path(), hash, soon()), CommitAt::Unchecked);
+    let passed = Instant::now();
+    std::thread::sleep(Duration::from_millis(20));
+    assert_eq!(commit_at(&fx.work, hash, passed), CommitAt::Unchecked);
+}

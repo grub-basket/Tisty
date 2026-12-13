@@ -214,6 +214,10 @@ impl Clone {
         self.commit("c.txt", "add c");
     }
 
+    fn head(&self) -> String {
+        self.git(&["rev-parse", "HEAD"])
+    }
+
     fn push_feature(&self) {
         self.git(&["push", "-q", "-u", "origin", "feat/x"]);
     }
@@ -622,4 +626,233 @@ fn why_belongs_to_done_only() {
         );
     }
     assert!(!served.resolved(&task));
+}
+
+const NOWHERE: &str = "0123456789abcdef0123456789abcdef01234567";
+
+fn pr_at(talk: &mut Connection, task: &str, commit: &str) -> Value {
+    talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Export the data\nCI is green",
+                "record": { "kind": "pr", "stage": "open", "url": URL, "repo": REPO,
+                            "branch": "feat/x", "commit": commit } }),
+    )
+}
+
+fn moves_to(commit: &str, record: &str, task: &str) -> Value {
+    json!({ "action": "add", "task": task, "body": "Again",
+            "record": { "stage": "open", "ref": record, "commit": commit } })
+}
+
+fn pushed_feature(served: &Served) -> Clone {
+    let git = Clone::new();
+    git.feature_with_two_commits_not_pushed();
+    git.push_feature();
+    git.known_by(served);
+    git
+}
+
+#[test]
+fn a_commit_the_clone_lacks_is_held_once_and_filed_when_sent_again() {
+    let served = Served::new();
+    let git = pushed_feature(&served);
+    let pushed = git.head();
+    let mut talk = served.connect();
+    let task = finished(&mut talk);
+    let filed = pr_at(&mut talk, &task, &pushed);
+    assert!(!texted(&filed).contains("only on this computer"), "{filed}");
+    assert!(shown(&filed).get("commit_at").is_none(), "{filed}");
+    let record = shown(&filed)["record"].as_str().unwrap().to_string();
+    let written = served.log_of(&task).len();
+
+    let refused = talk.refused("task_note", moves_to(NOWHERE, &record, &task));
+    assert!(refused.contains("`0123456` is not a commit"), "{refused}");
+    assert!(
+        refused.contains("held this once. Nothing was written."),
+        "{refused}"
+    );
+    assert_eq!(served.log_of(&task).len(), written, "nothing was written");
+    let read = talk.call("workspace_read", json!({ "task": task, "ref": record }));
+    assert!(texted(&read).contains(&pushed[..7]), "{}", texted(&read));
+    assert!(!texted(&read).contains("0123456"), "{}", texted(&read));
+
+    let said = talk.call("task_note", moves_to(NOWHERE, &record, &task));
+    assert!(
+        texted(&said).contains("It is filed as you sent it again."),
+        "{said}"
+    );
+    assert_eq!(shown(&said)["commit_at"], "missing", "{said}");
+    assert!(
+        shown(&said)["said"]
+            .as_str()
+            .unwrap()
+            .contains("as you sent it again"),
+        "{said}"
+    );
+    assert_eq!(served.log_of(&task).len(), written + 1);
+    let read = talk.call("workspace_read", json!({ "task": task, "ref": record }));
+    assert!(texted(&read).contains("0123456"), "{}", texted(&read));
+}
+
+#[test]
+fn a_commit_only_on_this_computer_is_filed_at_once_and_names_where_the_old_one_lives() {
+    let served = Served::new();
+    let git = pushed_feature(&served);
+    let pushed = git.head();
+    git.commit("d.txt", "add d");
+    let local = git.head();
+    let mut talk = served.connect();
+    let task = finished(&mut talk);
+    let filed = pr_at(&mut talk, &task, &pushed);
+    let record = shown(&filed)["record"].as_str().unwrap().to_string();
+
+    let said = talk.call("task_note", moves_to(&local, &record, &task));
+    let text = texted(&said);
+    assert!(
+        text.contains(&format!(
+            "`{}`, the commit it replaces, is on the remote.",
+            &pushed[..7]
+        )),
+        "{text}"
+    );
+    assert_eq!(
+        text.matches(&format!(
+            "its commit `{}` is only on this computer",
+            &local[..7]
+        ))
+        .count(),
+        1,
+        "said once, in the git label: {text}"
+    );
+    assert_eq!(shown(&said)["commit_at"], "only_here", "{said}");
+    assert!(!text.contains("held this once"), "{text}");
+    assert_eq!(shown(&said)["git"]["commit"], "only_here", "{said}");
+}
+
+#[test]
+fn a_first_record_whose_commit_is_only_on_this_computer_says_so_without_naming_a_replaced_one() {
+    let served = Served::new();
+    let git = pushed_feature(&served);
+    git.commit("d.txt", "add d");
+    let local = git.head();
+    let mut talk = served.connect();
+    let task = finished(&mut talk);
+
+    let filed = pr_at(&mut talk, &task, &local);
+    let text = texted(&filed);
+    assert_eq!(
+        text.matches(&format!(
+            "its commit `{}` is only on this computer",
+            &local[..7]
+        ))
+        .count(),
+        1,
+        "said once, in the git label: {text}"
+    );
+    assert!(!text.contains("it replaces"), "{text}");
+    assert_eq!(shown(&filed)["commit_at"], "only_here", "{filed}");
+}
+
+#[test]
+fn a_pushed_commit_is_filed_with_no_extra_line() {
+    let served = Served::new();
+    let git = pushed_feature(&served);
+    let first = git.head();
+    git.commit("d.txt", "add d");
+    git.push_feature();
+    let second = git.head();
+    let mut talk = served.connect();
+    let task = finished(&mut talk);
+    let filed = pr_at(&mut talk, &task, &first);
+    let record = shown(&filed)["record"].as_str().unwrap().to_string();
+
+    let said = talk.call("task_note", moves_to(&second, &record, &task));
+    let text = texted(&said);
+    assert!(!text.contains("only on this computer"), "{text}");
+    assert!(!text.contains("held this once"), "{text}");
+    assert!(!text.contains("sent it again"), "{text}");
+    assert!(shown(&said).get("commit_at").is_none(), "{said}");
+}
+
+#[test]
+fn without_a_known_folder_a_commit_is_filed_with_no_check_or_refusal() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = finished(&mut talk);
+
+    let filed = pr_at(&mut talk, &task, NOWHERE);
+    let record = shown(&filed)["record"].as_str().unwrap().to_string();
+    assert!(shown(&filed).get("commit_at").is_none(), "{filed}");
+    let other = "fedcba9876543210fedcba9876543210fedcba98";
+    let moved = talk.call("task_note", moves_to(other, &record, &task));
+    assert!(shown(&moved).get("commit_at").is_none(), "{moved}");
+    assert!(!texted(&moved).contains("held this once"), "{moved}");
+}
+
+#[test]
+fn the_index_line_of_a_record_whose_commit_is_only_local_says_so() {
+    let served = Served::new();
+    let git = pushed_feature(&served);
+    git.commit("d.txt", "add d");
+    let local = git.head();
+    let mut talk = served.connect();
+    let task = finished(&mut talk);
+    let filed = pr_at(&mut talk, &task, &local);
+    let record = shown(&filed)["record"].as_str().unwrap().to_string();
+
+    let index = talk.call("workspace_read", json!({ "task": task }));
+    assert!(
+        texted(&index).contains(&format!(
+            "its commit `{}` is only on this computer",
+            &local[..7]
+        )),
+        "{}",
+        texted(&index)
+    );
+    let one = talk.call("workspace_read", json!({ "task": task, "ref": record }));
+    assert!(
+        texted(&one).contains("is only on this computer"),
+        "{}",
+        texted(&one)
+    );
+}
+
+#[test]
+fn a_fresh_pr_record_without_a_commit_is_asked_for_it_and_one_with_url_and_commit_is_not() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = finished(&mut talk);
+
+    let bare = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Export the data\nCI is green",
+                "record": { "kind": "pr", "stage": "open", "url": URL } }),
+    );
+    let text = texted(&bare);
+    assert!(
+        text.contains("Send its `commit` (the full hash of the last commit on its branch)"),
+        "{text}"
+    );
+    assert!(!text.contains("`repo` (`host/owner/name`)"), "{text}");
+
+    let nothing = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Second one",
+                "record": { "kind": "pr", "stage": "open", "title": "Second" } }),
+    );
+    let text = texted(&nothing);
+    assert!(
+        text.contains("Send its `repo` (`host/owner/name`) and `commit` (the full hash"),
+        "{text}"
+    );
+
+    let full = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Third one",
+                "record": { "kind": "pr", "stage": "open", "url": "https://github.com/o/r/pull/10", "commit": NOWHERE } }),
+    );
+    assert!(
+        !texted(&full).contains("with this record's `ref` once you have them"),
+        "{full}"
+    );
 }

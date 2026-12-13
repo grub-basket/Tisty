@@ -3,11 +3,11 @@ use tisty_core::event::DeviceId;
 use tisty_core::model::RecordStage;
 use ulid::Ulid;
 
-fn standing_of(said: Said) -> Standing {
-    Standing {
+fn standing_of(said: Said) -> Read {
+    Read::only(Standing {
         said,
         dirty_in: None,
-    }
+    })
 }
 
 // A folder whose origin names the repo, so it is found; it holds no repository git could read.
@@ -52,7 +52,7 @@ fn pr(repo: Option<&str>, branch: Option<&str>, stage: RecordStage) -> Record {
 
 fn read_of(looked: Option<Looked>) -> Standing {
     match looked {
-        Some(Looked::Read(read)) => read,
+        Some(Looked::Read(read)) => read.standing,
         other => panic!("expected a reading, got {other:?}"),
     }
 }
@@ -111,10 +111,10 @@ fn each_said_has_its_words_and_its_kept_form() {
 
 #[test]
 fn a_dirty_worktree_is_added_to_the_label_and_to_what_is_kept() {
-    let read = Standing {
+    let read = Read::only(Standing {
         said: Said::Pushed,
         dirty_in: Some(PathBuf::from("wt")),
-    };
+    });
     assert_eq!(
         label(&read),
         "pushed; uncommitted changes in the worktree wt"
@@ -128,10 +128,10 @@ fn only_unpushed_commits_or_a_dirty_worktree_are_left_here() {
         assert!(!left_here(&standing_of(said)));
     }
     assert!(left_here(&standing_of(Said::NotPushed(1))));
-    assert!(left_here(&Standing {
+    assert!(left_here(&Read::only(Standing {
         said: Said::Pushed,
         dirty_in: Some(PathBuf::from("wt")),
-    }));
+    })));
 }
 
 #[test]
@@ -373,4 +373,75 @@ fn filed_says_why_an_unread_pr_was_not_read() {
 
 fn texted_of(answer: &Value) -> &str {
     answer["content"][0]["text"].as_str().unwrap()
+}
+
+const HASH: &str = "0123456789abcdef0123456789abcdef01234567";
+
+fn with_commit(at: CommitAt) -> Read {
+    Read {
+        commit: Some((HASH.to_string(), at)),
+        ..standing_of(Said::Pushed)
+    }
+}
+
+#[test]
+fn a_commit_the_clone_lacks_or_only_this_computer_has_is_in_the_label_and_what_is_kept() {
+    let missing = with_commit(CommitAt::Missing);
+    assert_eq!(
+        label(&missing),
+        "pushed; its commit `0123456` is not in this clone"
+    );
+    assert_eq!(
+        kept(&missing),
+        json!({ "said": "pushed", "commit": "missing" })
+    );
+
+    let local = with_commit(CommitAt::OnlyHere);
+    assert_eq!(
+        label(&local),
+        "pushed; its commit `0123456` is only on this computer"
+    );
+    assert_eq!(
+        kept(&local),
+        json!({ "said": "pushed", "commit": "only_here" })
+    );
+}
+
+#[test]
+fn a_commit_on_a_remote_or_unchecked_says_nothing_more() {
+    for at in [CommitAt::Remote, CommitAt::Unchecked] {
+        let read = with_commit(at);
+        assert_eq!(label(&read), "pushed", "{at:?}");
+        assert_eq!(kept(&read), json!({ "said": "pushed" }), "{at:?}");
+    }
+    assert_eq!(commit_place(CommitAt::Remote), None);
+}
+
+#[test]
+fn a_commit_is_shortened_to_seven_characters_and_a_short_one_stays_whole() {
+    assert_eq!(short(HASH), "0123456");
+    assert_eq!(short("abc"), "abc");
+}
+
+#[test]
+fn a_commit_is_held_the_first_time_only_and_per_task_and_commit() {
+    let (one, other) = (Ulid::generate(), Ulid::generate());
+    assert!(!held_before(one, "aaaaaaa"));
+    assert!(held_before(one, "aaaaaaa"));
+    assert!(!held_before(one, "bbbbbbb"), "another commit is held again");
+    assert!(!held_before(other, "aaaaaaa"), "another task is held again");
+    assert!(held_before(other, "aaaaaaa"));
+}
+
+#[test]
+fn a_reader_with_a_record_commit_asks_where_the_commit_is() {
+    let cache = tempfile::tempdir().unwrap();
+    let mut with = asked("github.com/o/r", "feat/x");
+    with.commit = Some(HASH.into());
+    match reader(cache.path()).read(&with) {
+        Some(Looked::Read(read)) => {
+            assert_eq!(read.commit, Some((HASH.to_string(), CommitAt::Unchecked)));
+        }
+        other => panic!("expected a reading, got {other:?}"),
+    }
 }

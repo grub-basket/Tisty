@@ -460,11 +460,11 @@ fn record_field() -> Value {
             "kind": { "type": "string", "enum": ["pr", "issue", "pending"], "description": "Needed to file a new one" },
             "stage": { "type": "string", "enum": ["open", "failed", "fixed", "merged", "solved", "discarded"], "description": "failed, fixed, merged: PRs; solved: the rest" },
             "title": { "type": "string" },
-            "url": { "type": "string", "description": "Its PR or issue link" },
+            "url": { "type": "string", "description": "Its PR or issue link, as `https://github.com/owner/repo/pull/123`" },
             "ref": { "type": "string", "description": "To update one without `url`" },
             "repo": { "type": "string", "description": "`host/owner/name`, without `url`" },
             "branch": { "type": "string", "description": "A PR's branch; without `url`, a branch with no PR yet" },
-            "commit": { "type": "string", "description": "Full hash" }
+            "commit": { "type": "string", "description": "Full 40-character hash of the last commit on the PR's branch. One only on this computer is labeled so; one this computer's clone does not know is held once" }
         },
         "required": ["stage"]
     }));

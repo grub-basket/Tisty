@@ -7,11 +7,10 @@ use super::asked::text;
 use super::chores::{seen_task, still_in_sight};
 use super::jsonrpc::told;
 use super::{Refused, history, hitch, moved, opened, unticked, when};
-use tisty_core::local_git::Standing;
 use tisty_core::model::{Record, RecordKind, RecordStage, Task};
 use tisty_core::mother::{self, Unpublished};
 
-use git_label::{AS_OF, Looked, Unread};
+use git_label::{AS_OF, Looked, Read, Unread};
 
 #[path = "git_label.rs"]
 pub(crate) mod git_label;
@@ -119,7 +118,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
             .filter_map(|one| Some((one, reader.record(one)?)))
             .collect(),
     };
-    let mut git: Vec<(&Record, Standing)> = Vec::new();
+    let mut git: Vec<(&Record, Read)> = Vec::new();
     let mut unread: Vec<(&Record, Unread)> = Vec::new();
     for (one, looked) in looked {
         match looked {
@@ -127,7 +126,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
             Looked::Unread(why) => unread.push((one, why)),
         }
     }
-    let left_here: Vec<&(&Record, Standing)> = git
+    let left_here: Vec<&(&Record, Read)> = git
         .iter()
         .filter(|(_, read)| git_label::left_here(read))
         .collect();
@@ -286,7 +285,7 @@ fn named_records(
     named.join(", ")
 }
 
-fn named_unpublished(task: &Task, git: &[(&Record, Standing)]) -> String {
+fn named_unpublished(task: &Task, git: &[(&Record, Read)]) -> String {
     let read = |one: &Record| {
         git.iter()
             .find(|(held, _)| held.id == one.id)
@@ -319,7 +318,7 @@ fn named_record(one: &Record, at: &str) -> String {
     format!("{kind} {} ({at})", titled(one))
 }
 
-fn named_git(task: &Task, left: &[&(&Record, Standing)]) -> String {
+fn named_git(task: &Task, left: &[&(&Record, Read)]) -> String {
     let refs = super::layer_refs::Refs::of(task);
     left.iter()
         .map(|(one, read)| {
@@ -339,7 +338,7 @@ fn named_git(task: &Task, left: &[&(&Record, Standing)]) -> String {
 }
 
 // Git only suggests: one warning, and the agent who knows better says why and is heard.
-fn not_yet(task: &Task, left: &[&(&Record, Standing)]) -> Refused {
+fn not_yet(task: &Task, left: &[&(&Record, Read)]) -> Refused {
     Refused::Tool(format!(
         "{:?} is not said done yet: {AS_OF}, {}. Push or commit it and say done again; if it is \
          not this task's to publish, say done again with `why` saying so, such as \"not part of \

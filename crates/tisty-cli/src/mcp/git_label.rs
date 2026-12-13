@@ -5,11 +5,14 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tisty_core::Paths;
-use tisty_core::local_git::{Said, Standing, found, learned, origin, root_of, standing};
+use tisty_core::local_git::{
+    CommitAt, Said, Standing, commit_at, found, learned, origin, root_of, standing,
+};
 use tisty_core::model::{Record, RecordKind, TaskId};
 use tisty_core::record_link;
 
 static WARNED: Mutex<BTreeSet<TaskId>> = Mutex::new(BTreeSet::new());
+static HELD_COMMITS: Mutex<BTreeSet<(TaskId, String)>> = Mutex::new(BTreeSet::new());
 // The folder this server runs in and its origin, read once: it does not move while the server lives.
 static HERE: OnceLock<Option<(PathBuf, String)>> = OnceLock::new();
 
@@ -46,8 +49,24 @@ impl Asked {
 /// What a reading came to: git was read, or why it could not be. Nothing to look at is `None`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Looked {
-    Read(Standing),
+    Read(Read),
     Unread(Unread),
+}
+
+/// A record's branch as git reads it, and where its commit lives when it names one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Read {
+    pub standing: Standing,
+    pub commit: Option<(String, CommitAt)>,
+}
+
+impl Read {
+    fn only(standing: Standing) -> Self {
+        Self {
+            standing,
+            commit: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -105,7 +124,7 @@ impl Reader {
     pub fn new(paths: &Paths) -> Self {
         Self {
             cache: paths.cache().to_path_buf(),
-            deadline: Instant::now() + read_for(),
+            deadline: deadline(),
             left: RECORDS_READ,
             explained: BTreeSet::new(),
         }
@@ -130,7 +149,7 @@ impl Reader {
         else {
             return Some(Looked::Unread(Unread::NoRepo));
         };
-        let Some(root) = found(&self.cache, &repo).or_else(|| here(&self.cache, &repo)) else {
+        let Some(root) = folder(&self.cache, &repo) else {
             return Some(Looked::Unread(Unread::NoFolder(repo)));
         };
         let Some(left) = self.left.checked_sub(1) else {
@@ -138,18 +157,23 @@ impl Reader {
         };
         self.left = left;
         if Instant::now() >= self.deadline {
-            return Some(Looked::Read(Standing {
+            return Some(Looked::Read(Read::only(Standing {
                 said: Said::Unchecked,
                 dirty_in: None,
-            }));
+            })));
         }
-        Some(Looked::Read(standing(
+        let standing = standing(
             &root,
             asked.branch.as_deref(),
             asked.commit.as_deref(),
             linked.and_then(|one| one.number),
             self.deadline,
-        )))
+        );
+        let commit = asked
+            .commit
+            .as_deref()
+            .map(|one| (one.to_string(), commit_at(&root, one, self.deadline)));
+        Some(Looked::Read(Read { standing, commit }))
     }
 
     /// "not read" with its reason the first time in an answer, and alone after that.
@@ -159,6 +183,11 @@ impl Reader {
             false => "not read".to_string(),
         }
     }
+}
+
+/// The folder of `repo` on this computer: the one kept for it, or the server's own when it is a clone of it.
+pub(crate) fn folder(cache: &Path, repo: &str) -> Option<PathBuf> {
+    found(cache, repo).or_else(|| here(cache, repo))
 }
 
 // The server's own folder stands in for one Tisty does not know yet, only when it is a clone of that repo.
@@ -175,7 +204,30 @@ fn here(cache: &Path, repo: &str) -> Option<PathBuf> {
         .flatten()
 }
 
-pub(crate) fn label(read: &Standing) -> String {
+pub(crate) fn label(read: &Read) -> String {
+    let mut said = standing_label(&read.standing);
+    if let Some((commit, at)) = &read.commit
+        && let Some(place) = commit_place(*at)
+    {
+        said.push_str(&format!("; its commit `{}` {place}", short(commit)));
+    }
+    said
+}
+
+/// Where a commit lives, said only when that is not a remote branch.
+pub(crate) fn commit_place(at: CommitAt) -> Option<&'static str> {
+    match at {
+        CommitAt::Missing => Some("is not in this clone"),
+        CommitAt::OnlyHere => Some("is only on this computer"),
+        CommitAt::Remote | CommitAt::Unchecked => None,
+    }
+}
+
+pub(crate) fn short(commit: &str) -> &str {
+    commit.get(..7).unwrap_or(commit)
+}
+
+fn standing_label(read: &Standing) -> String {
     let said = match &read.said {
         Said::NotPushed(n) => format!("on this computer: {n} commit(s) not pushed"),
         Said::Merged => "merged into main".to_string(),
@@ -193,7 +245,19 @@ pub(crate) fn label(read: &Standing) -> String {
     }
 }
 
-pub(crate) fn kept(read: &Standing) -> Value {
+pub(crate) fn kept(read: &Read) -> Value {
+    let mut kept = standing_kept(&read.standing);
+    if let Some((_, at)) = &read.commit {
+        match at {
+            CommitAt::Missing => kept["commit"] = json!("missing"),
+            CommitAt::OnlyHere => kept["commit"] = json!("only_here"),
+            CommitAt::Remote | CommitAt::Unchecked => {}
+        }
+    }
+    kept
+}
+
+fn standing_kept(read: &Standing) -> Value {
     let mut kept = json!({
         "said": match &read.said {
             Said::NotPushed(_) => "not_pushed",
@@ -215,6 +279,18 @@ pub(crate) fn kept(read: &Standing) -> Value {
     kept
 }
 
+/// One reading's allowance, from now.
+pub(crate) fn deadline() -> Instant {
+    Instant::now() + read_for()
+}
+
+/// Whether a commit the clone does not know was already held once on this task; the first asking holds it.
+pub(crate) fn held_before(task: TaskId, commit: &str) -> bool {
+    HELD_COMMITS
+        .lock()
+        .is_ok_and(|mut held| !held.insert((task, commit.to_string())))
+}
+
 // A test on a busy machine sets its own allowance; the person's stays at 400 ms.
 fn read_for() -> Duration {
     std::env::var("TISTY_GIT_READ_MS")
@@ -223,8 +299,8 @@ fn read_for() -> Duration {
         .map_or(READ_FOR, Duration::from_millis)
 }
 
-pub(crate) fn left_here(read: &Standing) -> bool {
-    matches!(read.said, Said::NotPushed(_)) || read.dirty_in.is_some()
+pub(crate) fn left_here(read: &Read) -> bool {
+    matches!(read.standing.said, Said::NotPushed(_)) || read.standing.dirty_in.is_some()
 }
 
 pub(crate) fn added(mut answer: Value, line: &str, git: Value) -> Value {

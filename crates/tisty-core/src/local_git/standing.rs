@@ -156,6 +156,56 @@ pub fn standing(
     standing(said)
 }
 
+/// Where a commit lives, as git on this computer knows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommitAt {
+    Missing,
+    OnlyHere,
+    Remote,
+    Unchecked,
+}
+
+/// Whether the clone knows `commit` and whether any remote branch holds it, as of its last fetch.
+pub fn commit_at(root: &Path, commit: &str, deadline: Instant) -> CommitAt {
+    let commit = commit.trim();
+    if !is_hash(commit) {
+        return CommitAt::Unchecked;
+    }
+    let root = checkout_of(root);
+    let object = format!("{commit}^{{commit}}");
+    let Some(known) = ran_until(
+        &root,
+        &["rev-parse", "--verify", "--quiet", &object],
+        deadline,
+    )
+    .filter(|one| !one.cut) else {
+        return CommitAt::Unchecked;
+    };
+    match known.code {
+        Some(0) => {}
+        // Exit 1 is git saying it has no such commit; anything else (not a repo, say) is not an answer.
+        Some(1) => return CommitAt::Missing,
+        _ => return CommitAt::Unchecked,
+    }
+    let Some(held) = ran_until(
+        &root,
+        &["branch", "-r", "--contains", commit, "--format=%(refname)"],
+        deadline,
+    )
+    .filter(|one| one.fine() && !one.cut) else {
+        return CommitAt::Unchecked;
+    };
+    match held
+        .said
+        .lines()
+        .map(str::trim)
+        .any(|one| !one.is_empty() && !one.ends_with("/HEAD"))
+    {
+        true => CommitAt::Remote,
+        false => CommitAt::OnlyHere,
+    }
+}
+
 fn refs(run: &Run, branch: Option<&str>) -> Option<HashMap<String, Ref>> {
     let mut asked: Vec<String> = BASES
         .iter()

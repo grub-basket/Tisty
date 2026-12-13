@@ -318,7 +318,9 @@ not), or `discarded` with why; an issue or pending item ends `solved` or `discar
 branch with no PR yet is filed the same way with `repo` in place of `url`, shows as \
 `[branch, no PR]`, never as an open PR, and takes its `url` when sent again with its `branch`. \
 An open PR or branch also carries a label from git on this computer, as of its last `git fetch`: \
-commits not pushed, pushed, merged into main, gone from the remote, or not checked. \
+commits not pushed, pushed, merged into main, gone from the remote, or not checked, and says \
+when its commit is only on this computer. A `commit` this computer's clone does not know is held \
+once, writing nothing: correct the hash, `git fetch`, or say in the `body` that it lives elsewhere. \
 `important` puts a step or its record first in what is up next, as a failed PR or an open issue \
 on it already is. A decision, a block or what the next session must know is a note with \
 `important: true`, and an older note is marked by its id: the index lists it under «Marked \

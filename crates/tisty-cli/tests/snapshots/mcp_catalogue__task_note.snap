@@ -42,7 +42,7 @@ expression: tool
             "type": "string"
           },
           "commit": {
-            "description": "Full hash",
+            "description": "Full 40-character hash of the last commit on the PR's branch. One only on this computer is labeled so; one this computer's clone does not know is held once",
             "type": "string"
           },
           "kind": {
@@ -78,7 +78,7 @@ expression: tool
             "type": "string"
           },
           "url": {
-            "description": "Its PR or issue link",
+            "description": "Its PR or issue link, as `https://github.com/owner/repo/pull/123`",
             "type": "string"
           }
         },
