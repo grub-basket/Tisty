@@ -144,6 +144,8 @@ Tisty is careful not to eat your title. What the «Why» column explains stays i
 | `set up 24/7 support` | «24/7» is a phrase, not a date |
 | `buy milk tomorrow and bread on friday` | two days: the last one wins, the first stays as text |
 
+When a day may only be part of the title, it can still offer it: in `review the monday report` the words stay, and a chip with that date waits for you to take it.
+
 ### Escape it with quotes
 
 If you do not want Tisty to read a sentence, wrap the whole of it in quotes. Then nothing is interpreted:
@@ -164,3 +166,4 @@ They are the same rules, in Spanish: `mañana a las 10`, `el viernes`, `pasado m
 | Schedule | `!schedule`, `!decide`, `!important` | `!planificar`, `!decidir`, `!importante` |
 | Delegate | `!delegate` | `!delegar`, `!delega` |
 | Minor | `!minor`, `!wont` | `!prescindible`, `!descartable` |
+| Unclassified (takes the quadrant off) | `!unclassified`, `!none` | `!sinclasificar`, `!ninguna` |

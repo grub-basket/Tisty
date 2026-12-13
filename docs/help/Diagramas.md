@@ -116,7 +116,8 @@ Funciona sobre el mismo lienzo que el diagrama libre.
 - Deshace y rehace, borra y alinea varias tablas.
 - **Acomodar solo** las devuelve a su cuadrícula.
 - Acerca, aleja o ajusta.
-- **Copiar como SQL** y **Copiar como DBML** llevan el esquema a otra herramienta.
+
+Al pie del panel, **Copiar como SQL** y **Copiar como DBML** llevan el esquema a otra herramienta.
 
 **Diagrama libre** (el `flowchart` de Mermaid)
 
@@ -204,6 +205,8 @@ En GitHub, Notion u Obsidian, el diagrama lo acomoda Mermaid.
 
 Un diagrama que la ventana no puede conservar sin cambiarlo, como un mapa mental con dos raíces, se abre igual.
 Lo ves con el dibujo de Mermaid y su texto para editar.
+
+Un diagrama de más de 32 KiB, o con más de unas 1.000 líneas y flechas, no se dibuja: se muestra como código.
 
 **Detalle técnico**
 

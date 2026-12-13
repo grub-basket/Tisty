@@ -129,7 +129,7 @@ Lo que escribes se dibuja al lado y se guarda en su lugar.
 **Un código y un aviso**
 
 Tienen palabras propias, así que esas teclas no los tocan.
-Para quitarlos, usa **Borrar bloque**, en su asa.
+Para quitarlos, usa **Borrar bloque**, en su asa (**Borrar aviso** en un aviso).
 Dentro de una lista, `Supr` al final de la línea de un ítem no toca una tabla, un código, un diagrama o un aviso que siga dentro del ítem.
 
 **Deshacer y rehacer**
@@ -267,6 +267,8 @@ Haz clic en el asa. Ofrece **Subir bloque**, **Bajar bloque**, **Duplicar bloque
 En un título, las cuatro actúan sobre su sección entera, como al arrastrarlo.
 **Borrar bloque** se lleva todo lo que hay bajo él, hasta el próximo título de su nivel o de uno más alto.
 
+En un aviso el menú también ofrece **Tipo de aviso** y **Quitar el aviso y dejar el texto**, y **Borrar bloque** se llama ahí **Borrar aviso**.
+
 Para quitar solo el título:
 
 1. Elígelo con `Esc`.
@@ -278,7 +280,7 @@ Para quitar solo el título:
 
 **Elegir bloques enteros**
 
-1. `Esc` elige el bloque donde está el cursor.
+1. `Esc` elige el bloque donde está el cursor; en una lista, el elemento, y otro `Esc` la lista entera.
 2. `Shift` + ↑ ↓ suma los de arriba o de abajo.
 
 Con los bloques elegidos:
@@ -287,7 +289,7 @@ Con los bloques elegidos:
 - `Alt` + ↑ ↓ (`Ctrl` + `Alt` en un Mac) los mueve juntos.
 - `Ctrl`/`⌘` + `C` o `X` los copia o los corta.
 
-`Esc` otra vez, un clic o cualquier otra tecla los sueltan.
+`Esc` otra vez (con el bloque entero ya elegido), un clic o cualquier otra tecla los sueltan.
 
 ## Enriquecido y Markdown
 
@@ -329,6 +331,10 @@ Las que ya usas aparecen bajo el cursor. Así una etiqueta nunca se escribe de d
 
 Esc cierra la lista. Enter sin elegir sigue empezando un párrafo.
 
+**Enlaza un documento**
+
+Escribe `[` dos veces para ver tus documentos. Tras el nombre de uno, `#` ofrece sus títulos. Mira [[Enlazar documentos|Enlazar-documentos]].
+
 **Adjunta un archivo**
 
 Haz una de estas cosas:
@@ -340,6 +346,7 @@ Haz una de estas cosas:
 Queda en su propia línea, después del bloque donde lo sueltas o del bloque donde está el cursor.
 Se guarda dentro de Tisty con el documento.
 No queda como un enlace a una ruta de tu disco, que se rompe cuando mueves el archivo.
+Un archivo puede pesar hasta 650 MB.
 
 **Pega con su formato**
 
@@ -369,6 +376,7 @@ Queda escrito en el Markdown de Tisty. Un color pasa al rotulador más cercano d
 | `Ctrl`/`⌘` + `E` | Cambiar entre Enriquecido y Markdown |
 | `Ctrl`/`⌘` + `Shift` + `X` · `Shift` + `C` · `K` | Tachado · código · enlace |
 | `Ctrl`/`⌘` + `Enter` | Salto de página |
+| `Ctrl` + `Shift` + `V` (`⌘` + `Option` + `Shift` + `V` en un Mac) | Pegar sin formato |
 
 **El ancho de la página**
 
@@ -384,7 +392,7 @@ Una tabla se escribe en la misma página.
 **Haz clic en una celda**
 
 1. Haz clic en la celda y escribe.
-2. Enter o un clic afuera la guarda. Esc la deja como estaba.
+2. `Enter` la guarda y baja a la celda de abajo; un clic afuera la guarda. `Esc` la deja como estaba.
 
 - Enter en la última fila sale de la tabla a una línea nueva debajo.
 - En una tabla dentro de una lista o de una cita, Enter solo cierra la celda.
@@ -400,7 +408,8 @@ Desde ahí puedes:
 
 - moverla;
 - duplicar o quitar una fila;
-- insertar una columna a cada lado;
+- insertar una columna a cada lado, o quitarla;
+- ordenar o filtrar por ella, y totalizarla;
 - cambiarle el nombre;
 - darle un **tipo**: número, dinero, porcentaje, fecha, duración, sí o no, opción, etiquetas, valoración, documento, dirección web, correo o teléfono;
 - abrirla con **Editar como Markdown**, como texto en su propia ventana, con la tabla dibujada al lado.
@@ -449,8 +458,8 @@ El ancho se escribe como los guiones de su raya, diez píxeles cada uno.
 
 - `Alt` + ↑ ↓ mueve la fila donde está el cursor.
 - `Alt` + ← → mueve su columna.
-- En un Mac, es `Ctrl` + `Alt`.
-- El menú **Tabla** de la barra la ordena y le da un tipo a una columna.
+- En un Mac, la columna usa `Ctrl` + `Alt` + ← →; la fila sigue con `Alt` + ↑ ↓.
+- El menú **Tabla** de la barra agrega, quita y mueve filas y columnas, alinea una columna, ordena y le da un tipo.
 
 **Las filas copiadas de Excel, Numbers o Google Sheets**
 

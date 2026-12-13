@@ -21,6 +21,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | :-- | :-- |
 | `Ctrl`/`⌘` + `P` | Abrir la [paleta](#la-paleta) para saltar a un documento, una tarea o una carpeta |
 | `Ctrl`/`⌘` + `Shift` + `P` | Abrir la [paleta](#la-paleta) en sus acciones |
+| `Ctrl`/`⌘` + `N` | Crear un documento |
 | `Ctrl`/`⌘` + `K` (fuera de lo que escribes) | Ir al buscador de arriba de la barra lateral. Si está plegada, primero la despliega |
 | `Ctrl`/`⌘` + `B` (fuera de lo que escribes) | Plegar la barra lateral a sus iconos, o desplegarla. Para cambiar el ancho, arrastra su borde. Si la columna de la derecha no cabe a su lado, la barra lateral se pliega sola a sus iconos. Si la abres a mano, queda abierta hasta que cambias de vista o de tamaño de ventana |
 | `F1` | Abrir la ayuda de Tisty, también sin conexión. En la vista Markdown, sobre una tabla, un enlace u otra marca, abre esa parte de la guía de Markdown |
@@ -48,6 +49,8 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `Ctrl`/`⌘` + `K` (escribiendo un documento) | Poner un enlace, o cambiar la dirección de uno ya escrito |
 | `Ctrl`/`⌘` + clic en un enlace (escribiendo un documento) | Abrir el enlace. Un clic solo pone el cursor en sus palabras |
 | `Ctrl`/`⌘` + `Z` · `Ctrl`/`⌘` + `Shift` + `Z` o `Ctrl`/`⌘` + `Y` (escribiendo un documento) | Deshacer · rehacer |
+| `Ctrl`/`⌘` + `D` (escribiendo un documento) | Duplicar el bloque donde está el cursor |
+| `Ctrl` + `Shift` + `V` (escribiendo un documento; `⌘` + `Option` + `Shift` + `V` en un Mac) | Pegar sin formato |
 | `Ctrl`/`⌘` + `C` · `X` (escribiendo un documento) | Copiar · cortar como Markdown las palabras o los bloques elegidos |
 | `Tab` · `Shift` + `Tab` (escribiendo una lista) | Meter un elemento bajo el de arriba o sacarlo |
 | `Ctrl`/`⌘` + `E` (en un documento) | Cambiar entre Enriquecido y Markdown |
@@ -61,6 +64,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `↑` `↓` · `Inicio` `Fin` (en la Biblioteca) | Pasar de fila en fila, o ir a la primera o a la última |
 | `Supr` (en la Biblioteca) | Eliminar la fila, o todas las elegidas. Un documento solo se va sin preguntar. Durante 10 segundos lo traes de vuelta con **Deshacer**, o con `Ctrl`/`⌘` + `Z` fuera de lo que escribes. Si son varios documentos, o uno con páginas o idiomas, te pregunta antes |
 | `Ctrl`/`⌘` + `X` · `V` (sobre un documento en la Biblioteca) | Mover un documento entre carpetas |
+| `F2` (sobre una carpeta de la Biblioteca) | Cambiarle el nombre |
 | `Alt` + flecha (sobre la fila de una página) | Subir o bajar una página dentro de su documento |
 
 ## En la ventana de diagramas

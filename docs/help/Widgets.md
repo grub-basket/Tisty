@@ -29,7 +29,7 @@ Every form, with its examples drawn the way Tisty draws them, is in the Tisty Ma
 
 ## When a block is not a widget
 
-A block with anything else is not a widget.
+A block with anything else, or over 512 KB, is not a widget.
 
 - It is shown as its code, with what is wrong.
 - None of it is drawn.

@@ -17,62 +17,8 @@ For everything it can hold (callouts, tables, diagrams, math, widgets, code), se
 
 ## A task or a document?
 
-Tisty keeps two kinds of things.
-Telling them apart is most of using it well.
-
-- **A task is something to do.** It ends, often soon. You complete it and it goes to the archive. But it does not go away: what you wrote on its page, its steps and its notes stay. Months later, a search finds it and tells you how you solved it. A task is knowledge with a date.
-- **A document is something to keep.** A manual, a recipe, the notes on a client or a machine, a year of minutes. It is read again and again, corrected and added to. It grows for years and rarely ends.
-
-That is why a task has a page of its own: a task is also a document, one with an end.
-
-**An example: a spike**
-
-A **spike** is finding out how something can be done before doing it.
-
-1. It starts as a task: «Find out how to sync with OneDrive».
-   On its page you write what you read, what you tried and what you ruled out, section by section. You go back and correct it as you learn.
-   You attach what a single description could never hold: the recording of the meeting, a video of the fault, the code analysis, the PDF from the vendor.
-2. When the way is clear, the work is split into **parts**: «Sign in», «Upload large files», «Resume a cut upload». Each part is a task with its own steps and notes.
-3. The parts are completed one by one. Then the spike itself. It goes to the archive.
-4. Nothing is lost. A year later, you search «how did we solve the OneDrive uploads?» and find it: its page, its parts and every step, as they were left.
-
-```mermaid
-flowchart TD
-  A[Something comes up] --> B{Will you do it,<br/>or come back to read it?}
-  B -->|Do it| T[A task]
-  B -->|Read it again| D[A document]
-  B -->|Not sure yet| I[An idea in<br/>Ideas]
-  I -->|Turn into a task| T
-  I -->|File in a document| D
-  T --> P[Its page: notes, steps,<br/>files, recordings]
-  P --> S{Too big for one go?}
-  S -->|Yes| K[Split it into parts]
-  K --> C
-  S -->|No| C[Complete it]
-  C --> R[The archive:<br/>search finds how you solved it]
-  P -.->|You learned something<br/>you will need again| D
-  D --> G[Read, correct and add to it<br/>for years]
-```
-
-**How to decide**
-
-- Something you will do is a task.
-- Something you will come back to is a document.
-- A recipe is not a task with steps. A to-do is not a document.
-- Sometimes doing a task teaches you something you will need again beyond it. Put it in a document as well. For example, the fix for a fault that returns, or how a supplier wants an order.
-
-**Before either, there is often an idea.**
-
-An idea is a thought caught on the fly. You do not know yet whether it is something to do or something to keep.
-
-- It is a few words, 140 at most, dated.
-- It goes on the Ideas sheet.
-- It waits for you to sort it out: it becomes a task, goes into the document on its subject, or is set aside.
-
-A note is something else: the dated line in a task's journal.
-
-How a task's page, steps and parts work is in [[Tasks]].
-What a closed task keeps is in [[The archive|Archive]].
+Something you will do is a task. Something you will come back to is a document.
+The whole idea, with an example, is in [A task or a document?](Tasks#a-task-or-a-document).
 
 ## Making one
 

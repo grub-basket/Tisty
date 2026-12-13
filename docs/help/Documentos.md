@@ -17,62 +17,8 @@ Todo lo que puede llevar (avisos, tablas, diagramas, fórmulas, widgets, código
 
 ## ¿Tarea o documento?
 
-Tisty guarda dos tipos de cosas.
-Saber distinguirlas es buena parte de usarlo bien.
-
-- **Una tarea es algo por hacer.** Termina, muchas veces pronto. La completas y pasa al archivo. Pero no desaparece: lo que escribiste en su página, sus pasos y sus notas se quedan. Meses después, una búsqueda la encuentra y te cuenta cómo lo resolviste. Una tarea es conocimiento con fecha.
-- **Un documento es algo para guardar.** Un manual, una receta, las notas de un cliente o de una máquina, las actas de un año. Se lee una y otra vez, se corrige y se amplía. Crece durante años y rara vez termina.
-
-Por eso una tarea tiene una página propia: una tarea también es un documento, uno que termina.
-
-**Un ejemplo: un spike**
-
-Un **spike** es una investigación para saber cómo se puede hacer algo antes de hacerlo.
-
-1. Empieza como una tarea: «Averiguar cómo sincronizar con OneDrive».
-   En su página escribes lo que leíste, lo que probaste y lo que descartaste, sección por sección. Lo vuelves a corregir a medida que aprendes.
-   Adjuntas lo que una descripción fija nunca podría contener: la grabación de la reunión, un video de la falla, el análisis del código, el PDF del proveedor.
-2. Cuando el camino está claro, el trabajo se divide en **partes**: «Iniciar sesión», «Subir archivos grandes», «Retomar una subida cortada». Cada parte es una tarea con sus propios pasos y notas.
-3. Las partes se completan una a una. Después, el spike. Pasa al archivo.
-4. No se pierde nada. Un año después, buscas «¿cómo resolvimos las subidas a OneDrive?» y lo encuentras: su página, sus partes y cada paso, tal como quedaron.
-
-```mermaid
-flowchart TD
-  A[Aparece algo] --> B{¿Lo vas a hacer,<br/>o a volver a leer?}
-  B -->|Hacerlo| T[Una tarea]
-  B -->|Volver a leerlo| D[Un documento]
-  B -->|Todavía no lo sé| I[Una idea en<br/>Ideas]
-  I -->|Convertir en tarea| T
-  I -->|Anexar a un documento| D
-  T --> P[Su página: notas, pasos,<br/>archivos, grabaciones]
-  P --> S{¿Es mucho para una vez?}
-  S -->|Sí| K[Divídela en partes]
-  K --> C
-  S -->|No| C[Complétala]
-  C --> R[El archivo:<br/>la búsqueda te dice cómo lo resolviste]
-  P -.->|Aprendiste algo que<br/>vas a necesitar de nuevo| D
-  D --> G[Léelo, corrígelo y amplíalo<br/>durante años]
-```
-
-**Cómo decidir**
-
-- Lo que vas a hacer es una tarea.
-- Lo que vas a volver a consultar es un documento.
-- Una receta no es una tarea con pasos. Un pendiente no es un documento.
-- A veces hacer una tarea te enseña algo que vas a necesitar de nuevo más allá de ella. Guárdalo también en un documento. Por ejemplo, el arreglo de una falla que vuelve, o cómo quiere un proveedor que le pidan.
-
-**Antes de las dos, muchas veces hay una idea.**
-
-Una idea es un pensamiento atrapado al vuelo. Todavía no sabes si es algo que hacer o algo que guardar.
-
-- Son pocas palabras, 140 como máximo, con fecha.
-- Va a la hoja Ideas.
-- Espera a que la ordenes: se vuelve tarea, va al documento de su tema o se aparta.
-
-Una nota es otra cosa: es la línea fechada en la bitácora de una tarea.
-
-Cómo funcionan la página, los pasos y las partes de una tarea está en [[Tareas]].
-Lo que guarda una tarea cerrada está en [[El archivo|El-archivo]].
+Lo que vas a hacer es una tarea. Lo que vas a volver a consultar es un documento.
+La idea completa, con un ejemplo, está en [¿Tarea o documento?](Tareas#tarea-o-documento).
 
 ## Crear uno
 

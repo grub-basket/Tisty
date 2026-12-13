@@ -29,7 +29,7 @@ Cada forma, con sus ejemplos dibujados como los dibuja Tisty, está en la guía 
 
 ## Cuando un bloque no es un widget
 
-Un bloque con cualquier otra cosa no es un widget.
+Un bloque con cualquier otra cosa, o de más de 512 KB, no es un widget.
 
 - Se muestra como su código, con lo que está mal.
 - No se dibuja nada de él.

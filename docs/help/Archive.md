@@ -76,6 +76,7 @@ Why a task keeps all that, and when something belongs in a document instead, is 
 > [!CAUTION]
 > Erasing is only possible for what is **already closed and reads as a trace**.
 > A story is only ever hidden. To erase it, move it to the trace first.
+> A task with parts, and a routine, stay too.
 > Erasing takes it off this computer, and off your other machines at the next sync. There is no undo.
 
 Erasing and hiding are one task at a time, from its detail or its row.

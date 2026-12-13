@@ -76,6 +76,7 @@ Por qué una tarea guarda todo eso, y cuándo algo va mejor en un documento, est
 > [!CAUTION]
 > Solo se puede borrar lo que **ya está cerrado y se lee como rastro**.
 > Una historia solo se oculta. Para borrarla, muévela antes al rastro.
+> Una tarea con partes, y una rutina, tampoco se borran.
 > Al borrar desaparece de este equipo, y de tus otros equipos en la siguiente sincronización. No hay deshacer.
 
 Borrar y ocultar se hace de una tarea a la vez, desde su detalle o su fila.

@@ -207,7 +207,7 @@ Son dos formas de ordenar, y no compiten:
 **Para cambiar una lista**
 
 1. Haz clic derecho sobre la lista, en la barra lateral.
-2. Cambia su nombre, icono o color. También puedes archivarla cuando queda vacía, o eliminarla.
+2. Cambia su nombre, icono o color. También puedes archivarla cuando todo lo que tiene está cerrado, o eliminarla.
 
 Las etiquetas se comparten con los [[documentos|Documentos]]. La pantalla de Etiquetas muestra las tareas bajo una etiqueta y, debajo, los documentos.
 

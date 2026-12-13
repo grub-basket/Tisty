@@ -56,10 +56,10 @@ fuente: la libreta de la veterinaria
 - `tags:` (o `tag:`) guarda el documento bajo cada una, igual que escribir `#rina` en una frase: es la misma etiqueta de las dos maneras. Sirve una lista entre corchetes, palabras separadas por comas o un `- elemento` por línea, con `#` o sin él.
 - `fuente:`, en el ejemplo de arriba, es una propiedad tuya, como cualquier otra que escribas: Tisty la guarda y la muestra en **Detalles**, pero no lee nada de ella. Dónde nació una tarea no es una propiedad. Cuando creas una tarea con **Una tarea nueva** en «Veterinaria», o conviertes en tarea una idea de Ideas, Tisty guarda en la tarea el documento y la sección de donde salió, como `archivo#sección`. Ese origen es lo que nombra la fila **Nació en** de la tarea, y lo que la dibuja junto a ese documento en Brainsty. El origen que da un agente al anotar una tarea, el id de un mensaje o el enlace de un hilo, solo dice dónde lo leyó: no nombra ningún documento y no dibuja nada.
 - El bloque solo cuenta al principio: la primera línea es `---`, la de abajo tiene palabras, y lo cierra un `---` o `...`. En cualquier otra parte, `---` es un [salto de página](#saltos-de-página).
-- `paper:` es la hoja en que se imprime el documento: `letter` (Carta), `folio` (Oficio, 216 × 330 mm) o `tabloid` (Tabloide), y A4 cuando no está. `sheets: on` dibuja la página en esas hojas, y `orientation: landscape` las pone en horizontal. **Papel** y **Hojas** en el panel las escriben, y al quitarlas no queda nada escrito.
+- `paper:` es la hoja en que se imprime el documento: `letter` (Carta), `folio` (Oficio, 216 × 330 mm) o `tabloid` (Tabloide), y A4 cuando no está. **Papel** en el panel ofrece A4, Carta y Oficio; `tabloid` se conserva si está escrito, y solo entonces se ofrece. `sheets: on` dibuja la página en esas hojas, y `orientation: landscape` las pone en horizontal. **Papel** y **Hojas** en el panel las escriben, y al quitarlas no queda nada escrito.
 - `design:` es cómo se ve el documento: `bosque`, `coral`, `fiordo` o `violeta`, uno propio, y el de siempre cuando no está. Uno propio dice su fondo, sus títulos, su cuerpo y su letra, como `own/arena/vino/cafe/lora`; un nombre que Tisty no conoce ahí se lee como el primero de su lista. Fondo `papel`, `arena`, `durazno`, `rosa`, `lavanda`, `cielo`, `menta` o `salvia`; títulos `grafito`, `vino`, `teja`, `ocre`, `pino`, `petroleo`, `anil` o `ciruela`; cuerpo `tinta`, `cafe`, `noche`, `musgo`, `uva` o `humo`; letra `sans` (la del sistema), `inter`, `atkinson`, `nunito`, `grotesk`, `source_serif`, `lora`, `fraunces` o `caveat`. Cada uno tiene sus colores claros y los oscuros, y sigue a la ventana; se imprime con los claros, sobre papel blanco. Las líneas de color del panel la escriben, y con la primera, **Default**, no queda nada escrito. Un nombre que Tisty no conoce queda escrito y no hace nada. Un enlace a `tisty:design/coral` le pone ese diseño al documento al presionarlo.
 - `lang:` es el idioma en que está escrito el documento, con una etiqueta como `es`, `en` o `pt-BR`. Un documento en varios idiomas es un documento por idioma, que Tisty muestra como uno solo con un selector entre ellos: **Traducir a…** escribe la copia para traducir con su `lang:`, y **Unir con su otro idioma…** pregunta el que le falte a cada documento, nombrándolo. `translationKey:` es lo que un idioma lleva fuera de Tisty para encontrar a los demás cuando vuelve; Tisty lo escribe al salir y lo lee al entrar.
-- `agent:` marca un **documento de agente**: una regla, una skill o la memoria de un agente de IA. Dentro de la carpeta **Agentes**, y solo mientras sincroniza, Tisty lo escribe en el archivo que ese agente lee; en cualquier otra parte la línea se guarda pero no se escribe nada. El valor es `nivel/tipo/nombre`, como `claude/rule/CLAUDE.md` o `global/skill/pdf/SKILL.md`. El nivel es `global` (va a todos los agentes) o uno solo (`claude`, `codex`, `copilot`, `gemini`, `cursor`); el tipo es `rule`, `skill` o `memory`; el nombre es la ruta del archivo dentro de la carpeta del agente. Después pueden ir marcas que conservan el archivo byte a byte: `crlf`, `as-is`, `bom` y `open-end`, como en `agent: [copilot/rule/copilot-instructions.md, crlf, bom]`. La página no lo muestra: el documento se abre en su propia ficha, que muestra el tipo, el destino, el estado y los respaldos sobre el texto. El cuerpo es el archivo tal cual: si es código va en un bloque de código, y si el archivo trae sus propias propiedades, como un `SKILL.md`, se muestran como campos.
+- `agent:` marca un **documento de agente**: una regla, una skill o la memoria de un agente de IA. Dentro de la carpeta **Agentes**, y solo mientras sincroniza, Tisty lo escribe en el archivo que ese agente lee; en cualquier otra parte la línea se guarda pero no se escribe nada. El valor es `nivel/tipo/nombre`, como `claude/rule/CLAUDE.md` o `global/skill/pdf/SKILL.md`. El nivel es `global` (va a todos los agentes) o uno solo (`claude`, `codex`, `copilot`, `gemini`, `cursor`, `dsh`); el tipo es `rule`, `skill`, `memory` o `hook` (un hook solo en el nivel `global`); el nombre es la ruta del archivo dentro de la carpeta del agente. Después pueden ir marcas que conservan el archivo byte a byte: `crlf`, `as-is`, `bom` y `open-end`, como en `agent: [copilot/rule/copilot-instructions.md, crlf, bom]`, y `on-` seguido del identificador de un equipo lo escribe solo en ese. La página no lo muestra: el documento se abre en su propia ficha, que muestra el tipo, el destino, el estado y los respaldos sobre el texto. El cuerpo es el archivo tal cual: si es código va en un bloque de código, y si el archivo trae sus propias propiedades, como un `SKILL.md`, se muestran como campos.
 - Fuera de esas, Tisty solo escribe `task:`, una vez, en el documento de una tarea, y `agent:` al traer el archivo de un agente o con **Documento nuevo** en **Global** o en la carpeta de un agente. Ningún agente escribe ni cambia una línea `agent:`. Una etiqueta que agrega va en el texto como `#etiqueta`.
 - Un bloque de más de 4 KiB, con más de 32 propiedades o con un valor de más de 500 caracteres se guarda tal cual, pero no se lee nada de él. Solo se leen propiedades simples: `clave: valor`, una lista entre corchetes o líneas `- elemento`.
 
@@ -152,7 +152,7 @@ Markdown no tiene subrayado, así que Tisty usa dos signos más.
 - Exactamente dos `+` a cada lado. Las palabras de dentro no pueden empezar ni terminar con un espacio.
 - Por fuera, las paredes no pueden tocar una letra, un dígito ni otro `+`, así que `C++`, `i++` y `a ++ b ++ c` nunca son subrayados.
 - Un subrayado no puede cruzar el borde de una negrita ni de un enlace: las dos paredes quedan dentro del mismo.
-- Los demás lectores muestran `++subrayado++` tal cual. Cuando un documento sale de Tisty como Markdown llano (**Copiar como Markdown**, o escrito en una carpeta), las paredes se quitan y las palabras quedan.
+- Los demás lectores muestran `++subrayado++` tal cual. Cuando un documento sale de Tisty como Markdown llano (**Copiar como Markdown**, o escrito en una carpeta), `++subrayado++` se escribe como `<ins>subrayado</ins>`, que casi todos los lectores subrayan.
 
 ## Rotuladores
 
@@ -602,7 +602,7 @@ $$
 
 ### Widgets
 
-Un bloque `widget` dibuja una vista fija, hecha solo de HTML y CSS; su nombre va en `title`. No ejecuta nada, nunca, ni nombra nada fuera de sí mismo, así que se ve igual donde se lea el documento. Trae estilos listos para usar: `stat`, `card`, `grid`, `two`, `head`, `badge` (con `ok`, `warn` y `bad`), `list`, `box` (con `done`), `gone`, `row`, `num`, `up` y `down`, además de tablas.
+Un bloque `widget` dibuja una vista fija, hecha solo de HTML y CSS; su nombre va en `title`. No ejecuta nada, nunca, ni nombra nada fuera de sí mismo, así que se ve igual donde se lea el documento. Trae estilos listos para usar: `stat`, `label`, `card`, `grid`, `two`, `head`, `badge` (con `ok`, `warn` y `bad`), `list`, `box` (con `done`), `gone`, `row`, `num`, `up` y `down`, además de tablas.
 
 ````markdown
 ```widget title="Rina este mes"
@@ -626,7 +626,7 @@ Un bloque `widget` dibuja una vista fija, hecha solo de HTML y CSS; su nombre va
 ```
 ````
 
-- Puede llevar texto, listas, tablas, `<details>`, dibujos `<svg>`, imágenes escritas dentro como `data:image/…` y un `<style>` propio.
+- Puede llevar texto, listas, tablas, `<details>`, barras `<meter>` y `<progress>`, dibujos `<svg>`, imágenes escritas dentro como `data:image/…` y un `<style>` propio.
 - No lleva `<script>`, ni `onclick` u otro manejador, ni enlaces, botones o formularios, ni marcos, sonido o video, ni nada que venga de una dirección, ni en su HTML ni en su CSS.
 - Un bloque con cualquier otra cosa, o de más de 512 KB, no es un widget: se muestra como su código, con lo que está mal, y no se dibuja nada de él. La llamada de un agente que lo escriba se rechaza.
 - Un archivo `.html` adjunto es un archivo como cualquier otro, y se muestra como ficha; nada de lo que lleva un documento se ejecuta.
@@ -661,6 +661,7 @@ Una palabra entre llaves al final del encabezado de una columna dice qué guarda
 
 | Tipo | Una celda lleva | Tisty muestra |
 | :-- | :-- | :-- |
+| `{text}` | palabras, lo mismo que sin llaves | como está escrito |
 | `{number}` | `3` `1.5` `-2` | el número, a la derecha |
 | `{money CLP}` | `6490` | `$6.490`, como se escribe esa moneda |
 | `{percent}` | `45` | `45%` |

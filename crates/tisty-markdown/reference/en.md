@@ -56,10 +56,10 @@ source: the vet's card
 - `tags:` (or `tag:`) files the document under each one, the same as writing `#rina` in a sentence: one tag either way. A list in brackets, words split by commas, or one `- item` per line all work, with or without the `#`.
 - `source:`, in the example above, is a property of your own, like any other you write: Tisty keeps it and shows it under **Details**, but reads nothing from it. Where a task was born is not a property. When you make a task with **A new task** in «Vet», or turn an idea from Ideas into a task, Tisty keeps on the task the document and the section it came from, as `file#section`. That origin is what the task's **Born in** row names, and it draws the task beside that document in Brainsty. A source an agent gives when it files a task, a message id or a thread's link, only says where it read it: it names no document and draws nothing.
 - The block only counts at the very top: the first line is `---`, the line under it has words, and a `---` or `...` closes it. Anywhere else, `---` is a [page break](#page-breaks).
-- `paper:` is the sheet the document is printed on: `letter`, `folio` (8.5 × 13 in) or `tabloid`, and A4 when it is left out. `sheets: on` draws the page on those sheets, and `orientation: landscape` lays them across. **Paper** and **Sheets** in the panel write them, and taking them back leaves nothing written.
+- `paper:` is the sheet the document is printed on: `letter`, `folio` (8.5 × 13 in) or `tabloid`, and A4 when it is left out. **Paper** in the panel offers A4, letter and folio; `tabloid` is kept when written, and offered only then. `sheets: on` draws the page on those sheets, and `orientation: landscape` lays them across. **Paper** and **Sheets** in the panel write them, and taking them back leaves nothing written.
 - `design:` is how the document looks: `bosque`, `coral`, `fiordo` or `violeta`, one of your own, and the default one when it is left out. One of your own says its background, headings, text and font, as `own/arena/vino/cafe/lora`; a name Tisty does not know there is read as the first of its list. Background `papel`, `arena`, `durazno`, `rosa`, `lavanda`, `cielo`, `menta` or `salvia`; headings `grafito`, `vino`, `teja`, `ocre`, `pino`, `petroleo`, `anil` or `ciruela`; text `tinta`, `cafe`, `noche`, `musgo`, `uva` or `humo`; font `sans` (the system's), `inter`, `atkinson`, `nunito`, `grotesk`, `source_serif`, `lora`, `fraunces` or `caveat`. Each has its light colors and its dark ones, and follows the window; it prints in the light ones, over white paper. The colored lines in the panel write it, and the first of them, **Default**, leaves nothing written. A name Tisty does not know stays written and does nothing. A link to `tisty:design/coral` puts that design on the document when it is pressed.
 - `lang:` is the language the document is written in, as a tag like `es`, `en` or `pt-BR`. A document in several languages is one document per language, which Tisty shows as one with a switch between them: **Translate into…** writes the copy to translate with its `lang:`, and **Join with its other language…** asks for the one each document lacks, by its name. `translationKey:` is what a language carries out of Tisty to find the others when it comes back; Tisty writes it on the way out and reads it on the way in.
-- `agent:` marks an **agent document**: a rule, a skill or an AI agent's memory. Inside the **Agents** folder, and only while it syncs, Tisty writes it to the file that agent reads; anywhere else the line is kept but nothing is written. The value is `level/kind/name`, like `claude/rule/CLAUDE.md` or `global/skill/pdf/SKILL.md`. The level is `global` (it goes to every agent) or one alone (`claude`, `codex`, `copilot`, `gemini`, `cursor`); the kind is `rule`, `skill` or `memory`; the name is the file's path inside the agent's folder. Marks that keep the file byte for byte may follow: `crlf`, `as-is`, `bom` and `open-end`, as in `agent: [copilot/rule/copilot-instructions.md, crlf, bom]`. The page does not show it: the document opens on its own card, which shows the kind, where it is written, its state and its backups above the text. The body is the file as it is: code goes in a code block, and a file that brings its own properties, like a `SKILL.md`, shows them as fields.
+- `agent:` marks an **agent document**: a rule, a skill or an AI agent's memory. Inside the **Agents** folder, and only while it syncs, Tisty writes it to the file that agent reads; anywhere else the line is kept but nothing is written. The value is `level/kind/name`, like `claude/rule/CLAUDE.md` or `global/skill/pdf/SKILL.md`. The level is `global` (it goes to every agent) or one alone (`claude`, `codex`, `copilot`, `gemini`, `cursor`, `dsh`); the kind is `rule`, `skill`, `memory` or `hook` (a hook only at the `global` level); the name is the file's path inside the agent's folder. Marks that keep the file byte for byte may follow: `crlf`, `as-is`, `bom` and `open-end`, as in `agent: [copilot/rule/copilot-instructions.md, crlf, bom]`, and `on-` followed by a computer's id writes it on that computer alone. The page does not show it: the document opens on its own card, which shows the kind, where it is written, its state and its backups above the text. The body is the file as it is: code goes in a code block, and a file that brings its own properties, like a `SKILL.md`, shows them as fields.
 - Besides those, Tisty writes only `task:`, once, in a task's own document, and `agent:` when it brings in an agent's file or makes a **New document** in **Global** or an agent's folder. No agent ever writes or changes an `agent:` line. A tag it adds goes in the text as `#tag`.
 - A block past 4 KiB, with more than 32 properties or a value past 500 characters is kept as written, but nothing in it is read. Only plain properties are read: `key: value`, a list in brackets, or `- item` lines.
 
@@ -152,7 +152,7 @@ Markdown has no underline, so Tisty has two plus signs.
 - Exactly two `+` on each side. The words inside cannot start or end with a space.
 - The walls cannot touch a letter, a digit or another `+` on their outer side, so `C++`, `i++` and `a ++ b ++ c` are never underlines.
 - An underline cannot cross the edge of a bold or a link: both walls sit inside the same one.
-- Other readers show `++underlined++` as it is. When a document leaves Tisty as plain Markdown — **Copy as Markdown**, or written out to a folder — the walls are dropped and the words stay.
+- Other readers show `++underlined++` as it is. When a document leaves Tisty as plain Markdown — **Copy as Markdown**, or written out to a folder — `++underlined++` is written as `<ins>underlined</ins>`, which most readers underline.
 
 ## Pens
 
@@ -602,7 +602,7 @@ $$
 
 ### Widgets
 
-A `widget` block draws a fixed view, made only of HTML and CSS; its name goes in `title`. It runs nothing, ever, and names nothing outside itself, so it reads the same wherever the document is read. It comes with styles ready to use: `stat`, `card`, `grid`, `two`, `head`, `badge` (with `ok`, `warn` and `bad`), `list`, `box` (with `done`), `gone`, `row`, `num`, `up` and `down`, as well as tables.
+A `widget` block draws a fixed view, made only of HTML and CSS; its name goes in `title`. It runs nothing, ever, and names nothing outside itself, so it reads the same wherever the document is read. It comes with styles ready to use: `stat`, `label`, `card`, `grid`, `two`, `head`, `badge` (with `ok`, `warn` and `bad`), `list`, `box` (with `done`), `gone`, `row`, `num`, `up` and `down`, as well as tables.
 
 ````markdown
 ```widget title="Rina this month"
@@ -626,7 +626,7 @@ A `widget` block draws a fixed view, made only of HTML and CSS; its name goes in
 ```
 ````
 
-- It may hold text, lists, tables, `<details>`, `<svg>` drawings, pictures written into it as `data:image/…`, and a `<style>` of its own.
+- It may hold text, lists, tables, `<details>`, `<meter>` and `<progress>` bars, `<svg>` drawings, pictures written into it as `data:image/…`, and a `<style>` of its own.
 - It holds no `<script>`, no `onclick` or other handler, no link, button or form, no frame, sound or video, and nothing that comes from an address, in its HTML or in its CSS.
 - A block with anything else, or over 512 KB, is not a widget: it is shown as its code, with what is wrong, and none of it is drawn. An agent's call that writes one is refused.
 - An attached `.html` file is a file like any other, shown as a chip; nothing a document holds ever runs.
@@ -661,6 +661,7 @@ A word in braces at the end of a column's head says what the column holds, and T
 
 | Type | A cell holds | Tisty shows |
 | :-- | :-- | :-- |
+| `{text}` | words, the same as no braces | as written |
 | `{number}` | `3` `1.5` `-2` | the number, to the right |
 | `{money CLP}` | `6490` | `$6.490`, as that currency is written |
 | `{percent}` | `45` | `45%` |

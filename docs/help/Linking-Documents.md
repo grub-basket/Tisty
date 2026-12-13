@@ -111,7 +111,7 @@ A click is enough.
 - **It is built in the background.** Tisty reads how your documents link without slowing what you do. A link you just wrote shows up a few seconds later.
 - **The first time.** While it reads, the row says «Tisty is still reading how your documents link to each other».
 - **If nothing links it.** The row says «No document or task links here yet».
-- **Twelve in view.** When many link to it, you see the first twelve. **See all…** shows the rest.
+- **Twelve in view.** When many link to it, you see the first twelve. **See all 15**, with the real count, shows the rest.
 - **It never names itself.** A document that links to itself does not show in its own row.
 
 ## An example: Rina's note
@@ -132,7 +132,7 @@ Marisol, the vet, changed her opening hours. You want Rina's note to lead to the
 - **Two brackets around a bare name.** You type `[[Rina's vet card]]` as is, without picking from the menu. It stays as a chip with that name, unlinked. If exactly one document carries that title, Brainsty still counts it as a mention. That is how notes you bring from Obsidian arrive, for example: see [[Convert to and from Markdown|Convert-to-and-from-Markdown]].
 - **On another computer.** The link travels with the document when you sync. If the other document has not reached that computer yet, the link stays written as is. It opens as soon as the document arrives.
 - **An archived document** still opens from a link that was already there. It is read, but not written until you unarchive it. To link it again with `[[`, unarchive it first.
-- **Outside Tisty.** **Copy as Markdown** and **Export as Markdown…** leave a link to another document as its text. That is because `tisty:doc/…` means nothing in another editor. The PDF and Word show the link's text.
+- **Outside Tisty.** **Copy as Markdown** and **Export as Markdown…** leave a link to another document as its text. That is because `tisty:doc/…` means nothing in another editor. The export keeps a link to one of the document's own pages, pointing at that page's file. The PDF and Word show the link's text.
 - **A card instead of a link.** You want another document to show as a card, with its title and first words. In the `/` menu, open **Page or document** and pick **A document**. Or leave the link alone in its paragraph. See [[Documents]].
 - **What your agent links.** An agent names a document by its exact title between quotes. Tisty links it when saving, just as if you had: see [[How an agent works|How-an-Agent-Works]].
 

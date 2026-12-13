@@ -207,7 +207,7 @@ They are two ways of sorting, and they do not compete:
 **To change a list**
 
 1. Right-click the list in the sidebar.
-2. Change its name, icon or colour. You can also archive it once it is empty, or delete it.
+2. Change its name, icon or colour. You can also archive it once everything in it is closed, or delete it.
 
 Tags are shared with [[documents|Documents]]. The Tags screen shows the tasks under a tag and the documents beneath them.
 

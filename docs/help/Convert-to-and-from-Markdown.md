@@ -103,18 +103,18 @@ The [guide](https://markdown.tisty.app/what-is-outside-the-language) lists it.
 ## Markdown to Word (`.md` to `.docx`)
 
 1. Open the document's menu.
-2. Pick **Export as Word…**.
+2. Choose **Export**, then **Export as Word…**.
 
 It makes a `.docx` with its headings, lists, tables, links, pens and pictures inside.
 Its code goes in Consolas, so it comes back in as code if you import it again.
 Each page and each page break starts a new sheet.
-Under the title goes [the document's date](Documents#the-documents-date).
+Under the title goes [the document's date](Documents#the-documents-date), unless **Sheets** is on.
 
 ## Markdown to HTML
 
-Pick **Export as HTML…**.
+In the document's menu, choose **Export**, then **Export as HTML…**.
 It makes one web page that travels alone: the document and its pages in order, with the look of the page and its pictures inside.
-Under the title goes the document's date.
+Under the title goes the document's date, unless **Sheets** is on.
 
 ## Markdown to PDF
 
@@ -125,19 +125,19 @@ See [Pages and PDF](Pages-and-PDF#tistys-own-pdf).
 
 **To copy it**
 
-Pick **Copy as Markdown**.
+In the document's menu, choose **Copy**, then **Copy as Markdown**.
 It gives standard Markdown, the way GitHub and CommonMark read it, ready for any other editor.
 
 **To save it as files**
 
-Pick **Export as Markdown…**.
+In the document's menu, choose **Export**, then **Export as Markdown…**.
 It does the same, as files in a folder, with its pages and attachments beside it.
 
 **What changes on the way out**
 
 - Tisty's own forms become the standard ones: `:::tip` becomes `> [!TIP]` and `:::details` becomes `<details>`.
 - A single line break stays a break.
-- A link to another document becomes its words.
+- A link to another document becomes its words. Exporting, a link to one of the document's own pages points at that page's file.
 - Every tag of the document, its `tags:` and its `#hashtags`, lands in the front matter.
 
 More ways to take documents out, a `.tistyx` for another Tisty among them, are in [Documents](Documents#taking-documents-out).

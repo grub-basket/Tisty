@@ -103,18 +103,18 @@ La [guía](https://markdown.tisty.app/es/lo-que-queda-fuera-del-lenguaje) lo det
 ## De Markdown a Word (`.md` a `.docx`)
 
 1. Abre el menú del documento.
-2. Elige **Exportar como Word…**.
+2. Elige **Exportar** y luego **Exportar como Word…**.
 
 Hace un `.docx` con sus títulos, listas, tablas, enlaces, rotuladores e imágenes dentro.
 El código va en Consolas, para que vuelva a entrar como código si lo importas de nuevo.
 Cada página y cada salto de página empieza una hoja nueva.
-Bajo el título va [la fecha del documento](Documentos#la-fecha-del-documento).
+Bajo el título va [la fecha del documento](Documentos#la-fecha-del-documento), salvo con **Hojas** activado.
 
 ## De Markdown a HTML
 
-Elige **Exportar como HTML…**.
+En el menú del documento, elige **Exportar** y luego **Exportar como HTML…**.
 Hace una sola página web que viaja sola: el documento y sus páginas en orden, con el aspecto de la página y sus imágenes dentro.
-Bajo el título va la fecha del documento.
+Bajo el título va la fecha del documento, salvo con **Hojas** activado.
 
 ## De Markdown a PDF
 
@@ -125,19 +125,19 @@ Mira [Páginas y PDF](Páginas-y-PDF#el-pdf-propio-de-tisty).
 
 **Para copiarlo**
 
-Elige **Copiar como Markdown**.
+En el menú del documento, elige **Copiar** y luego **Copiar como Markdown**.
 Te da Markdown estándar, como lo leen GitHub y CommonMark, listo para cualquier otro editor.
 
 **Para guardarlo como archivos**
 
-Elige **Exportar como Markdown…**.
+En el menú del documento, elige **Exportar** y luego **Exportar como Markdown…**.
 Hace lo mismo, como archivos en una carpeta, con sus páginas y adjuntos al lado.
 
 **Lo que cambia al salir**
 
 - Las formas propias de Tisty pasan a las estándar: `:::tip` pasa a `> [!TIP]` y `:::details` a `<details>`.
 - Un salto de línea simple sigue siendo salto.
-- Un enlace a otro documento queda como su texto.
+- Un enlace a otro documento queda como su texto. Al exportar, un enlace a una página del mismo documento apunta al archivo de esa página.
 - Todas las etiquetas del documento, las de `tags:` y los `#hashtags`, quedan en el front matter.
 
 Más formas de sacar documentos, como un `.tistyx` para otro Tisty, están en [Documentos](Documentos#sacar-documentos).

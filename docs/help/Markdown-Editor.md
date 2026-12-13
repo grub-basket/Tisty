@@ -129,7 +129,7 @@ What you write is drawn beside it and saved in its place.
 **A code block and a callout**
 
 They keep words of their own, so those keys leave them alone.
-To remove them, use **Delete block**, on its handle.
+To remove them, use **Delete block** on its handle (**Delete callout** on a callout).
 Inside a list, `Delete` at the end of an item's line leaves alone a table, a code block, a diagram or a callout that follows inside the item.
 
 **Undo and redo**
@@ -267,6 +267,8 @@ Click the handle. It offers **Move block up**, **Move block down**, **Duplicate 
 On a heading, all four act on its whole section, as dragging does.
 **Delete block** takes everything under it, up to the next heading of its level or higher.
 
+On a callout the menu also offers **Callout type** and **Remove callout, keep the text**, and **Delete block** reads **Delete callout** there.
+
 To remove the heading alone:
 
 1. Choose it with `Esc`.
@@ -278,7 +280,7 @@ To remove the heading alone:
 
 **Choosing whole blocks**
 
-1. `Esc` chooses the block the caret is in.
+1. `Esc` chooses the block the caret is in; in a list, the item, and another `Esc` the whole list.
 2. `Shift` + ↑ ↓ takes in the ones above or below.
 
 Once they are chosen:
@@ -287,7 +289,7 @@ Once they are chosen:
 - `Alt` + ↑ ↓ (`Ctrl` + `Alt` on a Mac) moves them together.
 - `Ctrl`/`⌘` + `C` or `X` copies or cuts them.
 
-`Esc` again, a click or any other key lets them go.
+`Esc` again (once the whole block is chosen), a click or any other key lets them go.
 
 ## Rich text and Markdown
 
@@ -329,6 +331,10 @@ The tags you already use come up under the caret. So one tag is never spelled tw
 
 Esc puts the list away. Enter with none picked still starts a paragraph.
 
+**Link a document**
+
+Type `[` twice to get your documents. After a document's name, `#` offers its headings. See [[Linking Documents|Linking-Documents]].
+
 **Attach a file**
 
 Do one of these:
@@ -340,6 +346,7 @@ Do one of these:
 It lands on a line of its own, after the block you drop it on or after the one the caret is in.
 It is kept inside Tisty with the document.
 It is not linked to a place on your disk, which breaks when the file moves.
+A file can be up to 650 MB.
 
 **Paste with its formatting**
 
@@ -369,6 +376,7 @@ It is written in Tisty Markdown. A colour becomes the nearest pen of the palette
 | `Ctrl`/`⌘` + `E` | Switch between Rich text and Markdown |
 | `Ctrl`/`⌘` + `Shift` + `X` · `Shift` + `C` · `K` | Strikethrough · code · link |
 | `Ctrl`/`⌘` + `Enter` | Page break |
+| `Ctrl` + `Shift` + `V` (`⌘` + `Option` + `Shift` + `V` on a Mac) | Paste as plain text |
 
 **The page's width**
 
@@ -384,7 +392,7 @@ A table is written on the page itself.
 **Click a cell**
 
 1. Click the cell and write.
-2. Enter or a click outside keeps it. Esc leaves it as it was.
+2. `Enter` keeps it and moves to the cell below; a click outside keeps it. `Esc` leaves it as it was.
 
 - Enter on the last row leaves the table for a new line under it.
 - In a table inside a list or a quote, Enter only closes the cell.
@@ -400,7 +408,8 @@ From there you can:
 
 - move it;
 - duplicate or remove a row;
-- insert a column on either side;
+- insert a column on either side, or remove it;
+- sort or filter by it, and total it;
 - rename it;
 - give it a **type**: number, money, percent, date, duration, yes or no, choice, tags, rating, document, web address, email or phone;
 - open it with **Edit as Markdown**, as text in a window of its own, with the table drawn beside it.
@@ -449,8 +458,8 @@ The width is written as the dashes of its rule, ten pixels each.
 
 - `Alt` + ↑ ↓ moves the row the caret is on.
 - `Alt` + ← → moves its column.
-- On a Mac, it is `Ctrl` + `Alt`.
-- The bar's **Table** menu sorts it and gives a column its type.
+- On a Mac, the column takes `Ctrl` + `Alt` + ← →; the row stays `Alt` + ↑ ↓.
+- The bar's **Table** menu adds, removes and moves rows and columns, aligns a column, sorts and gives it a type.
 
 **Rows copied from Excel, Numbers or Google Sheets**
 

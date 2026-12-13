@@ -21,6 +21,7 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | :-- | :-- |
 | `Ctrl`/`⌘` + `P` | Open the [palette](#the-palette) to jump to a document, a task or a folder |
 | `Ctrl`/`⌘` + `Shift` + `P` | Open the [palette](#the-palette) on its actions |
+| `Ctrl`/`⌘` + `N` | Make a new document |
 | `Ctrl`/`⌘` + `K` (outside what you are writing) | Go to the search at the top of the sidebar. If the sidebar is folded, it unfolds it first |
 | `Ctrl`/`⌘` + `B` (outside what you are writing) | Fold the sidebar to its icons, or unfold it. To change its width, drag its edge. If the column on the right does not fit beside it, the sidebar folds to its icons by itself. If you open it by hand, it stays open until you change view or the window's size |
 | `F1` | Open Tisty's help, also without a connection. In the Markdown view, on a table, a link or another mark, it opens that part of the Markdown guide |
@@ -48,6 +49,8 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `Ctrl`/`⌘` + `K` (writing a document) | Put a link, or change the address of one already written |
 | `Ctrl`/`⌘` + click on a link (writing a document) | Open the link. A plain click only puts the caret in its words |
 | `Ctrl`/`⌘` + `Z` · `Ctrl`/`⌘` + `Shift` + `Z` or `Ctrl`/`⌘` + `Y` (writing a document) | Undo · redo |
+| `Ctrl`/`⌘` + `D` (writing a document) | Duplicate the block the caret is in |
+| `Ctrl` + `Shift` + `V` (writing a document; `⌘` + `Option` + `Shift` + `V` on a Mac) | Paste as plain text |
 | `Ctrl`/`⌘` + `C` · `X` (writing a document) | Copy · cut the chosen words or blocks as Markdown |
 | `Tab` · `Shift` + `Tab` (writing a list) | Put an item under the one above or take it out |
 | `Ctrl`/`⌘` + `E` (in a document) | Switch between Rich text and Markdown |
@@ -61,6 +64,7 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `↑` `↓` · `Home` `End` (in the Library) | Step through the rows, or go to the first or the last |
 | `Delete` (in the Library) | Delete the row, or every picked one. A document going alone goes without a question. For 10 seconds you bring it back with **Undo**, or with `Ctrl`/`⌘` + `Z` outside what you are writing. If there are several documents, or one with pages or languages, it asks first |
 | `Ctrl`/`⌘` + `X` · `V` (on a document in the Library) | Move a document between folders |
+| `F2` (on a folder in the Library) | Rename it |
 | `Alt` + arrow (on a page's row) | Move a page up or down in its document |
 
 ## In the diagram window

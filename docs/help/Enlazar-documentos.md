@@ -113,7 +113,7 @@ Basta un clic.
 - **Se arma en segundo plano.** Tisty lee cómo se enlazan tus documentos sin frenar lo que haces. Un enlace recién escrito aparece a los pocos segundos.
 - **La primera vez.** Mientras lee, la fila dice «Tisty todavía está leyendo cómo se enlazan tus documentos».
 - **Si nadie lo enlaza.** La fila dice «Todavía ningún documento ni tarea enlaza aquí».
-- **Doce a la vista.** Si muchos lo enlazan, ves los primeros doce. **Ver las…** muestra el resto.
+- **Doce a la vista.** Si muchos lo enlazan, ves los primeros doce. **Ver las 15**, con la cifra real, muestra el resto.
 - **Nunca se nombra a sí mismo.** Un documento que se enlaza a sí mismo no aparece en su propia fila.
 
 ## Un ejemplo: la ficha de Rina
@@ -134,7 +134,7 @@ Marisol, la veterinaria, cambió sus horarios. Quieres que la ficha de Rina llev
 - **Dos corchetes con un nombre suelto.** Escribes `[[La cartilla de Rina]]` tal cual, sin elegir del menú. Queda como una ficha con ese nombre, sin enlazar. Si exactamente un documento lleva ese título, Brainsty lo cuenta igual como mención. Así llegan, por ejemplo, las notas que traes de Obsidian: mira [[Convertir a y desde Markdown|Convertir-a-y-desde-Markdown]].
 - **En otro equipo.** El enlace viaja con el documento al sincronizar. Si el otro documento todavía no llega a ese equipo, el enlace queda escrito tal cual. Abre en cuanto el documento llega.
 - **Un documento archivado** sigue abriéndose desde un enlace que ya existía. Se lee, pero no se escribe hasta que lo desarchivas. Para enlazarlo de nuevo con `[[`, desarchívalo primero.
-- **Fuera de Tisty.** **Copiar como Markdown** y **Exportar como Markdown…** dejan un enlace a otro documento como su texto. Es porque `tisty:doc/…` no significa nada en otro editor. El PDF y Word muestran el texto del enlace.
+- **Fuera de Tisty.** **Copiar como Markdown** y **Exportar como Markdown…** dejan un enlace a otro documento como su texto. Es porque `tisty:doc/…` no significa nada en otro editor. Al exportar, un enlace a una de las páginas del documento se conserva y apunta al archivo de esa página. El PDF y Word muestran el texto del enlace.
 - **Una tarjeta en vez de un enlace.** Quieres que otro documento se vea como tarjeta, con su título y sus primeras palabras. En el menú `/`, abre **Página o documento** y elige **Un documento**. O deja el enlace solo en su párrafo. Mira [[Documentos]].
 - **Lo que enlaza tu agente.** Un agente nombra un documento por su título exacto entre comillas. Tisty lo enlaza al guardar, igual que si lo hubieras hecho tú: mira [[Cómo trabaja un agente|Cómo-trabaja-un-agente]].
 

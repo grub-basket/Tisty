@@ -116,7 +116,8 @@ It works on the same canvas as the freeform diagram.
 - It undoes and redoes, deletes and lines several tables up.
 - **Lay out by itself** puts them back in their grid.
 - It zooms in, out or to fit.
-- **Copy as SQL** and **Copy as DBML** take the schema to another tool.
+
+At the foot of the panel, **Copy as SQL** and **Copy as DBML** take the schema to another tool.
 
 **Freeform diagram** (Mermaid's `flowchart`)
 
@@ -204,6 +205,8 @@ On GitHub, Notion or Obsidian, the diagram is laid out by Mermaid.
 
 A diagram the window cannot keep without changing it, such as a mind map with two roots, still opens.
 You see it with Mermaid's drawing and its text to edit.
+
+A diagram longer than 32 KiB, or with more than about 1,000 lines and arrows, is not drawn: it is shown as its code.
 
 **Technical detail**
 
