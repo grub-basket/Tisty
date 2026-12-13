@@ -37,6 +37,7 @@ expression: tool
         "type": "boolean"
       },
       "limit": {
+        "description": "links: neighbours (default 50, max 100); trail, versions: latest entries (default and max 40)",
         "type": "integer"
       },
       "links": {

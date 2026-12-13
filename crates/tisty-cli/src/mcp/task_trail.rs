@@ -3,7 +3,7 @@ use tisty_core::model::{StepId, Task, TaskId};
 use tisty_core::story::{Chapter, Page};
 use tisty_core::{Event, Paths, State};
 
-use super::asked::text;
+use super::asked::{how_many, text};
 use super::jsonrpc::mirrored;
 use super::layer_refs::{Held, Refs};
 use super::looking::{UNPATHED, gone, kept_here, named_task};
@@ -467,8 +467,10 @@ pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         }
     };
     let log = store.read_all().map_err(hitch)?;
+    // `limit` takes the latest that many, and `cursor` the ones before them, a page at a time.
     let kept = Kept {
         corrections,
+        shown: how_many(args, TRAIL_SHOWN as u64, TRAIL_SHOWN as u64),
         ..step.map_or(Kept::WHOLE, |one| Kept::of_step(one.id))
     };
     let trail = Trail::kept(&state, &log, task, store.device(), later, kept);

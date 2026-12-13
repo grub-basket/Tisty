@@ -1467,3 +1467,43 @@ fn the_page_versions_an_index_counts_are_the_ones_its_versions_view_keeps_here()
         "{text}"
     );
 }
+
+#[test]
+fn a_limit_lists_that_many_versions_and_a_cursor_reads_the_next() {
+    let served = Served::new();
+    let doc = served.wrote(UNO);
+    let paths = served.paths();
+    let base = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(48);
+    for round in 0..3 {
+        let by = tisty_core::history::Writer::at(
+            paths.data(),
+            None,
+            base + jiff::SignedDuration::from_mins(31 * (round + 1)),
+        );
+        let body = format!("# Acta\n\nvuelta {round}\n");
+        tisty_core::docs::write_by(&paths.docs(), &by, &doc, &body).unwrap();
+    }
+
+    let all = served.versions(&doc);
+    let rows = all["versions"].as_array().unwrap();
+    assert!(rows.len() >= 2, "{all}");
+
+    let first = served.call(
+        "workspace_read",
+        json!({ "doc": doc, "view": "versions", "limit": 1 }),
+    );
+    went(&first);
+    let first = &first["structuredContent"];
+    assert_eq!(first["versions"].as_array().unwrap().len(), 1, "{first}");
+    assert_eq!(first["versions"][0], rows[0], "{first}");
+    assert_eq!(first["next"], 1, "{first}");
+
+    let second = served.call(
+        "workspace_read",
+        json!({ "doc": doc, "view": "versions", "limit": 1, "cursor": 1 }),
+    );
+    went(&second);
+    let second = &second["structuredContent"];
+    assert_eq!(second["versions"].as_array().unwrap().len(), 1, "{second}");
+    assert_eq!(second["versions"][0], rows[1], "{second}");
+}

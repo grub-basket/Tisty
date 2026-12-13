@@ -111,7 +111,7 @@ fn workspace_tools() -> Vec<Value> {
                     "version": { "type": "string" },
                     "links": { "type": "string", "enum": ["cite", "mention", "structure", "tag", "uses", "all"] },
                     "table": table_ref_field(),
-                    "limit": { "type": "integer" }
+                    "limit": { "type": "integer", "description": "links: neighbours (default 50, max 100); trail, versions: latest entries (default and max 40)" }
                 }
             }))
         }),
