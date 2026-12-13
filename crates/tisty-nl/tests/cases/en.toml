@@ -828,3 +828,9 @@ title = "meeting"
 date = "2026-08-06"
 time = "00:00"
 why = "today's midnight is gone, so the next one is tomorrow's"
+
+[[case]]
+input = "Walk Rina every day"
+title = "Walk Rina"
+repeat = "done:1d"
+why = "the example the help on tasks shows"

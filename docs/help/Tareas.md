@@ -51,7 +51,7 @@ flowchart TD
 
 Una idea es un pensamiento atrapado al vuelo, antes de saber si es algo que hacer o algo que guardar.
 
-- Son pocas palabras: 140 como máximo.
+- Son pocas palabras: 140 caracteres como máximo.
 - Lleva fecha y vive en la hoja Ideas.
 - Espera a que la ordenes: se vuelve tarea, va al documento de su tema o se aparta.
 
@@ -85,7 +85,7 @@ La referencia completa está en [[Lenguaje natural|Lenguaje-natural]].
 Prueba con:
 
 - `Vacuna de Rina el 3 de octubre !hacer #salud`
-- `Sacar a Rina cada mañana`
+- `Sacar a Rina todos los días`
 - `Revisar el informe el viernes @trabajo`
 
 **Un archivo también se anota.**

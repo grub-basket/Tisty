@@ -51,7 +51,7 @@ flowchart TD
 
 An idea is a thought caught on the fly, before you know whether it is something to do or something to keep.
 
-- It is a few words: 140 at most.
+- It is a few words: 140 characters at most.
 - It is dated and lives on the Ideas sheet.
 - It waits for you to sort it out: it becomes a task, goes into the document on its subject, or is set aside.
 
@@ -85,7 +85,7 @@ The full reference is in [[Natural language|Natural-Language]].
 Try:
 
 - `Rina's booster 3 october !do #health`
-- `Walk Rina every morning`
+- `Walk Rina every day`
 - `Go through the report on friday @work`
 
 **A file can be noted down too.**

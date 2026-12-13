@@ -100,7 +100,7 @@ A date alone that passed leaves the task **late**, never overdue.
 
 There are two ways to repeat:
 - **If you name a day**, the series stays fixed to that day.
-- **If you give an interval**, it counts from when you last did it. That is what a habit wants.
+- **If you give an interval**, it counts from when you last did it, which is what a habit wants. With a day, a date or an hour as well, it stays fixed to it.
 
 | You write | Repeats |
 | :-- | :-- |

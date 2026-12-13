@@ -8,7 +8,7 @@ to the code that reads it, in `app/src-tauri/icons/` and `app/src/assets/`.
 | --- | --- | --- |
 | `icons/` | The mark, from its SVG master | README, Store listing, press |
 | `mascot/` | Tisto, Tisty's beaver, in colour and in one ink | Sources of the drawings the app and the Store use |
-| `screens/` | The screens that present Tisty, one set per language | The Store listing, the READMEs, the help and tisty.app |
+| `screens/` | The screens that present Tisty, one set per language | The Store listing, the README's cover, the help and tisty.app |
 | `screens/help/` | Real captures of the app, taken in a clean machine, `es-` and `en-` | The pages of the help that show a step the guide does not |
 | `hero/` | The README cover's page and script (`hero.html`, `hero.mjs`) | Draws what goes in `screens/hero/` |
 
@@ -70,8 +70,8 @@ the tasks bar, so Tisto looks at what is being written.
 named `<language>-<order>-<subject>`: `en-` in English and `es-` in Spanish,
 with the same order in both, `.png` in `store/` and `web/` and `.webp` in
 `readme/`. They present what Tisty is, not what a version
-brings. The order is the one the Store shows, and the READMEs and the help
-follow it for the first ones: memory, diagrams, brainstorm, priorities, agent,
+brings. The order is the one the Store shows, and the help
+follows it for the first ones: memory, diagrams, brainstorm, priorities, agent,
 documents, day, Folio, data, close. `store/` also keeps the three Store
 promotional images: `store-box-1x1.png`, `store-hero-16x9.png` and
 `store-poster-9x16.png`.
@@ -81,13 +81,12 @@ promotional images: `store-box-1x1.png`, `store-hero-16x9.png` and
 | `store/` | 1920×1080 | The Microsoft Store listing, and the picture tisty.app shows and shares |
 | `web/` | 1280×720, lighter | The four screens the help has no capture of yet: agent, Folio, data and close |
 | `readme/` | 1336 wide, WebP | The 1.45 captures still in use: the day and the archive that `docs/posts.json` posts |
-| `app/` | 1558×818, lossless WebP with rounded, transparent corners; Brainsty alive 960 wide, animated | Real captures of the app since 1.49, for the READMEs and the help |
+| `app/` | 1558×818, lossless WebP with rounded, transparent corners; Brainsty alive 960 wide, animated | Real captures of the app since 1.49, for the help |
 | `help/` | PNG | Pictures only one help page shows, `help/agents/` for the Agents folder's and `help/settings/` for Settings' |
 | `hero/` | 1440×960, lossless animated WebP, 14 s loop | The cover of the README, drawn rather than captured |
 
 `app/` is named `<language>-<subject>-<theme>.webp`: `en-` or `es-`, a subject
-such as `archive` or `revision-semanal`, and `light` or `dark`. The READMEs show
-each pair in a `<picture>`, so a reader sees the theme GitHub is in; the help
+such as `archive` or `revision-semanal`, and `light` or `dark`. The help
 shows the light one. Two subjects come only in the dark theme: the tasks of today
 (`tasks-today`, `tareas-hoy`) and Brainsty, animated: `es-brainsty-3d-dark`,
 the 3D network in Spanish flying in to a task, which the README showed before
@@ -108,5 +107,4 @@ one moment as a PNG to check it.
 
 The help links to `web/` and `app/` on `main`, so renaming a screen means
 updating the help in the same change, and tisty.app reads its picture from
-`store/` through `scripts/apps.mjs` in its own repository. Below the cover, the
-READMEs show the app itself, not the Store's presentation.
+`store/` through `scripts/apps.mjs` in its own repository.

@@ -148,14 +148,13 @@ changes `.github/`, `scripts/`, `app/scripts/` or a `package.json` or
 whole code goes through it on Mondays and Thursdays, and the score the README
 shows is the one the crates and the window come to.
 
-Building an **installer** needs nothing more than `npm run tauri build`: it
-builds the sidecar itself first, in release (`bash scripts/sidecar.sh release`),
-and the updater's signature is made later, in the release pipeline, over what
-ships.
-Syncing straight with Google Drive or OneDrive needs the project's Google and
-Microsoft clients, which only the release pipeline holds, so a build of your own
-offers neither and makes none of their requests; WebDAV, folder sync and
-everything else work the same.
+Building an **installer** needs nothing more than `npm run tauri build`, inside
+`app/`: it builds the sidecar itself first, in release (`bash
+scripts/sidecar.sh release`), and the updater's signature is made later, in the
+release pipeline, over what ships. Syncing straight with Google Drive or
+OneDrive needs the project's Google and Microsoft clients, which only the
+release pipeline holds, so a build of your own offers neither and makes none of
+their requests; WebDAV, folder sync and everything else work the same.
 
 ## House style
 
@@ -183,8 +182,9 @@ reading `stdin`. The MCP server and the GUI are both clients of the same API,
 and anything the core prints leaks into the GUI as garbage.
 
 **The `tisty` binary is the assistant's door, nothing more.** The command line
-was retired: `tisty mcp` and `tisty --version` are all it answers, and every
-other command says so and sends the person to the window. A feature is done
+was retired: it answers `tisty mcp`, the commands its agents' hooks use
+(`hook`, `hooks`, `run-hook`), `--version` and `--help`, and every other
+command says so and sends the person to the window. A feature is done
 when the core and the window have it; no command comes back to carry it.
 
 ## Translations
@@ -303,7 +303,7 @@ it in `TISTY_FLAGS`, which CI does so relay does not rot while off:
 
 ```sh
 TISTY_FLAGS=relay cargo nextest run -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui
-TISTY_FLAGS=relay npm run tauri build
+cd app && TISTY_FLAGS=relay npm run tauri build
 ```
 
 **Pick up and Relay** (`relay`) is off because there is no clear rule for when

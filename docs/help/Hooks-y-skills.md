@@ -102,6 +102,7 @@ El agente recibe un resumen de unos 2.000 caracteres. Le llega aunque no llame a
 
 - la tarea que se escribió por última vez desde esa sesión o esa carpeta;
 - sus tres últimas tareas abiertas en este equipo, la más nueva primero;
+- las tareas abiertas en el mismo proyecto desde otra carpeta, como otro worktree;
 - de cada una, cuántos pasos lleva marcados y cuál sigue;
 - lo que se movió desde entonces y lo que apremia;
 - un aviso si el estado de la tarea de esa carpeta es más viejo que sus últimas ediciones. Así otro agente, u otra cuenta, puede seguir aunque el turno se haya cortado.

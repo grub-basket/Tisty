@@ -70,7 +70,7 @@ Which licence applies to which build is explained in [DISTRIBUTION.md](https://g
 Tisty asks up to four things:
 
 1. **Which language?**: English, Spanish or French. The window, the guide and the natural language all follow it; in French, the guide comes in English. You can change it whenever you like in **Settings › Look and window**.
-2. **Where do you want your copies?**: a folder for [[syncing|Sync-and-Backup]], or nowhere if you only use one machine.
+2. **Where do you want your copies?**: your Google Drive, OneDrive or WebDAV server, a folder for [[syncing|Sync-and-Backup]], or nowhere if you only use one machine.
 3. **What should Tisty call you?**: an optional alias to sign what you share. **Not now** skips it. It is not asked when the Tisty you join already has one.
 4. **Do you use AI agents?**: **Yes, turn them on** turns on listening, skills and hooks for the agents it finds on this computer. **No, thanks** leaves them as they are. You can change it whenever you want in **Settings › Agents**.
 
@@ -85,30 +85,8 @@ Tisty starts with the computer and waits out of the way.
 
 ## Settings
 
-1. Click the gear at the foot of the sidebar.
-2. Settings opens on **Overview**. It tells you how everything stands and what needs something from you.
-3. Looking for something specific? **Search a setting** finds any setting by its name.
-
-The eleven pages come in four groups:
-
-- **This computer**
-  - **Look and window**: language, look, start-up, what closing the window does and the hidden folders.
-  - **Tasks and reminders**: the capture shortcuts, the notices and your calendar.
-  - **Documents and signature**: your alias, your name on PDFs and how much each document's history keeps.
-- **Your data**
-  - **Sync**: where your copies go.
-  - **Security**: your 24-word phrase, your computers and [encrypting your cloud](Sync-and-Backup#encrypting-your-cloud).
-  - **Copies**: backups, documents from another Tisty, restoring and leaving.
-  - **Storage**: where your files live, how much room they take, large attachments and freeing up space.
-- **Connections**
-  - **Agents**: the [[MCP door|Agents-and-MCP]], the agents connected here, the Agents folder and Tisty's skills.
-- **Tisty**
-  - **Health**: the store review, the quick index and reporting a problem.
-  - **Help and about**: the version, updates, automatic updates and release candidates.
-  - At its foot, **Third-party notices** names each piece Tisty carries inside, with its version and its licence. The data of Brainsty's Spanish–English dictionary is there too, with its authors and WordNet's licence in full.
-  - **Licence texts** brings the full text of each licence in the core.
-
-All of it, page by page and with examples, is in [[Settings]].
+Click the gear at the foot of the sidebar. Settings opens on **Overview**, which tells you how everything stands, and **Search a setting** finds any setting by its name.
+Its ten pages, in four groups, are described one by one in [[Settings]].
 
 ## Updates
 

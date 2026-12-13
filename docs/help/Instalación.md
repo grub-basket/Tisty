@@ -70,7 +70,7 @@ Qué licencia aplica a cada versión se explica en [DISTRIBUTION.md](https://git
 Tisty te pregunta hasta cuatro cosas:
 
 1. **¿En qué idioma?**: inglés, español o francés. La ventana, la guía y el lenguaje natural lo siguen; en francés, la guía llega en inglés. Puedes cambiarlo cuando quieras en **Configuración › Aspecto y ventana**.
-2. **¿Dónde quieres tus copias?**: una carpeta para [[sincronizar|Sincronizar-y-respaldar]], o ninguna si usas un solo equipo.
+2. **¿Dónde quieres tus copias?**: tu Google Drive, OneDrive o servidor WebDAV, una carpeta para [[sincronizar|Sincronizar-y-respaldar]], o ninguna si usas un solo equipo.
 3. **¿Cómo quieres que Tisty te llame?**: un alias opcional para firmar lo que compartes. **Ahora no** lo salta. No te lo pregunta si el Tisty al que te unes ya tiene uno.
 4. **¿Usas agentes de IA?**: **Sí, actívalos** activa la escucha, las skills y los hooks de los agentes que encuentra en este equipo. **No, gracias** los deja como están. Puedes cambiarlo cuando quieras en **Configuración › Agentes**.
 
@@ -85,30 +85,8 @@ Tisty arranca con el equipo y espera sin estorbar.
 
 ## Configuración
 
-1. Toca el engranaje al pie de la barra lateral.
-2. Configuración se abre en **Resumen**. Ahí ves cómo está todo y qué pide algo de ti.
-3. Si buscas algo concreto, usa **Buscar un ajuste**: encuentra cualquier ajuste por su nombre.
-
-Las once páginas van en cuatro grupos:
-
-- **Este equipo**
-  - **Aspecto y ventana**: idioma, aspecto, arranque, qué hace al cerrar la ventana y las carpetas ocultas.
-  - **Tareas y avisos**: los atajos de captura, los avisos y tu calendario.
-  - **Documentos y firma**: tu alias, tu nombre en los PDF y cuánto guarda el historial de cada documento.
-- **Tus datos**
-  - **Sincronización**: dónde van tus copias.
-  - **Seguridad**: tu frase de 24 palabras, tus equipos y [cifrar tu nube](Sincronizar-y-respaldar#cifrar-tu-nube).
-  - **Copias**: los respaldos, los documentos de otro Tisty, restaurar y cómo irte.
-  - **Almacenamiento**: dónde viven tus archivos, cuánto ocupan, los adjuntos grandes y liberar espacio.
-- **Conexiones**
-  - **Agentes**: la [[puerta MCP|Agentes-y-MCP]], los agentes conectados, la carpeta Agentes y las skills de Tisty.
-- **Tisty**
-  - **Salud**: la revisión del almacén, el índice rápido y reportar un problema.
-  - **Ayuda y acerca de**: la versión, las actualizaciones, las actualizaciones automáticas y las versiones candidatas.
-  - Al pie, **Avisos de terceros** nombra cada pieza que Tisty lleva dentro, con su versión y su licencia. Ahí están también los datos del diccionario español–inglés de Brainsty, con sus autores y la licencia de WordNet completa.
-  - **Textos de las licencias** trae el texto completo de cada licencia del núcleo.
-
-Todo, página por página y con ejemplos, está en [[Configuración]].
+Toca el engranaje al pie de la barra lateral. Configuración se abre en **Resumen**, que dice cómo está todo, y **Buscar un ajuste** encuentra cualquier ajuste por su nombre.
+Sus diez páginas, en cuatro grupos, se describen una por una en [[Configuración]].
 
 ## Actualizaciones
 

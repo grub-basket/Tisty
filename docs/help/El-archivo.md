@@ -36,7 +36,7 @@ La página se guarda con la tarea. Se lee, pero ya no se escribe. Vuelve si reab
 
 **Cómo decide Tisty**
 
-Una tarea es historia cuando volviste a ella a sumarle algo en más de tres momentos distintos.
+Una tarea es historia cuando volviste a ella a sumarle algo en más de tres momentos distintos, o cuando lleva bastante aunque se haya escrito de una vez: unas cien palabras, o un plan largo con sus enlaces.
 Sumarle algo es agregar pasos, notas o secciones.
 Una lista que armaste de una vez y solo fuiste marcando queda en el rastro.
 

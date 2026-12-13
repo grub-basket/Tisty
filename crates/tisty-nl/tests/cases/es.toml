@@ -917,3 +917,9 @@ title = "reunión"
 date = "2026-08-06"
 time = "00:00"
 why = "las doce de la noche de hoy ya pasaron, así que la siguiente es la de mañana"
+
+[[case]]
+input = "Sacar a Rina todos los días"
+title = "Sacar a Rina"
+repeat = "done:1d"
+why = "el ejemplo que muestra la ayuda de tareas"

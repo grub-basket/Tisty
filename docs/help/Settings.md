@@ -481,6 +481,8 @@ On Windows, each WSL distro has its row, «Ubuntu · WSL», with **Look in Ubunt
 
 The **Agents** card, to bring and sync your agents' rules, skills and memory. More in [Agents: rules, skills and memory](AGENTS-Folder).
 
+**Measure the use of hooks and skills**, there too, shows which skills help you and which your agents never use, and rates your hooks. It all stays on this computer. More in [Hooks and skills](Hooks-and-Skills).
+
 **How its signature looks**
 
 **Who signs what an agent writes**: you choose how what your agent writes shows up.
@@ -583,6 +585,11 @@ At the top you see the version, the licence and what Tisty is.
 **Support Tisty**
 
 **Support Tisty**, with **Star on GitHub**, and **Other tools**.
+
+**What Tisty carries inside**
+
+- **Third-party notices** names each piece Tisty carries, with its version and its licence. The data of Brainsty's Spanish–English dictionary is there too, with its authors and WordNet's licence in full.
+- **Licence texts** brings the full text of each licence in the core.
 
 **If something fails while updating**
 

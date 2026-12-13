@@ -32,7 +32,7 @@ Cuando el agente dice que una tarea está lista, eres tú quien la cierra.
 ## Cómo funciona la puerta
 
 Tisty habla [MCP](https://modelcontextprotocol.io) a través de `tisty mcp`, por su propia entrada y salida estándar.
-Ese `tisty` viene dentro de la app. Ya no es una línea de comandos. Solo hace tres cosas:
+Ese `tisty` viene dentro de la app. Ya no es una línea de comandos. Para tu agente hace tres cosas:
 
 - abre la puerta del agente, con `tisty mcp`;
 - responde a los hooks de Tisty, con `tisty hook`;

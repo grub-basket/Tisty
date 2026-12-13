@@ -101,7 +101,7 @@ Una fecha sola que ya pasó deja la tarea **atrasada**, nunca vencida.
 
 Hay dos formas de repetir:
 - **Si nombras un día**, la serie queda fija en ese día.
-- **Si pones un intervalo**, cuenta desde la última vez que lo hiciste. Es lo que quiere un hábito.
+- **Si pones un intervalo**, cuenta desde la última vez que lo hiciste, que es lo que quiere un hábito. Con un día, una fecha o una hora además, queda fijo en ellos.
 
 | Escribes | Se repite |
 | :-- | :-- |

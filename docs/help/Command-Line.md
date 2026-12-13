@@ -13,6 +13,8 @@ Only what your agent uses:
 - **`tisty run-hook`**: the one line through which an agent runs a hook you made and registered in Agents.
   - Like `tisty hook`, it never fails the turn.
   - Only your script ending with 2 before a tool stops it.
+- **`tisty hooks <plugin>`**: prints the hooks a plugin carries, for whoever builds the plugins.
+- **`tisty --version`** and **`tisty --help`** answer too.
 
 Any other command only prints a notice that the command line was retired and sends you to the window.
 

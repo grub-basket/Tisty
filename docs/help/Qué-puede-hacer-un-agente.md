@@ -17,7 +17,7 @@ Terminar, descartar y borrar siempre es tuyo.
   - Te dice cómo estaba y cómo quedó, y el cambio queda en su historia.
 - **Ordenar los pasos abiertos** de una tarea: agregar uno antes o después de otro, o moverlo.
 - **Poner una rutina** al anotar una tarea, cuando se lo pides: cada cuánto y hasta cuándo. Terminarla sigue siendo tuyo.
-- **Retirar su propia marca** de hecha o de no hacerse, mientras no la confirmes.
+- **Retirar su propia marca** de hecha o de no hacerse, la que dio desde la misma app en este equipo, mientras no la confirmes.
   - Una tarea que anotó por error la propone como descartada, y tú la confirmas.
 - **Pasarte una tarea suya** o **pedirte una tuya**, con su motivo: mira [Pasar y pedir una tarea](#pasar-y-pedir-una-tarea).
 - **Decir que una tarea está hecha**, o que no debería hacerse: cualquier tarea, también las tuyas. La marca para que la confirmes y no cierra nada.

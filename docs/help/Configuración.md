@@ -481,6 +481,8 @@ En Windows, cada distro de WSL tiene su fila, «Ubuntu · WSL», con **Buscar en
 
 La tarjeta **Agentes**, para traer y sincronizar las reglas, skills y memoria de tus agentes. Más en [Agentes: reglas, skills y memoria](Carpeta-AGENTS).
 
+**Medir el uso de hooks y skills**, ahí mismo, muestra qué skills te sirven y cuáles nunca usan tus agentes, y le pone nota a tus hooks. Todo se queda en tu equipo. Más en [Hooks y skills](Hooks-y-skills).
+
 **Cómo se ve su firma**
 
 **Quién firma lo que escribe un agente**: eliges cómo aparece lo que escribe tu agente.
@@ -583,6 +585,11 @@ Arriba ves la versión, la licencia y qué es Tisty.
 **Apoyar a Tisty**
 
 **Apoyar a Tisty**, con **Dar una estrella en GitHub**, y **Otras herramientas**.
+
+**Lo que Tisty lleva dentro**
+
+- **Avisos de terceros** nombra cada pieza que Tisty lleva, con su versión y su licencia. Ahí están también los datos del diccionario español–inglés de Brainsty, con sus autores y la licencia de WordNet completa.
+- **Textos de las licencias** trae el texto completo de cada licencia del núcleo.
 
 **Si algo falla al actualizar**
 

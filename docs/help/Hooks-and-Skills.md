@@ -102,6 +102,7 @@ The agent gets a summary of about 2,000 characters. It arrives even if the agent
 
 - the task last written from that session or that folder;
 - its own last three open tasks on this computer, newest first;
+- the tasks open in the same project from another folder, such as another worktree;
 - for each one, how many steps are ticked and which one is next;
 - what moved since and what is pressing;
 - a word when the state of that folder's task is older than its last edits. That way another agent, or another account, can carry on even after a turn was cut.

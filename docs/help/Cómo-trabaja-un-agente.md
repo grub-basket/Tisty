@@ -66,6 +66,7 @@ Con los hooks, al empezar una sesión el agente recibe, sin tener que pedirlo:
 
 - la tarea que se escribió por última vez desde esa sesión o esa carpeta;
 - sus últimas tareas abiertas en este equipo, la más nueva primero;
+- las tareas abiertas en el mismo proyecto desde otra carpeta, como otro worktree;
 - cuántos pasos lleva cada una y el que sigue;
 - si el estado de la tarea de esa carpeta es más viejo que sus últimas ediciones.
 
@@ -77,9 +78,9 @@ Así empieza la sesión de mañana, después del trabajo que cuenta esta página
 
 ```json
 "Your last open tasks here, newest first:
-- \"Webhook de confirmación\" in Trabajo […], last written 2026-11-18 22:22 by Claude Code on this computer: under way, 1 of 3 steps ticked, up next \"Reintentos\"; state: **Hecho:** la firma HMAC se verifica…
-- \"Reembolsos\" in Trabajo […], last written 2026-11-18 22:22 by Claude Code on this computer: blocked, 0 of 2 steps ticked, up next \"Reembolso total\"; state: Bloqueada: el proveedor…
-Pressing for the person: 1 today, 26 late."
+- \"Webhook de confirmación\" in Trabajo […], last written 2026-11-18 22:50 by Claude Code on this computer: under way, 1 of 3 steps ticked, up next \"Reintentos\"; state: **Hecho:** la firma HMAC se verifica…
+- \"Reembolsos\" in Trabajo […], last written 2026-11-18 22:50 by Claude Code on this computer: blocked, 0 of 2 steps ticked, up next \"Reembolso total\"; state: Bloqueada: el proveedor…
+Pressing for the person: 1 today, 28 late."
 ```
 
 **Sin hooks, o para ver todo**
@@ -93,10 +94,10 @@ El inicio con hooks dice lo mismo con palabras.
 (La etapa y el estado, aquí y en el inicio con hooks de arriba, llegaron después de esta sesión, y van con la forma que les da el código.)
 
 ```json
-{ "last": { "title": "Reembolsos", "list": "Trabajo", "at": "2026-11-18 22:22",
+{ "last": { "title": "Reembolsos", "list": "Trabajo", "at": "2026-11-18 22:50",
             "stage": "blocked", "steps": [0, 2], "state": "Bloqueada: el proveedor habilita los reembolsos parciales…" },
   "pressing": [ { "title": "Comprar pintura para la reja del patio", "list": "Casa", "standing": "today" }, … ],
-  "counts": { "open": 54, "late": 26, "today": 1, "docs": 62 } }
+  "counts": { "open": 54, "late": 28, "today": 1, "docs": 62 } }
 ```
 
 ### 2. Busca con `workspace_search`
@@ -116,7 +117,7 @@ El inicio con hooks dice lo mismo con palabras.
   "docsTotal": 4 }
 ```
 
-Si ninguna cosa tiene todas las palabras, trae lo que tiene más y lo dice (`every_word: false`), en vez de no traer nada.
+Si ninguna cosa tiene todas las palabras, trae lo que tiene casi tantas como la mejor y lo dice (`every_word: false`). Desde tres palabras, lo que tiene menos de la mitad queda fuera, y si es todo, lo dice.
 `workspace_search` sin nada muestra tus listas, carpetas y etiquetas con sus cuentas.
 
 ### 3. Mira el proyecto entero
@@ -251,7 +252,7 @@ La respuesta tiene esta forma (este extracto no viene de la sesión de arriba, s
 ```json
 > workspace_read {"task": "…", "print": "…"}
 { "id": "…", "status": "open", "unchanged": true, "print": "…" }
-"Nothing on \"Webhook de confirmación\" in Trabajo […] changed since you read it, 2026-11-18 22:22: what you hold still stands. Without `print`, `workspace_read` brings it whole again."
+"Nothing on \"Webhook de confirmación\" in Trabajo […] changed since you read it, 2026-11-18 22:50: what you hold still stands. Without `print`, `workspace_read` brings it whole again."
 ```
 
 - Medido sobre una tienda de 5.000 tareas, releer una tarea así cuesta 336 bytes en vez de 4.360, y un documento entero 332 en vez de 9.321.

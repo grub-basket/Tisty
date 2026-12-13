@@ -17,7 +17,7 @@ Finishing, dropping and deleting are always yours.
   - It tells you what they were and what they are now, and the change stays in its history.
 - **Order a task's open steps**: add one before or after another, or move it.
 - **Set a routine** when it files a task, when you ask: how often and until when. Ending it is still yours.
-- **Take back its own mark** of done or not to do, until you confirm it.
+- **Take back its own mark** of done or not to do, given through the same app on this computer, until you confirm it.
   - A task it filed by mistake, it proposes as not to do, and you confirm it.
 - **Hand you a task of its own** or **ask for one of yours**, saying why: see [Handing and asking for a task](#handing-and-asking-for-a-task).
 - **Say a task is done**, or that it should not be done: any task, yours too. It marks it for you to confirm and closes nothing.

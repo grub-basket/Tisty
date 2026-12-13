@@ -32,7 +32,7 @@ When the agent says a task is done, you are the one who closes it.
 ## How the door works
 
 Tisty speaks [MCP](https://modelcontextprotocol.io) through `tisty mcp`, over its own standard input and output.
-That `tisty` comes inside the app. It is not a command line any more. It only does three things:
+That `tisty` comes inside the app. It is not a command line any more. For your agent it does three things:
 
 - it opens the agent's door, with `tisty mcp`;
 - it answers Tisty's hooks, with `tisty hook`;

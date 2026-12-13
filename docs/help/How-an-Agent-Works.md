@@ -66,6 +66,7 @@ With the hooks, when a session starts the agent gets, without having to ask:
 
 - the task last written from that session or that folder;
 - its own last open tasks on this computer, newest first;
+- the tasks open in the same project from another folder, such as another worktree;
 - how many steps each one has and the one up next;
 - whether the state of the task that folder was on is older than its last edits.
 
@@ -113,7 +114,7 @@ The start with hooks says the same in words.
   "docs": [ { "title": "Payments: decisions", "line": "The signature is checked before the body is read." } ] }
 ```
 
-When nothing holds every word, it brings what holds the most and says so (`every_word: false`), instead of bringing nothing.
+When nothing holds every word, it brings what holds nearly as many as the best one and says so (`every_word: false`). From three words on, what holds fewer than half is left out, and if that is everything, it says so.
 `workspace_search` with nothing shows your lists, folders and tags with their counts.
 
 ### 3. It looks at the whole project

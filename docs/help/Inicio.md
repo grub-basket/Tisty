@@ -97,6 +97,7 @@ Cómo se escribe cada cosa está en la guía de Markdown de Tisty. Las páginas 
 - [Versiones anteriores](Documentos#versiones-anteriores): lo que decía un documento antes de un cambio, tuyo o de tu agente, qué cambió y volver a eso, en cada equipo.
 - [El enlace de un documento](Documentos#el-enlace-de-un-documento): llegar a él desde un chat, el navegador o tu agente.
 - [[El editor|Editor-Markdown]]: escribir donde lees, la barra, el menú `/`, las tablas y los atajos.
+- [[Convertir a y desde Markdown|Convertir-a-y-desde-Markdown]]: a Word, HTML, PDF y Markdown corriente, y de vuelta.
 - [[Páginas y PDF|Páginas-y-PDF]]: un documento por capítulos, saltos de página y el PDF propio de Tisty.
 - [[Diagramas]]: la ventana de diagramas. Dibujas a mano un mapa mental, un esquema, un diagrama libre o un diagrama de clases, y lo exportas como imagen.
 - [[Widgets|Widgets-en-documentos]]: una vista fija de HTML y CSS dentro de un documento, y cómo abrirla aparte.

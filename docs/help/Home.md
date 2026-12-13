@@ -97,6 +97,7 @@ How each one is written is in the Tisty Markdown guide. The pages here are about
 - [Earlier versions](Documents#earlier-versions) — what a document said before a change, yours or your agent's, what changed and going back to it, on each computer.
 - [A document's link](Documents#a-documents-link) — reaching it from a chat, your browser or your agent.
 - [[The editor|Markdown-Editor]] — writing where you read, the bar, the `/` menu, tables and shortcuts.
+- [[Convert to and from Markdown|Convert-to-and-from-Markdown]] — to Word, HTML, PDF and plain Markdown, and back.
 - [[Pages and PDF|Pages-and-PDF]] — a document in chapters, page breaks, and Tisty's own PDF.
 - [[Diagrams]] — the diagram window. You draw a mind map, a schema, a freeform diagram or a class diagram by hand, and export it as an image.
 - [[Widgets]] — a fixed view of HTML and CSS inside a document, and opening it apart.
