@@ -123,7 +123,7 @@ fn workspace_tools() -> Vec<Value> {
             "inputSchema": shaped(json!({
                 "properties": {
                     "kind": { "type": "string", "enum": ["rules", "markdown", "help"], "description": "Default `rules`" },
-                    "topic": { "type": "string", "description": "Basics, tasks, documents, tidying, ideas, a section (`tasks/<section>`), a recipe (plan, catch-up, tidy), a `tisty-*` skill or its short name (handoff), or all" },
+                    "topic": { "type": "string", "description": "Basics, tasks, documents, tidying, ideas, `tasks/<section>`, a recipe (plan, catch-up, tidy), a `tisty-*` skill or its short name (handoff), all; help: a page" },
                     "lang": { "type": "string", "enum": ["en", "es"] }
                 }
             }))

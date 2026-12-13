@@ -725,7 +725,7 @@ const SECTIONS: &[(&str, &str, &str)] = &[
 ];
 
 // A topic longer than this is answered with its sections, each read alone.
-const SECTIONED_PAST: usize = 6_000;
+pub(super) const SECTIONED_PAST: usize = 6_000;
 
 const INDEX: &str = "\
 ## Always
@@ -797,12 +797,12 @@ fn counted(many: usize) -> String {
     }
 }
 
-fn size(said: &str) -> String {
+pub(super) fn size(said: &str) -> String {
     format!("{} characters", counted(said.chars().count()))
 }
 
 // A model reads about four characters as one token.
-fn weight(said: &str) -> String {
+pub(super) fn weight(said: &str) -> String {
     let chars = said.chars().count();
     format!(
         "{} characters, about {} tokens",
