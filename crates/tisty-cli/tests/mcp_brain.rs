@@ -1908,3 +1908,65 @@ fn reading_a_long_document_whole_brings_its_outline_and_makes_the_numbers_good_a
     let body = on_disk(&served, &doc);
     assert!(body.contains("## Two\n\nnew\n"), "{body}");
 }
+
+#[test]
+fn a_task_an_agent_just_made_comes_first_among_the_undated() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    for n in 0..12 {
+        talk.call(
+            "task_create",
+            json!({ "for": "agent", "title": format!("Older chore {n}") }),
+        );
+    }
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    talk.call(
+        "task_create",
+        json!({ "for": "agent", "title": "Just made" }),
+    );
+
+    let theirs = talk.brain(json!({ "by_agent": true }));
+
+    assert_eq!(theirs["total"], 13, "{theirs}");
+    assert_eq!(theirs["matches"][0]["title"], "Just made", "{theirs}");
+}
+
+#[test]
+fn on_the_same_planned_day_what_moved_last_comes_first_and_the_earlier_day_still_leads() {
+    let served = Served::new();
+    let first = served.person().captures("First planned");
+    let second = served.person().captures("Second planned");
+    let sooner = served.person().captures("Planned sooner");
+    served.person().dates(first, "tomorrow");
+    served.person().dates(second, "tomorrow");
+    served.person().dates(sooner, "today");
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    served.person().notes(first, "Touched after the others.");
+    let mut talk = served.connect();
+
+    let found = talk.brain(json!({ "list": "inbox" }));
+
+    let mut seen = titles(&found, "matches");
+    seen.retain(|title| title != "algo mio");
+    assert_eq!(
+        seen,
+        ["Planned sooner", "First planned", "Second planned"],
+        "{found}"
+    );
+}
+
+#[test]
+fn an_older_undated_task_that_gets_a_note_moves_ahead_of_a_newer_untouched_one() {
+    let served = Served::new();
+    let older = served.person().captures("Older undated");
+    served.person().captures("Newer undated");
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    served.person().notes(older, "Back on it.");
+    let mut talk = served.connect();
+
+    let found = talk.brain(json!({ "list": "inbox" }));
+
+    let mut seen = titles(&found, "matches");
+    seen.retain(|title| title != "algo mio");
+    assert_eq!(seen, ["Older undated", "Newer undated"], "{found}");
+}

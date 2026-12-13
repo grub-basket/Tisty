@@ -834,16 +834,21 @@ pub(super) fn sightings(paths: &Paths, query: &str) -> Vec<tisty_core::docs::Sig
         })
 }
 
-// Asked what is due, the day that binds comes first: the deadline, else the planned day.
+// Asked what is due, the day that binds comes first: the deadline, else the planned day; on the same day, what moved last comes first, so a task just made is not left on a later page.
 fn in_their_order(all: &mut [&Task], open_first: bool, by_due: bool) {
-    all.sort_by_key(|one| {
+    all.sort_by_cached_key(|one| {
         let after_the_open = open_first && !one.is_open();
         let owed = one
             .deadline
             .as_ref()
             .filter(|_| by_due)
             .or(one.date.as_ref());
-        (after_the_open, owed.map(|d| d.date()), one.id)
+        (
+            after_the_open,
+            owed.map(|d| d.date()),
+            std::cmp::Reverse(super::project::last_moved(one)),
+            one.id,
+        )
     });
 }
 
