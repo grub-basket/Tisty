@@ -20,6 +20,8 @@ const STEP_TRAIL_AT_MOST: usize = 2_000;
 mod said;
 
 const TASK_READ_ONLY: [&str; 3] = ["full", "fields", "notes"];
+// The parts an empty corrections read on a mother names, with their count; the rest are counted.
+const PARTS_CORRECTED_NAMED: usize = 5;
 
 pub(super) struct Trail {
     pub(super) pages: Vec<Value>,
@@ -342,6 +344,53 @@ impl Trail {
     }
 }
 
+/// A mother's index counts its parts' corrections beside its own, so an empty read of its trail
+/// names the parts that have some, each with what its own read lists.
+fn parts_corrected(state: &State, log: &[Event], task: &Task, whole: &mut Value) -> String {
+    let corrected: Vec<(&Task, usize)> = tisty_core::mother::parts_of(state, task.id)
+        .into_iter()
+        .map(|part| {
+            let n = tisty_core::story::story(log, part.id).corrections().count();
+            (part, n)
+        })
+        .filter(|(_, n)| *n > 0)
+        .collect();
+    if corrected.is_empty() {
+        return String::new();
+    }
+    let all: usize = corrected.iter().map(|(_, n)| n).sum();
+    let named: Vec<String> = corrected
+        .iter()
+        .take(PARTS_CORRECTED_NAMED)
+        .map(|(part, n)| format!("part {} {:?} {n}", part.id, part.title))
+        .collect();
+    let left = corrected.len().saturating_sub(PARTS_CORRECTED_NAMED);
+    let more = match left {
+        0 => String::new(),
+        n => format!(" and {n} more part(s)"),
+    };
+    whole["parts_corrections"] = json!(all);
+    whole["parts_corrected"] = json!(
+        corrected
+            .iter()
+            .take(PARTS_CORRECTED_NAMED)
+            .map(|(part, n)| json!({
+                "part": part.id.to_string(),
+                "title": part.title,
+                "corrections": n,
+            }))
+            .collect::<Vec<_>>()
+    );
+    if left > 0 {
+        whole["parts_corrected_left"] = json!(left);
+    }
+    format!(
+        "\nIts parts hold {all} correction(s) on their own trails: {}{more}. \
+         `view: \"trail\"` with a part's id and `only: \"corrections\"` lists its own.",
+        named.join(", ")
+    )
+}
+
 pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "task") else {
         return Err(Refused::Tool(
@@ -436,11 +485,15 @@ pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         whole["only"] = json!("corrections");
         if trail.pages.is_empty() && trail.earlier == 0 && later == 0 {
             whole["corrections"] = json!(0);
+            let parts = match step {
+                None => parts_corrected(&state, &log, task, &mut whole),
+                Some(_) => String::new(),
+            };
             return Ok(mirrored(
                 format!(
                     "{head}\n\nNo corrections on its trail: nothing there was reworded, reopened, \
                      discarded, removed, failed or undone. Replaced notes are read with `notes`, \
-                     a page's versions with `view: \"versions\"`."
+                     a page's versions with `view: \"versions\"`.{parts}"
                 ),
                 whole,
             ));

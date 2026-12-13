@@ -229,6 +229,11 @@ impl Story {
     pub fn on(&self, step: Option<StepId>) -> impl Iterator<Item = &Page> {
         self.pages.iter().filter(move |page| page.step == step)
     }
+
+    /// What its trail set right, each entry once: what `only: "corrections"` lists and an index counts.
+    pub fn corrections(&self) -> impl Iterator<Item = Correction> + '_ {
+        self.pages.iter().filter_map(correction)
+    }
 }
 
 #[derive(Default)]

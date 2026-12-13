@@ -4,7 +4,7 @@ use std::path::Path;
 use crate::event::{DeviceId, Event, Op};
 use crate::model::DocId;
 
-use super::{cuts, versions};
+use super::{Version, cuts, versions};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Logged {
@@ -124,6 +124,25 @@ impl Machines {
     }
 }
 
+fn says_now(data: &Path, file: &str) -> Option<String> {
+    crate::docs::resolve(&data.join("docs"), file)
+        .ok()
+        .and_then(|at| crate::docs::print_of(&at).ok().flatten())
+}
+
+fn kept_before(data: &Path, file: &str, says: Option<&str>) -> Vec<Version> {
+    versions(data, file)
+        .into_iter()
+        .filter(|one| !one.spare && says != Some(one.print.as_str()))
+        .collect()
+}
+
+/// What this machine keeps of a document's past, as `rows` lists it here and an index counts it:
+/// neither the step back the last write left nor a body the same as the one it says now.
+pub fn kept_earlier(data: &Path, file: &str) -> Vec<Version> {
+    kept_before(data, file, says_now(data, file).as_deref())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
     pub print: String,
@@ -160,13 +179,10 @@ pub fn rows(
             .or_else(|| all.last())
             .copied()
     };
-    let says = crate::docs::resolve(&data.join("docs"), file)
-        .ok()
-        .and_then(|at| crate::docs::print_of(&at).ok().flatten());
+    let says = says_now(data, file);
     let earlier = |print: &str| says.as_deref() != Some(print);
-    let mut all: Vec<Row> = versions(data, file)
+    let mut all: Vec<Row> = kept_before(data, file, says.as_deref())
         .into_iter()
-        .filter(|one| !one.spare && earlier(&one.print))
         .map(|kept| {
             let told = told_of(&kept);
             Row {

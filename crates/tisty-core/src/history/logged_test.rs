@@ -563,3 +563,66 @@ fn a_body_another_machine_cut_once_is_listed_though_it_came_back_later_here() {
     assert_eq!(prints(&listed), vec![print("# A\n")]);
     assert_eq!(listed[0].kept_by, Some(DeviceId(THERE.into())));
 }
+
+fn kept_prints(data: &Path) -> Vec<String> {
+    kept_earlier(data, DOC)
+        .into_iter()
+        .map(|one| one.print)
+        .collect()
+}
+
+#[test]
+fn kept_earlier_leaves_out_the_step_back_the_cut_did_not_keep() {
+    let (room, docs) = desk();
+    let data = room.path();
+    written(&docs, data, 0, None, "# A\n");
+    let by = Writer::at(data, None, at(1));
+    let now = crate::docs::print_of_text("# A\n");
+    crate::docs::rewrite(&docs, &by, DOC, "# B\n", &now).unwrap();
+
+    assert_eq!(super::super::versions(data, DOC).len(), 1);
+    assert!(kept_earlier(data, DOC).is_empty());
+}
+
+#[test]
+fn kept_earlier_leaves_out_a_version_that_says_what_the_document_says_now() {
+    let (room, docs) = desk();
+    let data = room.path();
+    for (minutes, body) in [(0, "# A\n"), (40, "# B\n"), (80, "# A\n")] {
+        written(&docs, data, minutes, None, body);
+    }
+    assert_eq!(super::super::versions(data, DOC).len(), 2);
+
+    assert_eq!(kept_prints(data), vec![print("# B\n")]);
+}
+
+#[test]
+fn kept_earlier_counts_the_same_bodies_the_rows_list_for_what_this_machine_kept() {
+    let (room, docs) = desk();
+    let data = room.path();
+    let id = DocId::generate();
+    let told: [(i64, &str); 5] = [
+        (0, "# A\n"),
+        (5, "# B\n"),
+        (50, "# C\n"),
+        (100, "# D\n"),
+        (101, "# E\n"),
+    ];
+    let mut events = Vec::new();
+    for (n, (minutes, body)) in told.iter().enumerate() {
+        written(&docs, data, *minutes, None, body);
+        events.push(match n {
+            0 => made(id, HERE, *minutes, None, body),
+            _ => noted(id, HERE, *minutes, None, body),
+        });
+    }
+
+    let listed = shown(data, &events, id, 110);
+
+    let mut rows_say = prints(&listed);
+    let mut kept_say = kept_prints(data);
+    rows_say.sort();
+    kept_say.sort();
+    assert!(!rows_say.is_empty());
+    assert_eq!(kept_say, rows_say);
+}

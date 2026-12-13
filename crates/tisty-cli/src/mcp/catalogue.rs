@@ -297,9 +297,9 @@ each with a `ref` and a `stage` (todo, doing, done, said, discarded), its open P
 what is up next and what is important; `ref` opens a step's page and history, a record's, or \
 one note whole by its id; `notes: 0` every note whole, up to 40,000 characters; \
 `view` «trail» history, a step's by `ref`; `full` all of it. What was set right — a step \
-reworded, reopened or discarded, a note replaced, a PR failed — shows in a «Corrected:» line \
-after the steps, and `view` «trail» with `only` «corrections» lists it; no such line, no \
-correction. «Written by:» counts who wrote on it. \
+reworded, reopened or discarded, a PR failed — shows in a «Corrected:» line after the steps, \
+and `view` «trail» with `only` «corrections» lists it; replaced notes and page versions are \
+counted apart, each with its own read. No such line, no correction. «Written by:» counts who wrote on it. \
 A whole's index gives each part a line: its stage and steps, its state's first line, `(old)` \
 when what moved since is newer, its own step up next, its corrections and key notes. It counts \
 «Parts: X of N closed», and names under «Ready to say done» each part with every step ticked: \

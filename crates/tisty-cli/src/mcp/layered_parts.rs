@@ -5,6 +5,7 @@ use tisty_core::model::{RecordKind, StepStage, Task, TaskId};
 use tisty_core::mother::{PartLine, Unpublished, Waiting};
 use tisty_core::up_next::{Ahead, InLine};
 
+use super::corrections::Counted;
 use super::{Reading, Refs, Shown, Told, record_label, record_rank, record_stage, step_stage};
 use crate::mcp::saying::{left_open, not_published};
 
@@ -71,7 +72,7 @@ pub(super) struct More {
     state: Option<String>,
     old: bool,
     next: Option<(String, String)>,
-    corrections: Option<usize>,
+    corrections: Option<Counted>,
 }
 
 fn part_line(
@@ -90,11 +91,20 @@ fn part_line(
         "for": if line.agents { "agent" } else { "person" },
     });
     let mut said = Vec::new();
-    if line.steps.all > 0 {
+    // Its discarded steps are not in its count, so they are said beside it: a state that counts
+    // every step still adds up.
+    if line.steps.all > 0 || line.steps.discarded > 0 {
         kept["steps"] = json!(format!("{}/{}", line.steps.done, line.steps.all));
+        let discarded = match line.steps.discarded {
+            0 => String::new(),
+            n => {
+                kept["discarded"] = json!(n);
+                format!(", {n} discarded")
+            }
+        };
         let not_said = if line.say_done { ", not said done" } else { "" };
         said.push(format!(
-            "{} of {} steps{not_said}",
+            "{} of {} steps{discarded}{not_said}",
             line.steps.done, line.steps.all
         ));
     }
@@ -153,9 +163,9 @@ fn part_line(
             said.push(format!("next: {at} {text:?}"));
             kept["next"] = json!({ "ref": at, "text": text });
         }
-        if let Some(n) = more.corrections.filter(|n| *n > 0) {
-            said.push(format!("{n} correction(s)"));
-            kept["corrections"] = json!(n);
+        if let Some(counted) = more.corrections.filter(Counted::any) {
+            said.push(counted.said());
+            counted.put(&mut kept, "");
         }
     }
     let mut told = format!("\n- part {} [{stage}] {}", part.id, part.title);
@@ -183,7 +193,7 @@ impl Reading<'_> {
     pub(super) fn parts_more(
         &self,
         lines: &[PartLine],
-        fixed: &BTreeMap<TaskId, usize>,
+        fixed: &BTreeMap<TaskId, Counted>,
         named: Option<TaskId>,
         most: usize,
     ) -> BTreeMap<TaskId, More> {

@@ -24,9 +24,61 @@ pub(super) struct Corrected {
     page_versions: usize,
 }
 
+/// What a part's line and its mother's say of each class, each read again its own way: only
+/// what the trail's filter lists is a correction.
+#[derive(Default, Clone, Copy, PartialEq, Debug)]
+pub(super) struct Counted {
+    pub(super) corrections: usize,
+    pub(super) notes_replaced: usize,
+    pub(super) page_versions: usize,
+}
+
+impl Counted {
+    pub(super) fn any(&self) -> bool {
+        self.corrections + self.notes_replaced + self.page_versions > 0
+    }
+
+    fn add(&mut self, other: Counted) {
+        self.corrections += other.corrections;
+        self.notes_replaced += other.notes_replaced;
+        self.page_versions += other.page_versions;
+    }
+
+    pub(super) fn said(&self) -> String {
+        let mut said = Vec::new();
+        for (n, word) in [
+            (self.corrections, "correction(s)"),
+            (self.notes_replaced, "note(s) replaced"),
+            (self.page_versions, "page version(s)"),
+        ] {
+            if n > 0 {
+                said.push(format!("{n} {word}"));
+            }
+        }
+        said.join(", ")
+    }
+
+    /// Its keys beside a part's other counts, each there only when it is not zero.
+    pub(super) fn put(&self, kept: &mut Value, prefix: &str) {
+        for (key, n) in [
+            ("corrections", self.corrections),
+            ("notes_replaced", self.notes_replaced),
+            ("page_versions", self.page_versions),
+        ] {
+            if n > 0 {
+                kept[format!("{prefix}{key}")] = json!(n);
+            }
+        }
+    }
+}
+
 impl Corrected {
-    pub(super) fn total(&self) -> usize {
-        self.kinds.values().sum::<usize>() + self.notes_replaced + self.page_versions
+    fn counted(&self) -> Counted {
+        Counted {
+            corrections: self.kinds.values().sum(),
+            notes_replaced: self.notes_replaced,
+            page_versions: self.page_versions,
+        }
     }
 
     fn listed_by(&self) -> Vec<&'static str> {
@@ -58,10 +110,7 @@ impl Corrected {
             said.push(format!("{} note(s) replaced", self.notes_replaced));
         }
         if self.page_versions > 0 {
-            said.push(format!(
-                "its page {} earlier version(s)",
-                self.page_versions
-            ));
+            said.push(format!("{} page version(s)", self.page_versions));
         }
         said
     }
@@ -117,14 +166,14 @@ impl Reading<'_> {
 
     fn counted(&self, task: &Task, story: &Story) -> Corrected {
         let mut kinds = BTreeMap::new();
-        for kind in story.pages.iter().filter_map(correction) {
+        for kind in story.corrections() {
             *kinds.entry(kind).or_insert(0) += 1;
         }
         let owns_page = tisty_core::task_docs::owner(self.state, task.id) == task.id;
         let page_versions = tisty_core::task_docs::of(self.state, task.id)
             .filter(|_| owns_page)
             .map_or(0, |kept| {
-                tisty_core::history::versions(self.paths.data(), &kept.file).len()
+                tisty_core::history::kept_earlier(self.paths.data(), &kept.file).len()
             });
         Corrected {
             kinds,
@@ -155,7 +204,7 @@ impl Reading<'_> {
     /// The line after the steps, there only when something was set right: no line, no correction.
     /// A mother adds its parts' total, and who wrote on it and on them. Each part's own count
     /// comes back too, for its line, so its trail is read once for both.
-    pub(super) fn corrections(&self, lines: &[PartLine]) -> (Told, BTreeMap<TaskId, usize>) {
+    pub(super) fn corrections(&self, lines: &[PartLine]) -> (Told, BTreeMap<TaskId, Counted>) {
         let mut told = Told::new();
         let mut each = BTreeMap::new();
         let Some(story) = self.own_story() else {
@@ -180,21 +229,21 @@ impl Reading<'_> {
             }
         };
         tally(story);
-        let mut parts_total = 0;
+        let mut parts_total = Counted::default();
         let mut parts_corrected = 0;
         for line in lines {
             let Some(part) = self.story_of(line.part) else {
                 continue;
             };
             tally(&part);
-            let n = self.counted(line.part, &part).total();
+            let n = self.counted(line.part, &part).counted();
             each.insert(line.part.id, n);
-            if n > 0 {
-                parts_total += n;
+            if n.any() {
+                parts_total.add(n);
                 parts_corrected += 1;
             }
         }
-        if own.total() > 0 {
+        if own.counted().any() {
             told.text.push_str(&format!(
                 "\n\nCorrected: {}. {}.",
                 own.said().join(", "),
@@ -202,13 +251,16 @@ impl Reading<'_> {
             ));
             told.whole.insert("corrections".into(), own.kept());
         }
-        if parts_total > 0 {
+        if parts_total.any() {
             told.text.push_str(&format!(
-                "\nIts parts: {parts_total} correction(s) over {parts_corrected} part(s); each \
-                 part's line counts its own."
+                "\nIts parts: {} over {parts_corrected} part(s); each part's line counts its own.",
+                parts_total.said()
             ));
-            told.whole
-                .insert("parts_corrections".into(), json!(parts_total));
+            let mut kept = json!({});
+            parts_total.put(&mut kept, "parts_");
+            if let Value::Object(kept) = kept {
+                told.whole.extend(kept);
+            }
         }
         if !by.is_empty() {
             let mut most: Vec<(String, usize)> = by.into_iter().collect();

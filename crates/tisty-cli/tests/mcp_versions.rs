@@ -1447,3 +1447,23 @@ fn a_long_past_version_names_its_headings_in_the_text_with_the_version_hint() {
         "{whole}"
     );
 }
+
+#[test]
+fn the_page_versions_an_index_counts_are_the_ones_its_versions_view_keeps_here() {
+    let served = Served::new();
+    let (task, _page) = served.task_with_a_page();
+
+    let said = served.call("workspace_read", json!({ "task": task }));
+    let listed = served.versions(&task);
+
+    let counted = said["structuredContent"]["corrections"]["page_versions"]
+        .as_u64()
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(counted > 0, "{said}");
+    assert_eq!(listed["kept_here"], counted, "{listed}");
+    let text = said["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains(&format!("{counted} page version(s)")),
+        "{text}"
+    );
+}
