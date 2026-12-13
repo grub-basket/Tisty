@@ -301,8 +301,9 @@ impl Reading<'_> {
         if !left.is_empty() {
             let named: Vec<String> = left.iter().map(|(key, n)| format!("{n} {key}")).collect();
             told.text.push_str(&format!(
-                "\n({} not listed here; `full: true` lists every part.)",
-                named.join(", ")
+                "\n({} not listed here; {}.)",
+                named.join(", "),
+                super::listed_by(shown, "every part")
             ));
             told.whole.insert("parts_left".into(), Value::Object(left));
         }

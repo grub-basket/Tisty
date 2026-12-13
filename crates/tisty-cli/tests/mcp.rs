@@ -3216,7 +3216,12 @@ fn every_key_a_whole_read_hands_back_can_be_asked_for_alone() {
     assert!(keys.len() > 10, "{whole}");
     for key in keys {
         // Who wrote on the task is told with what was set right, so `corrections` asks for both.
-        let field = if key == "by" { "corrections" } else { &key };
+        // The notes' weights ride with the index foot, `said`.
+        let field = match key.as_str() {
+            "by" => "corrections",
+            "weights" => "said",
+            other => other,
+        };
         let one = served.call(
             "workspace_read",
             serde_json::json!({ "task": &id, "fields": [field] }),
@@ -8510,13 +8515,13 @@ fn journal_of_sixty_thousand_characters(served: &Served) -> String {
 }
 
 #[test]
-fn notes_asked_for_all_keep_the_newest_up_to_forty_thousand_characters_and_name_the_rest() {
+fn notes_asked_by_a_count_keep_the_newest_up_to_forty_thousand_characters_and_name_the_rest() {
     let served = Served::new();
     let id = journal_of_sixty_thousand_characters(&served);
 
     let read = served.call(
         "workspace_read",
-        serde_json::json!({ "task": &id, "fields": ["journal"], "notes": 0 }),
+        serde_json::json!({ "task": &id, "fields": ["journal"], "notes": 15 }),
     );
     let kept = &read["result"]["structuredContent"];
     let journal = kept["journal"].as_array().unwrap();
@@ -8554,6 +8559,36 @@ fn notes_asked_for_all_keep_the_newest_up_to_forty_thousand_characters_and_name_
 }
 
 #[test]
+fn notes_asked_for_all_over_twelve_thousand_come_as_an_outline_and_then_whole_in_parts() {
+    let served = Served::new();
+    let id = journal_of_sixty_thousand_characters(&served);
+
+    let read = served.call(
+        "workspace_read",
+        serde_json::json!({ "task": &id, "fields": ["journal"], "notes": 0 }),
+    );
+    let kept = &read["result"]["structuredContent"];
+    assert!(kept["journal"].is_null(), "{kept}");
+    let outline = kept["journal_outline"].as_array().unwrap();
+    assert_eq!(outline.len(), 15, "{kept}");
+    assert_eq!(kept["journal_notes"], 15, "{kept}");
+    assert_eq!(kept["journal_chars"], 15 * 4_000, "{kept}");
+    assert!(
+        outline[0]["line"].as_str().unwrap().starts_with("N00"),
+        "{kept}"
+    );
+
+    let part = served.call(
+        "workspace_read",
+        serde_json::json!({ "task": &id, "fields": ["journal"], "notes": 0, "chars": 40000 }),
+    );
+    let kept = &part["result"]["structuredContent"];
+    assert_eq!(kept["journal"].as_array().unwrap().len(), 9, "{kept}");
+    assert_eq!(kept["next"], 9, "{kept}");
+    assert_eq!(kept["journal_from"], 0, "{kept}");
+}
+
+#[test]
 fn notes_asked_by_a_count_are_capped_too_and_the_default_window_is_not() {
     let served = Served::new();
     let id = journal_of_sixty_thousand_characters(&served);
@@ -8576,7 +8611,7 @@ fn notes_asked_by_a_count_are_capped_too_and_the_default_window_is_not() {
 }
 
 #[test]
-fn one_note_bigger_than_the_cap_still_comes_and_names_the_older_ones() {
+fn one_note_bigger_than_the_cap_still_comes_whole_in_its_own_part() {
     let served = Served::new();
     served.person().lets_the_agent_in();
     let id = agents_task(&served, "move payments to v2");
@@ -8585,11 +8620,21 @@ fn one_note_bigger_than_the_cap_still_comes_and_names_the_older_ones() {
         .person()
         .notes(id.parse().unwrap(), &"b".repeat(45_000));
 
-    let read = served.call(
-        "workspace_read",
-        serde_json::json!({ "task": &id, "fields": ["journal"], "notes": 0 }),
-    );
-    let kept = &read["result"]["structuredContent"];
+    let read = |extra: serde_json::Value| {
+        let mut args =
+            serde_json::json!({ "task": &id, "fields": ["journal"], "notes": 0, "chars": 40000 });
+        args.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        served.call("workspace_read", args)
+    };
+    let first = read(serde_json::json!({}));
+    let kept = &first["result"]["structuredContent"];
+    assert_eq!(kept["journal"].as_array().unwrap().len(), 1, "{kept}");
+    assert_eq!(kept["next"], 1, "{kept}");
+
+    let second = read(serde_json::json!({ "cursor": 1 }));
+    let kept = &second["result"]["structuredContent"];
     let journal = kept["journal"].as_array().unwrap();
     assert_eq!(journal.len(), 1, "{kept}");
     assert_eq!(
@@ -8597,7 +8642,7 @@ fn one_note_bigger_than_the_cap_still_comes_and_names_the_older_ones() {
         45_000,
         "{kept}"
     );
-    assert_eq!(kept["past_cap"].as_array().unwrap().len(), 1, "{kept}");
+    assert!(kept["next"].is_null(), "{kept}");
 }
 
 #[test]
@@ -9209,7 +9254,7 @@ fn notes_asked_by_count_come_whole_up_to_the_note_limit_and_older_giants_are_cut
 
     let every = served.call(
         "workspace_read",
-        serde_json::json!({ "task": &id, "fields": ["journal"], "notes": 0 }),
+        serde_json::json!({ "task": &id, "fields": ["journal"], "notes": 0, "chars": 40000 }),
     );
     let first = every["result"]["structuredContent"]["journal"][0]["body"]
         .as_str()
@@ -9856,6 +9901,41 @@ fn five_tasks_moved_come_at_a_time_and_none_is_lost_across_the_pages() {
 
     let wanted: Vec<String> = (0..12).map(|n| format!("chore {n:02}")).collect();
     assert_eq!(heard, wanted);
+}
+
+#[test]
+fn a_task_read_refuses_cursor_without_all_the_notes_and_chars_without_full_or_all_the_notes() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let id = filed(&served, "Sized reads");
+
+    let refusal = |args: serde_json::Value| {
+        let told = served.call("workspace_read", args);
+        assert_eq!(told["result"]["isError"], true, "{told}");
+        told["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+
+    let cursor = refusal(serde_json::json!({ "task": &id, "cursor": 2 }));
+    assert!(
+        cursor.contains("notes: 0") && cursor.contains("trail"),
+        "{cursor}"
+    );
+    let chars = refusal(serde_json::json!({ "task": &id, "chars": 5000 }));
+    assert!(
+        chars.contains("full: true") && chars.contains("notes: 0"),
+        "{chars}"
+    );
+
+    for ok in [
+        serde_json::json!({ "task": &id, "notes": 0, "chars": 5000 }),
+        serde_json::json!({ "task": &id, "full": true, "chars": 5000 }),
+    ] {
+        let told = served.call("workspace_read", ok);
+        assert_ne!(told["result"]["isError"], true, "{told}");
+    }
 }
 
 #[test]

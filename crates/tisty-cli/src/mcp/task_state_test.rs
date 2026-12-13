@@ -4,7 +4,7 @@ use tisty_core::event::{DeviceId, DocAdd, Event};
 use tisty_core::model::{Resolved, Step};
 use ulid::Ulid;
 
-use super::super::task_reading::window;
+use super::super::task_reading::{Label, window};
 
 const AGENT: &str = "dev_agent";
 const PERSON: &str = "dev_person";
@@ -75,7 +75,7 @@ fn seen<'a>(task: &'a Task, stated: &Stated<'a>) -> Window<'a> {
         None,
         stated.after(),
         |said| said.to_string(),
-        |_| None,
+        |_| Label::default(),
     )
 }
 

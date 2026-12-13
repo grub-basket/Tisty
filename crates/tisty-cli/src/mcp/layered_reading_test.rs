@@ -1091,30 +1091,46 @@ fn a_full_read_lists_every_step_and_brings_the_page_of_each_kept_one() {
 }
 
 #[test]
-fn a_full_read_holds_forty_thousand_characters_of_pages_and_names_the_rest() {
+fn a_full_read_holds_twelve_thousand_characters_of_pages_and_names_the_rest_as_objects() {
     let mut tale = Tale::new();
     tale.words(&page_of(tale.id, ""));
     let mut kept = Vec::new();
     for n in 0..6 {
         let step = tale.step(&format!("Step {n}"));
-        tale.page(step, &"y".repeat(11_900));
+        tale.page(step, &"y".repeat(5_900));
         kept.push(step);
     }
     let room = tale.room();
     let refs = Refs::of(room.task());
 
-    let (told, whole) = room.read(Wanted::Full);
+    let told = room.read(Wanted::Full);
+    let (told, whole) = &told;
 
-    let pages = whole["pages"].as_array().unwrap().len();
+    let shown = whole["pages"].as_array().unwrap();
+    let pages = shown.len();
     let left = whole["pages_left"].as_array().unwrap();
-    assert!((3..6).contains(&pages), "{pages} pages");
+    assert!((1..6).contains(&pages), "{pages} pages");
     assert_eq!(pages + left.len(), 6);
-    assert_eq!(left[0], refs.of_id(kept[pages]));
+    // The up-next page comes first; the rest keep the plan's order.
+    assert_eq!(shown[0]["ref"], whole["up_next"]["ref"]);
+    let named: Vec<String> = shown
+        .iter()
+        .filter_map(|one| one["ref"].as_str().map(str::to_string))
+        .collect();
+    let rest: Vec<String> = kept
+        .iter()
+        .map(|step| refs.of_id(*step))
+        .filter(|one| !named.contains(one))
+        .collect();
+    assert_eq!(left[0]["ref"], rest[0]);
+    assert!(left[0]["chars"].as_u64().unwrap() > 5_900);
+    assert_eq!(left[0]["notes"], 0);
     assert!(
-        told.contains("more step page(s) past the 40000 characters"),
+        told.contains("step page(s) past the 12000 characters"),
         "{told}"
     );
-    assert!(size(&(told.clone(), whole.clone())).1 < 40_000 + 13_000);
+    assert!(size(&(told.clone(), whole.clone())).0 <= 12_000);
+    assert!(size(&(told.clone(), whole.clone())).1 <= 12_000);
 }
 
 #[test]
@@ -1129,7 +1145,10 @@ fn a_full_read_keeps_the_steps_the_index_would_have_cut() {
     let room = tale.room();
 
     let (_, index) = room.index();
-    let (_, full) = room.read(Wanted::Full);
+    let (_, full) = room
+        .try_read(json!({ "chars": 40000 }), &[], Wanted::Full)
+        .ok()
+        .unwrap();
 
     assert!(index["steps"].as_array().unwrap().len() < 200);
     assert_eq!(full["steps"].as_array().unwrap().len(), 200);
@@ -1582,7 +1601,10 @@ fn the_index_foot_points_to_ref_and_trail_and_warns_that_full_is_larger() {
     let said = index.1["said"].as_str().expect("the foot is said");
     assert!(index.0.ends_with(said), "{}", index.0);
     assert!(said.contains("`ref`") && said.contains("view: \"trail\""));
-    assert!(said.contains("several times this index"));
+    assert!(
+        said.contains("`full: true` adds each step's page and the trail"),
+        "{said}"
+    );
     assert!(size(&index).0 < size(&full).0);
 }
 
@@ -1676,6 +1698,238 @@ fn a_note_id_is_no_ref_for_a_mark() {
     let note = note_ids(&room)[0].to_string();
 
     assert!(Refs::of(room.task()).find(room.task(), &note).is_none());
+}
+
+fn notes_args(extra: Value) -> Value {
+    let mut args = json!({ "notes": 0 });
+    if let (Some(args), Some(extra)) = (args.as_object_mut(), extra.as_object()) {
+        args.extend(extra.clone());
+    }
+    args
+}
+
+fn journal_of(whole: &Value) -> Vec<Value> {
+    whole["journal"].as_array().cloned().unwrap_or_default()
+}
+
+fn bodies(whole: &Value) -> Vec<String> {
+    journal_of(whole)
+        .iter()
+        .map(|one| one["body"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn notes_zero_under_the_limit_brings_every_note_whole_the_step_ones_labelled() {
+    let mut tale = Tale::new();
+    let step = tale.step("Build it");
+    let old = tale.key_note("old line\nand more of the old one", None);
+    tale.note("on the task", None);
+    tale.note("on the step", Some(step));
+    tale.replacing(old, "the newer words");
+    let room = tale.room();
+    let refs = Refs::of(room.task());
+
+    let (told, whole) = room
+        .try_read(json!({ "notes": 0 }), &[], Wanted::Index)
+        .ok()
+        .unwrap();
+
+    let journal = journal_of(&whole);
+    assert_eq!(journal.len(), 4, "{whole}");
+    assert!(whole.get("journal_outline").is_none());
+    let on_step = journal
+        .iter()
+        .find(|one| one["body"] == "on the step")
+        .unwrap();
+    assert_eq!(on_step["step"], refs.of_id(step));
+    assert!(told.contains("on step "), "{told}");
+    let replaced = journal.iter().find(|one| one["replaced"] == true).unwrap();
+    assert_eq!(replaced["body"], "old line");
+    assert!(told.contains("the newer words"));
+    assert!(!told.contains("and more of the old one"), "{told}");
+}
+
+#[test]
+fn notes_zero_over_the_limit_gives_an_outline_with_the_weight_the_index_tells() {
+    let mut tale = Tale::new();
+    for n in 0..6 {
+        tale.note(&format!("note {n}\n{}", "z".repeat(3_000)), None);
+    }
+    let room = tale.room();
+
+    let (_, index) = room.index();
+    let (told, whole) = room
+        .try_read(json!({ "notes": 0 }), &[], Wanted::Index)
+        .ok()
+        .unwrap();
+
+    assert!(whole.get("journal").is_none(), "{whole}");
+    let outline = whole["journal_outline"].as_array().unwrap();
+    assert_eq!(outline.len(), 6);
+    assert_eq!(outline[0]["line"], "note 0");
+    assert!(outline[0]["chars"].as_u64().unwrap() > 3_000);
+    assert_eq!(whole["journal_notes"], 6);
+    assert_eq!(whole["journal_chars"], index["weights"]["notes_chars"]);
+    assert!(whole.get("outline_left").is_none());
+    assert!(!told.contains(&"z".repeat(100)));
+}
+
+#[test]
+fn notes_zero_with_chars_walks_every_note_once_from_the_oldest() {
+    let build = |extra: bool| {
+        let mut tale = Tale::new();
+        for n in 0..6 {
+            tale.note(&format!("n{n} {}", "q".repeat(3_000)), None);
+        }
+        if extra {
+            tale.note(&format!("n6 {}", "q".repeat(3_000)), None);
+        }
+        tale.room()
+    };
+    let walk = |room: &Room| {
+        let mut seen: Vec<String> = Vec::new();
+        let mut cursor = None;
+        let mut parts = Vec::new();
+        loop {
+            let args = match cursor {
+                None => notes_args(json!({ "chars": 7000 })),
+                Some(at) => notes_args(json!({ "chars": 7000, "cursor": at })),
+            };
+            let (_, whole) = room.try_read(args, &[], Wanted::Index).ok().unwrap();
+            let got = bodies(&whole);
+            assert!(!got.is_empty(), "{whole}");
+            seen.extend(got.iter().map(|one| one[..2].to_string()));
+            parts.push((whole["journal_from"].as_u64().unwrap(), got.len()));
+            match whole.get("next") {
+                Some(next) => cursor = Some(next.as_u64().unwrap()),
+                None => break,
+            }
+            assert!(parts.len() < 20, "no end to the parts");
+        }
+        (seen, parts)
+    };
+
+    let (seen, parts) = walk(&build(false));
+    assert_eq!(seen, ["n0", "n1", "n2", "n3", "n4", "n5"]);
+    assert_eq!(parts[0].0, 0);
+    assert!(parts.len() >= 3, "{parts:?}");
+
+    // A note added since changes no earlier position: the same parts come, then the new one.
+    let (more, again) = walk(&build(true));
+    assert_eq!(more, ["n0", "n1", "n2", "n3", "n4", "n5", "n6"]);
+    assert_eq!(&again[..parts.len() - 1], &parts[..parts.len() - 1]);
+}
+
+fn heavy_room() -> (Room, Vec<Ulid>) {
+    let mut tale = Tale::new();
+    tale.words(&page_of(tale.id, ""));
+    for n in 0..10 {
+        tale.note(&format!("task note {n} {}", "t".repeat(3_500)), None);
+    }
+    let mut steps = Vec::new();
+    for n in 0..8 {
+        let step = tale.step(&format!("Step {n}"));
+        tale.page(step, &format!("# Step {n}\n\n{}\n", "p".repeat(3_000)));
+        tale.note(&format!("on {n} {}", "s".repeat(500)), Some(step));
+        tale.note(&format!("again on {n}"), Some(step));
+        steps.push(step);
+    }
+    tale.done(steps[0]);
+    (tale.room(), steps)
+}
+
+#[test]
+fn a_full_read_with_long_notes_stays_within_twelve_thousand_and_the_up_next_page_comes_first() {
+    let (room, _) = heavy_room();
+
+    let told = room.read(Wanted::Full);
+
+    let (text, json) = size(&told);
+    assert!(text <= 12_000, "text {text}");
+    assert!(json <= 12_000, "json {json}");
+    let pages = told.1["pages"].as_array().expect("some pages came");
+    assert!(!pages.is_empty());
+    assert_eq!(pages[0]["ref"], told.1["up_next"]["ref"], "{}", told.1);
+    let left = told.1["pages_left"]
+        .as_array()
+        .expect("some pages are left");
+    for one in left {
+        assert!(one["ref"].is_string(), "{one}");
+        assert!(one["chars"].as_u64().unwrap() > 0);
+        assert!(one["notes"].is_u64());
+    }
+    assert_eq!(pages.len() + left.len(), 8);
+}
+
+#[test]
+fn a_full_read_with_chars_holds_more_pages_and_is_held_to_forty_thousand() {
+    let (room, _) = heavy_room();
+    let pages = |args: Value| {
+        let told = room.try_read(args, &[], Wanted::Full).ok().unwrap();
+        (told.1["pages"].as_array().map_or(0, Vec::len), size(&told))
+    };
+
+    let (plain, _) = pages(json!({}));
+    let (wide, (text, json)) = pages(json!({ "chars": 40000 }));
+    let (past, _) = pages(json!({ "chars": 90000 }));
+
+    assert!(wide > plain, "{wide} vs {plain}");
+    assert!(text <= 40_000 && json <= 40_000, "{text} {json}");
+    assert_eq!(past, wide);
+}
+
+#[test]
+fn the_index_says_the_notes_weight_and_its_weights_match() {
+    let mut tale = Tale::new();
+    let step = tale.step("Build it");
+    for _ in 0..3 {
+        tale.note(&"a".repeat(100), None);
+    }
+    for _ in 0..2 {
+        tale.note(&"b".repeat(50), Some(step));
+    }
+    let room = tale.room();
+
+    let (_, index) = room.index();
+
+    assert_eq!(
+        index["weights"],
+        json!({ "notes": 3, "on_steps": 2, "notes_chars": 400 })
+    );
+    let said = index["said"].as_str().unwrap();
+    assert!(said.contains("400 characters"), "{said}");
+    assert!(said.contains("3 on the task and 2 on its steps"), "{said}");
+}
+
+#[test]
+fn the_document_field_brings_a_short_page_whole_and_a_long_one_as_an_outline() {
+    let read = |extra: &str| {
+        let mut tale = Tale::new();
+        tale.words(&page_of(tale.id, extra));
+        tale.room()
+            .try_read(
+                json!({ "fields": ["document"] }),
+                &["document".to_string()],
+                Wanted::Index,
+            )
+            .ok()
+            .unwrap()
+            .1
+    };
+
+    let short = read("A short page.");
+    assert!(
+        short["document"]["body"]
+            .as_str()
+            .unwrap()
+            .contains("A short page.")
+    );
+
+    let long = read(&format!("## Big\n\n{}", "w".repeat(13_000)));
+    assert!(long["document"].get("body").is_none(), "{long}");
+    assert_eq!(long["document"]["whole"], false);
+    assert!(long["document"]["outline"].is_array());
 }
 
 impl Tale {

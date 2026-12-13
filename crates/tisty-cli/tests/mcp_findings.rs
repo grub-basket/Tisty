@@ -672,7 +672,6 @@ fn a_note_of_three_thousand_five_hundred_characters_is_clipped_in_the_index_and_
     );
 
     for args in [
-        json!({ "task": task, "full": true }),
         json!({ "task": task, "notes": 5 }),
         json!({ "task": task, "notes": 0 }),
     ] {
@@ -694,15 +693,11 @@ fn a_note_the_person_wrote_past_four_thousand_is_cut_there_and_notes_zero_brings
         .person()
         .notes(person::task(&task), &"p".repeat(5_000));
 
-    for args in [
-        json!({ "task": task, "full": true }),
-        json!({ "task": task, "notes": 5 }),
-    ] {
-        let cut = talk.call("workspace_read", args.clone());
-        let run = longest_run_of(&cut, 'p');
-        assert!((3_900..=4_000).contains(&run), "{args}: {run}");
-        assert!(everything(&cut).contains('…'), "{cut}");
-    }
+    let args = json!({ "task": task, "notes": 5 });
+    let cut = talk.call("workspace_read", args.clone());
+    let run = longest_run_of(&cut, 'p');
+    assert!((3_900..=4_000).contains(&run), "{args}: {run}");
+    assert!(everything(&cut).contains('…'), "{cut}");
 
     let whole = talk.call("workspace_read", json!({ "task": task, "notes": 0 }));
     assert!(longest_run_of(&whole, 'p') >= 5_000);

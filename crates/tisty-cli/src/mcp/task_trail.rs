@@ -192,6 +192,14 @@ impl Kept {
         corrections: false,
     };
 
+    /// The task's whole trail as a full read closes it: its latest entries, as many as fit.
+    pub(super) fn within(at_most: usize) -> Self {
+        Self {
+            at_most: Some(at_most),
+            ..Self::WHOLE
+        }
+    }
+
     /// A step's trail as its `ref` read closes: its notes are read above it, so a note stays
     /// only when it moved the step's stage, and without its words.
     pub(super) fn under_its_page(step: StepId) -> Self {
@@ -219,16 +227,6 @@ impl Kept {
 }
 
 impl Trail {
-    pub(super) fn of(
-        state: &State,
-        log: &[Event],
-        task: &Task,
-        me: &tisty_core::DeviceId,
-        later: usize,
-    ) -> Self {
-        Self::kept(state, log, task, me, later, Kept::WHOLE)
-    }
-
     pub(super) fn kept(
         state: &State,
         log: &[Event],
@@ -305,12 +303,6 @@ impl Trail {
         if self.hid {
             whole["unpathed"] = json!(UNPATHED);
         }
-    }
-
-    pub(super) fn size(&self) -> usize {
-        let mut held = Value::Object(serde_json::Map::new());
-        self.put(&mut held);
-        self.told().chars().count() + held.to_string().chars().count()
     }
 
     pub(super) fn told(&self) -> String {

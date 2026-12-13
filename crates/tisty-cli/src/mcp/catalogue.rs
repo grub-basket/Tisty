@@ -298,8 +298,10 @@ this client, the earlier wording kept on the trail.
 A task kept in layers reads as an index: `workspace_read` (`task`) gives its state, its steps \
 each with a `ref` and a `stage` (todo, doing, done, said, discarded), its open PRs and issues, \
 what is up next and what is important; `ref` opens a step's page and history, a record's, or \
-one note whole by its id; `notes: 0` every note whole, up to 40,000 characters; \
-`view` «trail» history, a step's by `ref`; `full` all of it. What was set right — a step \
+one note whole by its id; `notes: 0` every note, its steps' too, whole up to 12,000 characters \
+and past that one line each; `view` «trail» history, a step's by `ref`; `full` adds the step \
+pages and the trail in 12,000 characters, or `chars` up to 40,000. The index tells what the \
+notes weigh. What was set right — a step \
 reworded, reopened or discarded, a PR failed — shows in a «Corrected:» line after the steps, \
 and `view` «trail» with `only` «corrections» lists it; replaced notes and page versions are \
 counted apart, each with its own read. No such line, no correction. «Written by:» counts who wrote on it. \

@@ -3001,7 +3001,7 @@ fn the_index_foot_says_a_step_comes_with_its_own_history() {
 
     assert!(
         told(&said)
-            .contains("A step's notes and history or a record: its `ref`; the task's history: `view: \"trail\"`"),
+            .contains("`ref` opens a step, record or note, and `view: \"trail\"` the history"),
         "{said}"
     );
 }

@@ -19,7 +19,7 @@ pub fn text(said: &Value) -> &str {
 }
 
 pub fn layered(said: &Value) -> bool {
-    text(said).contains("This index holds the state, steps and records.")
+    text(said).contains("This index holds the state, steps and records")
         || content(said).get("finished").is_some()
 }
 

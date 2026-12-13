@@ -154,7 +154,6 @@ fn a_field_of_one_kind_sent_with_the_other_is_refused_and_named() {
         ("section", json!(0), "section"),
         ("from", json!(1), "from"),
         ("to", json!(2), "to"),
-        ("chars", json!(10), "chars"),
     ] {
         let why = talk.refused("workspace_read", json!({ "task": task, field: value }));
         assert!(
@@ -162,6 +161,11 @@ fn a_field_of_one_kind_sent_with_the_other_is_refused_and_named() {
             "{why}"
         );
     }
+    let why = talk.refused("workspace_read", json!({ "task": task, "chars": 10 }));
+    assert!(
+        why.contains("`full: true`") && why.contains("`notes: 0`"),
+        "{why}"
+    );
     for view_kind in ["markdown", "marks"] {
         let why = talk.refused("workspace_read", json!({ "task": task, "view": view_kind }));
         assert!(
