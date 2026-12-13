@@ -118,18 +118,34 @@ describe("the trail", () => {
       },
       { at: "2026-08-12T09:00:00Z", by: "d", chapter: "unplanned", text: "sign msix" },
       { at: "2026-08-13T09:00:00Z", by: "d", chapter: "dropped" },
+      { at: "2026-08-14T09:00:00Z", by: "d", chapter: "saiddone" },
+      { at: "2026-08-14T10:00:00Z", by: "d", chapter: "saidnotdoing" },
+      { at: "2026-08-14T11:00:00Z", by: "d", chapter: "withdrew" },
+      { at: "2026-08-14T12:00:00Z", by: "d", chapter: "withdrew", drop: true },
     ]);
 
     const said = screen
       .getAllByRole("listitem")
       .map((one) => one.textContent?.replace(/^\s*\S+\s+\d+:\d+\s*/, "").trim() ?? "");
 
-    expect(said).toHaveLength(23);
+    expect(said).toHaveLength(27);
     for (const one of said) {
       expect(one.length, `a chapter rendered with no words: ${said.join(" | ")}`).toBeGreaterThan(
         1,
       );
     }
+  });
+
+  it("keeps its footing on a chapter it does not know, as an older window reading a newer core", async () => {
+    await shown([
+      { at: "2026-08-14T09:00:00Z", by: "d", chapter: "closed" },
+      { at: "2026-08-14T10:00:00Z", by: "d", chapter: "a-chapter-from-later" } as unknown as Draft,
+      { at: "2026-08-14T11:00:00Z", by: "d", chapter: "reopened" },
+    ]);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText(/closed/i)).toBeTruthy();
+    expect(screen.getByText(/reopened/i)).toBeTruthy();
   });
 
   it("keeps its footing when a list it names is no longer there", async () => {

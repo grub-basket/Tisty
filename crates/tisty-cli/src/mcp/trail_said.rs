@@ -154,6 +154,12 @@ pub(super) fn said(state: &State, chapter: &Chapter) -> String {
         Chapter::Converted { .. } => "changed how it reads".to_string(),
         Chapter::Opened => "opened".to_string(),
         Chapter::Shut => "shut".to_string(),
+        Chapter::SaidDone => "said it done".to_string(),
+        Chapter::SaidNotDoing => "said it is not to be done".to_string(),
+        Chapter::Withdrew { drop: false } => "took back the word that it was done".to_string(),
+        Chapter::Withdrew { drop: true } => {
+            "took back the word that it is not to be done".to_string()
+        }
     }
 }
 

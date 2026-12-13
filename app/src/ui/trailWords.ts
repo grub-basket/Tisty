@@ -69,7 +69,11 @@ export function glyph(page: Page): string {
       return "▣";
     case "opened":
     case "shut":
+    case "saiddone":
+    case "saidnotdoing":
       return "◆";
+    case "withdrew":
+      return "▫";
     default:
       return "·";
   }
@@ -176,6 +180,12 @@ export function phrase(page: Page, named: (id?: string | null) => string | undef
       return t("trailOpened");
     case "shut":
       return t("trailShut");
+    case "saiddone":
+      return t("trailSaidDone");
+    case "saidnotdoing":
+      return t("trailSaidNotDoing");
+    case "withdrew":
+      return t("trailWithdrew");
     default:
       return unreadable(page);
   }

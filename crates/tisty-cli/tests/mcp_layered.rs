@@ -3659,6 +3659,24 @@ fn a_part_line_says_its_discarded_steps_beside_its_count() {
     assert_eq!(shown(&said)["parts"][0]["discarded"], 5, "{said}");
 }
 
+fn ticks_all(talk: &mut Connection, task: &str, steps: [&str; 2]) {
+    for step in steps {
+        talk.call(
+            "task_edit_steps",
+            json!({ "action": "tick", "task": task, "step": step }),
+        );
+    }
+}
+
+fn says_done_and_takes_it_back(talk: &mut Connection, task: &str) {
+    for outcome in ["done", "withdraw"] {
+        talk.call(
+            "task_resolve",
+            json!({ "outcome": outcome, "task": task, "body": "checked it" }),
+        );
+    }
+}
+
 fn notes_of(said: &Value) -> Vec<String> {
     told(said)
         .lines()
@@ -3707,6 +3725,73 @@ fn a_limit_takes_that_many_of_the_latest_and_a_cursor_pages_back_without_overlap
     for one in &before {
         assert!(!latest.contains(one), "{one}");
     }
+}
+
+#[test]
+fn a_trail_tells_the_word_that_it_is_done_and_the_word_taken_back() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    ticks_all(&mut talk, &task, ["one", "two"]);
+    talk.call(
+        "task_resolve",
+        json!({ "outcome": "done", "task": task, "body": "checked it" }),
+    );
+
+    let said = trail_of(&mut talk, &task, json!({}));
+
+    let text = told(&said);
+    assert!(text.contains("said it done"), "{text}");
+    let pages = shown(&said)["trail"].as_array().unwrap();
+    let word = pages
+        .iter()
+        .find(|one| one["chapter"] == "saiddone")
+        .unwrap_or_else(|| panic!("{said}"));
+    assert_eq!(word["by"], "you", "{said}");
+
+    talk.call(
+        "task_resolve",
+        json!({ "outcome": "withdraw", "task": task, "body": "not yet" }),
+    );
+
+    let said = trail_of(&mut talk, &task, json!({}));
+    let text = told(&said);
+    assert!(
+        text.contains("took back the word that it was done"),
+        "{text}"
+    );
+    let pages = shown(&said)["trail"].as_array().unwrap();
+    assert!(
+        pages.iter().any(|one| one["chapter"] == "withdrew"),
+        "{said}"
+    );
+}
+
+#[test]
+fn only_corrections_lists_the_word_taken_back_and_a_part_counts_it_as_listed() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let (mother, part) = mother_with_part(&served, &mut talk);
+    ticks_all(&mut talk, &part, ["write", "test"]);
+    says_done_and_takes_it_back(&mut talk, &part);
+
+    let only = trail_of(&mut talk, &part, json!({ "only": "corrections" }));
+
+    let text = told(&only);
+    assert!(
+        text.contains("took back the word that it was done"),
+        "{text}"
+    );
+    assert!(!text.contains("said it done"), "{text}");
+    let pages = shown(&only)["trail"].as_array().unwrap();
+    assert_eq!(pages.len(), 1, "{only}");
+    assert_eq!(pages[0]["chapter"], "withdrew", "{only}");
+    let listed = pages.len() + shown(&only)["trail_earlier"].as_u64().unwrap_or(0) as usize;
+    let said = talk.call("workspace_read", json!({ "task": mother }));
+    let counted = shown(&said)["parts"][0]["corrections"].as_u64().unwrap() as usize;
+    assert_eq!(counted, listed, "{said}");
+    let line = told(&said);
+    assert!(line.contains("1 correction(s)"), "{line}");
 }
 
 #[test]

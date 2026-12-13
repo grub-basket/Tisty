@@ -18,6 +18,7 @@ fn page(chapter: Chapter) -> Page {
         step: None,
         stage: None,
         record: None,
+        until: None,
         chapter,
     }
 }

@@ -69,7 +69,10 @@ export type Chapter =
   | { chapter: "keptmine" }
   | { chapter: "converted"; from?: Reading | null; to?: Reading | null }
   | { chapter: "opened" }
-  | { chapter: "shut" };
+  | { chapter: "shut" }
+  | { chapter: "saiddone" }
+  | { chapter: "saidnotdoing" }
+  | { chapter: "withdrew"; drop?: boolean };
 
 export type Page = {
   n: number;
@@ -81,6 +84,8 @@ export type Page = {
   // A record's chapter says its own stage under the same key, and that one is what arrives.
   stage?: StepStage | RecordStage;
   record?: string;
+  // When the last writing folded into this chapter landed.
+  until?: string;
 } & Chapter;
 
 export interface Story {

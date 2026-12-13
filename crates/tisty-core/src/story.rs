@@ -158,6 +158,15 @@ pub enum Chapter {
     },
     Opened,
     Shut,
+    /// Its agent said it done, for the person to confirm.
+    SaidDone,
+    /// Its agent said it is not to be done, for the person to confirm.
+    SaidNotDoing,
+    /// The word that it was done, or not to be done, came off before anyone confirmed it.
+    Withdrew {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        drop: bool,
+    },
 }
 
 /// What a record told again changed, with what it was and what it is.
@@ -214,6 +223,9 @@ pub struct Page {
     pub stage: Option<StepStage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record: Option<RecordId>,
+    /// When the last writing folded into this chapter landed, so a chapter that ran on says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<Timestamp>,
     #[serde(flatten)]
     pub chapter: Chapter,
 }
@@ -440,6 +452,8 @@ pub enum Correction {
     TaskReopened,
     /// Any entry that undid an earlier one.
     Undone,
+    /// The word that it was done, or not to be done, taken back.
+    Withdrawn,
 }
 
 impl Correction {
@@ -456,6 +470,7 @@ impl Correction {
             Correction::Retitled => "retitled",
             Correction::TaskReopened => "reopened",
             Correction::Undone => "undone",
+            Correction::Withdrawn => "word(s) taken back",
         }
     }
 
@@ -472,6 +487,7 @@ impl Correction {
             Correction::Retitled => "retitled",
             Correction::TaskReopened => "task_reopened",
             Correction::Undone => "undone",
+            Correction::Withdrawn => "withdrawn",
         }
     }
 }
@@ -492,6 +508,7 @@ pub fn correction(page: &Page) -> Option<Correction> {
         Chapter::Unrecorded { .. } => Correction::Unrecorded,
         Chapter::Retitled { .. } => Correction::Retitled,
         Chapter::Reopened => Correction::TaskReopened,
+        Chapter::Withdrew { .. } => Correction::Withdrawn,
         _ => return None,
     })
 }
@@ -503,6 +520,70 @@ fn turned(change: &RecordChange) -> bool {
                 || (!from.open() && to.open())
         }
         _ => false,
+    }
+}
+
+/// A word put on or taken off in the same batch that closes or reopens the task rides on that
+/// chapter, which already tells it: the reopening of `State::reopening`, and its undoing.
+fn settling(mine: &[&Event]) -> std::collections::HashSet<ulid::Ulid> {
+    mine.iter()
+        .filter(|event| {
+            matches!(
+                event.op,
+                Op::TaskReopen { .. } | Op::TaskDone { .. } | Op::TaskDrop { .. }
+            )
+        })
+        .filter_map(|event| event.batch)
+        .collect()
+}
+
+/// Writing in a section for a while is one chapter, not one per block left; the chapter keeps
+/// when its last block landed.
+fn folded_into(pages: &mut [Page], event: &Event, step: Option<StepId>) -> bool {
+    let Op::TaskPaged { d, .. } = &event.op else {
+        return false;
+    };
+    let folded = pages
+        .iter()
+        .enumerate()
+        .rev()
+        .take_while(|(_, one)| event.timestamp.as_second() - one.at.as_second() < WRITING_FOR)
+        .find(|(_, one)| {
+            one.by == event.device
+                && match &one.chapter {
+                    Chapter::SectionWritten { section } => *section == d.section,
+                    Chapter::StepWritten { .. } => one.step == step,
+                    _ => false,
+                }
+        })
+        .map(|(at, _)| at);
+    if let Some(at) = folded
+        && matches!(d.change, PageChange::Written)
+    {
+        pages[at].until = Some(event.timestamp);
+    }
+    folded.is_some()
+}
+
+/// Its word, read on both sides of an event that can change it, so only a word that landed or came
+/// off is told; `None` for any other event.
+fn word_of(world: &layered::World, op: &Op) -> Option<Option<crate::model::Resolved>> {
+    matches!(op, Op::TaskResolve { .. } | Op::TaskUnresolve { .. })
+        .then(|| world.task().and_then(|one| one.resolved.clone()))
+}
+
+/// The word that it was done, or not to be done, as it landed or came off.
+fn word_told(
+    was: Option<crate::model::Resolved>,
+    now: Option<&crate::model::Resolved>,
+) -> Option<Chapter> {
+    match (was, now) {
+        (was, Some(now)) if was.as_ref() != Some(now) => Some(match now.drop {
+            true => Chapter::SaidNotDoing,
+            false => Chapter::SaidDone,
+        }),
+        (Some(was), None) => Some(Chapter::Withdrew { drop: was.drop }),
+        _ => None,
     }
 }
 
@@ -525,6 +606,7 @@ pub fn story(events: &[Event], id: TaskId) -> Story {
         .filter(|event| event.entity_id() == Some(id) || matches!(event.op, Op::DeviceJoin { .. }))
         .collect();
     mine.sort_by_key(|event| event.sort_key());
+    let settling = settling(&mine);
 
     let mut standing = Standing::default();
     let mut pages: Vec<Page> = Vec::new();
@@ -545,6 +627,7 @@ pub fn story(events: &[Event], id: TaskId) -> Story {
         let next = pages.len();
         let mut taken_out = None;
         let before = world.before(&event.op);
+        let word_before = word_of(&world, &event.op);
         world.apply(event);
         // The trail tells what landed: what `State::apply` lets go of an assistant's hand is
         // no chapter, or the trail would tell of steps and marks the task never took.
@@ -560,21 +643,13 @@ pub fn story(events: &[Event], id: TaskId) -> Story {
         if by_assistant && !lets(event, &standing, ends) {
             continue;
         }
-        // Writing in a section for a while is one chapter, not one per block left.
-        let again = match &event.op {
-            Op::TaskPaged { d, .. } => pages
-                .iter()
-                .rev()
-                .take_while(|one| event.timestamp.as_second() - one.at.as_second() < WRITING_FOR)
-                .any(|one| {
-                    one.by == event.device
-                        && match &one.chapter {
-                            Chapter::SectionWritten { section } => *section == d.section,
-                            Chapter::StepWritten { .. } => one.step == before.about.step,
-                            _ => false,
-                        }
-                }),
-            _ => false,
+        let again = folded_into(&mut pages, event, before.about.step);
+        let rides = event.batch.is_some_and(|batch| settling.contains(&batch));
+        let worded = match word_before {
+            Some(was) if !rides => {
+                word_told(was, world.task().and_then(|one| one.resolved.as_ref()))
+            }
+            _ => None,
         };
         let mut write = |chapter: Chapter| {
             pages.push(Page {
@@ -586,6 +661,7 @@ pub fn story(events: &[Event], id: TaskId) -> Story {
                 step: before.about.step,
                 stage: None,
                 record: before.about.record,
+                until: None,
                 chapter,
             });
         };
@@ -723,11 +799,11 @@ pub fn story(events: &[Event], id: TaskId) -> Story {
                 if !standing.closed && !(by_assistant && standing.word_by.is_some()) {
                     standing.word_by = Some(event.device.clone());
                 }
-                told.into_iter().for_each(write);
+                worded.into_iter().chain(told).for_each(write);
             }
             Op::TaskUnresolve { .. } => {
                 standing.word_by = None;
-                told.into_iter().for_each(write);
+                worded.into_iter().chain(told).for_each(write);
             }
             Op::TaskOwner { d, .. } => {
                 standing.owner = Some(!d.for_person);

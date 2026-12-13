@@ -108,6 +108,7 @@ fn parted(events: &[Event], id: TaskId) -> Vec<(Key, Page)> {
                 step: None,
                 stage: None,
                 record: None,
+                until: None,
                 chapter,
             };
             out.push((key, page));

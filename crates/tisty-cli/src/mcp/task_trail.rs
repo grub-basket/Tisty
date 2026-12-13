@@ -122,6 +122,14 @@ fn entry(
         kept.insert("cut".into(), json!(true));
     }
     kept.insert("at".into(), json!(when(page.at)));
+    // A chapter that folded later writing in says when that writing ended.
+    let until = match page.until {
+        Some(until) => {
+            kept.insert("until".into(), json!(when(until)));
+            format!(" (until {})", when(until))
+        }
+        None => String::new(),
+    };
     kept.insert("by".into(), json!(who));
     let told = match unworded {
         true => "left a note".to_string(),
@@ -155,7 +163,7 @@ fn entry(
         false => "",
     };
     let line = format!(
-        "({}, {who}) {at}{undoing}{sentence}{now}{cut}",
+        "({}, {who}) {at}{undoing}{sentence}{until}{now}{cut}",
         when(page.at)
     );
     Some((Value::Object(kept), line, hid))
@@ -498,7 +506,7 @@ pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             return Ok(mirrored(
                 format!(
                     "{head}\n\nNo corrections on its trail: nothing there was reworded, reopened, \
-                     discarded, removed, failed or undone. Replaced notes are read with `notes`, \
+                     discarded, removed, failed, undone or taken back. Replaced notes are read with `notes`, \
                      a page's versions with `view: \"versions\"`.{parts}"
                 ),
                 whole,
