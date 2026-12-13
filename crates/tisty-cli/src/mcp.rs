@@ -71,6 +71,7 @@ mod secrets_out;
 mod sectioned;
 mod sourced;
 mod spoken;
+mod step_named;
 mod step_order;
 mod surface;
 mod task_notes;

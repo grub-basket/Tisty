@@ -28,6 +28,8 @@ const OPEN_RECORDS_AT_LEAST: usize = 5;
 const IMPORTANT_SHOWN: usize = 25;
 const DONE_WHEN_SHOWN_UP_TO: usize = 1_000;
 const DESCRIPTION_SHOWN_UP_TO: usize = 1_000;
+/// Beside a step up next that is ticked: an alert on it raised it again.
+const TICKED: &str = " (ticked)";
 /// The title of the record an alert names beside «Up next».
 const RAISED_TITLE_SHOWN_UP_TO: usize = 80;
 const STEP_PAGE_WHOLE_UP_TO: usize = 12_000;
@@ -964,10 +966,13 @@ impl Reading<'_> {
         Some(match what {
             Ahead::Step(id) => {
                 let one = self.task.step(id)?;
-                (
-                    format!("{} {:?}", refs.of_id(id), one.text),
-                    json!({ "ref": refs.of_id(id), "text": one.text, "why": why }),
-                )
+                let mut kept = json!({ "ref": refs.of_id(id), "text": one.text, "why": why });
+                let mut said = format!("{} {:?}", refs.of_id(id), one.text);
+                if one.done || one.said {
+                    said.push_str(TICKED);
+                    kept["ticked"] = json!(true);
+                }
+                (said, kept)
             }
             Ahead::Part(id) => {
                 let part = self.state.tasks.get(&id)?;
@@ -977,6 +982,10 @@ impl Reading<'_> {
                     let at = Refs::of(part).of_id(step.id);
                     said.push_str(&format!(" → step {at} {:?}", step.text));
                     kept["step"] = json!({ "ref": at, "text": step.text });
+                    if step.done || step.said {
+                        said.push_str(TICKED);
+                        kept["step"]["ticked"] = json!(true);
+                    }
                 }
                 (said, kept)
             }

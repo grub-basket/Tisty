@@ -71,7 +71,8 @@ fn waiting_word(waiting: Waiting) -> &'static str {
 pub(super) struct More {
     state: Option<String>,
     old: bool,
-    next: Option<(String, String)>,
+    /// Its step up next, and whether an alert raised it again after it was ticked.
+    next: Option<(String, String, bool)>,
     corrections: Option<Counted>,
 }
 
@@ -158,10 +159,16 @@ fn part_line(
             (Some(_), _) if more.old => said.push("state (old)".into()),
             _ => {}
         }
-        if let Some((at, text)) = more.next.as_ref().filter(|_| shown.part_next) {
+        if let Some((at, text, ticked)) = more.next.as_ref().filter(|_| shown.part_next) {
             let (text, _) = super::clipped(text, PART_NEXT_UP_TO);
-            said.push(format!("next: {at} {text:?}"));
+            said.push(format!(
+                "next: {at} {text:?}{}",
+                if *ticked { " (ticked)" } else { "" }
+            ));
             kept["next"] = json!({ "ref": at, "text": text });
+            if *ticked {
+                kept["next"]["ticked"] = json!(true);
+            }
         }
         if let Some(counted) = more.corrections.filter(Counted::any) {
             said.push(counted.said());
@@ -214,8 +221,13 @@ impl Reading<'_> {
                 let old = state.is_some()
                     && tisty_core::task_state::since(self.state, part)
                         .is_some_and(tisty_core::task_state::Since::old);
-                let next = tisty_core::up_next::up_next_step(self.state, part)
-                    .map(|step| (Refs::of(part).of_id(step.id), step.text.trim().to_string()));
+                let next = tisty_core::up_next::up_next_step(self.state, part).map(|step| {
+                    (
+                        Refs::of(part).of_id(step.id),
+                        step.text.trim().to_string(),
+                        !step.open(),
+                    )
+                });
                 let corrections = fixed.get(&part.id).copied();
                 (
                     part.id,

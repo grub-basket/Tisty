@@ -1445,3 +1445,31 @@ fn the_last_tick_of_a_whole_with_an_open_part_names_the_part_and_not_the_whole_s
     assert!(why.contains("1 part(s) of yours are still open"), "{why}");
     assert!(!why.contains("None left: call `task_resolve`"), "{why}");
 }
+
+#[test]
+fn the_last_tick_names_a_ticked_step_a_failed_pull_request_raised_again() {
+    let served = Served::new();
+    let id = served.files(json!({ "for": "agent", "title": "mine", "steps": ["a", "b"] }));
+    let first = served.call(
+        "task_edit_steps",
+        json!({ "action": "tick", "task": id, "step": "a" }),
+    );
+    assert_ne!(first["result"]["isError"], json!(true), "{first}");
+    let filed = served.call(
+        "task_note",
+        json!({ "action": "add", "task": id, "step": "a", "body": "CI broke",
+                "record": { "kind": "pr", "stage": "failed",
+                            "url": "https://github.com/acme/widgets/pull/7",
+                            "repo": "github.com/acme/widgets", "branch": "feat/x" } }),
+    );
+    assert_ne!(filed["result"]["isError"], json!(true), "{filed}");
+
+    let said = served.call(
+        "task_edit_steps",
+        json!({ "action": "tick", "task": id, "step": "b" }),
+    );
+    let why = text(&said);
+    assert!(why.contains("None left unticked, but up next is"), "{why}");
+    assert!(why.contains("(ticked; its failed PR comes first)"), "{why}");
+    assert!(!why.contains("call `task_resolve`"), "{why}");
+}

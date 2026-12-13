@@ -147,16 +147,31 @@ pub fn worked_at(state: &State, task: &Task, what: Ahead) -> Option<Timestamp> {
     }
 }
 
+// A step ticked or said done with a failed PR or an open issue on it is not finished: the alert
+// raises it again. A mark alone does not, and a discarded step never comes back.
+fn ticked_alert(task: &Task, step: &Step) -> Option<Why> {
+    if step.open() || step.dropped.is_some() {
+        return None;
+    }
+    let own = task.records.iter().filter(|one| one.step == Some(step.id));
+    raised(task, own).filter(|why| matches!(why, Why::FailedPr | Why::OpenIssue))
+}
+
 fn own_steps(task: &Task) -> Vec<InLine> {
     task.steps
         .iter()
-        .filter(|step| step.open())
-        .map(|step| InLine {
-            what: Ahead::Step(step.id),
-            why: alerting(task, step).unwrap_or(match task.stage_of(step) {
-                StepStage::Doing => Why::Doing,
-                _ => Why::Todo,
-            }),
+        .filter_map(|step| {
+            let why = match step.open() {
+                true => alerting(task, step).unwrap_or(match task.stage_of(step) {
+                    StepStage::Doing => Why::Doing,
+                    _ => Why::Todo,
+                }),
+                false => ticked_alert(task, step)?,
+            };
+            Some(InLine {
+                what: Ahead::Step(step.id),
+                why,
+            })
         })
         .collect()
 }

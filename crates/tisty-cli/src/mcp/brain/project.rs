@@ -86,7 +86,10 @@ pub(in crate::mcp) fn progress(paths: &Paths, state: &State, task: &Task) -> Pro
     Progress {
         stage: stage(task, line.as_deref()),
         count: task.step_count(),
-        up_next: tisty_core::up_next::up_next_step(state, task).map(|step| cut(step.text.trim())),
+        up_next: tisty_core::up_next::up_next_step(state, task).map(|step| match step.open() {
+            true => cut(step.text.trim()),
+            false => format!("{} (ticked)", cut(step.text.trim())),
+        }),
         open: task.steps.iter().any(|step| step.open()),
         old: tisty_core::task_state::since(state, task)
             .filter(|since| line.is_some() && since.old()),

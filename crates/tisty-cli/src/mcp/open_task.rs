@@ -291,7 +291,10 @@ pub(super) fn question(state: &State, task: &Task, due: &Due) -> Option<Value> {
                 n => format!(", {n} discarded"),
             },
             tisty_core::up_next::up_next_step(state, task)
-                .map(|step| format!(", up next {:?}", cut(step.text.trim())))
+                .map(|step| {
+                    let ticked = if step.open() { "" } else { " (ticked)" };
+                    format!(", up next {:?}{ticked}", cut(step.text.trim()))
+                })
                 .unwrap_or_default()
         ),
     };

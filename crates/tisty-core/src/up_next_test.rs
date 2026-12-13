@@ -461,7 +461,65 @@ fn a_ticked_part_with_a_failed_pull_request_on_a_ticked_step_is_not_to_say_done(
     ));
 
     let named = next(&state, id).unwrap();
-    assert_eq!((named.what, named.why), (Ahead::Part(part), Why::Doing));
+    assert_eq!((named.what, named.why), (Ahead::Part(part), Why::FailedPr));
+    assert_eq!(
+        up_next_step(&state, &state.tasks[&part]).map(|one| one.id),
+        Some(on)
+    );
+}
+
+#[test]
+fn a_ticked_step_with_a_failed_pull_request_or_an_open_issue_comes_up_again() {
+    for (kind, stage, why) in [
+        (RecordKind::Pr, RecordStage::Failed, Why::FailedPr),
+        (RecordKind::Issue, RecordStage::Open, Why::OpenIssue),
+    ] {
+        let (mut state, id) = state_with(task(&["one", "two"]));
+        let held = state.tasks.get_mut(&id).unwrap();
+        for one in &mut held.steps {
+            one.done = true;
+        }
+        let last = held.steps[1].id;
+        held.records.push(record(last, kind, stage));
+
+        let named = up_next(&state, &state.tasks[&id]).unwrap();
+        assert_eq!((named.what, named.why), (Ahead::Step(last), why));
+        assert_eq!(up_next_step(&state, &state.tasks[&id]).unwrap().id, last);
+
+        let held = state.tasks.get_mut(&id).unwrap();
+        held.steps[1].done = false;
+        held.steps[1].said = true;
+        assert_eq!(
+            up_next(&state, &state.tasks[&id]).map(|one| one.why),
+            Some(why)
+        );
+    }
+}
+
+#[test]
+fn a_ticked_step_with_a_fixed_pull_request_a_mark_or_discarded_never_comes_up() {
+    let (mut state, id) = state_with(task(&["one"]));
+    let held = state.tasks.get_mut(&id).unwrap();
+    held.steps[0].done = true;
+    let on = held.steps[0].id;
+
+    held.records
+        .push(record(on, RecordKind::Pr, RecordStage::Merged));
+    assert!(up_next(&state, &state.tasks[&id]).is_none());
+
+    let held = state.tasks.get_mut(&id).unwrap();
+    let open = record(on, RecordKind::Pr, RecordStage::Open);
+    held.marks.insert(open.id, marked());
+    held.records.push(open);
+    held.marks.insert(on, marked());
+    assert!(up_next(&state, &state.tasks[&id]).is_none());
+
+    let held = state.tasks.get_mut(&id).unwrap();
+    held.records
+        .push(record(on, RecordKind::Pr, RecordStage::Failed));
+    held.steps[0].done = false;
+    held.steps[0].dropped = Some(dropped());
+    assert!(up_next(&state, &state.tasks[&id]).is_none());
 }
 
 #[test]

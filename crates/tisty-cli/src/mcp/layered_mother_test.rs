@@ -1304,3 +1304,53 @@ fn a_part_said_done_but_not_published_is_listed_when_the_rest_are_left_out() {
         "{told}"
     );
 }
+
+#[test]
+fn up_next_says_ticked_beside_an_own_step_a_failed_pull_request_raised_again() {
+    let mut tale = Tale::new();
+    let step = tale.step("Wire it");
+    tale.done(step);
+    tale.failed_pr_on(Some(step));
+    let (told, whole) = tale.room().index();
+
+    assert_eq!(whole["up_next"]["text"], "Wire it", "{whole}");
+    assert_eq!(whole["up_next"]["why"], "failed pr", "{whole}");
+    assert_eq!(whole["up_next"]["ticked"], true, "{whole}");
+    assert!(told.contains("\"Wire it\" (ticked)"), "{told}");
+}
+
+#[test]
+fn up_next_says_ticked_beside_the_step_of_a_part_a_failed_pull_request_raised_again() {
+    let mut tale = Tale::new();
+    tale.agent();
+    tale.step("Own step");
+    let part = tale.part("Alert part", "dev_agent");
+    tale.on(part, |t| {
+        let one = t.step("fix it");
+        t.done(one);
+        t.failed_pr_on(Some(one));
+    });
+    let (told, whole) = tale.room().index();
+
+    assert_eq!(whole["up_next"]["part"], part.to_string(), "{whole}");
+    assert_eq!(whole["up_next"]["why"], "failed pr", "{whole}");
+    assert_eq!(whole["up_next"]["step"]["text"], "fix it", "{whole}");
+    assert_eq!(whole["up_next"]["step"]["ticked"], true, "{whole}");
+    assert!(whole["up_next"].get("ticked").is_none(), "{whole}");
+    assert!(told.contains("\"fix it\" (ticked)"), "{told}");
+    // The part's own line says it too, so its next step never reads as one left to tick.
+    assert!(told.contains("next: "), "{told}");
+    assert_eq!(whole["parts"][0]["next"]["ticked"], true, "{whole}");
+    assert_eq!(told.matches("\"fix it\" (ticked)").count(), 2, "{told}");
+}
+
+#[test]
+fn an_unticked_step_up_next_never_says_ticked() {
+    let mut tale = Tale::new();
+    let step = tale.step("Wire it");
+    tale.failed_pr_on(Some(step));
+    let (told, whole) = tale.room().index();
+
+    assert!(whole["up_next"].get("ticked").is_none(), "{whole}");
+    assert!(!told.contains("(ticked)"), "{told}");
+}
