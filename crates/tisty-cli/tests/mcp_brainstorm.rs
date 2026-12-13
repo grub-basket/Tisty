@@ -1229,6 +1229,45 @@ fn the_first_idea_to_ideas_makes_the_sheet_and_the_next_lands_on_it() {
 }
 
 #[test]
+fn jotting_on_ideas_hands_back_the_sheet_s_title_and_a_link_for_the_person() {
+    let served = Served::new();
+
+    let first = append_idea(&served, "Ideas", "una idea");
+
+    assert!(!refused(&first), "{first}");
+    let shown = &first["structuredContent"];
+    assert_eq!(shown["made"], json!(true), "{first}");
+    let doc = shown["doc"].as_str().unwrap();
+    let link = shown["link_for_the_person"].as_str().unwrap();
+    assert!(!shown["title"].as_str().unwrap().is_empty(), "{first}");
+    assert!(link.starts_with('['), "{link}");
+    assert!(link.contains("tisty://doc"), "{link}");
+    assert!(link.ends_with(&format!("?id={doc})")), "{link}");
+    assert!(
+        said(&first).contains(&format!("To show the person: {link}")),
+        "{}",
+        said(&first)
+    );
+
+    let second = append_idea(&served, "Ideas", "otra idea");
+
+    assert!(!refused(&second), "{second}");
+    let shown = &second["structuredContent"];
+    assert_eq!(shown["doc"].as_str().unwrap(), doc, "{second}");
+    assert!(shown.get("made").is_none(), "{second}");
+    let link = shown["link_for_the_person"].as_str().unwrap();
+    assert!(!shown["title"].as_str().unwrap().is_empty(), "{second}");
+    assert!(link.starts_with('['), "{link}");
+    assert!(link.contains("tisty://doc"), "{link}");
+    assert!(link.ends_with(&format!("?id={doc})")), "{link}");
+    assert!(
+        said(&second).contains(&format!("To show the person: {link}")),
+        "{}",
+        said(&second)
+    );
+}
+
+#[test]
 fn ideas_reaches_a_sheet_whatever_its_title() {
     let served = Served::new();
     let made = served.call(

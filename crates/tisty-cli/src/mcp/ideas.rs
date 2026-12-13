@@ -427,6 +427,7 @@ pub(super) fn jotted_on(
     .map_err(hitch)?;
     // The ideas are already on the sheet: refusing here would have a dutiful retry add them twice.
     let settled = retold(state, store, &kept.file, &whole).is_ok();
+    let title = super::written_title(state, &kept.file, &whole);
     Ok(told(
         format!(
             "Jotted {} idea(s) on {named}, dated from {} on, each headed by a minute and colour \
@@ -437,6 +438,8 @@ pub(super) fn jotted_on(
         ),
         json!({
             "doc": kept.file,
+            "title": title,
+            "link_for_the_person": super::link_for_the_person(state, &kept.file, &title),
             "jotted": each.len(),
             "ideas": brainstorm::ideas(&whole),
             "print": tisty_core::attach::printed(whole.as_bytes()),
