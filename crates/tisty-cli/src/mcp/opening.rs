@@ -225,6 +225,7 @@ fn moved(
             since: &since,
             mine_too: false,
             seen: left.seen.clone().unwrap_or_default(),
+            heard: left.heard.clone(),
         },
         agent,
         today,

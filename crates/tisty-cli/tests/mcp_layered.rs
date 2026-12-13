@@ -3568,6 +3568,48 @@ fn a_mother_counts_its_parts_corrections_and_each_part_line_its_own() {
     assert!(!text.contains("Corrected:"), "{text}");
 }
 
+#[test]
+fn a_mother_says_who_wrote_on_it_apart_from_who_wrote_on_its_parts() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let (mother, part) = mother_with_part(&served, &mut talk);
+    talk.call(
+        "task_edit_steps",
+        json!({ "action": "reword", "task": part, "step": "write", "text": "write it down" }),
+    );
+    served
+        .person()
+        .notes(person::task(&part), "the office opens at nine");
+
+    let said = talk.call("workspace_read", json!({ "task": mother }));
+
+    let text = told(&said);
+    let line = text
+        .lines()
+        .find(|one| one.starts_with("Written by:"))
+        .unwrap_or_else(|| panic!("{text}"));
+    assert!(line.starts_with("Written by: you "), "{line}");
+    assert!(line.contains("; its parts: "), "{line}");
+    assert!(
+        line.split("; its parts: ")
+            .nth(1)
+            .unwrap()
+            .contains("the person 1"),
+        "{line}"
+    );
+    let own = shown(&said)["by"].as_object().expect("its own writers");
+    assert!(own.contains_key("you"), "{said}");
+    assert!(
+        !own.contains_key("the person"),
+        "what the person wrote on a part is not the mother's: {said}"
+    );
+    let parts = shown(&said)["parts_by"]
+        .as_object()
+        .expect("its parts' writers");
+    assert_eq!(parts["the person"], 1, "{said}");
+    assert!(parts.contains_key("you"), "{said}");
+}
+
 fn replaces_its_first_note(talk: &mut Connection, task: &str) {
     talk.call(
         "task_note",

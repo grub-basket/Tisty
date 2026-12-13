@@ -21,6 +21,9 @@ const SAID_AGAIN_WITHIN: i64 = 60;
 
 pub(super) type Seen = BTreeMap<String, (jiff::Timestamp, u64)>;
 
+/// Items an earlier page already listed, each with how far the log was read when it was.
+pub(super) type Heard = BTreeMap<String, Seen>;
+
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Looked {
     seen: Seen,
@@ -32,6 +35,10 @@ struct Looked {
     was_at: Option<jiff::Timestamp>,
     #[serde(default)]
     whole: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    heard: Heard,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    was_heard: Heard,
 }
 
 impl Looked {
@@ -128,6 +135,7 @@ impl Since {
 pub(super) struct LeftOff {
     pub(super) seen: Option<Seen>,
     pub(super) looked_at: Option<jiff::Timestamp>,
+    pub(super) heard: Heard,
     pub(super) at: Option<jiff::Timestamp>,
     pub(super) task: Option<TaskId>,
     pub(super) task_at: Option<jiff::Timestamp>,
@@ -227,14 +235,15 @@ pub(super) fn left_off<E: std::borrow::Borrow<Event>>(
     };
     let looked = looked(paths);
     let now = jiff::Timestamp::now();
-    let (seen, looked_at) = match looked {
-        Some(one) if one.saying_again(now) => (one.was, one.was_at),
-        Some(one) => (Some(one.seen), one.at),
-        None => (None, None),
+    let (seen, looked_at, heard) = match looked {
+        Some(one) if one.saying_again(now) => (one.was, one.was_at, one.was_heard),
+        Some(one) => (Some(one.seen), one.at, one.heard),
+        None => (None, None, Heard::new()),
     };
     LeftOff {
         seen,
         looked_at,
+        heard,
         at,
         task,
         task_at,
@@ -306,11 +315,13 @@ fn looked(paths: &Paths) -> Option<Looked> {
                 was: None,
                 was_at: None,
                 whole: false,
+                heard: Heard::new(),
+                was_heard: Heard::new(),
             })
     })
 }
 
-pub(super) fn looks_now(paths: &Paths, seen: &Seen, whole: bool) {
+pub(super) fn looks_now(paths: &Paths, seen: &Seen, heard: Heard, whole: bool) {
     let now = jiff::Timestamp::now();
     let next = match looked(paths) {
         Some(was) if was.saying_again(now) => Looked {
@@ -319,6 +330,8 @@ pub(super) fn looks_now(paths: &Paths, seen: &Seen, whole: bool) {
             was: was.was,
             was_at: was.was_at,
             whole,
+            heard,
+            was_heard: was.was_heard,
         },
         Some(was) => Looked {
             seen: seen.clone(),
@@ -326,6 +339,8 @@ pub(super) fn looks_now(paths: &Paths, seen: &Seen, whole: bool) {
             was: Some(was.seen),
             was_at: was.at,
             whole,
+            heard,
+            was_heard: was.heard,
         },
         None => Looked {
             seen: seen.clone(),
@@ -333,6 +348,8 @@ pub(super) fn looks_now(paths: &Paths, seen: &Seen, whole: bool) {
             was: None,
             was_at: None,
             whole,
+            heard,
+            was_heard: Heard::new(),
         },
     };
     let at = looked_at(paths);
@@ -359,23 +376,31 @@ fn bump(seen: &mut Seen, event: &Event) {
         .or_insert(now);
 }
 
+/// `None` is "you", what this connection wrote; the same client elsewhere is "another session".
 pub(super) fn whose(
     state: &State,
     by: &DeviceId,
     via: Option<&str>,
+    at: jiff::Timestamp,
     me: &DeviceId,
 ) -> Option<String> {
-    if by == me && hand(via) == my_hand() {
+    if by == me && tisty_core::store::written_here(by, at) {
         return None;
     }
     if by != me && !state.assistants.contains(by) {
         return Some("the person".to_string());
     }
-    Some(via.map_or_else(
+    let named = via.map_or_else(
         || "an assistant".to_string(),
         tisty_core::agent::client_named,
-    ))
+    );
+    Some(match by == me && hand(via) == my_hand() {
+        true => format!("{named} ({ANOTHER_SESSION})"),
+        false => named,
+    })
 }
+
+pub(super) const ANOTHER_SESSION: &str = "another session";
 
 // A body that came in shared is signed by whoever wrote it there, which is not the person here.
 pub(super) fn signed_by_another(
@@ -393,8 +418,15 @@ fn mover(state: &State, event: &Event, me: &DeviceId) -> Option<String> {
         Op::DocSaid { d, .. } => d.by.as_deref(),
         _ => None,
     };
-    signed_by_another(state, &event.device, signed)
-        .or_else(|| whose(state, &event.device, event.via.as_deref(), me))
+    signed_by_another(state, &event.device, signed).or_else(|| {
+        whose(
+            state,
+            &event.device,
+            event.via.as_deref(),
+            event.timestamp,
+            me,
+        )
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -407,6 +439,26 @@ impl Moving {
     fn is_task(self) -> bool {
         matches!(self, Moving::Task(_))
     }
+
+    fn key(self) -> String {
+        match self {
+            Moving::Task(id) => format!("task {id}"),
+            Moving::Paper(id) => format!("doc {id}"),
+        }
+    }
+}
+
+fn already_heard(heard: &Heard, item: Moving, event: &Event) -> bool {
+    heard
+        .get(&item.key())
+        .and_then(|seen| seen.get(&event.device.0))
+        .is_some_and(|up_to| (event.timestamp, event.seq) <= *up_to)
+}
+
+fn covered(by: &Seen, heard: &Seen) -> bool {
+    heard
+        .iter()
+        .all(|(device, up_to)| by.get(device).is_some_and(|mark| mark >= up_to))
 }
 
 fn moving(state: &State, owners: &BTreeMap<String, TaskId>, event: &Event) -> Option<Moving> {
@@ -434,6 +486,7 @@ pub(super) struct Asked<'a> {
     pub(super) since: &'a Since,
     pub(super) mine_too: bool,
     pub(super) seen: Seen,
+    pub(super) heard: Heard,
 }
 
 pub(super) struct Moved {
@@ -444,6 +497,8 @@ pub(super) struct Moved {
     /// Who else moved what is shown; this client is named on each line, never here.
     pub(super) by: BTreeSet<String>,
     pub(super) seen: Seen,
+    /// What the next look without `since` skips: the items listed while a page was cut.
+    pub(super) heard: Heard,
     /// One line for each shown, tasks and documents in the order they first moved.
     pub(super) lines: Vec<String>,
     /// Asked with `since`: how many were heard before this page, and how many come after it.
@@ -544,7 +599,7 @@ impl Went {
     }
 }
 
-// The client is named even when it is this one: two sessions of one client cannot tell apart what each did.
+// Each line names the client, this session's too: a host that keeps only the text still sees who.
 fn hand_named(state: &State, event: &Event, me: &DeviceId) -> (Option<String>, String) {
     let other = mover(state, event, me);
     let named = other.clone().unwrap_or_else(|| {
@@ -572,7 +627,9 @@ pub(super) fn moved_since(
         if !asked.mine_too && other.is_none() {
             return None;
         }
-        moving(state, &owners, one).map(|item| (item, other, hand))
+        moving(state, &owners, one)
+            .filter(|item| !already_heard(&asked.heard, *item, one))
+            .map(|item| (item, other, hand))
     };
     let touches: Vec<Option<(Moving, Option<String>, String)>> = log.iter().map(touched).collect();
     // Every item in the order it first moved, with where in the log that was.
@@ -614,14 +671,27 @@ pub(super) fn moved_since(
         .iter()
         .map(|(item, at)| Went::new(*item, log[*at].timestamp))
         .collect();
-    let mut seen = asked.seen;
-    for (one, touch) in log[..heard_up_to].iter().zip(touches) {
+    for (one, touch) in log.iter().zip(touches) {
         if let Some((item, other, hand)) = touch
             && let Some(at) = went.iter_mut().find(|was| was.item == item)
         {
             at.heard(one, other, hand);
         }
+    }
+    let mut seen = asked.seen;
+    for one in &log[..heard_up_to] {
         bump(&mut seen, one);
+    }
+    let read_whole = seen_whole(log);
+    let mut heard: Heard = asked
+        .heard
+        .into_iter()
+        .filter(|(_, up_to)| !covered(&seen, up_to))
+        .collect();
+    if heard_up_to < log.len() {
+        for (item, _) in page {
+            heard.insert(item.key(), read_whole.clone());
+        }
     }
     let left = &order[skipped + page.len()..];
     let after = left.len();
@@ -678,6 +748,7 @@ pub(super) fn moved_since(
         docs_all,
         by,
         seen,
+        heard,
         lines,
         skipped,
         page: page.len(),
@@ -712,7 +783,7 @@ fn line(told: &Value, moved: &str, at: &str, hands: &[&String]) -> String {
                 .join(" and ")
         ),
     };
-    format!("- {named} — {moved}; {at}{by}")
+    format!("- {named} — {moved}; last moved {at}{by}")
 }
 
 fn touched_task(

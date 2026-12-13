@@ -2765,7 +2765,10 @@ fn asking_again_lists_each_moved_item_as_a_line_of_the_text_alone() {
         "{said}"
     );
     assert!(lines[0].contains("created, 1 note"), "{said}");
-    assert!(lines[0].ends_with("by an assistant"), "{said}");
+    assert!(
+        lines[0].ends_with("by an assistant (another session)"),
+        "{said}"
+    );
     assert!(
         lines[1].starts_with("- task \"cambiar el porton\" ["),
         "{said}"
@@ -2853,7 +2856,10 @@ fn a_new_session_hears_what_moved_since_its_own_last_change_and_the_task_it_was_
         ),
         "{said}"
     );
-    assert!(said.contains(", by the person."), "{said}");
+    assert!(
+        said.contains(", by an assistant (another session) and the person."),
+        "each call is a session of its own, so the agent's own writes are heard: {said}"
+    );
     assert_eq!(kept["last"]["id"], serde_json::json!(id), "{kept}");
     assert_eq!(kept["last"]["title"], "renew the passport", "{kept}");
     assert!(
@@ -2863,16 +2869,16 @@ fn a_new_session_hears_what_moved_since_its_own_last_change_and_the_task_it_was_
     assert!(kept["since"].is_string(), "{kept}");
     let moved = kept["tasks"].as_array().expect("what the person did since");
     assert_eq!(
-        moved[0]["title"], "cambiar el porton",
-        "in the order they moved: {kept}"
+        moved[0]["title"], "renew the passport",
+        "in the order they first moved: {kept}"
     );
-    assert_eq!(moved[1]["title"], "renew the passport", "{kept}");
+    assert_eq!(moved[1]["title"], "cambiar el porton", "{kept}");
     assert_eq!(
-        kept["each"]["tasks"]["by"],
-        serde_json::json!(["the person"]),
-        "said once, as every row shares it: {kept}"
+        moved[0]["by"],
+        serde_json::json!(["an assistant (another session)", "the person"]),
+        "{kept}"
     );
-    assert!(moved.iter().all(|one| one.get("by").is_none()), "{kept}");
+    assert_eq!(moved[1]["by"], serde_json::json!(["the person"]), "{kept}");
 }
 
 #[test]
@@ -3475,9 +3481,9 @@ fn reading_a_task_brings_its_page_in_the_text_and_its_latest_notes_with_who_wrot
     assert_eq!(journal.len(), 10, "{kept}");
     assert_eq!(kept["earlier"], 3, "{kept}");
     assert_eq!(journal[9]["by"], "the person", "{kept}");
-    assert!(
-        journal[0]["by"].is_null(),
-        "what the caller wrote is not signed back to it: {kept}"
+    assert_eq!(
+        journal[0]["by"], "an assistant (another session)",
+        "each call is a session of its own: {kept}"
     );
     assert!(said.contains("3 earlier note(s) left out"), "{said}");
     assert!(

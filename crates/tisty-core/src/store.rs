@@ -10,6 +10,8 @@ use crate::{
 };
 
 pub mod before;
+mod here;
+pub use here::{as_if_written_here, written_here};
 pub(crate) mod identity;
 pub use identity::guarded as keys_guarded;
 pub mod introduced;
@@ -278,6 +280,7 @@ impl Store {
         event.seq = seq;
         event.optional = optional;
         event.via = self.via.clone();
+        here::keep(&event);
         // Read per write, not once at open: the window keeps a Store alive for the whole session
         // and a laptop that travels would keep stamping the zone it started in.
         event.zone = jiff::tz::TimeZone::system()

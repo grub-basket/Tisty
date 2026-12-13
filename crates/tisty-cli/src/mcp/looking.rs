@@ -13,7 +13,7 @@ use super::lists;
 use super::mistaken::not_a_task_id;
 use super::pressing::{name_pressing, pressed, pressing, tallied};
 use super::resuming::{
-    Asked, LEFT_NAMED, LeftOff, MOVED_PAGE, MOVED_SHOWN, Moved, Since, Window, ended_task,
+    Asked, Heard, LEFT_NAMED, LeftOff, MOVED_PAGE, MOVED_SHOWN, Moved, Since, Window, ended_task,
     last_task, left_off, looks_now, moved_since, seen_whole, whose,
 };
 use super::task_reading::{Label, Page, widened, window};
@@ -268,7 +268,7 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
         by: one
             .by
             .as_ref()
-            .and_then(|by| whose(&state, by, one.via.as_deref(), store.device())),
+            .and_then(|by| whose(&state, by, one.via.as_deref(), one.at, store.device())),
         step: None,
         key: task.important(one.id).is_some(),
     });
@@ -424,7 +424,7 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let tags = counted_tags(&state);
 
     let log = store.read_all().map_err(hitch)?;
-    let head = log.iter().map(|one| one.timestamp).max();
+    let head = cursor_head(&log);
 
     let mut kept = serde_json::Map::new();
     kept.insert("lists".into(), json!(named));
@@ -540,6 +540,7 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         .or_else(|| left.seen.clone().map(Since::Seen))
         .or(left.at.map(Since::At));
     let mut seen = seen_whole(&log);
+    let mut heard = Heard::new();
     let mut whole = true;
     if let Some(since) = &since {
         let moved = moved_since(
@@ -549,18 +550,17 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 since,
                 mine_too: asked.is_some(),
                 seen: left.seen.clone().unwrap_or_default(),
+                heard: asked.map_or_else(|| left.heard.clone(), |_| Heard::new()),
             },
             store.device(),
             today,
         );
-        let by = match moved.by.is_empty() || asked.is_some() {
-            true => String::new(),
-            false => format!(
-                ", by {}",
-                moved.by.iter().cloned().collect::<Vec<_>>().join(" and ")
-            ),
-        };
-        let from = moved_from(asked, left.looked_at.or_else(|| since.latest()));
+        let by = moved_by(&moved, asked.is_some());
+        let from = moved_from(
+            asked,
+            left.looked_at.or_else(|| since.latest()),
+            &left.heard,
+        );
         let cut = moved.cut();
         whole = !cut;
         let shown = moved.page;
@@ -594,6 +594,7 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             }
         }
         seen = moved.seen;
+        heard = moved.heard;
     }
     if asked.is_none() {
         let newest = newest_docs(&state);
@@ -623,6 +624,9 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         if let Some(named) = name_pressing(&state, &pressing, open, today, &mut kept) {
             said.push(named);
         }
+        if let Some(waiting) = said_done_waiting(&state, &mut kept) {
+            said.push(waiting);
+        }
         if let Some((left, sheet)) = super::left_open::glance(&state) {
             said.push(left);
             kept.insert("closed_with_open_records".into(), sheet);
@@ -645,7 +649,7 @@ pub(super) fn catch_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         said.push("Next time, what moved since this call comes with it as well.".to_string());
     }
     if asked.is_none() {
-        looks_now(paths, &seen, whole);
+        looks_now(paths, &seen, heard, whole);
     }
     if let Some(cursor) = kept.get("cursor").and_then(Value::as_str) {
         said.push(match cursor.contains('/') {
@@ -707,7 +711,33 @@ fn others_named(
 }
 
 // When what is listed moved: the day asked, the window a cursor holds, or since the last visit.
-fn moved_from(asked: Option<Window>, last: Option<jiff::Timestamp>) -> String {
+// A clock ahead stamps the future: a cursor past now would skip what is written meanwhile.
+fn cursor_head(log: &[tisty_core::Event]) -> Option<jiff::Timestamp> {
+    let now = jiff::Timestamp::now();
+    log.iter().map(|one| one.timestamp.min(now)).max()
+}
+
+fn moved_by(moved: &Moved, asked: bool) -> String {
+    match (asked, moved.by.is_empty()) {
+        (true, _) => ", yours included".to_string(),
+        (false, true) => String::new(),
+        (false, false) => format!(
+            ", by {}",
+            moved.by.iter().cloned().collect::<Vec<_>>().join(" and ")
+        ),
+    }
+}
+
+// A page an earlier look cut short left items before that look, still unread.
+fn moved_from(asked: Option<Window>, last: Option<jiff::Timestamp>, heard: &Heard) -> String {
+    let from = moved_since_when(asked, last);
+    match asked.is_none() && !heard.is_empty() {
+        true => format!("{from}, plus what an earlier page left unread"),
+        false => from,
+    }
+}
+
+fn moved_since_when(asked: Option<Window>, last: Option<jiff::Timestamp>) -> String {
     match (asked, last) {
         (Some(Window { day: Some(day), .. }), _) => format!("on {day}"),
         (
@@ -734,6 +764,21 @@ fn moved_from(asked: Option<Window>, last: Option<jiff::Timestamp>) -> String {
 
 // A page cut hands where the next starts; the last page hands the window's end, so what moved
 // after it comes with the next `since`.
+fn said_done_waiting(state: &State, kept: &mut serde_json::Map<String, Value>) -> Option<String> {
+    let waiting = state
+        .tasks
+        .values()
+        .filter(|one| one.is_open() && !one.folded() && one.resolved.is_some())
+        .count();
+    (waiting > 0).then(|| {
+        kept.insert("said_done_waiting".into(), json!(waiting));
+        format!(
+            "{waiting} task(s) said done or not doing wait for the person: `workspace_search` \
+             with `said_done: true` lists them."
+        )
+    })
+}
+
 fn window_cursor(window: Window, head: jiff::Timestamp, cut: Option<usize>) -> Option<String> {
     match (cut, window.to) {
         (Some(shown), _) => Some(window.next(head, shown)),

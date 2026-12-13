@@ -192,7 +192,7 @@ fn a_client_that_worked_on_several_tasks_hears_the_newest_and_the_others_by_name
 }
 
 #[test]
-fn asking_with_since_names_every_client_on_its_line_this_one_too() {
+fn asking_with_since_names_every_client_on_its_line_this_one_too_as_another_session() {
     let served = two_clients_on_two_tasks();
 
     let back = served.catch_up_with("claude-code", json!({ "since": "2026-11-11T09:00:00Z" }));
@@ -201,9 +201,13 @@ fn asking_with_since_names_every_client_on_its_line_this_one_too() {
 
     assert_eq!(lines.len(), 2, "{said}");
     assert!(lines[0].contains("\"Ship the export\""), "{said}");
-    assert!(lines[0].ends_with("by Claude Code"), "{said}");
+    assert!(
+        lines[0].ends_with("by Claude Code (another session)"),
+        "{said}"
+    );
     assert!(lines[1].contains("\"Fix the sync lag\""), "{said}");
     assert!(lines[1].ends_with("by Codex"), "{said}");
+    assert!(said.contains("moved since then, yours included"), "{said}");
     assert!(
         !said.contains("moved since then, by"),
         "the lines name who moved each, so the head names nobody: {said}"

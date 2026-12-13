@@ -2408,3 +2408,35 @@ fn a_tail_set_aside_is_forgotten_after_thirty_days_and_not_before() {
     assert!(forget_old_tail(&dir, now + day * 31));
     assert!(!aside.exists());
 }
+
+#[test]
+fn what_this_process_appended_is_written_here_and_nothing_else_is() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut store = Store::open(tmp.path(), DeviceId("dev_here".into())).unwrap();
+
+    let mine = store.append(add("renew the passport")).unwrap();
+
+    assert!(written_here(&mine.device, mine.timestamp));
+    assert!(
+        !written_here(&DeviceId("dev_other".into()), mine.timestamp),
+        "another device with the same stamp is not this process"
+    );
+    let later = mine.timestamp + jiff::SignedDuration::from_secs(3600);
+    assert!(
+        !written_here(&mine.device, later),
+        "the same device at another time is not this process"
+    );
+}
+
+#[test]
+fn an_event_built_by_hand_is_not_written_here_until_it_is_seeded() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut store = Store::open(tmp.path(), DeviceId("dev_hand".into())).unwrap();
+    let at: jiff::Timestamp = "2031-01-01T00:00:00Z".parse().unwrap();
+    let one = Event::new(DeviceId("dev_hand".into()), at, add("by hand"));
+    store.append_event(&one).unwrap();
+
+    assert!(!written_here(&one.device, at));
+    as_if_written_here(&one);
+    assert!(written_here(&one.device, at));
+}

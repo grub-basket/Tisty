@@ -19,7 +19,7 @@ impl Reading<'_> {
                 let Some(marked) = part.important(note.id) else {
                     continue;
                 };
-                let by = self.who(&marked.by, marked.via.as_deref());
+                let by = self.who(&marked.by, marked.via.as_deref(), marked.at);
                 let (said, mut kept) = key_note(part, note, marked, by);
                 kept["part"] = json!(part.id.to_string());
                 all.push((marked.at, format!("\n- part {} · {said}", part.id), kept));

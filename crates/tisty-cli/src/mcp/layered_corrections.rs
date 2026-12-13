@@ -202,7 +202,7 @@ impl Reading<'_> {
     }
 
     /// The line after the steps, there only when something was set right: no line, no correction.
-    /// A mother adds its parts' total, and who wrote on it and on them. Each part's own count
+    /// A mother adds its parts' total, and who wrote on it and, apart, on them. Each part's own count
     /// comes back too, for its line, so its trail is read once for both.
     pub(super) fn corrections(&self, lines: &[PartLine]) -> (Told, BTreeMap<TaskId, Counted>) {
         let mut told = Told::new();
@@ -215,27 +215,29 @@ impl Reading<'_> {
             return (told, each);
         };
         let own = self.counted(self.task, story);
-        let mut by: BTreeMap<String, usize> = BTreeMap::new();
-        let mut tally = |story: &Story| {
+        let tally = |story: &Story, by: &mut BTreeMap<String, usize>| {
             for page in &story.pages {
                 let who = super::whose(
                     self.state,
                     &page.by,
                     page.via.as_deref(),
+                    page.at,
                     self.store.device(),
                 )
                 .unwrap_or_else(|| "you".to_string());
                 *by.entry(who).or_insert(0) += 1;
             }
         };
-        tally(story);
+        let mut by: BTreeMap<String, usize> = BTreeMap::new();
+        let mut parts_by: BTreeMap<String, usize> = BTreeMap::new();
+        tally(story, &mut by);
         let mut parts_total = Counted::default();
         let mut parts_corrected = 0;
         for line in lines {
             let Some(part) = self.story_of(line.part) else {
                 continue;
             };
-            tally(&part);
+            tally(&part, &mut parts_by);
             let n = self.counted(line.part, &part).counted();
             each.insert(line.part.id, n);
             if n.any() {
@@ -262,17 +264,38 @@ impl Reading<'_> {
                 told.whole.extend(kept);
             }
         }
-        if !by.is_empty() {
-            let mut most: Vec<(String, usize)> = by.into_iter().collect();
-            most.sort_by(|one, other| other.1.cmp(&one.1).then(one.0.cmp(&other.0)));
-            let said: Vec<String> = most.iter().map(|(who, n)| format!("{who} {n}")).collect();
-            told.text
-                .push_str(&format!("\nWritten by: {}.", said.join(", ")));
-            told.whole.insert(
-                "by".into(),
-                Value::Object(most.into_iter().map(|(who, n)| (who, json!(n))).collect()),
-            );
+        let own = most_first(by);
+        let parts = most_first(parts_by);
+        let said = match (own.is_empty(), parts.is_empty()) {
+            (true, true) => None,
+            (false, true) => Some(said_by(&own)),
+            (true, false) => Some(format!("its parts: {}", said_by(&parts))),
+            (false, false) => Some(format!("{}; its parts: {}", said_by(&own), said_by(&parts))),
+        };
+        if let Some(said) = said {
+            told.text.push_str(&format!("\nWritten by: {said}."));
+        }
+        for (key, most) in [("by", own), ("parts_by", parts)] {
+            if !most.is_empty() {
+                told.whole.insert(
+                    key.into(),
+                    Value::Object(most.into_iter().map(|(who, n)| (who, json!(n))).collect()),
+                );
+            }
         }
         (told, each)
     }
+}
+
+fn most_first(by: BTreeMap<String, usize>) -> Vec<(String, usize)> {
+    let mut most: Vec<(String, usize)> = by.into_iter().collect();
+    most.sort_by(|one, other| other.1.cmp(&one.1).then(one.0.cmp(&other.0)));
+    most
+}
+
+fn said_by(most: &[(String, usize)]) -> String {
+    most.iter()
+        .map(|(who, n)| format!("{who} {n}"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }

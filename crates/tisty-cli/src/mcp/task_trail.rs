@@ -71,7 +71,8 @@ fn entry(
     notes: bool,
     named: &impl Fn(ulid::Ulid) -> Option<String>,
 ) -> Option<(Value, String, bool)> {
-    let who = whose(state, &page.by, page.via.as_deref(), me).unwrap_or_else(|| "you".to_string());
+    let who = whose(state, &page.by, page.via.as_deref(), page.at, me)
+        .unwrap_or_else(|| "you".to_string());
     let Ok(Value::Object(mut kept)) = serde_json::to_value(page) else {
         return None;
     };

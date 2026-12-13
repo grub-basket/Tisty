@@ -282,7 +282,13 @@ pub(super) fn writes_oldest_first(
         .filter_map(|one| match one.op {
             tisty_core::Op::DocSaid { id: was, d } if was == id => Some(Write {
                 by_another: signed_by_another(state, &one.device, d.by.as_deref()).or_else(|| {
-                    super::super::resuming::whose(state, &one.device, one.via.as_deref(), me)
+                    super::super::resuming::whose(
+                        state,
+                        &one.device,
+                        one.via.as_deref(),
+                        one.timestamp,
+                        me,
+                    )
                 }),
                 at: one.timestamp,
                 print: d.print,
@@ -296,6 +302,7 @@ pub(super) fn writes_oldest_first(
                                 state,
                                 &one.device,
                                 one.via.as_deref(),
+                                one.timestamp,
                                 me,
                             )
                         },

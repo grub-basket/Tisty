@@ -36,6 +36,7 @@ fn pages_of_items_stamped_alike_walk_every_one_and_end() {
                 since: &since,
                 mine_too: true,
                 seen: Seen::new(),
+                heard: Default::default(),
             },
             &DeviceId("laptop".into()),
             "2026-11-11".parse().unwrap(),
@@ -256,6 +257,7 @@ fn asked_since<'a>(since: &'a Since, who: &str) -> (Asked<'a>, DeviceId) {
             since,
             mine_too: true,
             seen: Seen::new(),
+            heard: Default::default(),
         },
         DeviceId(who.into()),
     )
@@ -630,4 +632,25 @@ fn a_task_said_done_with_every_record_closed_or_said_not_doing_resumes_without_i
             moved.lines[0]
         );
     }
+}
+
+#[test]
+fn a_seen_mark_kept_before_pages_were_heard_still_reads_with_nothing_heard() {
+    // Which file a mark lives in follows a process-wide setting other tests move, so the shapes
+    // are read as the file reader reads them.
+    let old =
+        r#"{"seen":{"dev_a":["2026-11-11T10:00:00Z",3]},"at":"2026-11-11T10:05:00Z","whole":true}"#;
+    let read: Looked = serde_json::from_str(old).expect("the old shape still reads");
+
+    assert_eq!(read.seen["dev_a"], (at_of("2026-11-11T10:00:00Z"), 3));
+    assert!(read.heard.is_empty() && read.was_heard.is_empty());
+
+    let bare = r#"{"dev_a":["2026-11-11T10:00:00Z",3]}"#;
+    assert!(serde_json::from_str::<Looked>(bare).is_err());
+    let seen: Seen = serde_json::from_str(bare).expect("the first shape reads as a bare seen");
+    assert_eq!(seen["dev_a"].1, 3);
+}
+
+fn at_of(instant: &str) -> jiff::Timestamp {
+    instant.parse().unwrap()
 }

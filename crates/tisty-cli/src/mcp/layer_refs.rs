@@ -19,7 +19,7 @@ pub(super) struct Refs {
     named: BTreeMap<Ulid, String>,
 }
 
-fn kind_word(kind: RecordKind) -> &'static str {
+pub(super) fn kind_word(kind: RecordKind) -> &'static str {
     match kind {
         RecordKind::Pr => "pr",
         RecordKind::Issue => "issue",

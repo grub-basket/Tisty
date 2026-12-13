@@ -306,7 +306,8 @@ pages and the trail in 12,000 characters, or `chars` up to 40,000. The index tel
 notes weigh. What was set right — a step \
 reworded, reopened or discarded, a PR failed — shows in a «Corrected:» line after the steps, \
 and `view` «trail» with `only` «corrections» lists it; replaced notes and page versions are \
-counted apart, each with its own read. No such line, no correction. «Written by:» counts who wrote on it. \
+counted apart, each with its own read. No such line, no correction. «Written by:» counts who wrote on it, by client, and a whole's parts \
+apart; «you» is this session only, and the same client elsewhere is «(another session)». \
 A whole's index gives each part a line: its stage and steps, its state's first line, `(old)` \
 when what moved since is newer, its own step up next, its corrections and key notes. It counts \
 «Parts: X of N closed», and names under «Ready to say done» each part with every step ticked: \
@@ -346,7 +347,7 @@ it only remembers, for this client, where you last looked. `since` with a `curso
 (2026-12-10) replays what moved after it, yours too, and remembers nothing. `workspace_read` the task you were on before \
 anything else. It also names in `pressing`, five at most, the open tasks overdue, due soon, for today or late, in that \
 order: tell the person, and take one up when it is yours \
-or they ask. A task an agent said done or not doing waits for the person and is left out. Work \
+or they ask. A task an agent said done or not doing waits for the person and is left out; a line counts them. Work \
 it as you go: `task_edit_steps` (`action` «tick») each step the moment it is done, with its `state`, so the next session \
 starts where this one stopped; `workspace_read` brings that state first and only the notes after it, and \
 `notes` the log. Reading it again while you hold its text, send the `print` its last `workspace_read` gave: \

@@ -421,8 +421,8 @@ fn a_missed_patch_names_the_person_when_they_wrote_after_the_agent() {
     let text = said(&missed);
     assert!(!text.contains("Copy it character for character"), "{text}");
     assert!(
-        text.contains("The person wrote in") && text.contains("after your last write"),
-        "{text}"
+        text.contains("The last to write in") && text.contains("was the person"),
+        "an agent's write from another session is not this one's last write: {text}"
     );
     assert!(text.contains("Read it again"), "{text}");
 }
