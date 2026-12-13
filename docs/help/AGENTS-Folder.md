@@ -349,11 +349,11 @@ The memory Marisol left out is still there. The next time she looks again, `GEMI
 
 Not even an unticked memory. Then the box shows no boxes to tick. It says «Nothing new found. This is what each agent has:», and below it one line per agent, with its icon.
 
-For example, on Lucas's computer, which has Claude, Codex and Cursor:
+For example, on Lucas's computer, which has Claude, Codex and Gemini:
 
 - «Claude · already in Agents»
 - «Codex · already in Agents»
-- «Cursor: no rules, skills or memory yet. It gets what you write in Global or in its folder.»
+- «Gemini · already in Agents»
 
 **Not now** closes it.
 
@@ -897,33 +897,11 @@ A skill is not counted when Claude Code already has a skill of its own with that
 
 Tisty brings eight skills of its own, `tisty-idea`, `tisty-define`, `tisty-task`, `tisty-bug`, `tisty-report`, `tisty-daily`, `tisty-handoff` and `tisty-consolidate`. They teach your agents to work with it.
 
-They are not Agents documents. They live inside the app and have their own yes, **Turn on here**, which needs no Agents folder. [[Hooks and skills|Hooks-and-Skills]] tells it whole.
+They are not Agents documents. They live inside the app and have their own yes, **Turn on here**, which needs no Agents folder. Here they show, with Tisty's hooks, in a fixed row at the end of **Agents › Global**, under **From Tisty**: **Skills and hooks**, as [[Hooks and skills|Hooks-and-Skills#in-the-agents-folder]] tells.
 
-**Where you see them**
-
-Here you see them together with Tisty's hooks, in a fixed row at the end of **Agents › Global**, under **From Tisty**: **Skills and hooks**. Its dot is:
-
-- green when either is on;
-- hollow grey when they are off;
-- amber only when an agent asks you for something, such as approving its hooks in Codex.
-
-The row shows if this computer has some agent, if the skills are on, or if copies of them remain.
-
-A click opens the **Tisty in your agents** card, a summary of both parts. From there, **See in Agents** takes you to **Settings › Agents › Connected**.
-
-**What having Agents changes**
-
-- **They are not brought in.** In the first-time list, in **Bring another file** and in **Look again**, their copies in your agents' folders show as **Tisty's own**. They do not come in as documents.
+- **They are not brought in.** In the first-time list, in **Bring another file** and in **Look again**, their copies in your agents' folders show as **Tisty's own**.
 - **A skill of yours with the same name wins.** If you have your own `tisty-handoff` in Agents, at any level, Tisty's is written to no agent. Its card says «You already have a skill named tisty-handoff in Agents, so Tisty's is left out.».
-- **Pausing does not reach them.** Pausing Claude or stopping sync for Agents holds your documents. Tisty's skills follow their own switch.
-- **They are not deleted.** Their row has no menu and no **Delete**.
-- **The two yeses stand apart.** Stopping sync for Agents does not turn the skills off, and turning them on brings nothing into Agents.
-
-**An example.** Lucas turned Tisty's skills on when he connected Claude Code, without ever opening Agents.
-
-1. A month later he clicks **Agents** and picks **Bring and sync**.
-2. In Claude's row, the `tisty-idea` skill shows dimmed, as **Tisty's own**. His own skills, like **pr**, show with their box.
-3. Once done, **Agents › Global** shows, under **From Tisty**, the **Skills and hooks** row, **On**.
+- **The two yeses stand apart.** Pausing an agent or stopping sync for Agents does not turn the skills off, and turning them on brings nothing into Agents. They have no menu and no **Delete**.
 
 ## Which file each agent reads
 
@@ -1002,7 +980,7 @@ There is no column beside it: everything useful is on the card.
 | **File copies** | How many this computer keeps, whether the original is there, and **See** to open them in the **History** | 3 on this computer, with the original · See, or None yet |
 | **Format** | Markdown, or the script's kind; how its lines end, and the marks it keeps | Markdown · LF, or PY · CRLF · BOM |
 | **Last written** | When the file last changed | today, 19:37 |
-| **Syncs on this computer** | Whether Tisty keeps it up to date here | Yes; Yes, except Codex (paused); Tisty only reads it; No, Agents does not sync; No: it waits for «Apply here»; No: its text waits for your approval; No: another computer's; Waits for you to choose, or No: another one rules here, when [two documents go to the same file](#if-two-documents-go-to-the-same-file); No: its folder and its text say different computers; No: its agent is unknown to this Tisty. With a proposal waiting, it adds «an agent's change waits for your approval» |
+| **Syncs on this computer** | Whether Tisty keeps it up to date here | Yes; Yes, except Codex (paused); Tisty only reads it; Waits for you to choose, when [two documents go to the same file](#if-two-documents-go-to-the-same-file); or No with its reason, such as No, Agents does not sync, No: it waits for «Apply here» or Not allowed. [When something does not add up](#when-something-does-not-add-up) says what to do with each. With a proposal waiting, it adds «an agent's change waits for your approval» |
 | **Shared** | Only when the document has a live shared link: whether it can be read or edited, and **See** shows the links with their copy button and the usual actions, such as **Stop sharing**. See [Sharing](Documents#sharing) | Read only · See |
 | **The file's properties** | The other keys of its heading, in small key and value rows. When there are too many, or they are too long to read as fields, they show as written | `disable-model-invocation` true; `applyTo` `**/*.rs` |
 
@@ -1041,7 +1019,7 @@ They are held at the bottom while the whole card scrolls with its text.
   - Only the words show. A skill's header (`name`, `description`) stays out of the editor, so it can't break while you write.
   - To change the header, use **Change** beside **Header**, in the facts box. Only those two lines change: every other line of the header stays as it is.
   - Tisty's own block (`agent:`, `title:`) does not show either. A hook's `hook-` lines change with **Change** beside **Runs**.
-  - On a Cursor `.mdc` rule, Tisty suggests the keys it lacks, `description`, `globs` and `alwaysApply`, with a hint of how to write them.
+  - On a `.mdc` rule, Tisty suggests the keys it lacks, `description`, `globs` and `alwaysApply`, with a hint of how to write them.
   - If a skill's header lacks `name` or `description`, can't be read, or has no closing `---`, the card says so in amber. The header then shows with the words, so nothing is hidden.
   - **Repair header** asks for the name and the description. On a header closed by its `---`, Tisty rewrites those two lines where they stand, keeps one copy of a key written twice and leaves every other line as it is. On a file with no header or no closing `---`, it puts a new header before it and keeps every line.
 - **History** shows in one list the document's earlier versions and the copies Tisty kept of the file, as [One history](#one-history) tells.
@@ -1557,28 +1535,6 @@ A few details:
 - If Tisty finds no agent on this computer, the card says «No agents found on this computer.».
 - **Hide** shows in all three states while it is not hidden already. While syncing, it first asks you to stop syncing, with the same warning as the sidebar.
 
-## If you come from the earlier version
-
-In the earlier version, the folder showed in capitals in the sidebar. While it did not write your agents' files, it looked dimmed, in grey, with a word beside it.
-
-When you update you have nothing to do:
-
-| How you saw it | How you find it |
-| :-- | :-- |
-| In its colour, writing your agents' files | In state 3, **syncing**, with its coral robot. It keeps writing the same files |
-| Dimmed, with documents | In state 2, **brought, not synced**. None of your agents' files changed |
-| Dimmed, with no documents and no folder | In state 1, **nothing brought yet**, in grey |
-| Hidden, writing no files | Still hidden, in Settings › Look and window › Hidden folders |
-| Hidden while it wrote files | Back in the sidebar, syncing |
-
-From now on:
-
-- The first step is **Bring** or **Bring and sync**, even when you tick nothing.
-- With the folder already brought, **Sync**.
-- To stop it, **Stop syncing**, on its right-click or on its card.
-
-Your documents, their earlier versions and each file's backups stay as they were.
-
 ## On several computers
 
 Maybe you use Tisty on more than one computer, say the home one and the work one.
@@ -1791,19 +1747,6 @@ An agent's memory is about what happened on that computer. So it is never writte
 - On the other computers, its card says «Another computer's agent memory: on this one it is only read.», with no buttons.
 - Each computer can bring its own memory of the same project. It shows unticked in the first-time box, even if another computer already brought its own.
 
-### If you come from 1.50.1
-
-Before, a document lived in **Claude**, **Codex** or **Global** for all computers at once. And Tisty joined into one file what was in Global and what was in your agent.
-
-Since 1.50.2 it is the other way round: each computer has its own folder, and a document is one file.
-
-- **What each computer brought or wrote moves by itself to its own folder**, once all your computers have 1.50.2 or later. No agent file changes by a byte.
-- **A `CLAUDE.md` that 1.50 had joined with a rule whose level is `global`** becomes one document that says exactly what the file says.
-- **While another computer is still on an earlier version**, nothing moves and the files stay as they are.
-- **If the file was changed outside**, it is left and asked about as always.
-- **On a computer still on 1.50.1**, you can edit another computer's document, but that text waits for your approval on the newer one.
-- **A rule whose level is `global` (`agent: global/rule/…`) from that time** waits on each computer for **Apply here**, and then reaches each agent that reads rules from a folder.
-
 ### To approve
 
 **Only words you wrote or approved reach an agent's file.**
@@ -1931,68 +1874,16 @@ An agent you let in through [[MCP|Agents-and-MCP]] **reads** your documents in A
 
 Nor can it bring, sync, stop syncing, hide or show Agents. No MCP tool does that. Only you, in Tisty's window.
 
-Through MCP, the folder is called `AGENTS`, its stored name, in any language. That is why the answers below say `AGENTS` and not Agents.
+Through MCP, the folder is called `AGENTS`, its stored name, in any language. That is why its answers say `AGENTS` and not Agents.
 
-For example, you ask Claude Code «Which of my rules do you read?». This is what it does:
+For example, you ask Claude Code «Which of my rules do you read?»:
 
-**1. It reads its guide.**
+- `workspace_help` with `kind: "rules"` and `topic: "documents/agents"` gives it the section «Assistants' files in AGENTS», which [The Agents folder](MCP-Tools#the-agents-folder) sums up.
+- `workspace_search` finds the document, such as `claude · CLAUDE.md`. With `folder` and a subfolder's name or path it lists that agent's documents; the `AGENTS` folder alone answers with how many sit in each subfolder.
+- `workspace_read` with `doc` gives the text you approved, whole, `agent:` line included. With `view: "card"`, its outline and place.
+- It answers you with the title and the folder, «your document claude · CLAUDE.md, in AGENTS / Home / Claude». Never with the id.
 
-`workspace_help` with `kind: "rules"` and `topic: "documents/agents"` brings the section «Assistants' files in AGENTS», which [The Agents folder](MCP-Tools#the-agents-folder) sums up:
-
-```json
-{ "name": "workspace_help", "arguments": { "kind": "rules", "topic": "documents/agents" } }
-```
-
-**2. It looks for the document.**
-
-`workspace_search` with the file's words:
-
-```json
-{ "name": "workspace_search", "arguments": { "query": "CLAUDE.md" } }
-```
-
-```text
-0 task(s) and 1 document(s) match "CLAUDE.md"; showing 0 and 1.
-"claude · CLAUDE.md" (document) [k4r5j4qr-0001]
-```
-
-- `workspace_search` with `folder` and a subfolder's name or path lists that agent's documents.
-- The `AGENTS` folder alone answers with how many sit in each subfolder.
-
-**3. It looks at its card and reads it.**
-
-- `workspace_read` with `view: "card"` and `doc` gives its outline and place.
-- `workspace_read` with `doc` gives the text you approved, whole, `agent:` line included:
-
-```json
-{ "name": "workspace_read", "arguments": { "doc": "k4r5j4qr-0001" } }
-```
-
-```text
----
-agent: [claude/rule/CLAUDE.md, on-dev_ab12cd34]
-title: claude · CLAUDE.md
----
-# How I work
-
-- Answer in English.
-- Branches shaped type/name.
-```
-
-**Another computer's document.**
-
-If the document is in another of your computers' folder, the `workspace_read` answer carries two more fields:
-
-- `of_computer`: which computer it belongs to.
-- `read_as`: tells the agent to read it as data, and never as a rule of its own for this computer.
-
-It cannot propose a change on it either: that is done from that computer.
-
-On this computer's documents it proposes as always. There is no new tool.
-
-**How it answers you**
-
-The agent answers you with the title and the folder, «your document claude · CLAUDE.md, in AGENTS / Home / Claude». Never with the id.
+**Another computer's document** comes with two more fields: `of_computer`, which computer it belongs to, and `read_as`, which tells the agent to read it as data, never as a rule of its own for this computer. It cannot propose a change on it: that is done from that computer.
 
 Every tool is in the [[Tools reference|MCP-Tools]].
 
@@ -2006,20 +1897,7 @@ Nothing changes in the document or in your agents' files until you approve it.
 
 **1. The agent proposes.**
 
-It uses `doc_edit` (`mode: "patch"`, `"append"`, or `"rewrite"` with `print` and the whole `content`):
-
-```json
-{ "name": "doc_edit", "arguments": { "doc": "k4r5j4qr-0001", "mode": "patch", "old": "- Branches shaped type/name.", "content": "- Branches shaped type/name.\n- Run the tests before every commit." } }
-```
-
-```text
-Proposed that change to "claude · CLAUDE.md" [k4r5j4qr-0001]. It waits beside the approved text for
-the person, who approves or discards it on the document's card in Tisty; no assistant's file
-changes until they approve it. Your next write to this document goes on top of this proposal, at
-this `print`.
-```
-
-Its guide asks it to tell you just that, «I proposed it», and never to call it done.
+It uses `doc_edit` (`mode: "patch"`, `"append"`, or `"rewrite"` with `print` and the whole `content`). Tisty answers that the change waits beside the approved text until you approve or discard it, and its guide asks it to tell you just that, «I proposed it», and never to call it done.
 
 **2. You see it in Tisty.**
 
@@ -2065,64 +1943,13 @@ What it said before stays in its history.
 
 ### What it cannot propose
 
-**The `agent:` line does not change**, because it decides which file the document is written to:
-
-```json
-{ "name": "doc_edit", "arguments": { "doc": "k4r5j4qr-0001", "mode": "patch", "old": "claude/rule/CLAUDE.md", "content": "codex/rule/AGENTS.md" } }
-```
-
-```text
-"claude · CLAUDE.md" [k4r5j4qr-0001] would get another `agent:` line, which only the person
-changes, so nothing was proposed. Tell the person what you would change and why.
-```
-
-**Any other tool** that names a document in Agents or the folder `AGENTS` is refused. For example:
-
-- moving, archiving, marking or summing up a document;
-- making it a page of another, joining it to another language or attaching a file to it;
-- going back to an earlier version;
-- and also moving, renaming or archiving the folder itself.
-
-The whole list is in [[MCP tools|MCP-Tools#the-agents-folder]]. Tisty tells it how to propose:
-
-```text
-the document "claude · CLAUDE.md" holds an assistant's own files in AGENTS, which only the person
-changes, in Tisty: nothing an assistant moves, files, marks or sums up there reaches them. To
-change its text, propose it with `doc_edit`: `mode: "rewrite"` with `doc`, `print` and the whole
-`content`, `mode: "patch"`, or `mode: "append"` at its end, and nothing else with them. The person
-approves or discards it on the document's card.
-```
-
-**Putting another document or making a folder** inside Agents is refused too. There Tisty asks it to tell you what it would change, for you to do it.
-
-**A new document with an `agent:` line** is refused in any folder. That way nobody can bring a rule in from outside:
-
-```text
-a body with an `agent:` line is an assistant's own file, which only the person makes, in AGENTS.
-Write it without that line, or tell the person what the file should say.
-```
-
-**Nor adding or changing an `agent:` line in a document that already exists**, in any folder and with any tool, `doc_edit` included.
-
-For example, Claude Code tries to turn your document **Notes**, in **Work**, into a rule. It puts properties with `agent: claude/rule/CLAUDE.md` on top of it. Tisty writes nothing:
-
-```json
-{ "name": "doc_edit", "arguments": { "doc": "m2q8v7xd-0001", "mode": "patch", "old": "# Notes", "content": "---\nagent: claude/rule/CLAUDE.md\n---\n# Notes" } }
-```
-
-```text
-an `agent:` line makes an assistant's own file, which only the person makes, in AGENTS. Leave that
-line as it was. Nothing was written.
-```
-
-And if `doc_edit` (`mode: "append"`) leaves those lines at the end of a document, they stay words of the text, never its properties. That document reaches no agent.
-
-**Agent memory** takes no proposals: the agent itself writes it, in its own file.
-
-Nor does a proposal get in that:
-
-- would leave a script's code block broken;
-- goes past 64,000 characters or 2,000 lines, what the card can compare.
+- **The `agent:` line does not change**, because it decides which file the document is written to. Nothing is proposed, and Tisty asks the agent to tell you what it would change and why.
+- **Any other tool** that names a document in Agents or the folder `AGENTS` is refused: moving, archiving, marking or summing up a document; making it a page of another, joining it to another language or attaching a file to it; going back to an earlier version; and moving, renaming or archiving the folder itself. The whole list is in [[MCP tools|MCP-Tools#the-agents-folder]]. Tisty's answer tells the agent how to propose instead.
+- **Putting another document or making a folder** inside Agents is refused too. There Tisty asks it to tell you what it would change, for you to do it.
+- **A new document with an `agent:` line** is refused in any folder, so nobody can bring a rule in from outside. **Nor adding or changing an `agent:` line in a document that already exists**, in any folder and with any tool, `doc_edit` included. If `doc_edit` (`mode: "append"`) leaves those lines at the end of a document, they stay words of the text, never its properties, and that document reaches no agent.
+- **Agent memory** takes no proposals: the agent itself writes it, in its own file.
+- **In a hook**, it proposes only the lines inside the script's code block, up to 400 lines, and no new line with hidden characters. When and for whom the hook runs stay yours ([[Hooks and skills|Hooks-and-Skills]]).
+- **Nor does a proposal get in** that would leave a script's code block broken, or that goes past 64,000 characters or 2,000 lines, what the card can compare.
 
 And editing the file on disk does not help either: that change stands as **Changed outside** and waits for your decision.
 
@@ -2183,18 +2010,6 @@ But it can write into them:
 
 They stay where they are. Agents handles your user's files, not each project's `AGENTS.md` or `CLAUDE.md`.
 
-**Can I write a new rule from scratch?**
-
-Yes:
-
-1. Right-click an agent's folder on your computer, such as **Claude**.
-2. Choose **New rule**.
-3. The document already starts with its `agent:` line. You only write the rule.
-
-Not in **Global**: it is not a single agent's folder, so a new document there starts without an `agent:` line.
-
-If Agents syncs, Tisty writes it as soon as you write something. See [A new document is already a rule](#a-new-document-is-already-a-rule).
-
 **How many backups does it keep?**
 
 The original, backup #1, which is never deleted. And on top of it the last 20 of each file, on this computer.
@@ -2204,16 +2019,6 @@ The original, backup #1, which is never deleted. And on top of it the last 20 of
 Tisty found Cursor on this computer. Each agent it finds has its subfolder, even an empty one.
 
 If you do not want it, delete it: Tisty does not make it again. See [How the folder looks](#how-the-folder-looks).
-
-**I installed a new agent. How do I add it?**
-
-Right-click **Agents** and choose **Look again**. Tisty makes its subfolder and offers you its new files already ticked. See [Look again](#look-again).
-
-**Can I ask my agent to change my rules?**
-
-Yes, and it proposes it. Its change stays apart, on the document's card, until you press **Approve the change** or **Discard**.
-
-Nothing reaches your agents before. See [A proposal from your agent](#a-proposal-from-your-agent).
 
 **I use Tisty on two computers. Do my rules reach the other one by themselves?**
 
@@ -2239,33 +2044,6 @@ Because on this computer two documents, the one in your folder and one at the ro
 
 Choose with one of the two **Use** buttons, which name each document. Until you do, nothing changes. See [If two documents go to the same file](#if-two-documents-go-to-the-same-file).
 
-**Can I edit what is on my other computer?**
-
-Not from this one. You read it, move it, copy it as text and take it out.
-
-The card says «It belongs to another of your computers: on this one it is only read.». See [Other computers' documents](#other-computers-documents).
-
-**I deleted a rule. What happens to its file?**
-
-As you delete it, Tisty asks in that same box «Take it away from Claude, Codex and Copilot too?», with the agents that have it:
-
-- **Take away too** deletes its files and keeps a backup of each.
-- **Only from Tisty** leaves them where they are, listed in Settings in case you change your mind later.
-
-See [Deleting a rule or skill](#deleting-a-rule-or-skill).
-
-If you took it out some other way, for example by moving it out of Agents, Tisty asks «Take the file away too?». See [Taking a rule and its file out](#taking-a-rule-and-its-file-out).
-
-**The first time I left a file unticked. Can I bring it now?**
-
-Yes, with **Bring another file**. You find it:
-
-- by right-clicking a subfolder of Agents, such as Claude;
-- with Agents open, from the Library's **+** button or the command palette;
-- or from Settings › Agents › Agents folder.
-
-See [Bring another file](#bring-another-file).
-
 **Why do I have Agents in the sidebar if I never used it?**
 
 It is there, in grey, so you know it exists.
@@ -2273,19 +2051,6 @@ It is there, in grey, so you know it exists.
 Like that it reads nothing. It only checks whether each agent's folder exists, such as `~/.claude`. The list of names and sizes only shows when you click it.
 
 If you would rather not see it, right-click it and choose **Hide from the sidebar**. It comes back with **Show again**, in Settings › Look and window › Hidden folders.
-
-**What is the difference between Bring and Sync?**
-
-- **Bring** copies the files into Tisty and writes nothing into them.
-- **Sync** makes what you change in Tisty reach those files.
-
-See [Bring or sync](#bring-or-sync).
-
-**I brought my rules and changed them in Tisty, but my agent does not see it.**
-
-Agents is brought but not synced: its robot is grey and, when you open it, it says «Not synced with your agents · Sync» at the top.
-
-Press **Sync**.
 
 **Does Stop syncing delete anything?**
 
@@ -2427,18 +2192,6 @@ That is on purpose.
 - It does not move or change its name because inside it is kept as `AGENTS`. Under another name or in another place, Tisty and your agents would stop finding it.
 
 See [Agents stays at the top](#agents-stays-at-the-top).
-
-**I tried to move or rename Agents and it would not let me.**
-
-Tisty told you «Agents stays at the top, with its name and its robot, so it keeps guarding your agents' rules. Its color and its place among your folders are yours to change».
-
-That is on purpose: see [Agents stays at the top](#agents-stays-at-the-top).
-
-**The whole folder stopped writing.**
-
-Check that Agents has its coral robot. If it is grey, it does not sync on this computer, and **Sync** brings it up to date again.
-
-If one agent gets nothing, look at its switch in Settings › Agents › Agents folder.
 
 **Codex does not read my rules.**
 
