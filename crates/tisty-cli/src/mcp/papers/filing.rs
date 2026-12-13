@@ -390,11 +390,15 @@ pub(in crate::mcp) fn folder(paths: &Paths, args: &Value) -> Result<Value, Refus
     let FolderAsked { under, name } = folder_asked(args)?;
     let icon = match text(args, "icon") {
         Some(key) => Some(tisty_core::model::icon::kept(&key).ok_or_else(|| {
+            use tisty_core::model::icon;
+            let near = match icon::near(&key, icon::NEAR_AT_MOST).as_slice() {
+                [] => String::new(),
+                near => format!(" Near it: {}.", near.join(", ")),
+            };
             Refused::Tool(format!(
-                "there is no icon called {key:?}. Send a single emoji, or one name from the drawn \
-                         catalogue — home, work, money, study, travel, health, food, \
-                         shopping, family, code, folder, archive are some of them. Leave \
-                         `icon` out if none fits."
+                "there is no icon called {key:?}.{near} Send a single emoji, or one name from the \
+                 drawn catalogue: `workspace_help` (`kind: \"markdown\"`, \
+                 `topic: \"icons/<family or word>\"`) lists them. Leave `icon` out if none fits."
             ))
         })?),
         None => None,

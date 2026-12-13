@@ -22,6 +22,78 @@ pub const FAMILIES: &[(&str, usize)] = &[
 
 const MARK_AT_MOST: usize = 8;
 
+/// How many near names a refusal or a search offers for one Tisty does not draw.
+pub const NEAR_AT_MOST: usize = 6;
+
+/// Each family by name with the names it holds, cut from ICONS in order.
+pub fn families() -> impl Iterator<Item = (&'static str, &'static [&'static str])> {
+    FAMILIES.iter().scan(0, |from, (family, many)| {
+        let held = ICONS.get(*from..*from + many).unwrap_or_default();
+        *from += many;
+        Some((*family, held))
+    })
+}
+
+pub fn family(name: &str) -> Option<&'static [&'static str]> {
+    families()
+        .find(|(family, _)| family.eq_ignore_ascii_case(name.trim()))
+        .map(|(_, held)| held)
+}
+
+/// The names nearest to one Tisty does not draw: those holding it or held in it first, then
+/// those a letter or two away (one for a short word), each once.
+pub fn near(key: &str, at_most: usize) -> Vec<&'static str> {
+    let key = key.trim().to_lowercase();
+    if key.is_empty() {
+        return Vec::new();
+    }
+    let reach = if key.chars().count() <= 4 { 1 } else { 2 };
+    let mut ranked: Vec<(usize, usize, &str)> = ICONS
+        .iter()
+        .enumerate()
+        .filter_map(|(at, name)| {
+            let apart = if name.contains(key.as_str()) || (key.contains(name) && name.len() > 2) {
+                0
+            } else {
+                apart(&key, name)
+            };
+            (apart <= reach).then_some((apart, at, *name))
+        })
+        .collect();
+    ranked.sort();
+    ranked
+        .into_iter()
+        .take(at_most)
+        .map(|(_, _, name)| name)
+        .collect()
+}
+
+// How many letters one word must change to become the other, two swapped letters counting once.
+fn apart(one: &str, other: &str) -> usize {
+    let a: Vec<char> = one.chars().collect();
+    let b: Vec<char> = other.chars().collect();
+    let mut grid = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in grid.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for (j, cell) in grid[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut best = (grid[i - 1][j] + 1)
+                .min(grid[i][j - 1] + 1)
+                .min(grid[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(grid[i - 2][j - 2] + 1);
+            }
+            grid[i][j] = best;
+        }
+    }
+    grid[a.len()][b.len()]
+}
+
 pub fn known(key: &str) -> bool {
     kept(key).is_some()
 }

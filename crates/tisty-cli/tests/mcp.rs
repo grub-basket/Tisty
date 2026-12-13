@@ -4628,8 +4628,8 @@ fn a_folder_is_refused_a_name_that_would_not_fit_the_rail_or_an_icon_that_does_n
         drawn["result"]["content"][0]["text"]
             .as_str()
             .unwrap()
-            .contains("home"),
-        "the refusal has to teach a name that works: {drawn}"
+            .contains("icons/<family or word>"),
+        "the refusal has to say where to find a name that works: {drawn}"
     );
 }
 
@@ -9856,4 +9856,48 @@ fn five_tasks_moved_come_at_a_time_and_none_is_lost_across_the_pages() {
 
     let wanted: Vec<String> = (0..12).map(|n| format!("chore {n:02}")).collect();
     assert_eq!(heard, wanted);
+}
+
+#[test]
+fn a_folder_icon_that_does_not_exist_is_refused_naming_the_nearest() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let drawn = served.call(
+        "doc_organize",
+        serde_json::json!({ "action": "create_folder", "name": "Casa", "icon": "hom" }),
+    );
+    let said = drawn["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(said.contains("Near it:") && said.contains("home"), "{said}");
+    assert!(said.contains("icons/<family or word>"), "{said}");
+}
+
+#[test]
+fn an_unknown_icon_in_a_body_stays_a_word_and_the_answer_names_the_nearest() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let made = served.call(
+        "doc_create",
+        serde_json::json!({ "body": "# Pets\n\n::dgo:: Rina and ::dog:: and ::dgo::" }),
+    );
+    assert_ne!(made["result"]["isError"], true, "{made}");
+    let said = made["result"]["content"][0]["text"].as_str().unwrap();
+    let note = "No icon is called `dgo`, so it stays a word; near it: dog";
+    assert_eq!(said.matches(note).count(), 1, "{said}");
+    assert_eq!(
+        made["result"]["structuredContent"]["unknown_icons"],
+        serde_json::json!(["dgo"]),
+        "{made}"
+    );
+}
+
+#[test]
+fn a_body_with_only_known_icons_has_no_icon_note() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let made = served.call(
+        "doc_create",
+        serde_json::json!({ "body": "# Pets\n\n::dog:: Rina" }),
+    );
+    let said = made["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(!said.contains("No icon is called"), "{said}");
 }

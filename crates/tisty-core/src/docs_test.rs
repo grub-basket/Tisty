@@ -4035,3 +4035,19 @@ fn a_title_finds_its_headings_whatever_its_case_and_leading_hashes_and_never_ins
     assert_eq!(super::sections_titled(body, "Fenced"), Vec::<usize>::new());
     assert_eq!(super::sections_titled(body, "Nope"), Vec::<usize>::new());
 }
+
+#[test]
+fn unknown_icons_are_listed_once_each_in_order() {
+    assert_eq!(
+        unknown_icons("::dgo:: and ::dog:: and ::dgo::"),
+        vec!["dgo"]
+    );
+    assert_eq!(unknown_icons("::zzz:: ::dgo::"), vec!["zzz", "dgo"]);
+}
+
+#[test]
+fn an_unknown_icon_in_code_is_not_listed() {
+    assert!(unknown_icons("`::dgo::`").is_empty());
+    assert!(unknown_icons("```\n::dgo::\n```\n").is_empty());
+    assert!(unknown_icons("<!-- ::dgo:: -->").is_empty());
+}

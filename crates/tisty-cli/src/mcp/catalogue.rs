@@ -791,7 +791,7 @@ fn whole_topic(topic: &str) -> Option<String> {
     Some(joined(|title| titles.contains(&title)))
 }
 
-fn counted(many: usize) -> String {
+pub(super) fn counted(many: usize) -> String {
     match many / 1_000 {
         0 => many.to_string(),
         thousands => format!("{thousands},{:03}", many % 1_000),

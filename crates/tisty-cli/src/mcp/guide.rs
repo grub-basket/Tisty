@@ -69,7 +69,17 @@ pub(super) fn language(args: &Value) -> Value {
     let asked = args["topic"].as_str();
     let said = match asked {
         Some("all") => reference.to_string(),
+        Some(topic)
+            if topic
+                .get(..6)
+                .is_some_and(|head| head.eq_ignore_ascii_case("icons/")) =>
+        {
+            icons_asked(&topic[6..])
+        }
         Some(topic) => match TOPICS.iter().position(|one| *one == topic) {
+            Some(at) if topic == "icons" && at < found.len() => {
+                format!("{}\n\n{}", found[at].1, icon_families())
+            }
             Some(at) if at < found.len() => found[at].1.clone(),
             _ => format!(
                 "No topic is called {:?}.\n\n{}",
@@ -82,6 +92,81 @@ pub(super) fn language(args: &Value) -> Value {
     said_alone(format!(
         "{said}\n\nThe guide for people, with every example drawn: {drawn}\n"
     ))
+}
+
+// A word that holds more names than this lists the first of them and says how many are left.
+const ICONS_LISTED_AT_MOST: usize = 60;
+
+fn family_line(family: &str, held: &[&str]) -> String {
+    format!("- {family} ({}): {}", held.len(), held.join(", "))
+}
+
+fn every_icon() -> String {
+    tisty_core::model::icon::families()
+        .map(|(family, held)| family_line(family, held))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn icon_families() -> String {
+    use tisty_core::model::icon;
+    let named: Vec<String> = icon::families()
+        .map(|(family, held)| format!("{family} ({})", held.len()))
+        .collect();
+    format!(
+        "Tisty draws {} icon names, in English, in {} families: {}. A name outside them is \
+         written as the word alone, and the answer names the nearest. Ask `workspace_help` \
+         (`kind: \"markdown\"`) with `topic`:\n\
+         - `\"icons/<family>\"` for one family's names, such as `\"icons/wild\"`;\n\
+         - `\"icons/<word>\"` for the names that hold a word, such as `\"icons/dog\"`;\n\
+         - `\"icons/all\"` for every name, a line per family: {}.",
+        super::catalogue::counted(icon::ICONS.len()),
+        named.len(),
+        named.join(", "),
+        super::catalogue::weight(&every_icon())
+    )
+}
+
+fn icons_asked(asked: &str) -> String {
+    use tisty_core::model::icon;
+    let word = asked.trim().to_lowercase();
+    if word == "all" {
+        return format!("Every icon name, by family:\n{}", every_icon());
+    }
+    if let Some(held) = icon::family(&word) {
+        return format!("The {word} family:\n{}", family_line(&word, held));
+    }
+    let holding: Vec<&str> = match word.is_empty() {
+        true => Vec::new(),
+        false => icon::ICONS
+            .iter()
+            .copied()
+            .filter(|name| name.contains(word.as_str()))
+            .collect(),
+    };
+    if !holding.is_empty() {
+        let left = holding.len().saturating_sub(ICONS_LISTED_AT_MOST);
+        let more = match left {
+            0 => String::new(),
+            left => format!(", and {left} more: a longer word narrows them"),
+        };
+        return format!(
+            "Icon names that hold {:?} ({}): {}{more}.",
+            super::quoting::clip(&word),
+            holding.len(),
+            holding[..holding.len() - left].join(", ")
+        );
+    }
+    let near = icon::near(&word, icon::NEAR_AT_MOST);
+    let near = match near.is_empty() {
+        true => String::new(),
+        false => format!(" Near it: {}.", near.join(", ")),
+    };
+    format!(
+        "No icon name holds {:?}.{near} The names are English words for what they draw.\n\n{}",
+        super::quoting::clip(&word),
+        icon_families()
+    )
 }
 
 fn indexed(found: &[(String, String)]) -> String {

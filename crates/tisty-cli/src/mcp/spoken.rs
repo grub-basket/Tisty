@@ -14,6 +14,8 @@ pub(super) fn spoken(
 ) -> Result<Value, Refused> {
     let mut sent = args.clone();
     let mut changed = Vec::new();
+    let mut strays = Vec::new();
+    unknown_icons(&sent, field, &mut strays);
     turned(&mut sent, field, &mut changed);
     let referenced = super::referencing::link_all(paths, tool, &mut sent, field);
     let before = super::both_ways::before(paths, tool, &sent, field);
@@ -21,7 +23,51 @@ pub(super) fn spoken(
     let backs = before.map_or_else(Vec::new, |one| {
         super::both_ways::after(paths, tool, &answer, one)
     });
-    Ok(referenced.owing(backs).told(heard(answer, &changed)))
+    let answer = heard(answer, &changed);
+    Ok(referenced.owing(backs).told(near_named(answer, &strays)))
+}
+
+// An icon name Tisty does not draw is written as the word alone; the answer names the nearest.
+fn unknown_icons(value: &Value, field: &str, found: &mut Vec<String>) {
+    if let Some(said) = value.get(field).and_then(Value::as_str) {
+        for name in tisty_core::docs::unknown_icons(said) {
+            if !found.contains(&name) {
+                found.push(name);
+            }
+        }
+    }
+    for nested in NESTED {
+        if let Some(Value::Array(all)) = value.get(nested) {
+            all.iter().for_each(|one| unknown_icons(one, field, found));
+        }
+    }
+}
+
+fn near_named(mut reply: Value, strays: &[String]) -> Value {
+    use tisty_core::model::icon;
+    if strays.is_empty() {
+        return reply;
+    }
+    let named: String = strays
+        .iter()
+        .map(
+            |name| match icon::near(name, icon::NEAR_AT_MOST).as_slice() {
+                [] => format!(" No icon is called `{name}`, so it stays a word."),
+                near => format!(
+                    " No icon is called `{name}`, so it stays a word; near it: {}.",
+                    near.join(", ")
+                ),
+            },
+        )
+        .collect();
+    let note = format!(
+        "{named} `workspace_help` (`kind: \"markdown\"`, `topic: \"icons/<family or word>\"`) lists the names."
+    );
+    if let Some(text) = reply["content"][0]["text"].as_str() {
+        reply["content"][0]["text"] = Value::String(format!("{text}{note}"));
+    }
+    reply["structuredContent"]["unknown_icons"] = serde_json::json!(strays);
+    reply
 }
 
 /// What turning changed rides back on the answer, so the next write comes in the Tisty language.

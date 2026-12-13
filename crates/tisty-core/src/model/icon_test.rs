@@ -39,3 +39,30 @@ fn no_family_is_empty_and_none_is_named_twice() {
     assert_eq!(seen.len(), many);
     assert!(FAMILIES.iter().all(|(_, held)| *held > 0));
 }
+
+#[test]
+fn families_cut_the_catalogue_in_order() {
+    let all: Vec<_> = families().collect();
+    assert_eq!(all.len(), 16);
+    let joined: Vec<&str> = all
+        .iter()
+        .flat_map(|(_, held)| held.iter().copied())
+        .collect();
+    assert_eq!(joined, ICONS.to_vec());
+}
+
+#[test]
+fn a_family_is_found_by_name() {
+    assert!(family("wild").unwrap().contains(&"sun"));
+    assert!(family("nope").is_none());
+}
+
+#[test]
+fn near_offers_close_names_first_and_never_more_than_asked() {
+    assert_eq!(near("dgo", 6).first(), Some(&"dog"));
+    assert!(near("moneys", 6).contains(&"money"));
+    assert!(near("xyzq", 6).is_empty());
+    let few = near("a", 3);
+    assert!(few.len() <= 3);
+    assert!(near("hom", 6).iter().all(|name| ICONS.contains(name)));
+}
