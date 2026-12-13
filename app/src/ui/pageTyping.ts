@@ -16,13 +16,14 @@ import {
   opening,
   outdented,
   parted,
+  taskMarked,
 } from "./pageLists";
 import { closedRun } from "./pageMarks";
 import type { Mend } from "./pageMends";
 import { atGhost, elementOf, inCode, onSheet, sectioned } from "./pageNodes";
 import { placeOf } from "./pagePlaces";
 import { mendOf } from "./pageWholes";
-import { compositionOpened, type Writer } from "./pageWriter";
+import { compositionOpened, type Kept, type Writer } from "./pageWriter";
 
 type Composing = {
   readonly one: Span;
@@ -70,13 +71,23 @@ export const typingOn = (
     caret.caretLaid();
   };
 
+  // What is written before the key on its line decides whether a `#` there would open a section.
+  const asWords = (before: string, typed: string) =>
+    sectioned(page) ? taskMarked(before, typed) : typed;
+
+  // A line begun and not yet written takes its first key after what it opens with.
+  const begunKey = (line: Kept, typed: string) =>
+    begun.firstKey(line, asWords(`${hands.text().slice(0, line.at)}${line.lead ?? ""}`, typed));
+
   const typedIn = (one: Span, range: AbstractRange, typed: string, mend: Mend | null = null) => {
     const text = hands.text();
     const blank = one.from === one.to ? blankAround(range) : null;
-    if (blank) return put({ ...blank, insert: typed });
+    const coded = inCode(range.startContainer);
+    const words = coded ? typed : asWords(text.slice(0, blank?.from ?? one.from), typed);
+    if (blank) return put({ ...blank, insert: words });
     if (typed === "/" && slashes(text, one, range)) return hands.blocks(caret.caretPoint(), true);
     if (one.from === one.to) {
-      const fence = !inCode(range.startContainer) && fenceOpened(text, one.from, typed);
+      const fence = !coded && fenceOpened(text, one.from, typed);
       if (fence) return put(fence.edit, fence.caret);
       if (writer.pending?.at === one.from) return formats.pendingKey(one.from, typed);
       const opened = text.slice(text.lastIndexOf("\n", one.from - 1) + 1, one.from);
@@ -92,7 +103,7 @@ export const typingOn = (
       if (formats.carriedKey(text, one, typed)) return;
     }
     writer.carried = null;
-    putOver(one, typed, inOneCodeBlock(range), mend);
+    putOver(one, words, inOneCodeBlock(range), mend);
   };
 
   const lineParted = (
@@ -181,9 +192,9 @@ export const typingOn = (
     const kept = writer.kept;
     const { startContainer, startOffset } = held.range;
     if (kept?.lead !== undefined && (kept.offset < 0 || atGhost(startContainer, startOffset)))
-      return typed === "/" ? hands.blocks(caret.caretPoint(), true) : begun.firstKey(kept, typed);
+      return typed === "/" ? hands.blocks(caret.caretPoint(), true) : begunKey(kept, typed);
     typedIn(held.one, held.range, typed, held.mend);
   };
 
-  return { typedIn, lineParted, started, ended };
+  return { typedIn, begunKey, lineParted, started, ended };
 };

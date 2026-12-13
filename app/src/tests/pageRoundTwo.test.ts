@@ -586,10 +586,12 @@ describe("Ctrl+Enter puts a page break after the caret's block", () => {
     expect(text()).toBe("- a\n- b\n\n---\n\nTres\n");
   });
 
-  it("puts the break after the whole quote", () => {
+  it("begins a line under the whole quote and puts no break there", () => {
     open("> a\n> b\n\nTres\n", 2);
     ctrl("Enter");
-    expect(text()).toBe("> a\n> b\n\n---\n\nTres\n");
+    expect(text()).toBe("> a\n> b\n\nTres\n");
+    type("x");
+    expect(text()).toBe("> a\n> b\n\nx\n\nTres\n");
   });
 
   it("puts the break after a title", () => {

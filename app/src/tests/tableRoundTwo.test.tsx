@@ -285,6 +285,30 @@ describe("Tab and Shift+Tab across the heads", () => {
     expect(passed.mock.calls[0]?.[1]).toEqual([0, 80]);
   });
 
+  it("opens the cell below with ArrowDown, and leaves the table from the last row", async () => {
+    const { page, seen, passed } = made();
+    await open(seen, 0, 1);
+    press(input(page), "ArrowDown");
+    await settle();
+    expect(input(page)?.closest("td")).toBe(cellOf(page, 1, 1));
+    expect(passed).not.toHaveBeenCalled();
+    press(input(page), "ArrowDown");
+    await settle();
+    expect(input(page)).toBeNull();
+    expect(passed).toHaveBeenCalledTimes(1);
+    expect(passed.mock.calls[0]?.[1]).toEqual([0, 80]);
+  });
+
+  it("leaves the table with Ctrl+Enter from a row that is not the last", async () => {
+    const { page, seen, passed } = made();
+    await open(seen, 0, 1);
+    press(input(page), "Enter", { ctrlKey: true });
+    await settle();
+    expect(input(page)).toBeNull();
+    expect(passed).toHaveBeenCalledTimes(1);
+    expect(passed.mock.calls[0]?.[1]).toEqual([0, 80]);
+  });
+
   it("opens the first row with Enter from a head", async () => {
     const { page, seen } = made(NAMELESS);
     await open(seen, -1, 2);

@@ -174,6 +174,31 @@ alt+ArrowDown   => down
     }
   });
 
+  it("leaves a cell of the rows downward with the arrow and out with Ctrl+Enter, and a filter's cell does not", () => {
+    for (const [inRows, key, mods, how] of [
+      [true, "ArrowDown", {}, "below"],
+      [true, "Enter", { ctrlKey: true }, "out"],
+      [true, "ArrowDown", { altKey: true }, "down"],
+      [false, "ArrowDown", {}, undefined],
+      [false, "Enter", { ctrlKey: true }, "enter"],
+    ] as const) {
+      const made = dressed();
+      const done = vi.fn();
+      const input = typing(cellOf(made, 0, 0, 0) as HTMLElement, "a", "Cell", done, inRows);
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...mods }));
+      const said = `${inRows} ${key} ${JSON.stringify(mods)}`;
+      if (how) expect(done, said).toHaveBeenCalledWith("a", how);
+      else expect(done, said).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does not take ArrowDown with Shift held as a way below", () => {
+    const done = vi.fn();
+    const input = typing(cellOf(dressed(), 0, 0, 0) as HTMLElement, "a", "Cell", done, true);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true }));
+    expect(done).not.toHaveBeenCalled();
+  });
+
   it("leaves the cell when it loses the focus, and only once", () => {
     const made = dressed();
     const done = vi.fn();
@@ -206,6 +231,9 @@ alt+ArrowDown   => down
       const said = next === null ? "none" : next === "new" ? "new" : `${next.row} ${next.column}`;
       expect(said, line).toBe(to);
     }
+    expect(beside([0, 1, 2], 4, 0, 2, "below")).toEqual({ row: 1, column: 2 });
+    expect(beside([0, 1, 2], 4, 2, 2, "below")).toBeNull();
+    expect(beside([0, 1, 2], 4, 1, 2, "out")).toBeNull();
     expect(beside([2, 0, 1], 4, 2, 0, "enter")).toEqual({ row: 0, column: 0 });
     expect(beside([2, 0, 1], 4, -1, 3, "enter")).toEqual({ row: 2, column: 3 });
   });

@@ -32,7 +32,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 
 | Atajo | Qué hace |
 | :-- | :-- |
-| `Ctrl`/`⌘` + `Enter` | Sobre la fila de una tarea en la lista: terminarla. Escribiendo en un documento o en la página de una tarea: un salto de página |
+| `Ctrl`/`⌘` + `Enter` | Sobre la fila de una tarea en la lista: terminarla. Escribiendo en un documento o en la página de una tarea: un salto de página. Dentro de un bloque de código, una cita, un aviso o una tabla: salir a una línea nueva debajo |
 | `Ctrl`/`⌘` + `Enter` (en el cuadro del Diario) | Guardar lo que escribiste en hoy |
 
 ## Escribiendo un documento
@@ -41,6 +41,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | :-- | :-- |
 | `/` | Insertar algo dentro de un documento |
 | `Shift` + `Enter` (escribiendo un documento) | Saltar de línea sin empezar un párrafo |
+| ↓ (en la última línea de un bloque de código, una cita o un aviso al final del documento, o en la última fila de una tabla) | Salir a una línea nueva debajo |
 | `Ctrl`/`⌘` + `/` (escribiendo un documento) | Abrir el menú de bloques donde está el cursor |
 | `Alt` + ↑ ↓ (escribiendo un documento; `Ctrl` + `Alt` en un Mac) | Subir o bajar el bloque o el elemento donde está el cursor. En una tarea, no sale de su sección |
 | `Esc` · `Shift` + ↑ ↓ (escribiendo un documento) | `Esc` elige el bloque entero. En una lista elige el elemento, y con otro `Esc` la lista entera · `Shift` + ↑ ↓ suma los de al lado |

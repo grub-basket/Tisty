@@ -1006,14 +1006,24 @@ describe("Ctrl and Enter", () => {
     expect(last(said)).toContain("- primero\n- segundo\n\n---\n");
   });
 
-  it("puts a break after the quote", () => {
+  it("begins a line under the quote instead of putting a break, and the next key is written there", () => {
     const said = broken(
       "> hola\n\nfin\n",
       '<blockquote data-at="0-6"><p><span data-src="2-6">hola</span></p></blockquote><p data-at="8-11"><span data-src="8-11">fin</span></p>',
       "hola",
       2,
     );
-    expect(last(said)).toMatch(/^> hola\n\n+---\n\n+fin\n$/);
+    expect(said).toEqual([]);
+    expect(document.querySelector("blockquote + [data-ghost]")).not.toBeNull();
+    const event = new InputEvent("beforeinput", {
+      inputType: "insertText",
+      data: "x",
+      bubbles: true,
+      cancelable: true,
+    });
+    event.getTargetRanges = () => [];
+    document.querySelector(".page")?.dispatchEvent(event);
+    expect(last(said)).toBe("> hola\n\nx\n\nfin\n");
   });
 
   it("puts a break after the last block of the page", () => {

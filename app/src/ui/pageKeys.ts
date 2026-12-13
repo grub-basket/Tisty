@@ -12,6 +12,7 @@ import {
   moveKey,
   pageReach,
 } from "./macKeys";
+import type { Begun } from "./pageBegun";
 import type { Beside } from "./pageBeside";
 import type { Caret, Taken } from "./pageCaret";
 import type { Choosing } from "./pageChoosing";
@@ -25,6 +26,7 @@ import {
   atGhost,
   besideBox,
   brokenBy,
+  caretBox,
   caretLaidOn,
   DRAWN_BLOCK,
   elementOf,
@@ -38,6 +40,7 @@ import {
   WHOLE,
   WRITABLE,
 } from "./pageNodes";
+import { placeOf } from "./pagePlaces";
 import {
   endIn,
   endOf,
@@ -79,6 +82,12 @@ type EdgeAwaited = {
   readonly timer: ReturnType<typeof setTimeout>;
 };
 
+// Code, a quote and a callout hold lines of their own, so a key leaves them for a line under them.
+const LEFT_BLOCKS = ".page > figure.code[data-at], .page > blockquote[data-at]";
+
+// Under the caret's line, what is left of a block is no line to go down to: blanks, a quote's bare marks, a fence's close.
+const NO_LINE = /^[ \t>]*(?:`{3,}|~{3,})?[ \t]*\r?$/;
+
 const FOCUS_KEPT =
   ".page .check, .page input[type=checkbox], .page [contenteditable='false'] a[href^='#']";
 
@@ -91,9 +100,73 @@ export const keysOn = (
   beside: Beside,
   tags: { readonly hide: () => void },
   choosing: Choosing,
+  begun: Begun,
 ) => {
   const { page, hands } = writer;
   const { put } = laying;
+
+  // The block a key leaves: code, a quote or a callout at the page's root, or whatever holds code at the root.
+  const blockLeft = (node: Node | null | undefined): Element | null => {
+    const element = elementOf(node);
+    const top = element?.closest(".page > [data-at]");
+    if (!top) return null;
+    return top.matches(LEFT_BLOCKS) || (node && inCode(node)) ? top : null;
+  };
+
+  // The line under a block is begun, not written, so leaving and coming back leaves no blank behind.
+  const leftUnder = (block: Element) => {
+    const span = placeOf(block);
+    if (!span) return false;
+    hands.settle?.();
+    begun.begin(charsAt(hands.text(), span[1]), "", block);
+    return true;
+  };
+
+  const lastTop = () => {
+    const tops = Array.from(page.querySelectorAll(".page > [data-at]"));
+    return tops[tops.length - 1] ?? null;
+  };
+
+  const onLastLine = (block: Element) => {
+    const span = placeOf(block);
+    const at = caret.caretSpan()?.to;
+    if (!span || at === undefined) return false;
+    const text = hands.text();
+    const end = charsAt(text, span[1]);
+    return text
+      .slice(at, Math.max(at, end))
+      .split("\n")
+      .slice(1)
+      .every((one) => NO_LINE.test(one));
+  };
+
+  const sourceLine = () => {
+    const at = caret.caretSpan()?.from;
+    return at === undefined ? null : hands.text().lastIndexOf("\n", at - 1) + 1;
+  };
+
+  const shownBox = () => {
+    const held = page.getSelection();
+    return held?.rangeCount ? caretBox(held.getRangeAt(0).cloneRange()) : null;
+  };
+
+  // ↓ on the last line of the page's last block opens a line under it, once the browser found no line lower to go to.
+  const downOut = () => {
+    const range = caret.chosen();
+    if (!range?.collapsed) return;
+    const block = blockLeft(range.startContainer);
+    if (!block || block !== lastTop() || !onLastLine(block)) return;
+    const before = shownBox();
+    const line = sourceLine();
+    afterMove(() => {
+      const now = caret.chosen();
+      if (!now?.collapsed || blockLeft(now.startContainer) !== block || !block.isConnected) return;
+      if (sourceLine() !== line) return;
+      const after = shownBox();
+      if (before && after && after.top > before.top + 1) return;
+      if (onLastLine(block)) leftUnder(block);
+    });
+  };
 
   // Alt with an arrow moves the item or the block the caret stands in, as it did in the Markdown.
   const stepped = (event: KeyboardEvent) => {
@@ -108,12 +181,15 @@ export const keysOn = (
     if (top) beside.unitActed(top, way < 0 ? "up" : "down");
   };
 
+  // Ctrl+Enter leaves code, a quote or a callout for a line under it; anywhere else it breaks the page.
   const broke = (event: KeyboardEvent) => {
     event.preventDefault();
     hands.settle?.();
     const range = caret.chosen();
     const rule = SLASHED.find((one) => one.key === "rule");
-    if (!range || !rule || inCode(range.startContainer)) return;
+    if (!range || !rule) return;
+    const block = blockLeft(range.startContainer);
+    if (block) return void leftUnder(block);
     beside.slashed(rule);
   };
 
@@ -428,6 +504,8 @@ export const keysOn = (
       return tabbed(event);
     if (moveKey(event) && (event.key === "ArrowUp" || event.key === "ArrowDown"))
       return stepped(event);
+    const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (event.key === "ArrowDown" && plain && !event.defaultPrevented) return downOut();
     const walked = caretWalk(event) === "letter" && !event.shiftKey;
     if (walked || sideArrow(event) || sideReach(event)) {
       const arrow = event.key === "ArrowRight" ? "ArrowRight" : "ArrowLeft";

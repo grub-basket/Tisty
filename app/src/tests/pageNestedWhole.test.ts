@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { t } from "../locales";
 import { opened, unwritable } from "../ui/pageNodes";
 import { type PageWriting, writtenOn } from "../ui/pageWriting";
 
@@ -28,7 +29,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const written = (body = BODY, placed = PLACED) => {
+const written = (body = BODY, placed = PLACED, lost?: (notice: string) => void) => {
   let text = body;
   document.body.innerHTML = `<article class="page">${placed}</article>`;
   writing = writtenOn(document, {
@@ -44,6 +45,7 @@ const written = (body = BODY, placed = PLACED) => {
     ask: () => {},
     blocks: () => {},
     acts: () => {},
+    lost,
   });
   writing.drawn();
   return () => text;
@@ -106,13 +108,27 @@ describe("a table, a diagram or a formula inside a list item or a quote", () => 
     expect(piece.parentElement).toBe(item);
   });
 
-  it("takes no letter typed with the caret in its cells, its drawing or its formula", () => {
-    const text = written();
-    typedAt(wordsIn("td:last-child"), 2, "X");
+  it.each([
+    ["a cell in a list", "td:last-child", 2],
+    ["a drawing", "figure.diagram", 3],
+    ["a formula", ".math", 1],
+  ])(
+    "writes a letter typed with the caret in %s on a line under the list holding it",
+    (_name, selector, at) => {
+      const lost: string[] = [];
+      const text = written(BODY, PLACED, (notice) => lost.push(notice));
+      typedAt(wordsIn(selector), at, "X");
+      expect(text()).toBe(`${BODY.slice(0, 150)}X\n\n${BODY.slice(150)}`);
+      expect(lost).toEqual([t("keysBelowBlock")]);
+    },
+  );
+
+  it("writes a letter typed with the caret in a cell of a quote on a line under the quote", () => {
+    const lost: string[] = [];
+    const text = written(BODY, PLACED, (notice) => lost.push(notice));
     typedAt(wordsIn("blockquote td:last-child"), 2, "X");
-    typedAt(wordsIn("figure.diagram"), 3, "X");
-    typedAt(wordsIn(".math"), 1, "X");
-    expect(text()).toBe(BODY);
+    expect(text()).toBe(`${BODY}\nX`);
+    expect(lost).toEqual([t("keysBelowBlock")]);
   });
 
   it("goes whole with a choice that ends right after it", () => {

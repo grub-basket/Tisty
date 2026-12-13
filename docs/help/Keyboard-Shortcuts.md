@@ -32,7 +32,7 @@ If another program already holds the capture shortcut, Tisty takes another one a
 
 | Shortcut | What it does |
 | :-- | :-- |
-| `Ctrl`/`⌘` + `Enter` | On a task's row in the list: complete it. While writing in a document or on a task's page: a page break |
+| `Ctrl`/`⌘` + `Enter` | On a task's row in the list: complete it. While writing in a document or on a task's page: a page break. Inside a code block, a quote, a callout or a table: leave it for a new line under it |
 | `Ctrl`/`⌘` + `Enter` (in the Diary's box) | Keep what you wrote in today |
 
 ## Writing a document
@@ -41,6 +41,7 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | :-- | :-- |
 | `/` | Insert something inside a document |
 | `Shift` + `Enter` (writing a document) | Break the line without starting a paragraph |
+| ↓ (on the last line of a code block, a quote or a callout at the end of the document, or in a table's last row) | Leave it for a new line under it |
 | `Ctrl`/`⌘` + `/` (writing a document) | Open the blocks menu where the caret is |
 | `Alt` + ↑ ↓ (writing a document; `Ctrl` + `Alt` on a Mac) | Move the block or the item the caret is in up or down. On a task, it stays within its section |
 | `Esc` · `Shift` + ↑ ↓ (writing a document) | `Esc` chooses the whole block. In a list it chooses the item, and with another `Esc` the whole list · `Shift` + ↑ ↓ takes in the ones beside it |

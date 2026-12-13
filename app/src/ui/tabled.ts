@@ -174,7 +174,16 @@ const barred = (page: Document, box: HTMLElement, view: Viewing | undefined) => 
 };
 
 /** How the writing in a cell ended: where the caret goes next, or nowhere. */
-export type Leaving = "enter" | "tab" | "back" | "up" | "down" | "blur" | "cancel";
+export type Leaving =
+  | "enter"
+  | "below"
+  | "out"
+  | "tab"
+  | "back"
+  | "up"
+  | "down"
+  | "blur"
+  | "cancel";
 
 // A plain field over the cell: what it holds is the cell's Markdown, and the core writes it back.
 export const typing = (
@@ -182,6 +191,7 @@ export const typing = (
   said: string,
   label: string,
   done: (said: string, how: Leaving) => void,
+  inRows = false,
 ): HTMLInputElement => {
   const input = holder.ownerDocument.createElement("input");
   input.className = "table-input";
@@ -199,12 +209,14 @@ export const typing = (
     // The view's own switch closes the cell and goes on to the page, which turns once its words are saved.
     if (modKey(event) && letterOf(event) === "e") return end("blur");
     event.stopPropagation();
+    // In a row, ↓ goes to the cell under it and Ctrl+Enter leaves the table for the line under it.
+    const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
     const ways: Record<string, Leaving | undefined> = {
-      Enter: "enter",
+      Enter: inRows && modKey(event) ? "out" : "enter",
       Escape: "cancel",
       Tab: event.shiftKey ? "back" : "tab",
       ArrowUp: moveKey(event) ? "up" : undefined,
-      ArrowDown: moveKey(event) ? "down" : undefined,
+      ArrowDown: moveKey(event) ? "down" : inRows && plain ? "below" : undefined,
     };
     const how = ways[event.key];
     if (!how) return;
@@ -235,7 +247,7 @@ export const beside = (
     if (column > 0) return { row, column: column - 1 };
     return at > 0 ? { row: shown[at - 1], column: heads - 1 } : null;
   }
-  if (how === "enter") {
+  if (how === "enter" || how === "below") {
     if (row < 0) return shown.length ? { row: shown[0], column } : null;
     return at >= 0 && at + 1 < shown.length ? { row: shown[at + 1], column } : null;
   }

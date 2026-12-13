@@ -282,3 +282,116 @@ describe("Enter pressed on a collapsible's name", () => {
     expect(press.defaultPrevented).toBe(false);
   });
 });
+
+const onTaskPage = (run: () => void) => {
+  document.documentElement.classList.add("untitled");
+  try {
+    run();
+  } finally {
+    document.documentElement.classList.remove("untitled");
+  }
+};
+
+const placedOpen = (body: string, html: string) => {
+  document.body.innerHTML = `<article class="page">${html}</article>`;
+  let text = body;
+  writing = writtenOn(document, {
+    text: () => text,
+    write: (next) => {
+      text = next;
+    },
+    shown: () => {},
+    redraw: () => {},
+    near: () => Promise.reject(new Error("no core here")),
+    dressed: () => {},
+    translator: { fromHtml: async () => "", fromText: async () => null },
+    ask: () => {},
+    blocks: () => {},
+    acts: () => {},
+  });
+  writing.drawn();
+  return () => text;
+};
+
+describe("a single heading mark typed at a line's start", () => {
+  it("is written as a word at once on a task's page, so no section is drawn from it", () => {
+    onTaskPage(() => {
+      const text = opened("nested");
+      caretAfter("Uno dos tres");
+      asked("insertParagraph");
+      asked("insertText", "#");
+      expect(text()).toContain("Uno dos tres\n\n\\#");
+      expect(text()).not.toMatch(/(^|\n)#\n/);
+    });
+  });
+
+  it("keeps the keys typed after it on the same line", () => {
+    onTaskPage(() => {
+      const text = opened("nested");
+      caretAfter("Uno dos tres");
+      asked("insertParagraph");
+      asked("insertText", "#");
+      asked("insertText", "x");
+      expect(text()).toContain("Uno dos tres\n\n\\#x");
+    });
+  });
+
+  it("stays a mark inside a list item, where a heading is no section and stays written in", () => {
+    onTaskPage(() => {
+      const text = opened("nested");
+      caretAfter("anidado");
+      asked("insertParagraph");
+      asked("insertText", "#");
+      expect(text()).not.toContain("\\#");
+    });
+  });
+
+  it("is written as a word at once over a selected word", () => {
+    onTaskPage(() => {
+      const text = placedOpen(
+        "uno\n\ndos\n",
+        '<p data-at="0-3"><span data-src="0-3">uno</span></p><p data-at="5-8"><span data-src="5-8">dos</span></p>',
+      );
+      const word = document.querySelectorAll("[data-src]")[1].firstChild as Text;
+      const range = document.createRange();
+      range.setStart(word, 0);
+      range.setEnd(word, 3);
+      document.getSelection()?.removeAllRanges();
+      document.getSelection()?.addRange(range);
+      asked("insertText", "#");
+      expect(text()).toBe("uno\n\n\\#\n");
+    });
+  });
+
+  it("stays a heading's mark on a document page", () => {
+    const text = opened("nested");
+    caretAfter("Uno dos tres");
+    asked("insertParagraph");
+    asked("insertText", "#");
+    expect(text()).toContain("Uno dos tres\n\n#");
+    expect(text()).not.toContain("\\#");
+  });
+
+  it("stays as typed in the middle of a line on a task's page", () => {
+    onTaskPage(() => {
+      const text = opened("nested");
+      caretAfter("Uno dos tres");
+      asked("insertText", "#");
+      expect(text()).toContain("Uno dos tres#");
+    });
+  });
+
+  it("stays as typed inside a code block on a task's page", () => {
+    onTaskPage(() => {
+      const text = placedOpen(
+        "```js\n\nx\n```\n",
+        '<figure class="code" data-at="0-14"><pre><code class="language-js" data-src="6-10">\nx\n</code></pre></figure>',
+      );
+      const code = document.querySelector("code")?.firstChild as Text;
+      document.getSelection()?.collapse(code, 1);
+      asked("insertText", "#");
+      expect(text()).toContain("#");
+      expect(text()).not.toContain("\\#");
+    });
+  });
+});

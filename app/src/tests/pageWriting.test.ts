@@ -1,5 +1,6 @@
 import { SLASHED, type Slashed } from "tisty-editor/edit";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../locales";
 import { TISTY_MARKDOWN } from "../ui/clipboarding";
 import { movedWords } from "../ui/pageDragging";
 import { sourceAt, spotOf } from "../ui/pageSpots";
@@ -772,8 +773,9 @@ describe("what the page written in place leaves alone", () => {
     expect(said).toEqual([]);
   });
 
-  it("writes nothing on a block that holds no words to write among", () => {
-    const said = writer();
+  it("writes a letter typed on a block that holds no words on a line under it and says so", () => {
+    const lost: string[] = [];
+    const said = writer(BODY, { lost: (notice) => lost.push(notice) });
     const table = document.createElement("div");
     table.setAttribute("data-at", "8-24");
     table.setAttribute("contenteditable", "false");
@@ -781,7 +783,8 @@ describe("what the page written in place leaves alone", () => {
     document.querySelector(".page")?.append(table);
     document.getSelection()?.collapse(table.firstChild as Text, 2);
     asked("insertText", "o");
-    expect(said).toEqual([]);
+    expect(said[said.length - 1]).toContain("\n\no\n");
+    expect(lost).toEqual([t("keysBelowBlock")]);
   });
 
   it("takes words changed from beside the page and keeps the caret where it was", () => {

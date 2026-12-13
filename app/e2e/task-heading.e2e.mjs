@@ -29,10 +29,11 @@ describe("a heading typed in a task's description", { concurrency: false }, () =
     await savedMarkdown(run.home, BEFORE);
   });
 
-  it("keeps every key typed after # at the start of a line", { todo: "T19-01, carril EF" }, async () => {
+  it("keeps every key typed after # at the start of a line, with the # written as a word", async () => {
     await keyed(run.browser, ["Enter"]);
     await keyed(run.browser, `# ${AFTER}`);
-    const saved = await savedMarkdown(run.home, BEFORE);
-    assert.ok(saved.text.includes(AFTER), `the task's page lost what was typed after "# ":\n${saved.text}`);
+    const saved = await savedMarkdown(run.home, AFTER);
+    const lines = saved.text.split(/\r?\n/);
+    assert.ok(lines.includes(`\\# ${AFTER}`), `the task's page did not keep "\\# ${AFTER}" on a line of its own:\n${saved.text}`);
   });
 });

@@ -1,4 +1,5 @@
 import { charsAt } from "tisty-editor/read";
+import { t } from "../locales";
 import type { Begun } from "./pageBegun";
 import { behindOn } from "./pageBehind";
 import type { Caret, Standing } from "./pageCaret";
@@ -21,7 +22,7 @@ import type { Laying } from "./pageLaying";
 import { headingAt } from "./pageLists";
 import { escapeTaken } from "./pageMarks";
 import type { Native } from "./pageNative";
-import { atGhost, inCode, onSheet, unwritable } from "./pageNodes";
+import { atGhost, elementOf, inCode, onSheet, unwritable, WHOLE } from "./pageNodes";
 import { pastingOn } from "./pagePasting";
 import { placeOf } from "./pagePlaces";
 import { typingOn } from "./pageTyping";
@@ -42,6 +43,18 @@ const PAIRS: Record<string, string> = {
   formatStrikeThrough: "~~",
   formatUnderline: "++",
 };
+
+// The kinds of input that carry words: none of them may end without its words written or a word said about them.
+export const WORDED = new Set([
+  "insertText",
+  "insertReplacementText",
+  "insertFromPaste",
+  "insertFromPasteAsQuotation",
+  "insertFromDrop",
+  "insertFromYank",
+]);
+
+const BLOCK_UNWRITTEN = `.page > [contenteditable="false"], ${WHOLE}`;
 
 type Aim = {
   readonly picked: AbstractRange | null;
@@ -92,20 +105,52 @@ export const inputOn = (
     );
   };
 
-  const shelfTaken = (kind: string, shelf: Element, data: string | null) => {
-    const span = placeOf(shelf);
-    const first = kind === "insertText" ? (data ?? "") : "";
-    if (span && first) {
-      begun.begin(charsAt(hands.text(), span[1]), "", shelf);
-      if (writer.kept) begun.firstKey(writer.kept, first);
-    }
+  // A key that carries words and finds no place for them says so, so nothing typed goes without a word.
+  let warned = false;
+  const noPlace = (kind: string) => {
+    if (!WORDED.has(kind)) return;
+    warned = true;
+    hands.lost?.(t("keyNoPlace"));
   };
 
   const begunTaken = (line: Kept, kind: string, typed: string, carried: DataTransfer | null) => {
-    if (kind === "insertFromPaste") return pasting.pastedOnBegun(line, carried);
-    if (kind !== "insertText" && kind !== "insertReplacementText") return;
+    const dropped = kind === "insertFromPasteAsQuotation" || kind === "insertFromDrop";
+    if (kind === "insertFromPaste" || (carried && dropped))
+      return pasting.pastedOnBegun(line, carried);
+    if (kind === "insertFromYank" && typed) return typing.begunKey(line, typed);
+    // Enter on a line begun and not written finds it open and empty already.
+    if (kind === "insertParagraph" || kind === "insertLineBreak") return;
+    if (kind !== "insertText" && kind !== "insertReplacementText") return noPlace(kind);
+    if (!typed) return;
     if (kind === "insertText" && typed === "/") return hands.blocks(caret.caretPoint(), true);
-    return begun.firstKey(line, typed);
+    return typing.begunKey(line, typed);
+  };
+
+  // A rule, a table, a picture or a section's name holds no words, so what is typed on it opens a line under it.
+  const besideTaken = (
+    kind: string,
+    block: Element,
+    data: string | null,
+    carried: DataTransfer | null,
+  ) => {
+    const worded = WORDED.has(kind);
+    const parting = kind === "insertParagraph" || kind === "insertLineBreak";
+    if (!worded && !parting) return false;
+    const span = placeOf(block);
+    if (span) begun.begin(charsAt(hands.text(), span[1]), "", block);
+    const line = span && writer.kept?.lead !== undefined ? writer.kept : null;
+    if (!line) {
+      noPlace(kind);
+      return false;
+    }
+    if (!worded) return false;
+    const was = hands.text();
+    const typed = data ?? carried?.getData("text/plain") ?? "";
+    warned = false;
+    begunTaken(line, kind, typed, carried);
+    const wrote = hands.text() !== was;
+    if (!wrote && !warned && typed.trim() && typed !== "/") noPlace(kind);
+    return wrote;
   };
 
   const inputTaken = (
@@ -130,16 +175,21 @@ export const inputOn = (
       kind === "deleteContentBackward" && !spread ? deleting.caretFreed(standing.range) : null;
     if (bare) return laying.put(bare.edit, bare.caret);
     const shelf = range && !spread ? breakAt(range) : null;
-    if (shelf) return shelfTaken(kind, shelf, data);
+    if (shelf) return void besideTaken(kind, shelf, data, carried);
     // A caret dropped on a table, a picture or a widget has no words under it to write among.
-    if (range && !spread && unwritable(range.startContainer)) return;
+    if (range && !spread && unwritable(range.startContainer)) {
+      const block = elementOf(range.startContainer)?.closest(BLOCK_UNWRITTEN)?.closest(".page > *");
+      if (!block) return noPlace(kind);
+      if (besideTaken(kind, block, data, carried)) hands.lost?.(t("keysBelowBlock"));
+      return;
+    }
     const held = picked ?? range;
     const begunNow =
       writer.kept?.lead !== undefined &&
       (writer.kept.offset < 0 || Boolean(held && atGhost(held.startContainer, held.startOffset)));
     if (begunNow && kind.startsWith("delete")) return begun.dropBegun();
     const reached = reachedOf(kind, standing, aim, held);
-    if (!range || !reached) return;
+    if (!range || !reached) return noPlace(kind);
     const text = hands.text();
     const targeted = aim.target !== undefined;
     const reaching = deleting.keyReach(kind, text, reached, targeted, spread, standing.range);
@@ -153,7 +203,8 @@ export const inputOn = (
     const typed = data ?? carried?.getData("text/plain") ?? "";
     const line = begunNow ? writer.kept : null;
     if (line) return begunTaken(line, kind, typed, carried);
-    if (kind === "insertText") return typing.typedIn(one, range, typed, mend);
+    if (kind === "insertText" || kind === "insertFromYank")
+      return typing.typedIn(one, range, typed, mend);
     writer.carried = null;
     if (kind === "insertReplacementText") return putting.putOver(one, typed, literal, mend);
     if (kind === "insertParagraph" || kind === "insertLineBreak")
@@ -164,7 +215,8 @@ export const inputOn = (
       return deleting.deleted(kind, text, one, how);
     }
     const pair = PAIRS[kind];
-    if (pair) formats.format(pair, pair);
+    if (pair) return formats.format(pair, pair);
+    noPlace(kind);
   };
 
   const lineKind = (kind: string) => {

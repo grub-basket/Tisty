@@ -419,7 +419,7 @@ export const useTables = (
     }
     const then = next && how !== "blur" ? { nth, ...next } : null;
     if (!then) ahead.current?.stop();
-    const passing = !then && how === "enter";
+    const passing = !then && (how === "enter" || how === "below" || how === "out");
     if (cell.length) edited(at, cell, then, undefined, passing);
     else if (then) opened(then);
     else if (passing) said.current.passed?.(charsAt(said.current.latest.current, at[1]), at);
@@ -473,10 +473,16 @@ export const useTables = (
         ahead.current?.stop();
         const step = held.search(/[\t\n]/);
         const typed = step < 0 ? held : held.slice(0, step);
-        const input = typing(holder, typed || cell.words, label, (now, how) => {
-          unbar();
-          finished(place, cell, now, how, marks, here);
-        });
+        const input = typing(
+          holder,
+          typed || cell.words,
+          label,
+          (now, how) => {
+            unbar();
+            finished(place, cell, now, how, marks, here);
+          },
+          true,
+        );
         if (typed) input.setSelectionRange(typed.length, typed.length);
         if (step >= 0) {
           leftover.current = held.slice(step + 1);

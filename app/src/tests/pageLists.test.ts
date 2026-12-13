@@ -9,6 +9,7 @@ import {
   nested,
   openedAbove,
   outdented,
+  taskMarked,
   unmarked,
 } from "../ui/pageLists";
 import { balanced, worn, wornEach } from "../ui/pageMarks";
@@ -588,5 +589,21 @@ describe("words cut or copied out of formatted words", () => {
 
   it("leave plain words as they are", () => {
     expect(balanced(text, { from: 0, to: 3 })).toEqual({ from: 0, to: 3 });
+  });
+});
+
+describe("a heading's mark typed on a task's page", () => {
+  it.each([
+    ["at the start of the text", "", "#", "\\#"],
+    ["at the start of a later line", "uno\n", "#", "\\#"],
+    ["after one to three spaces", "uno\n   ", "#", "\\#"],
+    ["when the key is a second mark", "", "##", "\\##"],
+    ["after four spaces, which is code", "uno\n    ", "#", "#"],
+    ["in the middle of a line", "uno ", "#", "#"],
+    ["after a word with no space", "uno", "#", "#"],
+    ["when the key is another letter", "uno\n", "a", "a"],
+    ["when the key is a space", "uno\n", " ", " "],
+  ])("is marked or left %s", (_name, before, typed, expected) => {
+    expect(taskMarked(before, typed)).toBe(expected);
   });
 });

@@ -375,6 +375,10 @@ export const headingAt = (text: string, at: number) => {
   return HEADED.test(item ? line.slice(item[0].length) : line) && !inFence(text, at);
 };
 
+// On a task's page a heading is a section of its own, so a `#` that would open one is written as a word with its own key.
+export const taskMarked = (before: string, typed: string) =>
+  typed.startsWith("#") && /(?:^|\n) {0,3}$/.test(before) ? `\\${typed}` : typed;
+
 export const fenceLine = (line: string) => {
   const found = FENCE_OPENED.exec(line);
   if (!found) return null;
