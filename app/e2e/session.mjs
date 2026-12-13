@@ -1,8 +1,8 @@
 // Opens the real desktop app through tauri-driver and msedgedriver, on a data profile that is thrown away.
 import { spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { remote } from "webdriverio";
 
@@ -54,21 +54,27 @@ const listening = async (url) => {
 };
 
 // Where a failed run leaves what it saw, for CI to upload.
-const evidence = (home) => {
-  const into = process.env.E2E_OUT;
-  if (!into) return;
+const evidence = (home, name) => {
+  const out = process.env.E2E_OUT;
+  if (!out) return;
+  const into = name ? join(out, name) : out;
   mkdirSync(into, { recursive: true });
-  for (const [from, name] of [
+  for (const [from, file] of [
     [join(home, "driver.log"), "tauri-driver.log"],
     [join(home, "config", "private", "tisty.log"), "tisty.log"],
   ]) {
-    if (existsSync(from)) copyFileSync(from, join(into, name));
+    if (existsSync(from)) copyFileSync(from, join(into, file));
+  }
+  // The .md the app saved, so a case that compares words leaves both sides behind.
+  const store = kept(home);
+  for (const file of markdownIn(store)) {
+    copyFileSync(file, join(into, `store-${relative(store, file).replaceAll(/[\\/]+/g, "_")}`));
   }
 };
 
 const tail = (file) => (existsSync(file) ? readFileSync(file, "utf8").split(/\r?\n/).slice(-40).join("\n") : "(none)");
 
-export const profile = () => {
+export const profile = (name) => {
   const home = mkdtempSync(join(tmpdir(), "tisty-e2e-"));
   const env = {
     // The store lives in sandboxes/e2e under these, and a profile keeps the single-instance lock out of the way of a Tisty that is open.
@@ -78,7 +84,7 @@ export const profile = () => {
     TISTY_CACHE: join(home, "cache"),
     WEBVIEW2_USER_DATA_FOLDER: join(home, "webview"),
   };
-  return { home, env, keep: () => evidence(home), drop: () => process.env.TISTY_E2E_KEEP || rmSync(home, { recursive: true, force: true }) };
+  return { home, env, keep: () => evidence(home, name), drop: () => process.env.TISTY_E2E_KEEP || rmSync(home, { recursive: true, force: true }) };
 };
 
 // The app also keeps a small window for quick capture (620 wide, hidden until the shortcut), and WebDriver may hand over either one first.
@@ -132,4 +138,155 @@ ${await run("tasklist", ["/fi", "imagename eq tisty-gui.exe"])}`);
     await stop();
     throw error;
   }
+};
+
+// What a case does in the window, the way a person does it.
+export const SLOW = 20_000;
+
+export const byId = (browser, id) => browser.$(`[data-testid="${id}"]`);
+
+export const pressed = async (browser, id) => {
+  const one = await byId(browser, id);
+  await one.waitForClickable({ timeout: SLOW });
+  await one.click();
+};
+
+export const typed = async (browser, id, text) => {
+  const one = await byId(browser, id);
+  await one.waitForClickable({ timeout: SLOW });
+  await one.click();
+  await browser.keys([...text, "Enter"]);
+};
+
+// One key at a time, where the focus already is, with no click first: the page draws between keys, as it does for a person.
+export const keyed = async (browser, keys, pace = 80) => {
+  for (const key of typeof keys === "string" ? [...keys] : keys) {
+    await browser.keys(key);
+    if (pace) await browser.pause(pace);
+  }
+};
+
+export const shown = (browser) => browser.execute(() => document.body.innerText);
+
+export const seen = (browser, text) =>
+  browser.waitUntil(async () => (await shown(browser)).includes(text), {
+    timeout: SLOW,
+    timeoutMsg: `the window never showed "${text}"`,
+  });
+
+export const gone = (browser, text) =>
+  browser.waitUntil(async () => !(await shown(browser)).includes(text), {
+    timeout: SLOW,
+    timeoutMsg: `the window still shows "${text}"`,
+  });
+
+// The page a document or a task is written on lives in a frame of its own.
+export const inSheet = async (browser, work) => {
+  const frames = await browser.$$("iframe");
+  let frame = frames[0];
+  for (const one of frames) {
+    if (await one.isDisplayed()) {
+      frame = one;
+      break;
+    }
+  }
+  if (!frame) throw new Error("the window shows no page");
+  await browser.switchFrame(frame);
+  try {
+    return await work();
+  } finally {
+    await browser.switchFrame(null);
+  }
+};
+
+export const sheet = (browser) => inSheet(browser, () => browser.execute(() => document.body.innerText));
+
+export const written = (browser, text) =>
+  browser.waitUntil(async () => (await sheet(browser).catch(() => "")).includes(text), {
+    timeout: SLOW,
+    timeoutMsg: `the page never held "${text}"`,
+  });
+
+// A first run asks for a language, a mode and agents: answered in Spanish, alone, with no agents.
+export const welcomed = async (browser) => {
+  for (const id of ["welcome-tongue-es", "welcome-alone", "welcome-not-now", "welcome-agents-no"]) await pressed(browser, id);
+  await pressed(browser, "nav-tasks");
+  await (await byId(browser, "capture")).waitForDisplayed({ timeout: SLOW });
+};
+
+// The store of the e2e profile: documents and task pages are plain .md files under it.
+export const kept = (home) => join(home, "data", "sandboxes", "e2e");
+
+const markdownIn = (dir) =>
+  existsSync(dir)
+    ? readdirSync(dir, { recursive: true })
+        .map(String)
+        .filter((one) => one.endsWith(".md"))
+        .map((one) => join(dir, one))
+    : [];
+
+const readable = (file) => {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The .md the app saved that holds `marker`, read once it stopped changing for `still` ms.
+ * Words typed after the marker may still be on their way, so a single read is never enough.
+ */
+export const savedMarkdown = async (home, marker, { still = 2500, timeout = SLOW } = {}) => {
+  const root = kept(home);
+  const until = Date.now() + timeout;
+  let last = null;
+  let since = 0;
+  while (Date.now() < until) {
+    const found = markdownIn(root)
+      .map((file) => ({ file, text: readable(file) }))
+      .filter((one) => one.text?.includes(marker));
+    if (found.length > 1) throw new Error(`more than one saved file holds "${marker}": ${found.map((one) => relative(root, one.file)).join(", ")}`);
+    const now = found[0] ?? null;
+    if (now && last && now.file === last.file && now.text === last.text) {
+      if (Date.now() - since >= still) return now;
+    } else {
+      last = now;
+      since = Date.now();
+    }
+    await new Promise((wait) => setTimeout(wait, 250));
+  }
+  const files = markdownIn(root).map((file) => relative(root, file));
+  throw new Error(`no saved file held "${marker}" and stayed still for ${still} ms; the store has ${files.length ? files.join(", ") : "no .md"}`);
+};
+
+// One app on a profile of its own for a whole file: opened before its cases, shot when one fails, thrown away after.
+export const driving = (name) => {
+  const home = profile(name);
+  const run = {
+    home: home.home,
+    app: undefined,
+    get browser() {
+      return run.app.browser;
+    },
+    open: async () => {
+      run.app = await starting(home.env, home.home);
+    },
+    close: async () => {
+      await run.app?.stop();
+      run.app = undefined;
+      home.keep();
+    },
+    shot: async (test) => {
+      const into = process.env.TVM_OUT ?? process.env.E2E_SHOTS ?? process.env.E2E_OUT;
+      if (test.passed || !into || !run.app) return;
+      mkdirSync(into, { recursive: true });
+      await run.app.browser.saveScreenshot(join(into, `${test.name.replaceAll(/[^\w-]+/g, "-")}.png`)).catch(() => {});
+    },
+    done: async () => {
+      await run.close();
+      home.drop();
+    },
+  };
+  return run;
 };

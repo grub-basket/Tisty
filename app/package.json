@@ -13,7 +13,7 @@
     "tauri": "tauri",
     "lint": "biome check src && cd ../packages/tisty-diagrams && biome check . && cd ../tisty-editor && biome check . && cd ../tisty-sheet && biome check . && cd ../tisty-light-viewer && biome check . && cd ../tisty-platform && biome check . && node ../../scripts/promises.mjs",
     "format": "biome check src --write && cd ../packages/tisty-diagrams && biome check . --write && cd ../tisty-editor && biome check . --write && cd ../tisty-sheet && biome check . --write && cd ../tisty-light-viewer && biome check . --write && cd ../tisty-platform && biome check . --write",
-    "e2e": "node --test --test-force-exit --test-timeout=180000 e2e/desktop.e2e.mjs",
+    "e2e": "node --test --test-concurrency=1 --test-force-exit --test-timeout=180000 \"e2e/**/*.e2e.mjs\"",
     "mutants": "stryker run"
   },
   "dependencies": {

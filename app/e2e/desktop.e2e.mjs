@@ -2,47 +2,19 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
-import { profile, starting } from "./session.mjs";
+import * as real from "./session.mjs";
+import { profile, SLOW, starting } from "./session.mjs";
 
-const SLOW = 20_000;
 const home = profile();
 let app;
 
-const byId = (id) => app.browser.$(`[data-testid="${id}"]`);
-const pressed = async (id) => {
-  const one = await byId(id);
-  await one.waitForClickable({ timeout: SLOW });
-  await one.click();
-};
-const typed = async (id, text) => {
-  const one = await byId(id);
-  await one.waitForClickable({ timeout: SLOW });
-  await one.click();
-  await app.browser.keys([...text, "Enter"]);
-};
-const shown = () => app.browser.execute(() => document.body.innerText);
-const seen = (text) =>
-  app.browser.waitUntil(async () => (await shown()).includes(text), {
-    timeout: SLOW,
-    timeoutMsg: `the window never showed "${text}"`,
-  });
-const gone = (text) =>
-  app.browser.waitUntil(async () => !(await shown()).includes(text), {
-    timeout: SLOW,
-    timeoutMsg: `the window still shows "${text}"`,
-  });
-const sheet = async () => {
-  const frame = await app.browser.$("iframe");
-  await app.browser.switchFrame(frame);
-  const words = await app.browser.execute(() => document.body.innerText);
-  await app.browser.switchFrame(null);
-  return words;
-};
-const written = (text) =>
-  app.browser.waitUntil(async () => (await sheet().catch(() => "")).includes(text), {
-    timeout: SLOW,
-    timeoutMsg: `the document never held "${text}"`,
-  });
+const byId = (id) => real.byId(app.browser, id);
+const pressed = (id) => real.pressed(app.browser, id);
+const typed = (id, text) => real.typed(app.browser, id, text);
+const shown = () => real.shown(app.browser);
+const seen = (text) => real.seen(app.browser, text);
+const gone = (text) => real.gone(app.browser, text);
+const written = (text) => real.written(app.browser, text);
 const open = async () => {
   app = await starting(home.env, home.home);
 };
@@ -65,12 +37,7 @@ describe("the desktop app, as a person uses it", { concurrency: false }, () => {
   });
 
   it("starts, welcomes a first run and shows the list", async () => {
-    await pressed("welcome-tongue-es");
-    await pressed("welcome-alone");
-    await pressed("welcome-not-now");
-    await pressed("welcome-agents-no");
-    await pressed("nav-tasks");
-    await (await byId("capture")).waitForDisplayed({ timeout: SLOW });
+    await real.welcomed(app.browser);
     await seen("Tareas");
   });
 
