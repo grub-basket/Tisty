@@ -22,7 +22,7 @@ expression: tool
         "type": "string"
       },
       "body": {
-        "description": "The note, <=4,000 chars; with a new `record`, its first line is the title unless `record.title` is sent",
+        "description": "The note, <=4,000 chars; a path or command in backticks reads back whole; with a new `record`, its first line is the title unless `record.title` is sent",
         "type": "string"
       },
       "important": {

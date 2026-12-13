@@ -8899,6 +8899,148 @@ fn a_word_found_only_in_a_path_is_quoted_where_the_path_was() {
     );
 }
 
+fn note_said(served: &Served, id: &str, body: &str) -> serde_json::Value {
+    let said = served.call(
+        "task_note",
+        serde_json::json!({ "action": "add", "task": id, "body": body }),
+    );
+    assert!(said["result"]["isError"].is_null(), "{said}");
+    said
+}
+
+#[test]
+fn a_note_with_one_loose_path_says_it_will_read_back_masked() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    for body in [
+        r"run git -C D:\code\repo push before the release",
+        "look at /home/me/repo/src before the release",
+    ] {
+        let id = agents_task(&served, "move payments to v2");
+        let said = note_said(&served, &id, body);
+        assert!(
+            text_of(&said).contains("1 path outside backticks will read back as [path]"),
+            "{said}"
+        );
+        assert_eq!(said["result"]["structuredContent"]["unpathed"], 1, "{said}");
+    }
+}
+
+#[test]
+fn a_note_with_two_loose_paths_counts_both() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let id = agents_task(&served, "move payments to v2");
+    let said = note_said(
+        &served,
+        &id,
+        "compare /home/me/repo/src with /home/me/other/src today",
+    );
+    assert!(
+        text_of(&said).contains("2 paths outside backticks"),
+        "{said}"
+    );
+    assert_eq!(said["result"]["structuredContent"]["unpathed"], 2, "{said}");
+}
+
+#[test]
+fn a_note_with_its_paths_in_backticks_or_a_fence_gets_no_warning() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    for body in [
+        "look at `/home/me/repo/src` before the release",
+        "run `git -C D:\\code\\repo push` now",
+        "ran this:\n```\ncd /home/me/repo/src\n```\ndone",
+        "nothing about any disk here",
+    ] {
+        let id = agents_task(&served, "move payments to v2");
+        let said = note_said(&served, &id, body);
+        assert!(!text_of(&said).contains("outside backticks"), "{said}");
+        assert!(
+            said["result"]["structuredContent"]["unpathed"].is_null(),
+            "{said}"
+        );
+    }
+}
+
+#[test]
+fn a_backticked_path_reads_back_whole_and_a_loose_one_is_masked() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let id = agents_task(&served, "move payments to v2");
+    note_said(
+        &served,
+        &id,
+        "kept `/home/me/kept/src` but also /home/me/loose/src here",
+    );
+
+    let back = served.call("workspace_read", serde_json::json!({ "task": &id }));
+    let journal = back["result"]["structuredContent"]["journal"].to_string();
+    assert!(journal.contains("/home/me/kept/src"), "{journal}");
+    assert!(!journal.contains("/home/me/loose"), "{journal}");
+    assert!(journal.contains("[path]"), "{journal}");
+}
+
+#[test]
+fn a_note_filing_a_record_with_a_loose_path_gets_the_warning_too() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let id = agents_task(&served, "move payments to v2");
+    let said = served.call(
+        "task_note",
+        serde_json::json!({ "action": "add", "task": &id,
+            "body": "opened after /home/me/repo/src changed",
+            "record": { "kind": "pr", "stage": "open", "title": "Move payments",
+                "url": "https://github.com/acme/pay/pull/7" } }),
+    );
+    assert!(said["result"]["isError"].is_null(), "{said}");
+    assert!(
+        text_of(&said).contains("1 path outside backticks will read back as [path]"),
+        "{said}"
+    );
+    assert_eq!(said["result"]["structuredContent"]["unpathed"], 1, "{said}");
+}
+
+#[test]
+fn rewording_a_note_warns_about_loose_paths_and_not_about_backticked_ones() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let id = agents_task(&served, "move payments to v2");
+    note_said(&served, &id, "plain first note");
+    let back = served.call("workspace_read", serde_json::json!({ "task": &id }));
+    let note = back["result"]["structuredContent"]["journal"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let loose = served.call(
+        "task_note",
+        serde_json::json!({ "action": "reword", "task": &id, "note": &note,
+            "body": "now see /home/me/repo/src" }),
+    );
+    assert!(loose["result"]["isError"].is_null(), "{loose}");
+    assert!(
+        text_of(&loose).contains("1 path outside backticks will read back as [path]"),
+        "{loose}"
+    );
+    assert_eq!(
+        loose["result"]["structuredContent"]["unpathed"], 1,
+        "{loose}"
+    );
+
+    let ticked = served.call(
+        "task_note",
+        serde_json::json!({ "action": "reword", "task": &id, "note": &note,
+            "body": "now see `/home/me/repo/src`" }),
+    );
+    assert!(ticked["result"]["isError"].is_null(), "{ticked}");
+    assert!(!text_of(&ticked).contains("outside backticks"), "{ticked}");
+    assert!(
+        ticked["result"]["structuredContent"]["unpathed"].is_null(),
+        "{ticked}"
+    );
+}
+
 fn page_file_of(served: &Served, id: &str) -> String {
     served.call(
         "doc_edit",

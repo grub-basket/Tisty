@@ -217,7 +217,7 @@ fn task_tools(items: Items) -> Vec<Value> {
             "inputSchema": on_a_task(
                 json!({
                     "action": { "type": "string", "enum": ["add", "reword"], "description": "`add` a new note; `reword` an existing one in place" },
-                    "body": { "type": "string", "description": "The note, <=4,000 chars; with a new `record`, its first line is the title unless `record.title` is sent" },
+                    "body": { "type": "string", "description": "The note, <=4,000 chars; a path or command in backticks reads back whole; with a new `record`, its first line is the title unless `record.title` is sent" },
                     "replaces": { "type": "string", "description": "`add`: ID of an earlier agent note this supersedes" },
                     "note": { "type": "string", "description": "`reword`: ID of a note you wrote through this client, from `workspace_read`" },
                     "step": { "type": "string", "description": "`add`: ref or text of the step it is about" },

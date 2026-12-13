@@ -608,7 +608,7 @@ fn task_note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         ));
     }
     let clean = Value::Object(map_without(args, &["action"]));
-    match action {
+    let said = match action {
         "add" if args.get("record").is_some() => spoken(paths, "task_note", &clean, "body", |a| {
             records::filed(paths, a)
         }),
@@ -617,7 +617,9 @@ fn task_note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             reword_note(paths, a)
         }),
         _ => unreachable!(),
-    }
+    }?;
+    let body = text(args, "body").unwrap_or_default();
+    Ok(super::chores::unpathed_told(said, &body))
 }
 
 fn task_resolve(paths: &Paths, args: &Value) -> Result<Value, Refused> {

@@ -1024,6 +1024,36 @@ pub(super) fn note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     Ok(told(said, kept))
 }
 
+/// A note's paths outside backticks read back as [path]: its answer says so while it can be reworded.
+pub(super) fn unpathed_told(mut answer: Value, body: &str) -> Value {
+    let many = unpathed_on_read(body);
+    if many == 0 {
+        return answer;
+    }
+    let paths = match many {
+        1 => "1 path outside backticks".to_string(),
+        _ => format!("{many} paths outside backticks"),
+    };
+    let told = format!(
+        " {paths} will read back as [path]; reword the note with them in backticks to keep them."
+    );
+    for at in ["/content/0/text", "/structuredContent/said"] {
+        if let Some(Value::String(text)) = answer.pointer_mut(at) {
+            text.push_str(&told);
+        }
+    }
+    if let Some(fields) = answer["structuredContent"].as_object_mut() {
+        fields.insert("unpathed".into(), json!(many));
+    }
+    answer
+}
+
+/// The paths a read will mask: those written outside backticks and fences.
+fn unpathed_on_read(body: &str) -> usize {
+    let marks = |text: &str| text.matches(super::unpathing::PATH_MARK).count();
+    marks(&super::unpathing::unpathed_body(body)).saturating_sub(marks(body))
+}
+
 pub(super) const NOTE_AT_MOST: usize = 4_000;
 
 // A task the person let go is no task to an agent, so the answer names nothing of it.
