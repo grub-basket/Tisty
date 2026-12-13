@@ -1,19 +1,24 @@
-use std::collections::BTreeSet;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tisty_core::Paths;
-use tisty_core::local_git::{Said, Standing, found, standing};
+use tisty_core::local_git::{Said, Standing, found, learned, origin, root_of, standing};
 use tisty_core::model::{Record, RecordKind, TaskId};
 use tisty_core::record_link;
 
 static WARNED: Mutex<BTreeSet<TaskId>> = Mutex::new(BTreeSet::new());
+// The folder this server runs in and its origin, read once: it does not move while the server lives.
+static HERE: OnceLock<Option<(PathBuf, String)>> = OnceLock::new();
 
 const READ_FOR: Duration = Duration::from_millis(400);
 const RECORDS_READ: usize = 3;
 pub(crate) const AS_OF: &str = "git on this computer, as of its last `git fetch`";
+pub(crate) const LEARNS: &str = "Tisty learns a repo's folder when this MCP server runs inside a \
+                                 clone of it, or when the hook sees a record written from one; the \
+                                 person can also pick it in the window.";
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Asked {
@@ -38,11 +43,62 @@ impl Asked {
     }
 }
 
+/// What a reading came to: git was read, or why it could not be. Nothing to look at is `None`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Looked {
+    Read(Standing),
+    Unread(Unread),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Unread {
+    NoFolder(String),
+    NoRepo,
+    Allowance,
+}
+
+impl Unread {
+    pub fn why(&self) -> String {
+        match self {
+            Self::NoFolder(repo) => format!("no folder known on this computer for {repo}"),
+            Self::NoRepo => "the record names no `repo`, and no `url` names one".to_string(),
+            Self::Allowance => format!("{RECORDS_READ} records are read per answer"),
+        }
+    }
+
+    /// What it takes for the next reading to look.
+    pub fn way(&self) -> &'static str {
+        match self {
+            Self::NoFolder(_) => LEARNS,
+            Self::NoRepo => {
+                "`task_note` with the record's `ref` and `repo` (`host/owner/name`) names it."
+            }
+            Self::Allowance => "`workspace_read` with the record's `ref` reads that one.",
+        }
+    }
+
+    pub fn kept(&self) -> Value {
+        let mut kept = json!({
+            "said": "not_read",
+            "why": match self {
+                Self::NoFolder(_) => "no_folder",
+                Self::NoRepo => "no_repo",
+                Self::Allowance => "allowance",
+            },
+        });
+        if let Self::NoFolder(repo) = self {
+            kept["repo"] = json!(repo);
+        }
+        kept
+    }
+}
+
 /// One allowance for a whole answer: three records at most, read within 400 ms.
 pub(crate) struct Reader {
     cache: PathBuf,
     deadline: Instant,
     left: usize,
+    explained: BTreeSet<Unread>,
 }
 
 impl Reader {
@@ -51,41 +107,72 @@ impl Reader {
             cache: paths.cache().to_path_buf(),
             deadline: Instant::now() + read_for(),
             left: RECORDS_READ,
+            explained: BTreeSet::new(),
         }
     }
 
-    pub fn record(&mut self, record: &Record) -> Option<Standing> {
+    pub fn record(&mut self, record: &Record) -> Option<Looked> {
         match record.kind == RecordKind::Pr && record.stage.open() {
             true => self.read(&Asked::of(record)),
             false => None,
         }
     }
 
-    pub fn read(&mut self, asked: &Asked) -> Option<Standing> {
-        let linked = asked.linked();
-        let repo = linked
-            .as_ref()
-            .and_then(|one| one.repo.clone())
-            .or_else(|| asked.repo.clone())?;
+    pub fn read(&mut self, asked: &Asked) -> Option<Looked> {
         if asked.branch.is_none() && asked.commit.is_none() && asked.url.is_none() {
             return None;
         }
-        let root = found(&self.cache, &repo)?;
-        self.left = self.left.checked_sub(1)?;
+        let linked = asked.linked();
+        let Some(repo) = linked
+            .as_ref()
+            .and_then(|one| one.repo.clone())
+            .or_else(|| asked.repo.clone())
+        else {
+            return Some(Looked::Unread(Unread::NoRepo));
+        };
+        let Some(root) = found(&self.cache, &repo).or_else(|| here(&self.cache, &repo)) else {
+            return Some(Looked::Unread(Unread::NoFolder(repo)));
+        };
+        let Some(left) = self.left.checked_sub(1) else {
+            return Some(Looked::Unread(Unread::Allowance));
+        };
+        self.left = left;
         if Instant::now() >= self.deadline {
-            return Some(Standing {
+            return Some(Looked::Read(Standing {
                 said: Said::Unchecked,
                 dirty_in: None,
-            });
+            }));
         }
-        Some(standing(
+        Some(Looked::Read(standing(
             &root,
             asked.branch.as_deref(),
             asked.commit.as_deref(),
             linked.and_then(|one| one.number),
             self.deadline,
-        ))
+        )))
     }
+
+    /// "not read" with its reason the first time in an answer, and alone after that.
+    pub fn unread_label(&mut self, unread: &Unread) -> String {
+        match self.explained.insert(unread.clone()) {
+            true => format!("not read: {}", unread.why()),
+            false => "not read".to_string(),
+        }
+    }
+}
+
+// The server's own folder stands in for one Tisty does not know yet, only when it is a clone of that repo.
+fn here(cache: &Path, repo: &str) -> Option<PathBuf> {
+    let (root, origin) = HERE
+        .get_or_init(|| {
+            let root = root_of(&std::env::current_dir().ok()?)?;
+            let origin = origin::of(&root)?;
+            Some((root, origin))
+        })
+        .as_ref()?;
+    (origin == repo)
+        .then(|| learned(cache, repo, root))
+        .flatten()
 }
 
 pub(crate) fn label(read: &Standing) -> String {
@@ -154,13 +241,21 @@ pub(crate) fn added(mut answer: Value, line: &str, git: Value) -> Value {
 }
 
 impl Reader {
+    /// Whether git was read, so the line saying when it was read belongs under the list.
     pub fn on_line(&mut self, record: &Record, said: &mut String, kept: &mut Value) -> bool {
-        let Some(read) = self.record(record) else {
-            return false;
-        };
-        said.push_str(&format!(" — git: {}", label(&read)));
-        kept["git"] = self::kept(&read);
-        true
+        match self.record(record) {
+            Some(Looked::Read(read)) => {
+                said.push_str(&format!(" — git: {}", label(&read)));
+                kept["git"] = self::kept(&read);
+                true
+            }
+            Some(Looked::Unread(unread)) => {
+                said.push_str(&format!(" — git: {}", self.unread_label(&unread)));
+                kept["git"] = unread.kept();
+                false
+            }
+            None => false,
+        }
     }
 }
 
@@ -176,11 +271,42 @@ pub(crate) fn warned(task: TaskId) {
 }
 
 pub(crate) fn filed(paths: &Paths, asked: Option<Asked>, answer: Value) -> Value {
-    let Some(read) = asked.and_then(|one| Reader::new(paths).read(&one)) else {
-        return answer;
-    };
-    let line = format!(" Git: {} ({AS_OF}).", label(&read));
-    added(answer, &line, kept(&read))
+    match asked.and_then(|one| Reader::new(paths).read(&one)) {
+        Some(Looked::Read(read)) => {
+            let line = format!(" Git: {} ({AS_OF}).", label(&read));
+            added(answer, &line, kept(&read))
+        }
+        Some(Looked::Unread(unread)) => {
+            let line = format!(" Git: not read: {}. {}", unread.why(), unread.way());
+            added(answer, &line, unread.kept())
+        }
+        None => answer,
+    }
+}
+
+/// Records git could not be read for, by reason and five at most each: each reason said once, with what lets the next reading look.
+pub(crate) fn unread_said(named: Vec<(String, &Unread)>) -> String {
+    let mut by_why: BTreeMap<&Unread, Vec<String>> = BTreeMap::new();
+    for (name, unread) in named {
+        by_why.entry(unread).or_default().push(name);
+    }
+    let ways: BTreeSet<&str> = by_why.keys().map(|one| one.way()).collect();
+    let said: Vec<String> = by_why
+        .iter()
+        .map(|(unread, names)| {
+            let mut shown: Vec<String> = names.iter().take(super::NAMED_AT_MOST).cloned().collect();
+            if names.len() > super::NAMED_AT_MOST {
+                shown.push(format!("and {} more", names.len() - super::NAMED_AT_MOST));
+            }
+            format!("{} ({})", shown.join(", "), unread.why())
+        })
+        .collect();
+    format!(
+        " Git was not read for {}, so nothing here says whether that work is published; \
+         this is not refused for it. {}",
+        said.join("; "),
+        ways.into_iter().collect::<Vec<_>>().join(" ")
+    )
 }
 
 #[cfg(test)]

@@ -10,9 +10,9 @@ Ask `workspace_help` (`kind: "rules"`) for the one you need now, by its `topic`:
 - `"tasks/dates"` (1,027 characters): Its two dates — date and deadline, and the `standing` worked out from them.
 - `"tasks/archive"` (979 characters): The archive is history to consult — closed tasks as answers, asking to reopen one.
 - `"tasks/creating"` (1,823 characters): Creating tasks — `source`, `again`, `for`, the list, reminders.
-- `"tasks/working"` (4,170 characters): Working on a task — keeping it true, whose it is, ticking, resolving, parts.
+- `"tasks/working"` (4,457 characters): Working on a task — keeping it true, whose it is, ticking, resolving, parts.
 - `"tasks/page"` (2,791 characters): A task's page — its sections, boxes as steps, notes and compacting them.
 - `"tasks/layers"` (2,881 characters): A task in layers — its index, step pages, records for PRs, issues and what is pending.
 - `"tasks/picking-up"` (1,745 characters): Picking up where you left off — `workspace_resume`, the state, `print`, the `ask` nudge.
 
-`"tasks/whole"` brings all 9 at once: 17,496 characters, about 4,374 tokens.
+`"tasks/whole"` brings all 9 at once: 17,783 characters, about 4,445 tokens.

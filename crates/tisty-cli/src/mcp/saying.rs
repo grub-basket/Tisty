@@ -11,7 +11,7 @@ use tisty_core::local_git::Standing;
 use tisty_core::model::{Record, RecordKind, RecordStage, Task};
 use tisty_core::mother::{self, Unpublished};
 
-use git_label::AS_OF;
+use git_label::{AS_OF, Looked, Unread};
 
 #[path = "git_label.rs"]
 pub(crate) mod git_label;
@@ -111,7 +111,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
         )));
     }
     let mut reader = git_label::Reader::new(paths);
-    let git: Vec<(&Record, Standing)> = match drop {
+    let looked: Vec<(&Record, Looked)> = match drop {
         true => Vec::new(),
         false => task
             .records
@@ -119,6 +119,14 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
             .filter_map(|one| Some((one, reader.record(one)?)))
             .collect(),
     };
+    let mut git: Vec<(&Record, Standing)> = Vec::new();
+    let mut unread: Vec<(&Record, Unread)> = Vec::new();
+    for (one, looked) in looked {
+        match looked {
+            Looked::Read(read) => git.push((one, read)),
+            Looked::Unread(why) => unread.push((one, why)),
+        }
+    }
     let left_here: Vec<&(&Record, Standing)> = git
         .iter()
         .filter(|(_, read)| git_label::left_here(read))
@@ -231,6 +239,23 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
             .collect();
         said.push_str(&format!(" Git labels read {AS_OF}."));
     }
+    if !unread.is_empty() {
+        let refs = super::layer_refs::Refs::of(task);
+        kept["git_unread"] = unread
+            .iter()
+            .map(|(one, why)| {
+                let mut line = why.kept();
+                line["ref"] = json!(refs.of_id(one.id));
+                line
+            })
+            .collect();
+        said.push_str(&git_label::unread_said(
+            unread
+                .iter()
+                .map(|(one, why)| (named_record(one, &refs.of_id(one.id)), why))
+                .collect(),
+        ));
+    }
     if why.is_some() && !left_here.is_empty() {
         said.push_str(" Your `why` is on the proof, where the person reads it.");
     }
@@ -284,6 +309,14 @@ fn named_unpublished(task: &Task, git: &[(&Record, Standing)]) -> String {
             _ => format!("issue {} (open, {at})", titled(one)),
         },
     )
+}
+
+fn named_record(one: &Record, at: &str) -> String {
+    let kind = match one.is_branch() {
+        true => "branch",
+        false => "PR",
+    };
+    format!("{kind} {} ({at})", titled(one))
 }
 
 fn named_git(task: &Task, left: &[&(&Record, Standing)]) -> String {

@@ -3120,3 +3120,79 @@ fn the_question_of_a_file_handed_to_gh_afterwards_is_asked_again_for_the_next_on
         &write_before("s-later", &third)
     )));
 }
+
+fn clone_of(origin: &str) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join(".git")).unwrap();
+    std::fs::write(
+        dir.path().join(".git").join("config"),
+        format!("[remote \"origin\"]\n\turl = {origin}\n"),
+    )
+    .unwrap();
+    dir
+}
+
+fn noted_from(cwd: &std::path::Path, repo: &str, refused: bool) -> Value {
+    json!({
+        "session_id": "s-note",
+        "cwd": cwd.display().to_string(),
+        "tool_name": "mcp__tisty__task_note",
+        "tool_input": { "task": "x", "body": "y", "record": { "kind": "pr", "repo": repo, "branch": "feat/x" } },
+        "tool_response": { "isError": refused, "content": [] },
+    })
+}
+
+fn repos_kept(home: &Home) -> std::path::PathBuf {
+    home.home
+        .path()
+        .join("config")
+        .join("cache")
+        .join("repos.json")
+}
+
+#[test]
+fn a_record_written_from_its_clone_teaches_tisty_the_folder() {
+    let home = Home::new();
+    home.person().lets_the_agent_in();
+    let clone = clone_of("https://github.com/o/r.git");
+
+    let ran = home.hook(
+        "claude-code",
+        "tool",
+        &noted_from(clone.path(), "github.com/o/r", false),
+    );
+
+    assert!(ran.status.success(), "{ran:?}");
+    let kept = std::fs::read_to_string(repos_kept(&home)).unwrap();
+    assert!(kept.contains("github.com/o/r"), "{kept}");
+}
+
+#[test]
+fn a_record_from_another_origin_or_a_refused_call_teaches_nothing() {
+    let home = Home::new();
+    home.person().lets_the_agent_in();
+    let clone = clone_of("https://github.com/o/r.git");
+
+    for heard in [
+        noted_from(clone.path(), "github.com/x/y", false),
+        noted_from(clone.path(), "github.com/o/r", true),
+    ] {
+        assert!(home.hook("claude-code", "tool", &heard).status.success());
+    }
+
+    assert!(!repos_kept(&home).exists());
+}
+
+#[test]
+fn a_record_teaches_nothing_while_the_door_is_closed() {
+    let home = Home::new();
+    let clone = clone_of("https://github.com/o/r.git");
+
+    home.hook(
+        "claude-code",
+        "tool",
+        &noted_from(clone.path(), "github.com/o/r", false),
+    );
+
+    assert!(!repos_kept(&home).exists());
+}

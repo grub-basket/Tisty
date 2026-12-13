@@ -35,10 +35,17 @@ impl Served {
         self.home.path().join("cache")
     }
 
+    // The server's own folder is the temp home: the dev checkout is never learned by accident.
     fn connect(&self) -> Connection {
+        self.connect_in(self.home.path())
+    }
+
+    fn connect_in(&self, cwd: &Path) -> Connection {
         let root = self.home.path();
         let mut child = Command::new(env!("CARGO_BIN_EXE_tisty"))
             .arg("mcp")
+            .env_remove("LC_ALL")
+            .current_dir(cwd)
             .env("TISTY_DATA", root.join("data"))
             .env("TISTY_CONFIG", root.join("config"))
             .env("TISTY_CACHE", root.join("cache"))
@@ -46,7 +53,6 @@ impl Served {
             .env("TZ", "America/Santiago")
             .env("NO_COLOR", "1")
             .env("LANG", "en_US.UTF-8")
-            .env_remove("LC_ALL")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -385,19 +391,135 @@ fn a_pushed_branch_never_warns_and_a_why_with_nothing_open_is_not_written() {
 }
 
 #[test]
-fn a_repo_with_no_known_folder_gets_no_label_and_never_warns() {
+fn a_repo_with_no_known_folder_is_not_read_and_never_refuses_a_done() {
     let served = Served::new();
     let mut talk = served.connect();
     let task = finished(&mut talk);
     let filed = files_the_pr(&mut talk, &task);
-    assert!(shown(&filed).get("git").is_none(), "{filed}");
-    assert!(!texted(&filed).contains("Git:"), "{filed}");
+    assert!(
+        texted(&filed)
+            .contains("Git: not read: no folder known on this computer for github.com/o/r"),
+        "{filed}"
+    );
+    assert_eq!(shown(&filed)["git"]["said"], "not_read", "{filed}");
+    assert_eq!(shown(&filed)["git"]["why"], "no_folder", "{filed}");
+    assert_eq!(shown(&filed)["git"]["repo"], REPO, "{filed}");
+
+    let read = talk.call("workspace_read", json!({ "task": task }));
+    assert!(
+        texted(&read).contains(" — git: not read"),
+        "{}",
+        texted(&read)
+    );
+    assert!(
+        !texted(&read).contains("Git labels read"),
+        "{}",
+        texted(&read)
+    );
 
     let said = talk.done(&task, None);
     assert_ne!(said["isError"], true, "{said}");
+    assert!(texted(&said).contains("Git was not read for"), "{said}");
+    assert!(!texted(&said).contains("Git labels read"), "{said}");
     assert!(shown(&said).get("git").is_none(), "{said}");
-    assert!(!texted(&said).contains("Git labels"), "{said}");
+    assert_eq!(shown(&said)["git_unread"][0]["why"], "no_folder", "{said}");
+    assert_eq!(shown(&said)["git_unread"][0]["repo"], REPO, "{said}");
+    assert!(shown(&said)["git_unread"][0]["ref"].is_string(), "{said}");
     assert!(served.resolved(&task));
+}
+
+#[test]
+fn a_server_started_inside_a_clone_of_the_repo_learns_its_folder() {
+    let served = Served::new();
+    let git = Clone::new();
+    git.feature_with_two_commits_not_pushed();
+    let mut talk = served.connect_in(&git.work);
+    let task = finished(&mut talk);
+
+    let filed = files_the_pr(&mut talk, &task);
+
+    assert_eq!(shown(&filed)["git"]["said"], "not_pushed", "{filed}");
+    let kept = tisty_core::local_git::folders(&served.cache(), REPO);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(
+        kept[0].canonicalize().unwrap(),
+        git.work.canonicalize().unwrap()
+    );
+    let refused = talk.refused(
+        "task_resolve",
+        json!({ "outcome": "done", "task": task, "body": "Done." }),
+    );
+    assert!(refused.contains("2 commit(s) not pushed"), "{refused}");
+}
+
+#[test]
+fn a_server_started_inside_a_worktree_learns_the_checkout_not_the_worktree() {
+    let served = Served::new();
+    let git = Clone::new();
+    git.feature_with_two_commits_not_pushed();
+    git.push_feature();
+    git.git(&["switch", "-q", "main"]);
+    let aside = git.work.parent().unwrap().join("aside");
+    git.git(&["worktree", "add", "-q", aside.to_str().unwrap(), "feat/x"]);
+    let mut talk = served.connect_in(&aside);
+    let task = finished(&mut talk);
+
+    let filed = files_the_pr(&mut talk, &task);
+
+    assert_eq!(shown(&filed)["git"]["said"], "pushed", "{filed}");
+    let kept = tisty_core::local_git::folders(&served.cache(), REPO);
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    assert_eq!(
+        kept[0].canonicalize().unwrap(),
+        git.work.canonicalize().unwrap()
+    );
+}
+
+#[test]
+fn a_server_started_inside_a_clone_of_another_repo_does_not_read_this_one() {
+    let served = Served::new();
+    let git = Clone::new();
+    git.git(&[
+        "remote",
+        "set-url",
+        "origin",
+        "https://github.com/o/other.git",
+    ]);
+    let mut talk = served.connect_in(&git.work);
+    let task = finished(&mut talk);
+
+    let filed = files_the_pr(&mut talk, &task);
+
+    assert!(
+        texted(&filed).contains("Git: not read: no folder known"),
+        "{filed}"
+    );
+    assert!(tisty_core::local_git::folders(&served.cache(), REPO).is_empty());
+}
+
+#[test]
+fn a_pr_record_with_a_branch_but_no_repo_or_url_is_not_read_for_that() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = finished(&mut talk);
+
+    let filed = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Export the data\nCI is green",
+                "record": { "kind": "pr", "stage": "open", "branch": "feat/x" } }),
+    );
+
+    assert_eq!(shown(&filed)["git"]["said"], "not_read", "{filed}");
+    assert_eq!(shown(&filed)["git"]["why"], "no_repo", "{filed}");
+    assert!(shown(&filed)["git"].get("repo").is_none(), "{filed}");
+    assert!(
+        texted(&filed).contains("the record names no `repo`"),
+        "{filed}"
+    );
+
+    let said = talk.done(&task, None);
+    assert_ne!(said["isError"], true, "{said}");
+    assert_eq!(shown(&said)["git_unread"][0]["why"], "no_repo", "{said}");
 }
 
 #[test]

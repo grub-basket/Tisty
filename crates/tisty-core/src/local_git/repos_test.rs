@@ -307,3 +307,82 @@ fn a_plain_folder_is_still_no_repo() {
         Chosen::NoRepo
     );
 }
+
+fn git_in(at: &Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .env(
+            "GIT_CONFIG_GLOBAL",
+            std::env::temp_dir().join("tisty-test-no-global-gitconfig"),
+        )
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .args(["-c", "user.name=Ana", "-c", "user.email=ana@example.com"])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "init.defaultBranch=main",
+        ])
+        .args(args)
+        .current_dir(at)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {out:?}");
+}
+
+#[test]
+fn a_clone_with_the_repo_s_origin_is_learned_as_itself() {
+    let cache = tempfile::tempdir().unwrap();
+    let dir = tool();
+
+    let kept = learned(cache.path(), REPO, dir.path()).unwrap();
+
+    assert_eq!(as_written(&kept), as_written(dir.path()));
+    assert!(same(&folders(cache.path(), REPO), &[dir.path()]));
+}
+
+#[test]
+fn a_worktree_is_learned_as_the_checkout_it_hangs_from() {
+    let cache = tempfile::tempdir().unwrap();
+    let tmp = tempfile::tempdir().unwrap();
+    let work = tmp.path().join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    git_in(&work, &["init", "-q", "-b", "main"]);
+    git_in(
+        &work,
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/acme/tool.git",
+        ],
+    );
+    git_in(&work, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    let tree = tmp.path().join("tree");
+    git_in(
+        &work,
+        &["worktree", "add", "-q", "-b", "wt", tree.to_str().unwrap()],
+    );
+
+    let kept = learned(cache.path(), REPO, &tree).unwrap();
+
+    assert!(as_written(&kept) == as_written(&work), "{kept:?}");
+    let listed = folders(cache.path(), REPO);
+    assert!(same(&listed, &[work.as_path()]), "{listed:?}");
+}
+
+#[test]
+fn a_clone_of_another_origin_or_an_invalid_repo_learns_nothing() {
+    let cache = tempfile::tempdir().unwrap();
+    let dir = tool();
+    assert_eq!(
+        learned(cache.path(), "github.com/acme/other", dir.path()),
+        None
+    );
+    assert_eq!(
+        learned(cache.path(), "Github.com/Acme/Tool", dir.path()),
+        None
+    );
+    let without_origin = repo_at(None);
+    assert_eq!(learned(cache.path(), REPO, without_origin.path()), None);
+    assert!(!cache.path().join(FILE).exists());
+}

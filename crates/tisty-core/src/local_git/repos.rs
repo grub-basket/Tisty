@@ -85,6 +85,19 @@ pub fn choose(cache: &Path, repo: &str, folder: &Path) -> crate::Result<Chosen> 
     }
 }
 
+/// The checkout `root` hangs from, kept for `repo` only when its origin says so: a worktree comes and goes.
+pub fn learned(cache: &Path, repo: &str, root: &Path) -> Option<PathBuf> {
+    if !is_repo(repo) || of(root).as_deref() != Some(repo) {
+        return None;
+    }
+    let checkout = super::standing::checkout_of(root);
+    // A cache that cannot be written still leaves the folder to read this once.
+    if found(cache, repo).map(|at| as_written(&at)) != Some(as_written(&checkout)) {
+        let _ = remember(cache, repo, &checkout);
+    }
+    Some(checkout)
+}
+
 pub fn remember(cache: &Path, repo: &str, folder: &Path) -> crate::Result<()> {
     if !is_repo(repo) {
         return Ok(());

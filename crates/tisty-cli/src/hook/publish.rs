@@ -1,12 +1,14 @@
 use std::path::{Path, PathBuf};
 
-use tisty_core::local_git::{common, origin, ran, root_of};
+use tisty_core::local_git::{origin, ran, root_of};
 use tisty_core::record_link::{self, is_full_commit, repo_named};
 use tisty_core::relay::record::is_branch;
 
 use super::call::Answer;
 use super::command::{Folder, Happened, Published};
 use crate::mcp::{Did, Seen};
+
+const NOTES: &str = "task_note";
 
 const GH_HOST: &str = "github.com";
 const ORIGIN: &str = "origin";
@@ -100,29 +102,25 @@ fn one_read(one: &Published, cwd: &str, answer: &Answer) -> Option<Read> {
 
 // A worktree comes and goes: the index keeps the checkout it hangs from, and only for its own origin.
 pub fn remembered(cache: &Path, repo: &str, root: &Path) {
-    if origin::of(root).as_deref() != Some(repo) {
-        return;
-    }
-    let checkout = common(root)
-        .map(|dot| plain(&dot))
-        .filter(|dot| dot.file_name().is_some_and(|name| name == ".git"))
-        .and_then(|dot| dot.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| root.to_path_buf());
-    let _ = tisty_core::local_git::remember(cache, repo, &checkout);
+    let _ = tisty_core::local_git::learned(cache, repo, root);
 }
 
-fn plain(path: &Path) -> PathBuf {
-    let mut kept = PathBuf::new();
-    for part in path.components() {
-        match part {
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir if kept.file_name().is_some() => {
-                kept.pop();
-            }
-            other => kept.push(other),
-        }
+/// A record written from inside a clone tells Tisty where its repo lives, as a push does.
+pub fn on_record(cache: &Path, tool: &str, raw: &[u8]) {
+    if tool != NOTES || super::call::refused(raw) {
+        return;
     }
-    kept
+    let call = super::call::Call::read(raw);
+    let Some(repo) = call.record_repo() else {
+        return;
+    };
+    let cwd = Path::new(call.cwd().trim());
+    if cwd.as_os_str().is_empty() || !cwd.is_dir() {
+        return;
+    }
+    if let Some(root) = root_of(cwd) {
+        remembered(cache, &repo, &root);
+    }
 }
 
 fn placed(cwd: &str, folder: &Folder) -> Option<PathBuf> {

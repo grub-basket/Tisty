@@ -919,3 +919,50 @@ fn the_old_mcp_names_of_antigravity_still_read_the_task_from_their_plain_argumen
 
     assert_eq!(read(heard).task(), Some("X"));
 }
+
+fn noted(record: Value) -> Call {
+    read(json!({ "tool_name": "mcp__tisty__task_note", "tool_input": { "record": record } }))
+}
+
+#[test]
+fn a_records_repo_is_read_from_its_url_before_its_own_repo() {
+    let call = noted(json!({
+        "kind": "pr", "url": "https://github.com/o/r/pull/9", "repo": "github.com/x/y",
+    }));
+    assert_eq!(call.record_repo().as_deref(), Some("github.com/o/r"));
+}
+
+#[test]
+fn a_records_repo_is_read_from_the_repo_it_names_normalized() {
+    let plain = noted(json!({ "kind": "pr", "repo": "github.com/o/r", "branch": "b" }));
+    assert_eq!(plain.record_repo().as_deref(), Some("github.com/o/r"));
+    let written = noted(json!({ "kind": "pr", "repo": "https://GitHub.com/O/R.git" }));
+    assert_eq!(written.record_repo().as_deref(), Some("github.com/o/r"));
+}
+
+#[test]
+fn a_record_sent_as_json_text_is_read_too() {
+    let text = json!({ "kind": "pr", "repo": "github.com/o/r" }).to_string();
+    assert_eq!(
+        noted(Value::String(text)).record_repo().as_deref(),
+        Some("github.com/o/r")
+    );
+}
+
+#[test]
+fn a_record_naming_no_valid_repo_names_none() {
+    assert_eq!(
+        noted(json!({ "kind": "pr", "branch": "b" })).record_repo(),
+        None
+    );
+    assert_eq!(noted(json!({ "repo": "not a repo" })).record_repo(), None);
+    assert_eq!(
+        noted(json!({ "url": "https://example.com/x" })).record_repo(),
+        None
+    );
+    assert_eq!(noted(json!({ "repo": 7 })).record_repo(), None);
+    assert_eq!(noted(Value::String("not json".into())).record_repo(), None);
+    assert_eq!(noted(json!(["pr"])).record_repo(), None);
+    let none = read(json!({ "tool_name": "mcp__tisty__task_note", "tool_input": {} }));
+    assert_eq!(none.record_repo(), None);
+}

@@ -114,6 +114,8 @@ struct Input {
     action: Option<Value>,
     #[serde(default)]
     outcome: Option<Value>,
+    #[serde(default)]
+    record: Option<Value>,
     // Antigravity's `call_mcp_tool` holds the MCP tool's own arguments one level down.
     #[serde(default, rename = "Arguments")]
     arguments: Option<Args>,
@@ -274,6 +276,19 @@ impl Call {
 
     pub fn outcome(&self) -> Option<&str> {
         text(&self.input.outcome)
+    }
+
+    /// The repo a record names, by its link first as the server reads it; a client may send it as JSON text.
+    pub fn record_repo(&self) -> Option<String> {
+        let record = match self.input.record.as_ref()? {
+            Value::String(said) => serde_json::from_str(said).ok()?,
+            other => other.clone(),
+        };
+        let field = |key: &str| record.get(key).and_then(Value::as_str).map(str::trim);
+        field("url")
+            .and_then(tisty_core::record_link::repo_of)
+            .or_else(|| field("repo").and_then(tisty_core::record_link::repo_named))
+            .filter(|repo| tisty_core::local_git::is_repo(repo))
     }
 
     pub fn imported(&self) -> Option<&str> {

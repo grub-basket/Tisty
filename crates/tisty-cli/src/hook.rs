@@ -173,6 +173,11 @@ fn answered(paths: &Paths, client: Client, moment: &str, raw: &[u8], at: i128) -
                 }
                 None => {}
             }
+            if settings.door_open()
+                && let Some(tool) = heard.tisty_tool()
+            {
+                publish::on_record(paths.cache(), tool, raw);
+            }
             unrecorded_after(paths, &settings, client, &heard, raw)
         }
         "shell" => {

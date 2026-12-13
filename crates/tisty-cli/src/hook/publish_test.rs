@@ -481,3 +481,99 @@ fn a_push_remote_of_the_branch_wins_over_push_default() {
 
     assert_eq!(seen.repo.as_deref(), Some("github.com/owner/repo"));
 }
+
+fn note(cwd: &Path, record: serde_json::Value, refused: bool) -> Vec<u8> {
+    serde_json::json!({
+        "cwd": cwd.display().to_string(),
+        "tool_name": "mcp__tisty__task_note",
+        "tool_input": { "task": "x", "body": "y", "record": record },
+        "tool_response": { "isError": refused, "content": [] },
+    })
+    .to_string()
+    .into_bytes()
+}
+
+#[test]
+fn a_record_written_from_its_clone_leaves_the_checkout() {
+    let here = place("feat/x");
+    let cache = tempfile::tempdir().unwrap();
+    let raw = note(
+        &here.repo,
+        serde_json::json!({ "kind": "pr", "url": URL }),
+        false,
+    );
+
+    on_record(cache.path(), "task_note", &raw);
+
+    let kept = tisty_core::local_git::folders(cache.path(), "github.com/owner/repo");
+    assert_eq!(kept.len(), 1);
+    assert!(same(&kept[0], &here.repo));
+}
+
+#[test]
+fn a_record_written_from_a_worktree_leaves_the_checkout_it_hangs_from() {
+    let here = place("feat/x");
+    let aside = here.tmp.path().join("aside");
+    git(
+        &here.repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "wt",
+            &aside.display().to_string(),
+        ],
+    );
+    let cache = tempfile::tempdir().unwrap();
+    let raw = note(
+        &aside,
+        serde_json::json!({ "repo": "github.com/owner/repo" }),
+        false,
+    );
+
+    on_record(cache.path(), "task_note", &raw);
+
+    let kept = tisty_core::local_git::folders(cache.path(), "github.com/owner/repo");
+    assert_eq!(kept.len(), 1);
+    assert!(same(&kept[0], &here.repo), "{kept:?}");
+}
+
+#[test]
+fn a_record_of_another_origin_a_refused_call_or_another_tool_leaves_nothing() {
+    let here = place("feat/x");
+    let cache = tempfile::tempdir().unwrap();
+    let other = note(
+        &here.repo,
+        serde_json::json!({ "repo": "github.com/other/thing" }),
+        false,
+    );
+    on_record(cache.path(), "task_note", &other);
+    let refused = note(
+        &here.repo,
+        serde_json::json!({ "repo": "github.com/owner/repo" }),
+        true,
+    );
+    on_record(cache.path(), "task_note", &refused);
+    let ok = note(
+        &here.repo,
+        serde_json::json!({ "repo": "github.com/owner/repo" }),
+        false,
+    );
+    on_record(cache.path(), "task_create", &ok);
+    let nowhere = note(
+        &here.tmp.path().join("missing"),
+        serde_json::json!({ "repo": "github.com/owner/repo" }),
+        false,
+    );
+    on_record(cache.path(), "task_note", &nowhere);
+    let bare = tempfile::tempdir().unwrap();
+    let outside = note(
+        bare.path(),
+        serde_json::json!({ "repo": "github.com/owner/repo" }),
+        false,
+    );
+    on_record(cache.path(), "task_note", &outside);
+
+    assert!(!cache.path().join("repos.json").exists());
+}
