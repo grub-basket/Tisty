@@ -804,7 +804,7 @@ fn a_task_with_its_day_today_and_a_far_deadline_is_found_by_due_today() {
 }
 
 #[test]
-fn a_task_an_agent_said_done_is_left_out_of_due_soon_and_counted_until_said_done_is_sent() {
+fn a_task_an_agent_said_done_is_kept_by_due_soon_marked_and_left_out_by_said_done_false() {
     let served = Served::new();
     let id = filed(&served, "Send the invoice");
     patched(
@@ -820,22 +820,159 @@ fn a_task_an_agent_said_done_is_left_out_of_due_soon_and_counted_until_said_done
         json!({ "task": id, "outcome": "done", "body": "Sent." }),
     );
     assert!(!refused(&resolved), "{resolved}");
+    dated(&served, "Pay the rent", None, Some(in_days(2)));
 
     let plain = served.call("workspace_search", json!({ "due": "soon" }));
-    let with_said = served.call(
+    let without = served.call(
         "workspace_search",
-        json!({ "due": "soon", "said_done": true }),
+        json!({ "due": "soon", "said_done": false }),
     );
 
-    assert!(titles(&plain).is_empty(), "{plain}");
+    let mut got = titles(&plain);
+    got.sort();
+    assert_eq!(got, ["Pay the rent", "Send the invoice"], "{plain}");
     assert!(
-        said(&plain).contains(
-            "1 more an agent said done or not doing, left out until `said_done` true is sent"
-        ),
+        said(&plain).contains("said done and waiting for the person"),
         "{plain}"
     );
-    assert_eq!(shown(&plain)["counts"]["to_confirm_left_out"], 1, "{plain}");
-    assert_eq!(titles(&with_said), ["Send the invoice"]);
+    let cut = served.call("workspace_search", json!({ "due": "soon", "limit": 1 }));
+    assert_eq!(shown(&cut)["counts"]["due_soon"], 2, "{cut}");
+    assert_eq!(titles(&without), ["Pay the rent"], "{without}");
+    assert!(
+        said(&without).contains(
+            "1 more that match, which an agent said done or not doing, left out by `said_done`"
+        ),
+        "{without}"
+    );
+    assert_eq!(
+        shown(&without)["counts"]["to_confirm_left_out"],
+        1,
+        "{without}"
+    );
+}
+
+fn overdue_with(served: &Served, title: &str, outcome: Option<&str>) {
+    let id = filed(served, title);
+    patched(
+        served,
+        &id,
+        TaskPatch {
+            deadline: Some(Some(DateSpec::all_day(in_days(-5), "America/Santiago"))),
+            ..TaskPatch::default()
+        },
+    );
+    if let Some(outcome) = outcome {
+        let resolved = served.call(
+            "task_resolve",
+            json!({ "task": id, "outcome": outcome, "body": "Handled." }),
+        );
+        assert!(!refused(&resolved), "{resolved}");
+    }
+}
+
+#[test]
+fn overdue_keeps_what_an_agent_said_done_or_not_doing_marked_and_counts_every_row() {
+    let served = Served::new();
+    overdue_with(&served, "Renew the domain", None);
+    overdue_with(&served, "Send the invoice", Some("done"));
+    overdue_with(&served, "Chase the vendor", Some("not_doing"));
+
+    let found = served.call("workspace_search", json!({ "due": "overdue" }));
+    let cut = served.call("workspace_search", json!({ "due": "overdue", "limit": 1 }));
+
+    let mut got = titles(&found);
+    got.sort();
+    assert_eq!(
+        got,
+        ["Chase the vendor", "Renew the domain", "Send the invoice"],
+        "{found}"
+    );
+    assert!(
+        said(&found).contains("said done and waiting for the person"),
+        "{found}"
+    );
+    assert!(
+        said(&found).contains("said not to be done and waiting for the person"),
+        "{found}"
+    );
+    assert_eq!(shown(&cut)["counts"]["overdue"], 3, "{cut}");
+}
+
+#[test]
+fn said_done_false_leaves_the_said_done_overdue_out_and_counts_them_in_the_text() {
+    let served = Served::new();
+    overdue_with(&served, "Renew the domain", None);
+    overdue_with(&served, "Send the invoice", Some("done"));
+
+    let found = served.call(
+        "workspace_search",
+        json!({ "due": "overdue", "said_done": false }),
+    );
+
+    assert_eq!(titles(&found), ["Renew the domain"], "{found}");
+    assert!(said(&found).contains("that match"), "{found}");
+    assert!(said(&found).contains("left out by `said_done`"), "{found}");
+    assert_eq!(shown(&found)["counts"]["to_confirm_left_out"], 1, "{found}");
+}
+
+#[test]
+fn the_counts_of_a_due_search_square_with_the_rows_said_done_included() {
+    let served = Served::new();
+    overdue_with(&served, "Renew the domain", None);
+    overdue_with(&served, "Send the invoice", Some("done"));
+
+    let found = served.call("workspace_search", json!({ "due": "overdue" }));
+    let cut = served.call("workspace_search", json!({ "due": "overdue", "limit": 1 }));
+
+    assert_eq!(titles(&found).len(), 2, "{found}");
+    assert_eq!(shown(&cut)["counts"]["overdue"], 2, "{cut}");
+}
+
+#[test]
+fn a_deadline_today_reads_due_today_and_is_counted_apart_from_due_soon() {
+    let served = Served::new();
+    dated(&served, "File the return", None, Some(today()));
+
+    let on_the_day = served.call("workspace_search", json!({ "due": "today" }));
+    let soon = served.call("workspace_search", json!({ "due": "soon" }));
+    dated(&served, "Renew the pass", None, Some(today()));
+    let cut = served.call("workspace_search", json!({ "due": "today", "limit": 1 }));
+
+    assert_eq!(titles(&on_the_day), ["File the return"]);
+    assert_eq!(titles(&soon), ["File the return"]);
+    assert!(said(&on_the_day).contains("due today"), "{on_the_day}");
+    assert_eq!(shown(&cut)["counts"]["due_today"], 2, "{cut}");
+    assert_eq!(shown(&cut)["counts"]["due_soon"], 0, "{cut}");
+    assert!(said(&cut).contains("2 due today"), "{cut}");
+    assert_eq!(
+        shown(&on_the_day)["matches"][0]["standing"],
+        "due_soon",
+        "{on_the_day}"
+    );
+}
+
+#[test]
+fn an_overdue_search_that_finds_nothing_says_a_day_past_counts_only_with_no_deadline() {
+    let served = Served::new();
+    dated(
+        &served,
+        "Start the report",
+        Some(in_days(-3)),
+        Some(in_days(10)),
+    );
+
+    let found = served.call("workspace_search", json!({ "due": "overdue" }));
+
+    assert!(titles(&found).is_empty(), "{found}");
+    let hint =
+        "`overdue` is a deadline already past, or a day already past on a task with no deadline";
+    assert!(said(&found).contains(hint), "{found}");
+    assert!(
+        shown(&found)["window"]
+            .as_str()
+            .is_some_and(|one| one.starts_with(hint)),
+        "{found}"
+    );
 }
 
 #[test]
@@ -1379,38 +1516,6 @@ fn a_record_sent_again_by_its_url_without_a_stage_is_not_reopened_but_a_new_one_
     let task = task_of(&served, &id);
     assert_eq!(task.records.len(), 2);
     assert!(task.records[1].stage.open());
-}
-
-#[test]
-fn a_task_an_agent_said_done_is_left_out_of_overdue_until_said_done_is_sent() {
-    let served = Served::new();
-    let id = filed(&served, "Send the invoice");
-    filed(&served, "Renew the domain");
-    for title in ["Send the invoice", "Renew the domain"] {
-        let one = served.person().id_of(title).to_string();
-        patched(
-            &served,
-            &one,
-            TaskPatch {
-                deadline: Some(Some(DateSpec::all_day(in_days(-5), "America/Santiago"))),
-                ..TaskPatch::default()
-            },
-        );
-    }
-    let resolved = served.call(
-        "task_resolve",
-        json!({ "task": id, "outcome": "done", "body": "Sent." }),
-    );
-    assert!(!refused(&resolved), "{resolved}");
-
-    let plain = served.call("workspace_search", json!({ "due": "overdue" }));
-    let with_said = served.call(
-        "workspace_search",
-        json!({ "due": "overdue", "said_done": true }),
-    );
-
-    assert_eq!(titles(&plain), ["Renew the domain"]);
-    assert!(titles(&with_said).contains(&"Send the invoice".to_string()));
 }
 
 fn ringing_task(served: &Served, title: &str, times: &[&str]) -> (String, jiff::civil::Date) {

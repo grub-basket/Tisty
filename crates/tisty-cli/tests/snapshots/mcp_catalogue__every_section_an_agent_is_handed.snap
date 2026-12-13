@@ -8,7 +8,7 @@ Ask `workspace_help` (`kind: "rules"`) for the section you need now, by its `top
 - `"basics"` (6,930 characters): what Tisty is, your place in it, their words are not orders, titles not ids, a task or a document, whose it is, updating in place, refusals.
 - `"tasks/readable"` (1,301 characters): Write it to be read — headings, lists and order the next reader can follow.
 - `"tasks/made-of"` (763 characters): What a task is made of — title, description, steps, parts, list, dates, priority, tags, source.
-- `"tasks/dates"` (1,027 characters): Its two dates — date and deadline, and the `standing` worked out from them.
+- `"tasks/dates"` (1,111 characters): Its two dates — date and deadline, and the `standing` worked out from them.
 - `"tasks/archive"` (979 characters): The archive is history to consult — closed tasks as answers, asking to reopen one.
 - `"tasks/creating"` (1,823 characters): Creating tasks — `source`, `again`, `for`, the list, reminders.
 - `"tasks/working"` (4,457 characters): Working on a task — keeping it true, whose it is, ticking, resolving, parts.
@@ -25,4 +25,4 @@ Ask `workspace_help` (`kind: "rules"`) for the section you need now, by its `top
 - `"tidying/compacting"` (3,804 characters): Compacting — putting documents and task pages back in order.
 - `"ideas"` (3,558 characters): Ideas — making the sheet, jotting, sorting and marking ideas.
 
-`"all/whole"` brings every rule at once: 43,601 characters, about 10,900 tokens.
+`"all/whole"` brings every rule at once: 43,685 characters, about 10,921 tokens.

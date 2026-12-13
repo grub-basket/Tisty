@@ -1514,7 +1514,7 @@ fn a_list_answers_with_the_open_count_announced_beside_its_archived_ones() {
     let cut = talk.brain(json!({ "list": "Work", "scope": "open", "limit": 1 }));
     assert_eq!(
         cut["counts"],
-        json!({ "open": 2, "overdue": 0, "due_soon": 0, "today": 1, "late": 0, "to_confirm": 1 })
+        json!({ "open": 2, "overdue": 0, "due_soon": 0, "due_today": 0, "today": 1, "late": 0, "to_confirm": 1 })
     );
 }
 
@@ -1578,7 +1578,7 @@ fn leaving_out_what_an_agent_said_done_says_how_many_so_the_counts_add_up() {
     assert_eq!(found["counts"]["to_confirm_left_out"], 1);
     assert!(
         said.contains(
-            "In all: 1 open; 1 more an agent said done or not doing, left out by `said_done`."
+            "In all: 1 open; 1 more that match, which an agent said done or not doing, left out by `said_done`."
         ),
         "{said}"
     );

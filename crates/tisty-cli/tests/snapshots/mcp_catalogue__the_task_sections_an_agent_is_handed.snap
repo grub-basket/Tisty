@@ -7,7 +7,7 @@ expression: "rules(Some(\"tasks\"))"
 Ask `workspace_help` (`kind: "rules"`) for the one you need now, by its `topic`:
 - `"tasks/readable"` (1,301 characters): Write it to be read — headings, lists and order the next reader can follow.
 - `"tasks/made-of"` (763 characters): What a task is made of — title, description, steps, parts, list, dates, priority, tags, source.
-- `"tasks/dates"` (1,027 characters): Its two dates — date and deadline, and the `standing` worked out from them.
+- `"tasks/dates"` (1,111 characters): Its two dates — date and deadline, and the `standing` worked out from them.
 - `"tasks/archive"` (979 characters): The archive is history to consult — closed tasks as answers, asking to reopen one.
 - `"tasks/creating"` (1,823 characters): Creating tasks — `source`, `again`, `for`, the list, reminders.
 - `"tasks/working"` (4,457 characters): Working on a task — keeping it true, whose it is, ticking, resolving, parts.
@@ -15,4 +15,4 @@ Ask `workspace_help` (`kind: "rules"`) for the one you need now, by its `topic`:
 - `"tasks/layers"` (2,881 characters): A task in layers — its index, step pages, records for PRs, issues and what is pending.
 - `"tasks/picking-up"` (1,745 characters): Picking up where you left off — `workspace_resume`, the state, `print`, the `ask` nudge.
 
-`"tasks/whole"` brings all 9 at once: 17,783 characters, about 4,445 tokens.
+`"tasks/whole"` brings all 9 at once: 17,867 characters, about 4,466 tokens.

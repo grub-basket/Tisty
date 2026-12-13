@@ -163,9 +163,9 @@ from both as the window shows it: `ahead` (its day or its start has not come, or
 far), `today`, `late` (its day passed and it has no deadline), `underway` (started and more than \
 3 days before its deadline), `due_soon` (3 days or less before its deadline) and \
 `overdue` (its deadline passed). Read it, never work it out again: started last week and due \
-next month is underway, not overdue. `workspace_search` with `due` («overdue» for a day or deadline past, «today» for a day \
-or deadline today, «soon» for a deadline within 3 days) finds them, leaving out what an agent \
-said done and counting it.
+next month is underway, not overdue. `workspace_search` with `due` («overdue» for a deadline past, or a day past with no deadline; \
+«today» for a day or deadline today; «soon» for a deadline within 3 days) finds them, with what an \
+agent said done marked as waiting for the person; `said_done` false leaves that out and counts it.
 
 ## The archive is history to consult
 

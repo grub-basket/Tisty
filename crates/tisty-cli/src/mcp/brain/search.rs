@@ -97,12 +97,12 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
     };
     let all = hits.len();
     let tally = query.is_none().then(|| {
-        // Asked what is due, what an agent said done is set aside, and the count says so.
-        let left_out = match (sifted.said_done, sifted.due) {
-            (Some(false), _) | (None, Some(_)) => sifted_but_said(&state, &sifted, scope),
+        // What `said_done` false sets aside is still counted, so the person's confirmations are not lost.
+        let left_out = match sifted.said_done {
+            Some(false) => sifted_but_said(&state, &sifted, scope),
             _ => 0,
         };
-        Tally::of(&hits, left_out, sifted.said_done.is_some(), today)
+        Tally::of(&hits, left_out, today)
     });
     let hits: Vec<&Task> = hits.into_iter().skip(past).take(most).collect();
     let mut hid = false;
@@ -986,12 +986,9 @@ impl Sifted {
     }
 
     fn keeps(&self, task: &Task, state: &State) -> bool {
+        // What an agent said done is still past its day for the person until they confirm it, so `due` keeps it, marked.
         let said = task.resolved.is_some() && task.is_open();
-        let word = match self.said_done {
-            Some(want) => said == want,
-            None => self.due.is_none() || task.resolved.is_none(),
-        };
-        word && self.keeps_but_for_the_word(task, state)
+        self.said_done.is_none_or(|want| said == want) && self.keeps_but_for_the_word(task, state)
     }
 
     fn keeps_but_for_the_word(&self, task: &Task, state: &State) -> bool {
@@ -1079,7 +1076,9 @@ fn due_window(how: tisty_core::standing::Standing) -> String {
     let what = match how {
         Standing::Today => "`today` is a day or a deadline that falls today".to_string(),
         Standing::DueSoon => format!("`soon` is a deadline within {DUE_SOON_DAYS} days"),
-        _ => "`overdue` is a deadline or a day already past".to_string(),
+        _ => "`overdue` is a deadline already past, or a day already past on a task with no \
+              deadline"
+            .to_string(),
     };
     format!("{what}; for a wider window send `date_from` and `date_to`.")
 }
@@ -1094,9 +1093,10 @@ fn standing_said(task: &Task, today: jiff::civil::Date) -> String {
         ),
         None => standing(task),
     };
-    let Some(how) = standing_of(task, today)
-        .and_then(|how| json!(how).as_str().map(|one| one.replace('_', " ")))
-    else {
+    let Some(how) = standing_of(task, today).and_then(|how| match due_today(task, how, today) {
+        true => Some("due today".to_string()),
+        false => json!(how).as_str().map(|one| one.replace('_', " ")),
+    }) else {
         return status;
     };
     let on = |said: &str, day: Option<&DateSpec>| {
@@ -1107,6 +1107,19 @@ fn standing_said(task: &Task, today: jiff::civil::Date) -> String {
         on("", task.date.as_ref()),
         on("due ", task.deadline.as_ref())
     )
+}
+
+/// The core reads a deadline today as due soon; asked what is due, it reads as due today.
+pub(super) fn due_today(
+    task: &Task,
+    how: tisty_core::standing::Standing,
+    today: jiff::civil::Date,
+) -> bool {
+    how == tisty_core::standing::Standing::DueSoon
+        && task
+            .deadline
+            .as_ref()
+            .is_some_and(|one| one.date() == today)
 }
 
 fn sifted_but_said(state: &State, sifted: &Sifted, scope: Scope) -> usize {

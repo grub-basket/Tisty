@@ -3,8 +3,9 @@ use tisty_core::State;
 use tisty_core::model::Task;
 use tisty_core::view::Scope;
 
-use super::super::looking::counted_tags;
-use super::super::pressing::{pressed, pressing_among, tallied};
+use super::super::looking::{counted_tags, standing_of};
+use super::super::pressing::{pressed, tallied};
+use super::search::due_today;
 
 const TAGS_NAMED: usize = 10;
 
@@ -13,17 +14,11 @@ pub(super) struct Tally {
     archived: usize,
     said: usize,
     said_left_out: usize,
-    word_sent: bool,
     standings: Vec<(String, usize)>,
 }
 
 impl Tally {
-    pub(super) fn of(
-        tasks: &[&Task],
-        said_left_out: usize,
-        word_sent: bool,
-        today: jiff::civil::Date,
-    ) -> Self {
+    pub(super) fn of(tasks: &[&Task], said_left_out: usize, today: jiff::civil::Date) -> Self {
         let open = tasks.iter().filter(|one| one.is_open()).count();
         Self {
             open,
@@ -33,8 +28,7 @@ impl Tally {
                 .filter(|one| one.is_open() && one.resolved.is_some())
                 .count(),
             said_left_out,
-            word_sent,
-            standings: tallied(&pressing_among(tasks.iter().copied(), today)),
+            standings: standings_of(tasks, today),
         }
     }
 
@@ -67,12 +61,9 @@ impl Tally {
         };
         let said = match (self.said, self.said_left_out) {
             (0, 0) => String::new(),
-            (0, many) if self.word_sent => {
-                format!("; {many} more an agent said done or not doing, left out by `said_done`")
-            }
             (0, many) => format!(
-                "; {many} more an agent said done or not doing, left out until `said_done` \
-                 true is sent"
+                "; {many} more that match, which an agent said done or not doing, left out by \
+                 `said_done`"
             ),
             (many, _) => format!("; {many} of them an agent said done or not doing"),
         };
@@ -82,6 +73,24 @@ impl Tally {
             pressed(&self.standings)
         )
     }
+}
+
+// The counts are of the rows shown, what an agent said done among them, so they square with the list; a deadline today is counted apart from the rest due soon.
+fn standings_of(tasks: &[&Task], today: jiff::civil::Date) -> Vec<(String, usize)> {
+    let standing: Vec<_> = tasks
+        .iter()
+        .filter_map(|one| Some((standing_of(one, today)?, *one)))
+        .collect();
+    let on_the_day = standing
+        .iter()
+        .filter(|(how, one)| due_today(one, *how, today))
+        .count();
+    let mut counted = tallied(&standing);
+    if let Some(at) = counted.iter().position(|(how, _)| how == "due_soon") {
+        counted[at].1 -= on_the_day;
+        counted.insert(at + 1, ("due_today".into(), on_the_day));
+    }
+    counted
 }
 
 pub(super) fn what_to_try(
