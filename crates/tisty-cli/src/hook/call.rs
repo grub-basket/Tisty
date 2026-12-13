@@ -116,6 +116,10 @@ struct Input {
     outcome: Option<Value>,
     #[serde(default)]
     record: Option<Value>,
+    #[serde(default)]
+    branch: Option<Value>,
+    #[serde(default)]
+    pr: Option<Value>,
     // Antigravity's `call_mcp_tool` holds the MCP tool's own arguments one level down.
     #[serde(default, rename = "Arguments")]
     arguments: Option<Args>,
@@ -276,6 +280,14 @@ impl Call {
 
     pub fn outcome(&self) -> Option<&str> {
         text(&self.input.outcome)
+    }
+
+    /// Whether the call itself named where its work landed: a branch or a pull request.
+    pub fn names_where_it_landed(&self) -> bool {
+        [&self.input.branch, &self.input.pr]
+            .into_iter()
+            .filter_map(text)
+            .any(|one| !one.trim().is_empty())
     }
 
     /// The repo a record names, by its link first as the server reads it; a client may send it as JSON text.

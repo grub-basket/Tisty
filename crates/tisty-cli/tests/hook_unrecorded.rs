@@ -64,10 +64,26 @@ impl Home {
         response: Value,
         cwd: &Path,
     ) -> String {
+        self.after_resolving_with(outcome, task, json!({}), response, cwd)
+    }
+
+    fn after_resolving_with(
+        &self,
+        outcome: &str,
+        task: &str,
+        extra: Value,
+        response: Value,
+        cwd: &Path,
+    ) -> String {
+        let mut input = json!({ "outcome": outcome, "task": task, "body": "Done." });
+        input
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
         let heard = json!({
             "session_id": "s-done", "cwd": cwd.to_str().unwrap(),
             "tool_name": "mcp__tisty__task_resolve",
-            "tool_input": { "outcome": outcome, "task": task, "body": "Done." },
+            "tool_input": input,
             "tool_response": response,
         });
         let out = self.hook("tool", &heard);
@@ -185,6 +201,29 @@ fn a_done_on_a_branch_with_commits_the_task_does_not_record_says_so() {
         "{said}"
     );
     assert!(said.contains("`task_note`"), "{said}");
+    assert!(said.contains("with `record` (`kind: \"pr\"`"), "{said}");
+    assert!(!said.contains("file it with"), "{said}");
+}
+
+#[test]
+fn a_done_that_names_its_branch_or_pr_leaves_the_advice_to_the_server() {
+    let home = Home::new();
+    let work = Work::new().on_a_branch_with_two_commits();
+    let task = home.person().id_of("algo mio").to_string();
+
+    for extra in [
+        json!({ "branch": "feat/x" }),
+        json!({ "pr": "https://github.com/a/b/pull/1" }),
+    ] {
+        let said = home.after_resolving_with("done", &task, extra.clone(), fine(), &work.at);
+        assert_eq!(said, "", "{extra}");
+    }
+    let blank =
+        home.after_resolving_with("done", &task, json!({ "branch": "  " }), fine(), &work.at);
+    assert!(
+        blank.contains("records no branch or pull request"),
+        "{blank}"
+    );
 }
 
 #[test]

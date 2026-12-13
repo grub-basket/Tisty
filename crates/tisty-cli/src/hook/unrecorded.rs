@@ -15,7 +15,8 @@ pub fn after(paths: &Paths, tool: &str, raw: &[u8]) -> Option<String> {
         return None;
     }
     let call = Call::read(raw);
-    if call.outcome() != Some("done") {
+    // A done that names its branch or pull request is advised by the server alone.
+    if call.outcome() != Some("done") || call.names_where_it_landed() {
         return None;
     }
     let named = call.task()?.trim();
@@ -40,8 +41,8 @@ pub fn after(paths: &Paths, tool: &str, raw: &[u8]) -> Option<String> {
     (!recorded).then(|| {
         format!(
             "You work on the branch `{branch}`, {off_main} commit(s) not on main as of the last \
-             fetch, and {:?} records no branch or pull request. If its work is there, file it with \
-             `task_note` (`record`: `kind: \"pr\"`, `stage: \"open\"`, `branch`, `repo`).",
+             fetch, and {:?} records no branch or pull request. If its work is there, `task_note` \
+             with `record` (`kind: \"pr\"`, `stage: \"open\"`, `branch`, `repo`) puts it there.",
             task.title
         )
     })

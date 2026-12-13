@@ -412,7 +412,7 @@ for (const [label, metadata] of [["failed", { exit: 1 }], ["passed", { exit: 0 }
   await hooks["tool.execute.after"]({ sessionID: "s1", tool: "bash", args: { command: "git push" } }, { output: "x", metadata });
   report["shell_" + label] = firstInput();
 }
-for (const tool of ["edit", "write", "apply_patch", "tisty_task_note", "read", "grep"]) {
+for (const tool of ["edit", "write", "apply_patch", "tisty_task_note", "tisty_task_resolve", "read", "grep"]) {
   reset();
   const out = { output: "kept" };
   await hooks["tool.execute.after"]({ sessionID: "s1", tool, args: {} }, out);
@@ -873,10 +873,16 @@ fn the_plugin_appends_the_shell_context_to_the_output_and_asks_only_for_what_it_
 
     assert_eq!(report["shell"]["output"], "done\n\nSHELLCTX");
     assert_eq!(report["shell"]["moments"], json!(["shell"]));
-    for tool in ["edit", "write", "apply_patch", "tisty_task_note"] {
+    for tool in [
+        "edit",
+        "write",
+        "apply_patch",
+        "tisty_task_note",
+        "tisty_task_resolve",
+    ] {
         let told = &report[format!("after_{tool}")];
         assert_eq!(told["moments"], json!(["tool"]), "{tool}");
-        assert_eq!(told["output"], "kept", "{tool}");
+        assert_eq!(told["output"], "kept\n\nTOOLCTX", "{tool}");
     }
     for tool in ["read", "grep"] {
         let told = &report[format!("after_{tool}")];

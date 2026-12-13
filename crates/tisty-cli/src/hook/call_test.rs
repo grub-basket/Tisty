@@ -966,3 +966,30 @@ fn a_record_naming_no_valid_repo_names_none() {
     let none = read(json!({ "tool_name": "mcp__tisty__task_note", "tool_input": {} }));
     assert_eq!(none.record_repo(), None);
 }
+
+#[test]
+fn a_call_names_where_it_landed_by_a_branch_or_a_pr() {
+    for heard in [
+        json!({ "tool_input": { "branch": "feat/x" } }),
+        json!({ "tool_input": { "pr": "https://github.com/a/b/pull/1" } }),
+        json!({ "toolArgs": { "branch": "feat/x" } }),
+        json!({ "toolArgs": json!({ "pr": "#4" }).to_string() }),
+        json!({ "toolArgs": json!({ "branch": "feat/x" }).to_string() }),
+    ] {
+        assert!(read(heard.clone()).names_where_it_landed(), "{heard}");
+    }
+}
+
+#[test]
+fn a_call_names_no_landing_when_branch_and_pr_are_absent_blank_or_not_text() {
+    for heard in [
+        json!({}),
+        json!({ "tool_input": { "task": "a" } }),
+        json!({ "tool_input": { "branch": "" } }),
+        json!({ "tool_input": { "branch": "  ", "pr": " " } }),
+        json!({ "tool_input": { "branch": null, "pr": 4 } }),
+        json!({ "toolArgs": json!({ "branch": " " }).to_string() }),
+    ] {
+        assert!(!read(heard.clone()).names_where_it_landed(), "{heard}");
+    }
+}

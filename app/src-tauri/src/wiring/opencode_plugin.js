@@ -139,7 +139,8 @@ export const TistyHooks = async ({ client, directory } = {}) => {
         }
         const said = await asked(shell ? "shell" : "tool", call);
         const context = told(said, "context");
-        if (shell && context && typeof output?.output === "string") {
+        // Every tool's context reaches the agent, as a shell's does: after a done it is the only way it hears.
+        if (context && typeof output?.output === "string") {
           output.output = `${output.output}\n\n${context}`;
         }
       } catch {}
