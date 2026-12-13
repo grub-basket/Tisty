@@ -22,7 +22,7 @@ pub use carried::{
     print_of_text, read_as_printed, read_carried, read_notes_before, read_notes_left,
     read_state_left, rewrite_if, whole_of,
 };
-pub use highlighted::{Highlight, highlighted};
+pub use highlighted::{Entry, Highlight, Marked, PageMarks, highlighted, page_marks};
 pub use prints::{Prints, Seen};
 pub use relabel::{another_name, book_to_relabel, relabel_page, relabeled};
 pub(crate) use speaking::{commented, kept, markup, strays};

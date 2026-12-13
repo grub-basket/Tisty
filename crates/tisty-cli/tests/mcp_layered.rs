@@ -4131,3 +4131,45 @@ fn a_record_sent_again_with_a_todo_step_says_that_step_now_reads_as_begun() {
     let read = talk.call("workspace_read", json!({ "task": task }));
     assert!(told(&read).contains("[doing] two"), "{read}");
 }
+
+#[test]
+fn a_note_opening_with_a_label_is_suggested_for_the_mark_and_never_marked() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let said = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "DECISIÓN: usar X" }),
+    );
+
+    assert_eq!(shown(&said)["label"], "DECISIÓN", "{said}");
+    assert!(told(&said).contains("«DECISIÓN»"), "{said}");
+    assert!(told(&said).contains("task_edit_steps"), "{said}");
+    assert!(shown(&said).get("important").is_none(), "{said}");
+    assert!(marked_notes(&served, &task).is_empty());
+    let read = talk.call("workspace_read", json!({ "task": task }));
+    assert!(!told(&read).contains("Marked important"), "{read}");
+    assert!(shown(&read).get("important").is_none(), "{read}");
+}
+
+#[test]
+fn a_common_note_or_one_marked_on_the_spot_carries_no_label_suggestion() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let plain = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "una nota común" }),
+    );
+    let marked = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "DECISIÓN: usar Y", "important": true }),
+    );
+
+    assert!(shown(&plain).get("label").is_none(), "{plain}");
+    assert!(!told(&plain).contains("task_edit_steps"), "{plain}");
+    assert!(shown(&marked).get("label").is_none(), "{marked}");
+    assert!(!told(&marked).contains("task_edit_steps"), "{marked}");
+}

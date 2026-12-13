@@ -20,6 +20,8 @@ mod corrections;
 mod finished;
 #[path = "layered_full.rs"]
 mod full;
+#[path = "layered_keys.rs"]
+mod keys;
 #[path = "layered_parts.rs"]
 mod parts;
 
@@ -30,6 +32,8 @@ const OPEN_STEPS_AT_LEAST: usize = 5;
 const OPEN_RECORDS_SHOWN: usize = 25;
 const OPEN_RECORDS_AT_LEAST: usize = 5;
 const IMPORTANT_SHOWN: usize = 25;
+const PART_KEYS_SHOWN: usize = 10;
+const PART_KEYS_NARROW: usize = 3;
 const DONE_WHEN_SHOWN_UP_TO: usize = 1_000;
 const DESCRIPTION_SHOWN_UP_TO: usize = 1_000;
 /// Beside a step up next that is ticked: an alert on it raised it again.
@@ -170,6 +174,8 @@ struct Shown {
     part_state_up_to: usize,
     // The budget of a full read, so what it leaves out says how to bring more; none on an index.
     budget: Option<usize>,
+    // The key notes of its parts the mother names, before the rest are counted.
+    part_keys: usize,
 }
 
 const EVERYTHING: Shown = Shown {
@@ -188,6 +194,7 @@ const EVERYTHING: Shown = Shown {
     part_next: true,
     part_state_up_to: PART_STATE_UP_TO,
     budget: None,
+    part_keys: usize::MAX,
 };
 
 // Where what a read leaves out is listed: the full read on an index, more `chars` on a full one.
@@ -250,6 +257,15 @@ fn narrower(shown: Shown) -> Option<Shown> {
             part_state_up_to, ..
         } if part_state_up_to > 0 => Some(Shown {
             part_state_up_to: 0,
+            ..shown
+        }),
+        // The key notes of its parts go narrower before the quiet parts do.
+        Shown { part_keys, .. } if part_keys > PART_KEYS_NARROW => Some(Shown {
+            part_keys: PART_KEYS_NARROW,
+            ..shown
+        }),
+        Shown { part_keys, .. } if part_keys > 0 => Some(Shown {
+            part_keys: 0,
             ..shown
         }),
         Shown { open_parts, .. } if open_parts > 0 => Some(Shown {
@@ -610,7 +626,8 @@ impl Reading<'_> {
             .filter_map(|(target, marked)| {
                 let by = self.who(&marked.by, marked.via.as_deref());
                 if let Some(note) = super::layer_refs::note(self.task, &target.to_string()) {
-                    return Some(self.key_note(note, marked, by));
+                    let (said, kept) = keys::key_note(self.task, note, marked, by);
+                    return Some((format!("\n- {said}"), kept));
                 }
                 let named = match refs.find(self.task, &refs.of_id(*target))? {
                     Held::Step(one) => one.text.clone(),
@@ -631,34 +648,6 @@ impl Reading<'_> {
                 Some((told, kept))
             })
             .collect()
-    }
-
-    /// A marked note by its first line and id; one replaced since is told by the note that
-    /// replaced it, so the index never names words that no longer stand.
-    fn key_note(
-        &self,
-        note: &LogEntry,
-        marked: &tisty_core::model::Marked,
-        by: Option<String>,
-    ) -> (String, Value) {
-        let mut now = note;
-        while let Some(newer) = self.task.journal().find(|one| one.replaces == Some(now.id)) {
-            now = newer;
-        }
-        let line = kept_here(&tisty_core::mother::first_line_of(&now.body));
-        let (line, _) = clipped(&line, KEY_NOTE_UP_TO);
-        let mut kept = json!({ "note": now.id.to_string(), "text": line, "at": when(marked.at) });
-        let mut about = vec![when(marked.at)];
-        if let Some(by) = by {
-            about.push(format!("by {by}"));
-            kept["by"] = json!(by);
-        }
-        if now.id != note.id {
-            about.push(format!("replaced; it marked note {}", note.id));
-            kept["replaced"] = json!(note.id.to_string());
-        }
-        let told = format!("\n- note {} «{line}» ({})", now.id, about.join(", "));
-        (told, kept)
     }
 
     fn steps_part(&self, refs: &Refs, shown: Shown, told: &mut Told) -> usize {
@@ -1005,7 +994,14 @@ impl Reading<'_> {
     }
 
     // The page is opened apart, so what its assistant notes hold is told beside its name.
-    fn document(&self, page: Option<&(String, String)>, shown: Shown, told: &mut Told) {
+    /// `weighed` is what its page holds worth reading first, read once for every narrowing.
+    fn document(
+        &self,
+        page: Option<&(String, String)>,
+        weighed: Option<&tisty_core::docs::PageMarks>,
+        shown: Shown,
+        told: &mut Told,
+    ) {
         let Some((file, body)) = page.filter(|_| self.wants("document")) else {
             return;
         };
@@ -1052,9 +1048,8 @@ impl Reading<'_> {
             document["whole"] = json!(false);
             document["outline"] = json!(outline);
         } else {
-            told.text.push_str(&format!(
-                "\n\nIts page is {file:?}: `workspace_read` with that `doc` brings it whole."
-            ));
+            told.text
+                .push_str(&keys::page_weighed(file, body, weighed, &mut document));
         }
         let digest = tisty_core::docs::read_notes_before(self.paths.data(), file)
             .filter(|slot| !slot.undone)
@@ -1167,6 +1162,14 @@ impl Reading<'_> {
     fn index(&self, refs: &Refs, widened: Option<Asked>, first: Shown, at_most: usize) -> Told {
         let ahead = tisty_core::up_next::up_next(self.state, self.task);
         let page = self.page_body();
+        let part_keys = match self.wants("important") {
+            true => self.parts_key_notes(),
+            false => Vec::new(),
+        };
+        let weighed = page
+            .as_ref()
+            .filter(|_| self.wants("document"))
+            .map(|(_, body)| tisty_core::docs::page_marks(body));
         let lines = tisty_core::mother::part_lines(self.state, self.task.id);
         let (top, bottom) = self.head(refs, widened, ahead, page.as_ref(), &lines);
         let named_part = ahead.and_then(|one| match one.what {
@@ -1209,10 +1212,13 @@ impl Reading<'_> {
                 };
                 self.parts(&lines, &more, named_part, parts_shown, room, &mut told);
             }
+            if self.wants("important") {
+                self.parts_key_part(&part_keys, shown, &mut told);
+            }
             self.records_parts(refs, shown, &mut told);
             told.text.push_str(&bottom.text);
             told.whole.extend(bottom.whole.clone());
-            self.document(page.as_ref(), shown, &mut told);
+            self.document(page.as_ref(), weighed.as_ref(), shown, &mut told);
             match narrower(shown) {
                 Some(next) if told.size() > at_most => shown = next,
                 _ => return told,
@@ -1401,6 +1407,7 @@ fn index_shown(task: &Task) -> Shown {
         },
         linked: LINKED_SHOWN,
         why: false,
+        part_keys: PART_KEYS_SHOWN,
         ..EVERYTHING
     }
 }

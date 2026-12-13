@@ -2060,3 +2060,50 @@ fn a_bare_number_or_a_ticked_step_never_gets_the_names_mark() {
     assert!(!told.contains("with no record"), "{told}");
     assert!(line(&whole, "Revisar #123").get("unrecorded_prs").is_none());
 }
+
+fn notes_page(tale: &Tale, notes: &str) -> String {
+    page_of(tale.id, "").replace(
+        "## Notes\n",
+        &format!("## Notes\n\n## Notas del asistente\n\n{notes}\n"),
+    )
+}
+
+#[test]
+fn the_document_block_counts_what_the_page_weighs_holds_and_marks() {
+    let mut tale = Tale::new();
+    tale.step("Plan it");
+    let page = notes_page(
+        &tale,
+        "**2026-12-12 00:40** · Claude\n\nA **key** line.\n\nOJO: the lock\n\n**2026-12-12 02:00** · Codex\n\nDone.",
+    );
+    let chars = page.chars().count();
+    tale.words(&page);
+    let room = tale.room();
+
+    let (told, whole) = room.index();
+
+    let document = &whole["document"];
+    assert_eq!(document["chars"], chars, "{document}");
+    assert_eq!(document["entries"], json!({ "Claude": 1, "Codex": 1 }));
+    assert_eq!(document["marks"], 1, "{document}");
+    assert_eq!(document["labels"], 1, "{document}");
+    assert!(told.contains("Its page is "), "{told}");
+    assert!(told.contains(&format!("{chars} characters")), "{told}");
+    assert!(told.contains("`view: \"marks\"`"), "{told}");
+    assert!(told.contains("brings it whole"), "{told}");
+}
+
+#[test]
+fn a_page_past_twelve_thousand_names_its_outline_and_a_plain_one_no_marks() {
+    let mut tale = Tale::new();
+    tale.words(&page_of(tale.id, &"w ".repeat(7_000)));
+    let room = tale.room();
+    let (told, _) = room.index();
+    assert!(told.contains("its outline, past 12000"), "{told}");
+
+    let mut plain = Tale::new();
+    plain.words(&page_of(plain.id, ""));
+    let (told, whole) = plain.room().index();
+    assert!(whole["document"].get("marks").is_none());
+    assert!(!told.contains("`view: \"marks\"`"), "{told}");
+}

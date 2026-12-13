@@ -165,6 +165,40 @@ pub fn first_line_of(body: &str) -> String {
         .to_string()
 }
 
+/// The label a line opens with, as a decision or a warning is written by hand: one to three
+/// words in capitals, or a run in bold, then a colon («OJO:», «ROOT CAUSE:», «**Decisión:**»).
+/// Read by its shape, so it holds in any language; it only ever names, never marks.
+pub fn label_of(line: &str) -> Option<&str> {
+    let said = line.trim_start();
+    let said = ["- ", "* ", "+ "]
+        .iter()
+        .find_map(|bullet| said.strip_prefix(bullet))
+        .unwrap_or(said)
+        .trim_start();
+    if let Some(rest) = said.strip_prefix("**") {
+        let (inside, after) = rest.split_once("**")?;
+        let label = match (inside.strip_suffix(':'), after.starts_with(':')) {
+            (Some(label), _) => label,
+            (None, true) => inside,
+            (None, false) => return None,
+        }
+        .trim();
+        let short = !label.is_empty() && label.split_whitespace().count() <= LABEL_WORDS + 1;
+        return short.then_some(label);
+    }
+    let (head, _) = said.split_once(':')?;
+    let words: Vec<&str> = head.split_whitespace().collect();
+    let shouted = |word: &&str| {
+        word.chars().filter(|one| one.is_alphabetic()).count() >= 2
+            && word
+                .chars()
+                .all(|one| one.is_uppercase() || one == '-' || one == '/')
+    };
+    ((1..=LABEL_WORDS).contains(&words.len()) && words.iter().all(shouted)).then_some(head.trim())
+}
+
+const LABEL_WORDS: usize = 3;
+
 // A mark counts while what it marks is still to do.
 fn marked(part: &Task) -> usize {
     part.marks

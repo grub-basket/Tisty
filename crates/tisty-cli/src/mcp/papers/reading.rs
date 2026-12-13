@@ -637,7 +637,14 @@ pub(in crate::mcp) fn read_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
     if super::highlights::asked(args)? {
         let title = super::super::written_title(&state, &which, &body);
         let named = super::super::named_as(&state, &which, &title);
-        return super::highlights::answered(&body, args, &named, &warned, kept_of);
+        return super::highlights::answered(
+            &body,
+            args,
+            &named,
+            &warned,
+            kept_of,
+            kept.task_of.is_some(),
+        );
     }
 
     by_parts(

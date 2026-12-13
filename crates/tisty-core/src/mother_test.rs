@@ -867,3 +867,36 @@ fn a_part_line_carries_what_the_part_said_done_left_unpublished() {
 
     assert_eq!(line.unpublished.branches, 1);
 }
+
+#[test]
+fn a_line_opening_with_a_shouted_or_bold_label_is_labelled() {
+    for line in [
+        "OJO: x",
+        "- ROOT CAUSE: x",
+        "* OJO: x",
+        "**Decisión:** x",
+        "**Decisión**: x",
+        "DECISIÓN: x",
+    ] {
+        assert!(label_of(line).is_some(), "{line:?}");
+    }
+    assert_eq!(label_of("- ROOT CAUSE: x"), Some("ROOT CAUSE"));
+    assert_eq!(label_of("**Decisión:** x"), Some("Decisión"));
+    assert_eq!(label_of("**Decisión**: x"), Some("Decisión"));
+}
+
+#[test]
+fn a_line_without_such_a_shape_has_no_label() {
+    for line in [
+        "Ojo: x",
+        "Hecho: x",
+        "HTTP 500: x",
+        "no colon",
+        "OJO sin dos puntos",
+        "**2026-12-12 00:40** · Claude",
+        "ONE TWO THREE FOUR FIVE: x",
+        "A B C D E: x",
+    ] {
+        assert_eq!(label_of(line), None, "{line:?}");
+    }
+}

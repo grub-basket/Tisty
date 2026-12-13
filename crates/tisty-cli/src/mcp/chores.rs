@@ -997,6 +997,7 @@ pub(super) fn note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
 
     let important = args.get("important").and_then(Value::as_bool) == Some(true);
     let was_todo = step.is_some_and(|one| task.stage_of(one) == StepStage::Todo);
+    let first = tisty_core::mother::first_line_of(&body);
     let zone = jiff::tz::TimeZone::system();
     let noted = Ulid::generate();
     let mut ops = vec![Op::TaskLog {
@@ -1048,11 +1049,23 @@ pub(super) fn note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         Some(step) => format!("{said} It is on the step {:?}.", step.text),
         None => said,
     };
-    let said = match important {
-        true => format!(
+    // A heading of a few words in bold opens many a note: only a short label suggests the mark.
+    let label = tisty_core::mother::label_of(&first)
+        .filter(|label| label.split_whitespace().count() <= SUGGESTED_LABEL_WORDS);
+    let said = match (important, label) {
+        (true, _) => format!(
             "{said} Marked important: the index lists it under «Marked important» by its first line."
         ),
-        false => said,
+        // Only said, never done: the mark stays a hand's choice.
+        (false, Some(label)) => {
+            kept["label"] = json!(label);
+            format!(
+                "{said} It opens with the label «{label}»: if it is a decision, a block or a root \
+                 cause, `task_edit_steps` (`action: \"important\"`) with this note's id marks it, \
+                 so the index names it by its first line and its mother among its parts' key notes."
+            )
+        }
+        (false, None) => said,
     };
     Ok(told(said, kept))
 }
@@ -1086,6 +1099,8 @@ fn unpathed_on_read(body: &str) -> usize {
     let marks = |text: &str| text.matches(super::unpathing::PATH_MARK).count();
     marks(&super::unpathing::unpathed_body(body)).saturating_sub(marks(body))
 }
+
+const SUGGESTED_LABEL_WORDS: usize = 2;
 
 // A task the person let go is no task to an agent, so the answer names nothing of it.
 pub(super) const LET_GO: &str =

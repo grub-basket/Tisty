@@ -275,7 +275,9 @@ decision, something ruled out, a block — never progress, which the lead's stat
 an agent's earlier note names it in `replaces`, and that one stays, read as replaced; a note the \
 person wrote stays as it is, and yours says what changed. \
 `doc_edit` (`mode` «append») on the task is for what is too long for a line: an analysis, a table, a draft — and \
-is what you compact. The sections are the person's, save the state `task_edit_steps` (`tick`) writes: rename, add or \
+is what you compact. What a later reader must find goes in `task_note` with `important`, or on \
+the page with ==highlight== or a `> [!IMPORTANT]` callout: the index counts it, a mother names its \
+parts' key notes, and `view` «marks» on the page brings each with its entry. The sections are the person's, save the state `task_edit_steps` (`tick`) writes: rename, add or \
 remove one only when they ask you in this conversation.
 
 When `workspace_read` says the assistant's notes on a task's page want compacting, past about 8,000 \

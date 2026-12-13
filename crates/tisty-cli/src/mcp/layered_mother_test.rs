@@ -1414,3 +1414,77 @@ fn an_unticked_step_up_next_never_says_ticked() {
     assert!(whole["up_next"].get("ticked").is_none(), "{whole}");
     assert!(!told.contains("(ticked)"), "{told}");
 }
+
+fn mother_with_keys(marked: usize) -> (Room, Vec<(TaskId, Ulid)>) {
+    let mut tale = Tale::new();
+    tale.agent();
+    let parts: Vec<TaskId> = (1..=3)
+        .map(|n| tale.part(&format!("Part {n}"), "dev_agent"))
+        .collect();
+    let mut keys = Vec::new();
+    for at in 0..marked {
+        let part = parts[at % 3];
+        let note = tale.on(part, |t| t.key_note(&format!("Decided {at}"), None));
+        keys.push((part, note));
+    }
+    (tale.room(), keys)
+}
+
+#[test]
+fn a_mother_lists_the_key_notes_of_its_parts_newest_first_with_part_and_note() {
+    let (room, keys) = mother_with_keys(2);
+
+    let (told, whole) = room.index();
+
+    let listed = whole["parts_key_notes"].as_array().unwrap();
+    assert_eq!(listed.len(), 2, "{whole}");
+    assert_eq!(listed[0]["note"], keys[1].1.to_string(), "{whole}");
+    assert_eq!(listed[0]["part"], keys[1].0.to_string(), "{whole}");
+    assert_eq!(listed[1]["note"], keys[0].1.to_string(), "{whole}");
+    assert!(whole.get("parts_key_notes_left").is_none(), "{whole}");
+    assert!(told.contains("Key notes of its parts:"), "{told}");
+    let (newer, older) = (
+        told.find(&format!("note {} «Decided 1»", keys[1].1)),
+        told.find(&format!("note {} «Decided 0»", keys[0].1)),
+    );
+    assert!(newer.unwrap() < older.unwrap(), "{told}");
+    assert!(
+        told.contains(&format!("- part {} · note {}", keys[1].0, keys[1].1)),
+        "{told}"
+    );
+}
+
+#[test]
+fn twelve_key_notes_of_the_parts_list_ten_and_count_two() {
+    let (room, _) = mother_with_keys(12);
+
+    let (told, whole) = room.index();
+
+    assert_eq!(whole["parts_key_notes"].as_array().unwrap().len(), 10);
+    assert_eq!(whole["parts_key_notes_left"], 2, "{whole}");
+    assert!(
+        told.contains("2 key note(s) of its parts not listed"),
+        "{told}"
+    );
+}
+
+#[test]
+fn a_replaced_key_note_of_a_part_is_named_by_the_note_replacing_it() {
+    let mut tale = Tale::new();
+    tale.agent();
+    let part = tale.part("Part", "dev_agent");
+    let (old, newer) = tale.on(part, |t| {
+        let old = t.key_note("Blocked on the schema", None);
+        (old, t.replacing(old, "Unblocked: schema landed"))
+    });
+    let room = tale.room();
+
+    let (told, whole) = room.index();
+
+    let listed = &whole["parts_key_notes"][0];
+    assert_eq!(listed["note"], newer.to_string(), "{whole}");
+    assert_eq!(listed["replaced"], old.to_string(), "{whole}");
+    assert_eq!(listed["text"], "Unblocked: schema landed");
+    assert!(told.contains("Unblocked: schema landed"), "{told}");
+    assert!(!told.contains("Blocked on the schema"), "{told}");
+}
