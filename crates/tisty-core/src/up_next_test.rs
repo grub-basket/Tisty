@@ -248,6 +248,7 @@ fn a_part_of_the_persons_never_comes_up_and_the_own_step_does() {
 fn a_marked_note_never_changes_what_is_up_next() {
     let mut task = task(&["one", "two"]);
     let before = in_line(&task).len();
+    let without = first(&task);
     let note = crate::model::LogEntry {
         id: Ulid::generate(),
         at: jiff::Timestamp::UNIX_EPOCH,
@@ -260,12 +261,12 @@ fn a_marked_note_never_changes_what_is_up_next() {
     };
     let id = note.id;
     task.log.push(note);
-    let unmarked = first(&task);
 
     task.marks.insert(id, marked());
 
+    // An important note does not begin its step either, so the line reads as with no note at all.
     assert_eq!(in_line(&task).len(), before);
-    assert_eq!(first(&task), unmarked);
+    assert_eq!(first(&task), without);
     assert!(
         in_line(&task).iter().all(|one| one.why != Why::Important),
         "a marked note raised nothing"

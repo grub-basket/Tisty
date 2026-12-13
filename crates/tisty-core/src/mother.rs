@@ -17,7 +17,8 @@ fn written(part: &Task) -> bool {
     part.steps
         .iter()
         .any(|one| one.done || one.said || one.paged || one.dropped.is_some())
-        || part.journal().next().is_some()
+        // A note marked important is a decision or a block, as on a step: it begins nothing.
+        || part.journal().any(|one| part.important(one.id).is_none())
         || !part.records.is_empty()
 }
 

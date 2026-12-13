@@ -216,7 +216,7 @@ fn a_note_or_a_state_never_grows_past_its_room_by_being_linked() {
     );
     assert_eq!(
         room_for("task_resolve"),
-        Some(super::super::chores::NOTE_AT_MOST)
+        Some(super::super::task_notes::NOTE_AT_MOST)
     );
     assert_eq!(room_for("doc_create"), None);
 }

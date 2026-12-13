@@ -220,7 +220,7 @@ fn task_tools(items: Items) -> Vec<Value> {
                     "body": { "type": "string", "description": "The note, <=4,000 chars; a path or command in backticks reads back whole; with a new `record`, its first line is the title unless `record.title` is sent" },
                     "replaces": { "type": "string", "description": "`add`: ID of an earlier agent note this supersedes" },
                     "note": { "type": "string", "description": "`reword`: ID of a note you wrote through this client, from `workspace_read`" },
-                    "step": { "type": "string", "description": "`add`: ref or text of the step it is about" },
+                    "step": { "type": "string", "description": "`add`: ref or text of the step it is about; unless `important`, the note reads that step as begun" },
                     "important": { "type": "boolean", "description": "`add`: a decision, block or must-know; the task's index lists it" },
                     "record": record_field()
                 }),

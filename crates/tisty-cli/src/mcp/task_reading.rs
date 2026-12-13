@@ -8,7 +8,7 @@ const NOTES_AT_LEAST: usize = 3;
 const JOURNAL_SHOWN_UP_TO: usize = 3_000;
 const NOTE_CLIPPED_AT: usize = 1_000;
 // Asked by count, a note comes as whole as `note` lets one be written.
-const NOTE_ASKED_UP_TO: usize = super::chores::NOTE_AT_MOST;
+const NOTE_ASKED_UP_TO: usize = super::task_notes::NOTE_AT_MOST;
 // Asked for, the notes come whole and newest first up to this much; the older ones are named by id.
 const NOTES_ASKED_AT_MOST: usize = 40_000;
 const PAST_CAP_NAMED: usize = 100;

@@ -350,8 +350,8 @@ pub(super) fn reword_note(paths: &Paths, args: &Value) -> Result<Value, Refused>
         return Err(why);
     }
     let (entry, was) = (note.id, note.body.clone());
-    if super::chores::note_length(&body) > super::chores::note_length(&was)
-        && let Some(why) = super::chores::too_long_a_note(&state, task, &body, true)
+    if super::task_notes::note_length(&body) > super::task_notes::note_length(&was)
+        && let Some(why) = super::task_notes::too_long_a_note(&state, task, &body, true)
     {
         return Err(why);
     }

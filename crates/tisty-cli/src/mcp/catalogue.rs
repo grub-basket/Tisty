@@ -308,7 +308,8 @@ when what moved since is newer, its own step up next, its corrections and key no
 «Parts: X of N closed», and names under «Ready to say done» each part with every step ticked: \
 `task_resolve` each once its work is proven. The whole's own state ages with its parts. \
 A step not to be done is discarded with `why` and \
-stays in sight; `undiscard` undoes it. A note about one step names it in `step`. A pull request, \
+stays in sight; `undiscard` undoes it. A note about one step names it in `step`, which reads that step as begun unless the note is \
+`important`. A pull request, \
 an issue or something pending is a `record` on `task_note`: file a PR when it opens, with \
 `kind`, `stage` «open», `url`, `branch`, full `commit` and `title`; send the same `url` again to move it \
 — `failed` with what failed, `fixed` once it passes again (still open until merged or discarded), \

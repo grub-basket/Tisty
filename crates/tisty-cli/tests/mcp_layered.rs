@@ -3781,3 +3781,73 @@ fn a_limit_also_holds_for_the_corrections_only_and_for_the_trail_of_a_step() {
     assert_eq!(shown(&part)["trail_earlier"], 7, "{part}");
     assert_eq!(shown(&part)["trail_cursor"], 3, "{part}");
 }
+
+#[test]
+fn a_plain_note_on_a_todo_step_says_it_now_reads_as_begun() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let said = talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Started it", "step": "one" }),
+    );
+
+    assert!(
+        told(&said).contains("It is on the step \"one\", which now reads as begun."),
+        "{said}"
+    );
+    assert_eq!(shown(&said)["step_begun"], true, "{said}");
+    let read = talk.call("workspace_read", json!({ "task": task }));
+    assert!(told(&read).contains("[doing] one"), "{read}");
+}
+
+#[test]
+fn an_important_note_on_a_todo_step_leaves_it_not_begun() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let said = talk.call(
+        "task_note",
+        json!({
+            "action": "add", "task": task, "body": "Decided: wait for the API",
+            "step": "one", "important": true,
+        }),
+    );
+
+    assert!(
+        told(&said).contains(
+            "It is on the step \"one\", which stays not begun: an important note does not start it."
+        ),
+        "{said}"
+    );
+    assert!(shown(&said).get("step_begun").is_none(), "{said}");
+    let read = talk.call("workspace_read", json!({ "task": task }));
+    assert!(told(&read).contains("[todo] one"), "{read}");
+}
+
+#[test]
+fn a_note_on_a_step_already_under_way_says_neither() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    talk.call(
+        "task_note",
+        json!({ "action": "add", "task": task, "body": "Started it", "step": "one" }),
+    );
+
+    for important in [false, true] {
+        let said = talk.call(
+            "task_note",
+            json!({
+                "action": "add", "task": task, "body": "More on it", "step": "one",
+                "important": important,
+            }),
+        );
+        let text = told(&said);
+        assert!(text.contains("It is on the step \"one\"."), "{said}");
+        assert!(!text.contains("begun"), "{said}");
+        assert!(shown(&said).get("step_begun").is_none(), "{said}");
+    }
+}

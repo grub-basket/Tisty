@@ -620,6 +620,72 @@ fn a_step_is_working_with_a_page_a_note_on_it_or_a_record_on_it() {
 }
 
 #[test]
+fn an_important_note_on_a_step_does_not_start_it() {
+    let (log, id, step) = with_a_step();
+    let stage = |log: &[Event]| {
+        let task = State::replay(log).tasks[&id].clone();
+        task.stage_of(task.step(step).unwrap())
+    };
+    let on_step = |n: i64, note: Ulid| {
+        by(
+            "dev_me",
+            n,
+            Op::TaskLog {
+                id,
+                d: LogAdd::new(note, "About it").on_step(Some(step)),
+            },
+        )
+    };
+
+    let plain = Ulid::generate();
+    let mut one = log.clone();
+    one.push(on_step(3, plain));
+    assert_eq!(stage(&one), StepStage::Doing);
+
+    let important = Ulid::generate();
+    let mut only = log.clone();
+    only.push(on_step(3, important));
+    only.push(mark_by(4, id, important, true));
+    assert_eq!(stage(&only), StepStage::Todo);
+
+    let mut both = only.clone();
+    both.push(on_step(5, plain));
+    assert_eq!(stage(&both), StepStage::Doing);
+
+    // A note marked important afterwards stops counting; unmarking it brings it back.
+    let mut later = log.clone();
+    later.push(on_step(3, plain));
+    later.push(mark_by(4, id, plain, true));
+    assert_eq!(stage(&later), StepStage::Todo);
+    later.push(mark_by(5, id, plain, false));
+    assert_eq!(stage(&later), StepStage::Doing);
+
+    // A record on the step still starts it, important note or not.
+    let mut recorded = only.clone();
+    let d = RecordAdd {
+        step: Some(step),
+        ..pr(Ulid::generate(), "Fix", RecordStage::Open)
+    };
+    recorded.push(noted("dev_me", 6, id, d));
+    assert_eq!(stage(&recorded), StepStage::Doing);
+
+    // So does a page.
+    let mut paged = only;
+    paged.push(by(
+        "dev_me",
+        6,
+        Op::TaskPaged {
+            id,
+            d: Paged {
+                section: crate::paged::step_section(step),
+                change: PageChange::Added,
+            },
+        },
+    ));
+    assert_eq!(stage(&paged), StepStage::Doing);
+}
+
+#[test]
 fn a_record_grows_the_task_and_taking_one_out_does_not() {
     let (log, id, _) = with_a_step();
     let record = Ulid::generate();

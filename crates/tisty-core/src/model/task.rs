@@ -630,7 +630,10 @@ impl Task {
         if step.said && self.is_open() {
             return StepStage::Said;
         }
-        let noted = self.journal().any(|entry| entry.step == Some(step.id));
+        // A note marked important is a decision or a block, often written before the step begins.
+        let noted = self
+            .journal()
+            .any(|entry| entry.step == Some(step.id) && self.important(entry.id).is_none());
         let recorded = self.records.iter().any(|one| one.step == Some(step.id));
         match step.paged || noted || recorded {
             true => StepStage::Doing,

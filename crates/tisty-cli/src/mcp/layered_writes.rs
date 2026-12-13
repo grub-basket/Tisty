@@ -6,9 +6,10 @@ use tisty_core::model::{RecordId, RecordStage, StepId, Task, TaskId};
 use ulid::Ulid;
 
 use super::asked::text;
-use super::chores::{NOTE_AT_MOST, already_said_done, reaching, steps_asked, still_in_sight};
+use super::chores::{already_said_done, reaching, steps_asked, still_in_sight};
 use super::jsonrpc::told;
 use super::layer_refs::{Held, Refs};
+use super::task_notes::NOTE_AT_MOST;
 use super::{Refused, hitch, moved, opened};
 
 pub(super) fn discard(paths: &Paths, args: &Value) -> Result<Value, Refused> {

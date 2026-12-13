@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use tisty_core::model::TaskId;
+use tisty_core::model::{Task, TaskId};
 use tisty_core::{Paths, State, Store};
 
 use super::jsonrpc::{speaking_through, told};
@@ -132,8 +132,8 @@ pub(super) fn noted_on_page(
         return Ok(told(said, kept));
     }
     // A page that cannot take it right now leaves the note in the History, never nowhere.
-    let length = super::chores::note_length(body);
-    if length > super::chores::NOTE_AT_MOST {
+    let length = note_length(body);
+    if length > NOTE_AT_MOST {
         return Err(Refused::Tool(format!(
             "{title:?}'s page could not be written just now, and at {length} characters this \
              is too long for its History, so nothing was written. Try `doc_edit` (`mode: \
@@ -349,4 +349,41 @@ fn named_hands(by: &[String]) -> String {
         0 => "nobody".to_string(),
         _ => hands.into_iter().collect::<Vec<_>>().join(" and "),
     }
+}
+
+pub(super) const NOTE_AT_MOST: usize = 4_000;
+
+pub(super) fn note_length(body: &str) -> usize {
+    body.trim().chars().count()
+}
+
+// Every pickup reads the latest notes, so a note that runs long is paid for again and again.
+pub(super) fn too_long_a_note(
+    state: &State,
+    task: &Task,
+    body: &str,
+    rewording: bool,
+) -> Option<Refused> {
+    let length = note_length(body);
+    if length <= NOTE_AT_MOST {
+        return None;
+    }
+    let owner = tisty_core::task_docs::owner(state, task.id);
+    let locked = tisty_core::task_docs::of(state, owner).is_some_and(|page| state.shut(page.id));
+    let elsewhere = match !locked {
+        true => "on the task's page with `doc_edit` (`mode: \"append\"`) and the task's id",
+        false => "in a document of its own with `doc_create`",
+    };
+    Some(Refused::Tool(match rewording {
+        false => format!(
+            "a journal note says what happened in a line or a paragraph, at most {NOTE_AT_MOST} \
+             characters, and this one has {length}. Nothing was noted. Put an analysis, a table \
+             or a draft {elsewhere}, then note one line saying where it is."
+        ),
+        true => format!(
+            "a rewritten note may grow only up to {NOTE_AT_MOST} characters, and this one would \
+             have {length}. The note was left as it was. Shorten it, or put the long part \
+             {elsewhere} and reword the note to one line saying where it is."
+        ),
+    }))
 }

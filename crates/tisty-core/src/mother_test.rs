@@ -113,6 +113,28 @@ fn a_part_is_todo_until_something_is_written_on_it() {
 }
 
 #[test]
+fn a_part_with_only_an_important_note_is_not_begun_and_a_plain_note_begins_it() {
+    let mut part = task("Part");
+    let note = |body: &str| crate::model::LogEntry {
+        id: Ulid::generate(),
+        at: at(1),
+        tz: None,
+        body: body.into(),
+        by: None,
+        via: None,
+        replaces: None,
+        step: None,
+    };
+    let decided = note("Decided: wait for the client");
+    part.marks.insert(decided.id, marked());
+    part.log.push(decided);
+    assert_eq!(part_stage(&part), StepStage::Todo);
+
+    part.log.push(note("Started"));
+    assert_eq!(part_stage(&part), StepStage::Doing);
+}
+
+#[test]
 fn a_part_that_said_done_or_said_not_doing_is_said_whether_written_or_not() {
     let mut part = task("Part");
     part.resolved = Some(word(false));

@@ -9,12 +9,13 @@ use tisty_core::{Paths, State, Store};
 use ulid::Ulid;
 
 use super::asked::text;
-use super::chores::{step_noted, still_in_sight, too_long_a_note};
+use super::chores::{step_noted, still_in_sight};
 use super::jsonrpc::told;
 use super::layer_refs::{Held, Refs};
 use super::looking::gone;
 use super::mistaken::not_a_task_id;
 use super::saying::git_label;
+use super::task_notes::too_long_a_note;
 use super::{Refused, hitch, moved, opened};
 
 const TITLE_AT_MOST: usize = 200;

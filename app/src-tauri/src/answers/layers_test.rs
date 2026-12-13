@@ -989,3 +989,36 @@ fn a_linked_pull_request_with_a_record_is_not_told_and_none_leaves_the_key_out()
     assert!(layers.linked.is_empty());
     assert!(!serde_json::to_string(&layers).unwrap().contains("linked"));
 }
+
+#[test]
+fn a_step_with_only_an_important_note_stays_todo_in_the_layers() {
+    let id = TaskId::from_parts(5, 5);
+    let (held, held_add) = step(id, 2, "Held");
+    let (begun, begun_add) = step(id, 3, "Begun");
+    let important = Ulid::generate();
+    let on = |n: i64, id_: Ulid, step: StepId| {
+        let mut d = LogAdd::new(id_, "A note");
+        d.step = Some(step);
+        by(n, Op::TaskLog { id, d })
+    };
+    let log = vec![
+        task_add(id, 1),
+        held_add,
+        begun_add,
+        on(10, important, held),
+        by(
+            11,
+            Op::TaskMark {
+                id,
+                d: tisty_core::event::Mark::new(important, true),
+            },
+        ),
+        on(12, Ulid::generate(), begun),
+    ];
+    let layers = layers_of(&State::replay(&log), id).unwrap();
+
+    let one = layer(&layers, held);
+    assert_eq!(one.stage, StepStage::Todo);
+    assert_eq!(one.notes, 1);
+    assert_eq!(layer(&layers, begun).stage, StepStage::Doing);
+}

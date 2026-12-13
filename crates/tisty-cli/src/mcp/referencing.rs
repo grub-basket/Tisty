@@ -490,7 +490,7 @@ const JOURNAL: [&str; 2] = ["task_note", "task_resolve"];
 // Links lengthen the words, and a note or a state the agent sized to fit must not be refused for them.
 fn room_for(tool: &str) -> Option<usize> {
     match tool {
-        _ if JOURNAL.contains(&tool) => Some(super::chores::NOTE_AT_MOST),
+        _ if JOURNAL.contains(&tool) => Some(super::task_notes::NOTE_AT_MOST),
         "task_edit_steps" => Some(tisty_core::task_state::STATE_AT_MOST),
         _ => None,
     }

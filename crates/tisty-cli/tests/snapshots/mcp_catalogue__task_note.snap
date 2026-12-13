@@ -92,7 +92,7 @@ expression: tool
         "type": "string"
       },
       "step": {
-        "description": "`add`: ref or text of the step it is about",
+        "description": "`add`: ref or text of the step it is about; unless `important`, the note reads that step as begun",
         "type": "string"
       },
       "task": {
