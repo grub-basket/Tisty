@@ -25,7 +25,8 @@ pub fn part_stage(part: &Task) -> StepStage {
     match part.status {
         Status::Done => StepStage::Done,
         Status::Dropped => StepStage::Discarded,
-        Status::Open if part.resolved.as_ref().is_some_and(|word| !word.drop) => StepStage::Said,
+        // Said done or said not doing, the part waits on the person's word either way.
+        Status::Open if part.resolved.is_some() => StepStage::Said,
         Status::Open if written(part) => StepStage::Doing,
         Status::Open => StepStage::Todo,
     }

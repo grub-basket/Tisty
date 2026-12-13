@@ -87,6 +87,8 @@ pub(super) fn record_label(record: &Record) -> String {
     match (record.is_branch(), record.stage) {
         (true, RecordStage::Open) => "branch, no PR".to_string(),
         (true, stage) => format!("{}, branch, no PR", record_stage(stage)),
+        // A fixed PR read alone looks closed; it is the failed one, passing again and still open.
+        (false, RecordStage::Fixed) => "fixed (failed before, open)".to_string(),
         (false, stage) => record_stage(stage).to_string(),
     }
 }

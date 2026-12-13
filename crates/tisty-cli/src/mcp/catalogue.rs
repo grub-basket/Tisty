@@ -311,7 +311,8 @@ A step not to be done is discarded with `why` and \
 stays in sight; `undiscard` undoes it. A note about one step names it in `step`. A pull request, \
 an issue or something pending is a `record` on `task_note`: file a PR when it opens, with \
 `kind`, `stage` «open», `url`, `branch`, full `commit` and `title`; send the same `url` again to move it \
-— `failed` with what failed, `fixed`, `merged` once you see it merged (armed auto-merge is \
+— `failed` with what failed, `fixed` once it passes again (still open until merged or discarded), \
+`merged` once you see it merged (armed auto-merge is \
 not), or `discarded` with why; an issue or pending item ends `solved` or `discarded`. A \
 branch with no PR yet is filed the same way with `repo` in place of `url`, shows as \
 `[branch, no PR]`, never as an open PR, and takes its `url` when sent again with its `branch`. \

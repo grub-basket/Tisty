@@ -125,7 +125,7 @@ fn part_line(
         ));
     }
     for (key, n, word) in [
-        ("failed", line.failed, "failed PR(s)"),
+        ("failed", line.failed, "failed PR(s), still open"),
         ("issues", line.issues, "open issue(s)"),
         ("important", line.important, "marked important"),
         ("key", line.key, "key note(s)"),
@@ -175,7 +175,9 @@ fn part_line(
             counted.put(&mut kept, "");
         }
     }
-    let mut told = format!("\n- part {} [{stage}] {}", part.id, part.title);
+    // The bracket says which word the part waits on, as its line says further on.
+    let bracket = line.waiting.map_or(stage, waiting_word);
+    let mut told = format!("\n- part {} [{bracket}] {}", part.id, part.title);
     if !said.is_empty() {
         told.push_str(&format!(" — {}", said.join("; ")));
     }

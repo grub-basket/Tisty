@@ -7431,19 +7431,19 @@ fn read_tells_a_part_an_agent_said_done_as_waiting_on_the_person() {
                 ("Docs", "done", &none),
                 ("Gates", "said", &said_done),
                 ("Rank", "todo", &none),
-                ("Tests", "doing", &said_not),
+                ("Tests", "said", &said_not),
             ],
             "{read}"
         );
         for line in [
             format!("- part {} [todo] Rank", part("Rank")),
             format!(
-                "- part {} [said] Gates — said done, waiting on the person",
+                "- part {} [said done] Gates — said done, waiting on the person",
                 part("Gates")
             ),
             format!("- part {} [done] Docs", part("Docs")),
             format!(
-                "- part {} [doing] Tests — said not doing, waiting on the person",
+                "- part {} [said not doing] Tests — said not doing, waiting on the person",
                 part("Tests")
             ),
         ] {

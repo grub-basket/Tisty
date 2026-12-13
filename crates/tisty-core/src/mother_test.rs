@@ -113,13 +113,19 @@ fn a_part_is_todo_until_something_is_written_on_it() {
 }
 
 #[test]
-fn a_part_that_said_done_is_said_and_one_that_said_it_will_not_be_done_is_still_to_do() {
+fn a_part_that_said_done_or_said_not_doing_is_said_whether_written_or_not() {
     let mut part = task("Part");
     part.resolved = Some(word(false));
     assert_eq!(part_stage(&part), StepStage::Said);
 
     part.resolved = Some(word(true));
-    assert_eq!(part_stage(&part), StepStage::Todo);
+    assert_eq!(part_stage(&part), StepStage::Said);
+
+    part.steps.push(step("one", "a0"));
+    part.steps[0].paged = true;
+    assert_eq!(part_stage(&part), StepStage::Said);
+    part.resolved = Some(word(false));
+    assert_eq!(part_stage(&part), StepStage::Said);
 }
 
 #[test]
@@ -286,6 +292,24 @@ fn parts_come_alerting_first_then_doing_said_todo_done_and_discarded() {
         order,
         vec![parts[5], parts[4], parts[3], parts[2], parts[1], parts[0]]
     );
+}
+
+#[test]
+fn a_part_that_said_not_doing_sorts_after_a_doing_part() {
+    let (mut state, whole, parts) = whole_with_parts(3);
+    let said = state.tasks.get_mut(&parts[0]).unwrap();
+    said.steps.push(step("one", "a0"));
+    said.steps[0].paged = true;
+    said.resolved = Some(word(true));
+    let doing = state.tasks.get_mut(&parts[1]).unwrap();
+    doing.steps.push(step("one", "a0"));
+    doing.steps[0].paged = true;
+
+    let order: Vec<TaskId> = part_lines(&state, whole)
+        .iter()
+        .map(|line| line.part.id)
+        .collect();
+    assert_eq!(order, vec![parts[1], parts[0], parts[2]]);
 }
 
 fn ticked_part() -> Task {

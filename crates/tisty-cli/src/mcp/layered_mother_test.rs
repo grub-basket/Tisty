@@ -303,6 +303,66 @@ fn parts_read_with_their_stage_and_come_alerting_first_then_doing_said_todo_and_
 }
 
 #[test]
+fn the_bracket_of_a_part_says_which_word_it_waits_on_and_the_stage_stays_said() {
+    let (mut tale, ids) = with_parts();
+    for (part, drop) in [(ids[1], true), (ids[2], false)] {
+        tale.on(part, |t| {
+            let (entry, id) = (Ulid::generate(), t.id);
+            t.push_as(
+                "dev_agent",
+                Op::TaskLog {
+                    id,
+                    d: LogAdd::new(entry, "my word"),
+                },
+            );
+            t.push_as(
+                "dev_agent",
+                Op::TaskResolve {
+                    id,
+                    d: Resolve::new(entry).as_word(!drop).dropping(drop),
+                },
+            );
+        });
+    }
+    let (told, whole) = tale.room().index();
+
+    let stage_of = |id: TaskId| {
+        whole["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| one["id"] == id.to_string())
+            .unwrap()["stage"]
+            .clone()
+    };
+    assert_eq!(stage_of(ids[1]), "said", "{whole}");
+    assert_eq!(stage_of(ids[2]), "said", "{whole}");
+    assert!(
+        told.contains(&format!("- part {} [said not doing] Doing part", ids[1])),
+        "{told}"
+    );
+    assert!(
+        told.contains(&format!("- part {} [said done] Said part", ids[2])),
+        "{told}"
+    );
+    assert!(
+        told.contains(&format!("- part {} [todo] Todo part", ids[0])),
+        "{told}"
+    );
+}
+
+#[test]
+fn a_part_with_a_failed_pull_request_counts_it_as_still_open() {
+    let (_, told) = {
+        let (room, _) = prepared();
+        let (told, whole) = room.index();
+        (whole, told)
+    };
+
+    assert!(told.contains("1 failed PR(s), still open"), "{told}");
+}
+
+#[test]
 fn a_hidden_part_has_no_line_no_count_and_no_alert() {
     let (mut tale, ids) = with_parts();
     tale.on(ids[4], |t| {
