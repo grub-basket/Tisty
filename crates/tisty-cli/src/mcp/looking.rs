@@ -761,7 +761,7 @@ fn spoken(said: &[String]) -> String {
     all
 }
 
-const REPLAY: &str = "This was a replay: your seen-mark stays where it was.";
+const REPLAY: &str = "This was a replay: nothing was remembered, so your next call without `since` still tells what moved since your last call without it.";
 const NAMED_BY_TITLE: &str = "If the person named a task, `workspace_read` it by its title.";
 
 fn open_by_list(listed: &[(&str, usize)], (named, inbox): (&str, usize)) -> String {

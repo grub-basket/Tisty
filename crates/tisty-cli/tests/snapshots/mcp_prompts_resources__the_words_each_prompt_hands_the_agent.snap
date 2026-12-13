@@ -340,7 +340,7 @@ Pick up where I left off in Tisty. The task is the open task about «the passpor
 
 ## Catch up
 
-What the person asks with «where were we?», «what is on today?», «what did I close?». It only reads: nothing is written, ticked or marked.
+What the person asks with «where were we?», «what is on today?», «what did I close?». It only reads: nothing is written or ticked, and `workspace_resume` only remembers, for this client, where you last looked.
 
 1. Call `workspace_resume` without `since`: what moved since you were last here, one line each with what changed, when and who moved it, `pressing` (overdue, due soon, today, late) and in `last` the open task an agent last worked on here, which may be another session's, with up to two more in `others`. For a day gone by, `since` takes the day, such as 2026-12-10.
 2. Answer what was asked, from the parts that fit:

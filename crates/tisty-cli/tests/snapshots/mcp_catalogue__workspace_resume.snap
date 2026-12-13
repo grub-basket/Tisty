@@ -9,7 +9,7 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": true
   },
-  "description": "Call first in each session: where the workspace stands and what moved since your last call, and by whom. Returns lists, folders, top tags, counts, pressing tasks (overdue, today, due soon), newest docs, the open tasks you worked on, and a `cursor`. Writes nothing but your seen-mark. `since` instead replays what moved after an earlier `cursor`, instant or day, your own changes too, and leaves the seen-mark where it was. Refused for a `since` that is not a cursor, an instant with its offset or a day. Open items with `workspace_read`; find others with `workspace_search`.",
+  "description": "Call first in each session: where the workspace stands and what moved since your last call, and by whom. Returns lists, folders, top tags, counts, pressing tasks (overdue, today, due soon), newest docs, the open tasks you worked on, and a `cursor`. Read-only: it changes no task or doc, and only remembers, for this client, where you last looked, so the next call tells what moved since. `since` instead replays what moved after an earlier `cursor`, instant or day, your own changes too, without the overview, and remembers nothing. Refused for a `since` that is not a cursor, an instant with its offset or a day. Open items with `workspace_read`; find others with `workspace_search`.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {

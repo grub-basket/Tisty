@@ -2604,6 +2604,44 @@ fn one_call_says_where_things_stand_before_anything_is_asked_for() {
 }
 
 #[test]
+fn resuming_writes_no_event_and_changes_no_print() {
+    let served = Served::new();
+    served.person().lets_the_agent_in();
+    let task = served.person().id_of("algo mio");
+    served.call(
+        "doc_create",
+        serde_json::json!({ "body": "# Acta\n\nlo que se hablo." }),
+    );
+    let store = served.home.path().join("data").join("store");
+    let print_of_task = || {
+        let read = served.call(
+            "workspace_read",
+            serde_json::json!({ "task": task.to_string() }),
+        );
+        // The print comes as `hash.seconds`; the seconds are only when it was read.
+        let print = read["result"]["structuredContent"]["print"].as_str();
+        let print = print.expect("a task read hands back its print");
+        print.split('.').next().unwrap().to_string()
+    };
+    let events_before = tisty_core::store::read_all(&store).unwrap().len();
+    let print_before = print_of_task();
+
+    served.call("workspace_resume", serde_json::json!({}));
+    served.call("workspace_resume", serde_json::json!({}));
+
+    assert_eq!(
+        tisty_core::store::read_all(&store).unwrap().len(),
+        events_before,
+        "resuming must leave no event in the log"
+    );
+    assert_eq!(
+        print_of_task(),
+        print_before,
+        "resuming moved the task's print"
+    );
+}
+
+#[test]
 fn a_task_that_comes_back_every_month_reaches_the_agent_on_its_day() {
     let served = Served::new();
     served.person().lets_the_agent_in();
@@ -2734,7 +2772,9 @@ fn asking_again_lists_each_moved_item_as_a_line_of_the_text_alone() {
     );
     assert!(lines[1].ends_with("by the person"), "{said}");
     assert!(
-        said.contains("This was a replay: your seen-mark stays where it was."),
+        said.contains(
+            "This was a replay: nothing was remembered, so your next call without `since` still tells what moved since your last call without it."
+        ),
         "{said}"
     );
 }

@@ -329,8 +329,9 @@ state. What is up next is Tisty's.
 A session starts with `workspace_resume`, without `since`: what moved since you were last here, \
 a line each with what changed, when and who moved it, five of each kind, the `cursor` bringing \
 the rest; and in `last` the open task an agent here was on, with how far it got, which may be \
-another session's, and up to two more in `others`. `since` with a `cursor`, an instant or a day \
-(2026-12-10) replays what moved after it, yours too. `workspace_read` the task you were on before \
+another session's, and up to two more in `others`. It changes no task or doc, so it fits read-only work: \
+it only remembers, for this client, where you last looked. `since` with a `cursor`, an instant or a day \
+(2026-12-10) replays what moved after it, yours too, and remembers nothing. `workspace_read` the task you were on before \
 anything else. It also names in `pressing`, five at most, the open tasks overdue, due soon, for today or late, in that \
 order: tell the person, and take one up when it is yours \
 or they ask. A task an agent said done or not doing waits for the person and is left out. Work \
@@ -947,6 +948,9 @@ pub(super) enum Effect {
     Sets,
     Replaces,
     Rewrites,
+    // Rewrites, and reads and writes files on this computer outside the store (Downloads, Documents,
+    // Pictures, Desktop, temp): an open world.
+    Reaches,
 }
 
 // The hints each kind must say, which the literals in `tool_list` are held to.
@@ -954,13 +958,13 @@ pub(super) enum Effect {
 impl Effect {
     fn annotations(self) -> Value {
         let reads = matches!(self, Effect::Reads | Effect::Looks);
-        let overwrites = matches!(self, Effect::Replaces | Effect::Rewrites);
+        let overwrites = matches!(self, Effect::Replaces | Effect::Rewrites | Effect::Reaches);
         let again = matches!(self, Effect::Reads | Effect::Sets | Effect::Replaces);
         serde_json::json!({
             "readOnlyHint": reads,
             "destructiveHint": overwrites,
             "idempotentHint": again,
-            "openWorldHint": false,
+            "openWorldHint": matches!(self, Effect::Reaches),
         })
     }
 }
@@ -980,7 +984,7 @@ pub(super) const EFFECTS: [(&str, Effect); 15] = [
     ("doc_edit_table", Effect::Rewrites),
     ("doc_organize", Effect::Sets),
     ("doc_annotate", Effect::Sets),
-    ("file_transfer", Effect::Rewrites),
+    ("file_transfer", Effect::Reaches),
 ];
 
 // Names a tool went by before: still answered under them, never listed. Each answer under one says

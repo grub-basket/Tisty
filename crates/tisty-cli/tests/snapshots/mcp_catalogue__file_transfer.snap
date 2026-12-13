@@ -6,7 +6,7 @@ expression: tool
   "annotations": {
     "destructiveHint": true,
     "idempotentHint": false,
-    "openWorldHint": false,
+    "openWorldHint": true,
     "readOnlyHint": false
   },
   "description": "Copy files between Tisty and this computer: the only tool for local paths, and only under Downloads, Documents, Pictures, Desktop or temp. Use it when a file on disk is the source or the target; text you already hold goes in with `doc_create` or `doc_edit`. `attach` copies any file (<=650 MB) onto an open task's journal, as a note, or onto a doc's end. `import_doc` makes a doc from one `.md` file and the local files it links (title: `title`, else its heading, else the file name); an exported task page instead replaces its task's page. `export_doc` copies a doc, its pages and files into a new subfolder of `path` named after it, and changes nothing in Tisty. Refused, writing nothing: a path outside those folders or missing; `attach` with both or neither of `task` and `doc`, on a closed task, a locked or put-away doc, or a file whose bytes belie its extension; `import_doc` of a file that is not UTF-8 markdown or is too long, or whose subject a doc already has, unless `anyway`; `export_doc` into a folder that already holds that subfolder. Returns what went where: the note or doc, the file's label, or the folder written.",

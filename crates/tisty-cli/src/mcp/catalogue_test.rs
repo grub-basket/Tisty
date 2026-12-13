@@ -38,6 +38,29 @@ fn each_tool_says_the_hints_its_effect_gives() {
 }
 
 #[test]
+fn a_tool_that_only_looks_never_says_it_writes() {
+    let all = tools();
+    let all = all.as_array().expect("the tools come back as a list");
+    let mut looked = 0;
+    for (name, effect) in EFFECTS {
+        if !matches!(effect, Effect::Looks) {
+            continue;
+        }
+        looked += 1;
+        let one = all
+            .iter()
+            .find(|one| one["name"] == name)
+            .unwrap_or_else(|| panic!("{name} is in EFFECTS but not listed"));
+        let said = one["description"].as_str().unwrap_or_default();
+        assert!(
+            !said.to_lowercase().contains("writes"),
+            "{name} only looks, yet its description says it writes: {said}"
+        );
+    }
+    assert!(looked > 0, "no tool is marked as one that only looks");
+}
+
+#[test]
 fn the_old_names_of_resume_and_help_are_tools_that_only_read() {
     for old in ["workspace_catch_up", "workspace_guide"] {
         assert!(is_tool(old), "{old}");

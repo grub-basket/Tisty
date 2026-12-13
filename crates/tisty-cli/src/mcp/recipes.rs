@@ -6,7 +6,8 @@ pub(super) const CATCH_UP: &str = "\
 ## Catch up
 
 What the person asks with «where were we?», «what is on today?», «what did I close?». It only \
-reads: nothing is written, ticked or marked.
+reads: nothing is written or ticked, and `workspace_resume` only remembers, for this client, where \
+you last looked.
 
 1. Call `workspace_resume` without `since`: what moved since you were last here, one line each \
 with what changed, when and who moved it, `pressing` (overdue, due soon, today, late) and in \
