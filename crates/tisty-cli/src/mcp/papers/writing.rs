@@ -81,6 +81,14 @@ pub(super) fn written_doc(
         ));
     }
 
+    let moved = tisty_core::docs::tags_on_their_line(&body);
+    let tags_moved = match moved.is_some() {
+        true => {
+            " Its tags went to their own line under the title, so they tag it without naming it."
+        }
+        false => "",
+    };
+    let body = moved.unwrap_or(body);
     let (folder, page_of) = where_it_lands(paths, &state, args)?;
     super::super::diary::may_start(&body)?;
     if super::super::ideas::is_sheet(&body) {
@@ -165,7 +173,7 @@ pub(super) fn written_doc(
     let held_by = page_of.and_then(|up| up_named(&state, up));
     Ok(told(
         format!(
-            "{}{READ_BACK_NOT_NEEDED}",
+            "{}{tags_moved}{READ_BACK_NOT_NEEDED}",
             match (&held_by, &where_at) {
                 (Some(named), _)
                     if matches!(named_there, tisty_core::docs::Naming::Wrote { .. }) =>

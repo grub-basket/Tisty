@@ -30,7 +30,7 @@ pub use speaking::{speaks, unknown_icons, widgets_hold};
 use text::{Fencing, unspanned, wordless};
 pub use text::{
     Heading, as_written, ends_fenced, fenced_between, fencing, headings, lines_between, marked,
-    outlined, section_lines, sections_titled, settled, spelled, titled,
+    outlined, section_lines, sections_titled, settled, spelled, tags_on_their_line, titled,
 };
 pub use writing::{
     Change, Rewrite, amend, amend_unkept, append, edit, rewrite, rewrite_for_good, write, write_by,

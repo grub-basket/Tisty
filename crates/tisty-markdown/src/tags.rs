@@ -99,6 +99,32 @@ pub fn spots(line: &str) -> Vec<(Range<usize>, String)> {
     found
 }
 
+pub fn only_tags(line: &str) -> bool {
+    let line = line.trim();
+    let spots = spots(line);
+    let mut left = line.to_string();
+    for (at, _) in spots.iter().rev() {
+        left.replace_range(at.clone(), "");
+    }
+    !spots.is_empty() && left.trim().is_empty()
+}
+
+/// Where the tags that close a line begin, when words come before them.
+pub fn trailing_from(line: &str) -> Option<usize> {
+    let mut cut = line.trim_end().len();
+    for (at, _) in spots(line).iter().rev() {
+        if at.end != cut {
+            break;
+        }
+        cut = line[..at.start].trim_end().len();
+    }
+    let worded = line[..cut]
+        .trim_start_matches('#')
+        .chars()
+        .any(char::is_alphanumeric);
+    (cut < line.trim_end().len() && worded).then_some(cut)
+}
+
 // A backslash keeps the hash a plain character, unless that backslash is itself escaped.
 fn escaped(before: &str) -> bool {
     before.bytes().rev().take_while(|one| *one == b'\\').count() % 2 == 1

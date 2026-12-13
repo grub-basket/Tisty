@@ -1,4 +1,4 @@
-use super::{named, spots};
+use super::{named, only_tags, spots, trailing_from};
 
 fn cases() -> serde_json::Value {
     serde_json::from_str(include_str!("../../../app/src/tests/tagcases.json")).unwrap()
@@ -53,4 +53,37 @@ fn a_tag_takes_the_whole_word_it_was_written_with() {
         &line[at.clone()],
         "#\u{939}\u{93F}\u{928}\u{94D}\u{926}\u{940}"
     );
+}
+
+#[test]
+fn a_line_of_only_tags_is_told_from_one_with_words() {
+    assert!(only_tags("#aa #bb"));
+    assert!(only_tags("  #sonda  "));
+    assert!(!only_tags("# T"));
+    assert!(!only_tags("# T #xy"));
+    assert!(!only_tags("texto #xy"));
+    assert!(!only_tags(""));
+    assert!(!only_tags("   "));
+}
+
+#[test]
+fn the_tags_that_close_a_line_start_where_its_words_end() {
+    let line = "# T #xy #zw";
+    assert_eq!(trailing_from(line), Some(3));
+    assert_eq!(&line[..3], "# T");
+    assert_eq!(trailing_from("hola #xy"), Some(4));
+    assert_eq!(trailing_from("hola #xy   "), Some(4));
+}
+
+#[test]
+fn no_tags_close_a_line_that_has_none_or_only_tags() {
+    assert_eq!(trailing_from("#xy #zw"), None);
+    assert_eq!(trailing_from("# T"), None);
+    assert_eq!(trailing_from("# T #xy texto"), None);
+}
+
+#[test]
+fn a_hash_with_one_letter_is_no_tag_to_move() {
+    assert!(!only_tags("#a"));
+    assert_eq!(trailing_from("# T #x"), None);
 }

@@ -252,15 +252,15 @@ fn doc_tools() -> Vec<Value> {
             "name": "doc_create",
             "title": "Create a new document",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
-            "description": "Create a doc for lasting reference (tasks use `task_create`); search first with `workspace_search` and update an existing subject in place. The first line is the title; inline `#tags` tag it; a leading `---` block sets properties. Refused if a doc shares the subject, unless `anyway`. Returns its ID, folder, `print` and a link for the person.",
+            "description": "Create a doc for lasting reference (tasks use `task_create`); search first with `workspace_search` and update an existing subject in place. The first line is the title; `#tags` on their own line tag it; a leading `---` block sets properties. Refused if a doc shares the subject, unless `anyway`. Returns its ID, folder, `print` and a link for the person.",
             "inputSchema": shaped(json!({
                 "properties": {
-                    "body": { "type": "string" },
-                    "folder": { "type": "string", "description": "Omit for the Ideas sheet" },
+                    "body": { "type": "string", "description": "Whole Markdown doc, title first (<=64,000 chars)" },
+                    "folder": { "type": "string", "description": "Folder name, path or ID; left out, it sits in no folder. Ideas go on the Ideas sheet: `doc_edit` (`append`, `doc: \"Ideas\"`)" },
                     "page_of": { "type": "string", "description": "Parent doc ID" },
                     "translation_of": { "type": "string", "description": "Doc ID this translates" },
                     "lang": { "type": "string", "description": "BCP-47 tag" },
-                    "anyway": { "type": "boolean" }
+                    "anyway": { "type": "boolean", "description": "Create it even though a doc already has this subject" }
                 },
                 "required": ["body"]
             }))

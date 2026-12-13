@@ -9,18 +9,20 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": false
   },
-  "description": "Create a doc for lasting reference (tasks use `task_create`); search first with `workspace_search` and update an existing subject in place. The first line is the title; inline `#tags` tag it; a leading `---` block sets properties. Refused if a doc shares the subject, unless `anyway`. Returns its ID, folder, `print` and a link for the person.",
+  "description": "Create a doc for lasting reference (tasks use `task_create`); search first with `workspace_search` and update an existing subject in place. The first line is the title; `#tags` on their own line tag it; a leading `---` block sets properties. Refused if a doc shares the subject, unless `anyway`. Returns its ID, folder, `print` and a link for the person.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
       "anyway": {
+        "description": "Create it even though a doc already has this subject",
         "type": "boolean"
       },
       "body": {
+        "description": "Whole Markdown doc, title first (<=64,000 chars)",
         "type": "string"
       },
       "folder": {
-        "description": "Omit for the Ideas sheet",
+        "description": "Folder name, path or ID; left out, it sits in no folder. Ideas go on the Ideas sheet: `doc_edit` (`append`, `doc: \"Ideas\"`)",
         "type": "string"
       },
       "lang": {

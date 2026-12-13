@@ -291,3 +291,56 @@ fn the_parts_of_a_whole_land_in_the_wholes_list() {
         told_of(&made)
     );
 }
+
+fn tags_of(served: &Served, title: &str) -> Vec<String> {
+    let state = served.person().state();
+    let doc = state
+        .papers()
+        .find(|one| one.title.as_deref() == Some(title))
+        .unwrap_or_else(|| panic!("no document titled {title}"));
+    doc.tags.iter().map(|one| one.to_string()).collect()
+}
+
+#[test]
+fn a_new_document_with_tags_on_its_title_line_gets_them_on_a_line_of_their_own() {
+    let served = Served::new();
+
+    let said = served.said(
+        "doc_create",
+        json!({ "body": "# Sonda #sonda #prueba\n\nTexto" }),
+    );
+
+    assert!(
+        said.contains("Its tags went to their own line under the title"),
+        "{said}"
+    );
+    let tags = tags_of(&served, "Sonda");
+    assert!(
+        tags.iter().any(|one| one.contains("sonda"))
+            && tags.iter().any(|one| one.contains("prueba")),
+        "{tags:?}"
+    );
+    let body = served.body_of("Sonda");
+    assert_eq!(body.lines().nth(2), Some("#sonda #prueba"), "{body}");
+}
+
+#[test]
+fn a_new_document_that_opens_with_only_tags_is_titled_by_the_line_with_words() {
+    let served = Served::new();
+
+    served.said(
+        "doc_create",
+        json!({ "body": "#sonda #prueba\n# Sonda\nTexto" }),
+    );
+
+    assert_eq!(tags_of(&served, "Sonda").len(), 2);
+}
+
+#[test]
+fn a_new_document_with_nothing_to_move_says_nothing_of_tags() {
+    let served = Served::new();
+
+    let said = served.said("doc_create", json!({ "body": "# Plano\n\nTexto" }));
+
+    assert!(!said.contains("Its tags went"), "{said}");
+}

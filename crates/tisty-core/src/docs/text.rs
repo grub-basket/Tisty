@@ -31,6 +31,7 @@ pub fn titled(body: &str) -> String {
     }
     let said: Vec<&str> = body[past..].lines().collect();
     let mut fence = Fencing::default();
+    let mut tags_alone = None;
     let first = said
         .iter()
         .find_map(|one| {
@@ -42,14 +43,64 @@ pub fn titled(body: &str) -> String {
                 return None;
             }
             let opened = quoteless(one).trim_start_matches('#').trim_start();
+            if tisty_markdown::tags::only_tags(flat) {
+                tags_alone.get_or_insert(opened);
+                return None;
+            }
             let said = match flat.starts_with('>') {
                 true => crate::refs::alerted(opened).unwrap_or(opened),
                 false => opened,
             };
             (!wordless(said)).then_some(said)
         })
+        .or(tags_alone)
         .unwrap_or_default();
     crate::text::title_said(unspanned(first).trim())
+}
+
+/// A new document's tags on a line of their own under its title, so none is read into its name.
+pub fn tags_on_their_line(body: &str) -> Option<String> {
+    let past = tisty_markdown::front::span(body).map_or(0, |at| at.end);
+    let (front, rest) = body.split_at(past);
+    let mut lines: Vec<String> = rest.lines().map(str::to_string).collect();
+    let first = lines.iter().position(|one| !one.trim().is_empty())?;
+    if Fencing::default().inside(&lines[first]) {
+        return None;
+    }
+    let (title, tags) = match tisty_markdown::tags::only_tags(&lines[first]) {
+        true => {
+            let tags = lines.remove(first).trim().to_string();
+            if lines.get(first).is_some_and(|one| one.trim().is_empty()) {
+                lines.remove(first);
+            }
+            let title = first
+                + lines[first..]
+                    .iter()
+                    .position(|one| !one.trim().is_empty())?;
+            let worded = !tisty_markdown::tags::only_tags(&lines[title])
+                && !Fencing::default().inside(&lines[title]);
+            (worded.then_some(title)?, tags)
+        }
+        false => {
+            let cut = tisty_markdown::tags::trailing_from(&lines[first])?;
+            let tags = lines[first][cut..].trim().to_string();
+            lines[first].truncate(cut);
+            (first, tags)
+        }
+    };
+    let mut under = vec![String::new(), tags];
+    if lines
+        .get(title + 1)
+        .is_some_and(|one| !one.trim().is_empty())
+    {
+        under.push(String::new());
+    }
+    lines.splice(title + 1..title + 1, under);
+    let ending = match rest.ends_with('\n') {
+        true => "\n",
+        false => "",
+    };
+    Some(format!("{front}{}{ending}", lines.join("\n")))
 }
 
 pub fn marked(body: &str, said: &str) -> String {

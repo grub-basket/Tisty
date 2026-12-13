@@ -920,6 +920,13 @@ fn two_skills_asked_in_one_process_share_their_lines_once_but_keep_redacting_who
     );
 }
 
+#[test]
+fn no_tool_tells_an_agent_to_omit_the_folder_for_the_ideas_sheet() {
+    let said = ask(&[request("tools/list", &json!({}))]);
+    let listed = serde_json::to_string(&said[0]["result"]["tools"]).unwrap();
+    assert!(!listed.contains("Omit for the Ideas sheet"), "{listed}");
+}
+
 const RULES_LINE: &str =
     "The rules come in English only; `lang` picks the language of `markdown` and `help`.";
 

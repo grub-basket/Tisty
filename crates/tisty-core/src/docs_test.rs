@@ -4037,6 +4037,75 @@ fn a_title_finds_its_headings_whatever_its_case_and_leading_hashes_and_never_ins
 }
 
 #[test]
+fn a_line_of_only_tags_does_not_title_a_document_that_has_words() {
+    assert_eq!(titled("#aa #bb\n\n# Título"), "Título");
+    assert_eq!(titled("#aa #bb\n# Título\nTexto"), "Título");
+}
+
+#[test]
+fn a_document_of_only_tags_is_titled_by_them() {
+    assert_eq!(titled("#Título"), "Título");
+}
+
+#[test]
+fn the_tags_closing_a_title_stay_in_its_name_when_it_is_read() {
+    assert_eq!(titled("# T #xy"), "T #xy");
+}
+
+#[test]
+fn trailing_tags_on_the_title_move_to_their_own_line_under_it() {
+    assert_eq!(
+        super::tags_on_their_line("# T #xy\nTexto").as_deref(),
+        Some("# T\n\n#xy\n\nTexto")
+    );
+    assert_eq!(
+        super::tags_on_their_line("# T #xy #zw\n\nTexto").as_deref(),
+        Some("# T\n\n#xy #zw\n\nTexto")
+    );
+    assert_eq!(
+        super::tags_on_their_line("# T #xy").as_deref(),
+        Some("# T\n\n#xy")
+    );
+}
+
+#[test]
+fn a_first_line_of_only_tags_moves_under_the_next_line_with_words() {
+    assert_eq!(
+        super::tags_on_their_line("#aa #bb\n# Título\nTexto").as_deref(),
+        Some("# Título\n\n#aa #bb\n\nTexto")
+    );
+    assert_eq!(
+        super::tags_on_their_line("#aa #bb\n\n# Título\n\nTexto").as_deref(),
+        Some("# Título\n\n#aa #bb\n\nTexto")
+    );
+}
+
+#[test]
+fn tags_that_have_no_title_to_go_under_stay_where_they_are() {
+    assert_eq!(super::tags_on_their_line("# T\n\nTexto #xy"), None);
+    assert_eq!(super::tags_on_their_line("# T\n\n#xy\n\nTexto"), None);
+    assert_eq!(super::tags_on_their_line("#aa #bb"), None);
+    assert_eq!(super::tags_on_their_line("#aa #bb\n\n#cc"), None);
+    assert_eq!(super::tags_on_their_line("```\n# T #xy\n```"), None);
+    assert_eq!(super::tags_on_their_line(""), None);
+}
+
+#[test]
+fn moving_tags_keeps_the_last_newline_and_the_front_matter_first() {
+    assert_eq!(
+        super::tags_on_their_line("# T #xy\nTexto\n").as_deref(),
+        Some("# T\n\n#xy\n\nTexto\n")
+    );
+    assert_eq!(
+        super::tags_on_their_line("# T #xy\nTexto").as_deref(),
+        Some("# T\n\n#xy\n\nTexto")
+    );
+    let moved = super::tags_on_their_line("---\ntitulo: a\n---\n# T #xy\nTexto\n").unwrap();
+    assert!(moved.starts_with("---\ntitulo: a\n---\n"), "{moved:?}");
+    assert!(moved.ends_with("# T\n\n#xy\n\nTexto\n"), "{moved:?}");
+}
+
+#[test]
 fn unknown_icons_are_listed_once_each_in_order() {
     assert_eq!(
         unknown_icons("::dgo:: and ::dog:: and ::dgo::"),
