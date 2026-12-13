@@ -369,8 +369,8 @@ fn the_line_is_cut_after_the_first_step_not_begun() {
     assert_eq!(
         upnext(&layers),
         vec![
-            (c.to_string(), AheadWhy::Doing),
             (d.to_string(), AheadWhy::Doing),
+            (c.to_string(), AheadWhy::Doing),
             (a.to_string(), AheadWhy::Todo),
         ]
     );

@@ -396,11 +396,90 @@ fn up_next_of_a_mother_names_the_step_of_its_part() {
     let ref_ = step["ref"].as_str().unwrap();
     assert!(
         told.contains(&format!(
-            "Up next: part {} \"Alert part\" → step {ref_} \"fix it\" (failed pr)",
+            "Up next: part {} \"Alert part\" → step {ref_} \"fix it\" (failed pr #7 \"Broken\")",
             ids[4]
         )),
         "{told}"
     );
+}
+
+fn issue_on_no_step(tale: &mut Tale, url: Option<&str>) {
+    tale.record_as(RecordAdd {
+        url: url.map(str::to_string),
+        ..RecordAdd::new(
+            Ulid::generate(),
+            RecordKind::Issue,
+            "Flaky",
+            RecordStage::Open,
+        )
+    });
+}
+
+#[test]
+fn up_next_of_an_alert_part_names_its_loose_open_issue_by_number_or_by_ref() {
+    let (mut tale, ids) = with_parts();
+    tale.on(ids[4], |t| {
+        t.step("fix it");
+        issue_on_no_step(t, Some("https://github.com/o/r/issues/12"));
+    });
+    let (told, whole) = tale.room().index();
+
+    assert!(
+        told.contains("(open issue #12 \"Flaky\", on no step of it)"),
+        "{told}"
+    );
+    assert_eq!(whole["up_next"]["why"], "open issue", "{whole}");
+    assert_eq!(whole["up_next"]["raised_by"]["number"], 12, "{whole}");
+    assert_eq!(whole["up_next"]["raised_by"]["title"], "Flaky", "{whole}");
+
+    let (mut tale, ids) = with_parts();
+    tale.on(ids[4], |t| {
+        t.step("fix it");
+        issue_on_no_step(t, None);
+    });
+    let (told, whole) = tale.room().index();
+    let held = &whole["up_next"]["raised_by"];
+    let at = held["ref"].as_str().unwrap_or_else(|| panic!("{whole}"));
+    assert!(held["number"].is_null(), "{whole}");
+    assert!(
+        told.contains(&format!("(open issue {at} \"Flaky\", on no step of it)")),
+        "{told}"
+    );
+}
+
+#[test]
+fn last_worked_follows_up_next_only_when_a_doing_part_moved_after_the_alert() {
+    let (mut tale, ids) = with_parts();
+    let (doing, alert) = (ids[1], ids[4]);
+    tale.on(alert, |t| {
+        let step = t.step("fix it");
+        t.failed_pr_on(Some(step));
+    });
+    tale.on(doing, |t| {
+        let step = t.step("under way");
+        t.record_as(RecordAdd {
+            step: Some(step),
+            ..RecordAdd::new(
+                Ulid::generate(),
+                RecordKind::Pending,
+                "Waiting",
+                RecordStage::Open,
+            )
+        });
+        t.note("moved after the alert", None);
+    });
+    let (told, whole) = tale.room().index();
+
+    assert_eq!(whole["up_next"]["part"], alert.to_string(), "{whole}");
+    assert_eq!(whole["last_worked"]["part"], doing.to_string(), "{whole}");
+    assert_eq!(whole["last_worked"]["text"], "Doing part", "{whole}");
+    assert!(whole["last_worked"]["at"].is_string(), "{whole}");
+    assert!(told.contains("\nLast worked: part "), "{told}");
+    assert!(told.contains("(moved 20"), "{told}");
+
+    let (told, whole) = prepared().0.index();
+    assert!(whole.get("last_worked").is_none(), "{whole}");
+    assert!(!told.contains("Last worked"), "{told}");
 }
 
 fn ticked_part(tale: &mut Tale, title: &str) -> TaskId {
