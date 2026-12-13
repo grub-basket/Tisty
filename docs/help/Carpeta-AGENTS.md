@@ -1867,10 +1867,26 @@ Entonces:
 **Los ajustes de tus agentes**
 
 - Son `settings.json`, `settings.local.json`, `config.toml`, `config.json`, `hooks.json`, `mcp.json`, `mcp-config.json`, `.claude.json` y `keybindings.json`.
-- Para buscarlos, Tisty solo mira donde van las reglas, las skills y la memoria. Nunca mira la carpeta principal de un agente.
-- La excepción: el `settings.json` y `plugins/installed_plugins.json` de Claude Code, solo para saber si el plugin de Tisty ya trae sus hooks.
+- Para buscar reglas, skills y memoria, la carpeta Agentes solo mira donde van, y nunca trae estos archivos.
+- Lee algunos con un fin cada uno, en este equipo y sin enviar nada:
+  - el `settings.json` y `plugins/installed_plugins.json` de Claude Code, y el `settings.json` y la carpeta `extensions` de Gemini CLI, para saber si el plugin o la extensión de Tisty ya trae sus hooks;
+  - al abrir **Traer uno de tus agentes**, el archivo de hooks de cada agente, abajo, y el script que llama cada hook, para listar los hooks que ya tienes. Solo el que traes entra a Tisty, como cuenta [Privacidad](Privacidad#tus-agentes-en-la-carpeta-agentes).
 - Dentro de una skill, un archivo con esos nombres sí entra, porque es de la skill.
 - Esto es de la carpeta Agentes. Conectar un agente y ponerle sus hooks lee y escribe algunos de ellos, como cuenta [Privacidad](Privacidad#los-agentes-que-conectas).
+
+**El archivo de hooks de cada agente**
+
+| Agente | Archivo |
+| :-- | :-- |
+| Claude Code | `~/.claude/settings.json` |
+| Cursor | `~/.cursor/hooks.json` |
+| Gemini CLI | `~/.gemini/settings.json` |
+| GitHub Copilot | cada `.json` de `~/.copilot/hooks/` |
+| Codex | `~/.codex/hooks.json` |
+| Antigravity CLI | `~/.gemini/config/hooks.json` |
+| Qwen Code | `~/.qwen/settings.json` |
+| Factory Droid | `~/.factory/hooks.json` |
+| Devin Desktop | `~/.config/devin/config.json`, o `%APPDATA%\devin\config.json` en Windows |
 
 **Las credenciales**
 
@@ -2144,7 +2160,7 @@ Tus agentes siguen leyendo sus archivos tal como Tisty los dejó. Nada depende d
 
 No los escribe.
 
-- Solo lee el `settings.json` y `plugins/installed_plugins.json` de Claude Code, para saber si el plugin de Tisty ya trae sus hooks.
+- Solo lee los registros que dicen si el plugin o la extensión de Tisty ya trae sus hooks y, al abrir **Traer uno de tus agentes**, el archivo de hooks de cada agente, como cuentan [Los ajustes de tus agentes](#lo-que-nunca-se-lee).
 - Conectar un agente es otra cosa: ahí Tisty agrega su servidor MCP a la configuración de ese agente, y sus hooks si los pides, como cuenta [[Agentes y MCP|Agentes-y-MCP]].
 - Con la puerta abierta, lee esos archivos al abrir su ventana para ver si apuntan a este Tisty, [sin escribir nada](Privacidad#los-agentes-que-conectas).
 - Salvo tus propios hooks: **Registrar**, en un hook de Agentes, agrega una línea que lo llama en el archivo de hooks de cada agente elegido, después de mostrarte el script.

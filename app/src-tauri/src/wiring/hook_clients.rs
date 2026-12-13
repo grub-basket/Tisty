@@ -100,3 +100,7 @@ pub(super) fn run(kind: Kind, place: &Place, entry: Entry, seconds: u64) -> Valu
     let named = format!("tisty-{}", entry.moment);
     kind.run_with(place, &args, seconds, entry.moment == BEFORE, &named)
 }
+
+#[cfg(test)]
+#[path = "hook_clients_test.rs"]
+mod tests;
