@@ -14,6 +14,7 @@ use super::super::{
     named_twice, opened, retold, room_for_a_notice, trail, twice_words, up_named, when, with_echo,
     wrapped, written_name, written_title, wrote,
 };
+use super::in_tables::{Celled, a_table_s_cells, in_a_table};
 
 // What the answer carries is what a reading back would bring, so it says so and saves the call.
 const READ_BACK_NOT_NEEDED: &str = " Its title, place and print are here: no need to read it back.";
@@ -1056,29 +1057,6 @@ fn under_a_heading(was: &str, under: &str, body: &str) -> Result<String, String>
     }
 }
 
-/// The table, numbered from 1, a passage sits inside without taking all of it.
-pub(super) fn in_a_table(body: &str, start: usize, end: usize) -> Option<usize> {
-    let end = start + body.get(start..end).map_or(0, |one| one.trim_end().len());
-    tisty_markdown::grid::shown(body)
-        .iter()
-        .position(|table| {
-            let whole_end = table.at.start + body[table.at.clone()].trim_end().len();
-            let inside = start >= table.at.start && end <= table.at.end;
-            let all_of_it = start <= table.at.start && end >= whole_end;
-            inside && !all_of_it
-        })
-        .map(|at| at + 1)
-}
-
-pub(super) fn a_table_s_cells(named: &str, nth: usize) -> Refused {
-    Refused::Tool(format!(
-        "that passage is inside table {nth} of {named}, so nothing was changed. A table's cells \
-         and rows change with `doc_edit_table` (`set`, `add_row`, `remove_row`, `rename_column` \
-         and the rest), which names them by row and column, so a row someone else just wrote is \
-         not written over. To replace the whole table, name all of it."
-    ))
-}
-
 fn heading_level(line: &str) -> Option<usize> {
     let marks = line.chars().take_while(|mark| *mark == '#').count();
     ((1..=6).contains(&marks) && line[marks..].starts_with([' ', '\t'])).then_some(marks)
@@ -1267,10 +1245,18 @@ pub(super) fn in_its_place(
              written. Read it again and name the passage."
         )));
     }
-    if let Some(nth) = in_a_table(&body, head.len(), body.len() - rest.len()) {
-        return Err(a_table_s_cells(&named, nth));
-    }
     let whole = format!("{head}{tail}{rest}");
+    if let Some(nth) = in_a_table(&body, head.len(), body.len() - rest.len()) {
+        return Err(a_table_s_cells(
+            &named,
+            &Celled {
+                doc: which,
+                before: &body,
+                after: &whole,
+                nth,
+            },
+        ));
+    }
 
     still_speaks(&body, &whole)?;
     super::super::ideas::keeps_every_idea(state, which, &body, &whole)?;

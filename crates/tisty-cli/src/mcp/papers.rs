@@ -5,6 +5,7 @@ pub(super) mod filing;
 pub(super) mod flagging;
 pub(super) mod highlights;
 pub(super) mod importing;
+pub(super) mod in_tables;
 pub(super) mod listing;
 pub(super) mod outward;
 pub(super) mod paging;

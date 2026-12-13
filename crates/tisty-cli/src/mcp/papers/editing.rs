@@ -91,11 +91,24 @@ pub(in crate::mcp) fn edit_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
     let body =
         text(args, "doc").and_then(|which| tisty_core::docs::read(&paths.docs(), &which).ok());
     if body.is_some_and(|body| kept_as_sent(&body, args)) {
-        return edited(paths, args, true);
+        return edited(paths, args, None);
     }
+    let old_as_kept = old_as_kept(paths, args);
     spoken(paths, "doc_edit", args, "new", |args| {
-        edited(paths, args, false)
+        edited(paths, args, Some(old_as_kept))
     })
+}
+
+fn old_as_kept(paths: &Paths, args: &Value) -> Option<String> {
+    let old = raw(args, "old")?;
+    let mut changed = Vec::new();
+    let arrived = super::super::spoken::said_in_tisty(old, &mut changed);
+    let mut asked = json!({ "doc": args.get("doc"), "old": arrived });
+    super::super::referencing::link_all(paths, "doc_edit", &mut asked, "old");
+    asked["old"]
+        .as_str()
+        .map(tisty_core::speaking::turned)
+        .filter(|kept| kept != old)
 }
 
 fn kept_as_sent(body: &str, args: &Value) -> bool {
@@ -168,7 +181,12 @@ fn passage(body: &str, args: &Value) -> Option<(usize, usize)> {
     }
 }
 
-fn edited(paths: &Paths, args: &Value, as_sent: bool) -> Result<Value, Refused> {
+fn edited(
+    paths: &Paths,
+    args: &Value,
+    spoken_old: Option<Option<String>>,
+) -> Result<Value, Refused> {
+    let as_sent = spoken_old.is_none();
     let Some(which) = text(args, "doc") else {
         return Err(Refused::Tool("editing needs the `doc` name.".into()));
     };
@@ -220,14 +238,31 @@ fn edited(paths: &Paths, args: &Value, as_sent: bool) -> Result<Value, Refused> 
              passage again and send the edit anew."
         )));
     }
+    let turned_old = spoken_old
+        .flatten()
+        .map(|kept| kept.replace('\r', ""))
+        .filter(|turned| {
+            turned != old
+                && !before.contains(old.as_str())
+                && before.matches(turned.as_str()).count() == 1
+        });
+    let old = turned_old.as_ref().unwrap_or(old);
     let (as_old, as_new) = tisty_core::docs::as_written(&before, old, new);
     if before.matches(as_old.as_str()).count() == 1 {
-        if let Some(start) = before.find(as_old.as_str())
-            && let Some(nth) = super::writing::in_a_table(&before, start, start + as_old.len())
-        {
-            return Err(super::writing::a_table_s_cells(&named, nth));
-        }
         let after = before.replacen(as_old.as_str(), &as_new, 1);
+        if let Some(start) = before.find(as_old.as_str())
+            && let Some(nth) = super::in_tables::in_a_table(&before, start, start + as_old.len())
+        {
+            return Err(super::in_tables::a_table_s_cells(
+                &named,
+                &super::in_tables::Celled {
+                    doc: &which,
+                    before: &before,
+                    after: &after,
+                    nth,
+                },
+            ));
+        }
         super::writing::still_speaks(&before, &after)?;
         super::super::ideas::keeps_every_idea(&state, &which, &before, &after)?;
         super::super::diary::body_kept(&before, &after)?;
@@ -296,10 +331,17 @@ fn edited(paths: &Paths, args: &Value, as_sent: bool) -> Result<Value, Refused> 
             let twice = named_twice(&state, &which, &whole);
             let settled = retold(&state, &mut store, &which, &whole).is_ok();
             let anew = super::named_anew(paths, &state, &mut store, &which, &whole);
+            let turned_words = match turned_old.is_some() {
+                true => {
+                    " Your `old` matched once turned into Tisty's own words, as the document keeps \
+                     its links and marks: quote `old` from the document as it reads."
+                }
+                false => "",
+            };
             Ok(told(
                 format!(
-                    "Changed that passage in {}, {}. What it was is kept in its history on \
-                     this machine: `doc_edit` (`mode: \"restore\"`) puts it back.{}{}{}{}",
+                    "Changed that passage in {}, {}.{turned_words} What it was is kept in its \
+                     history on this machine: `doc_edit` (`mode: \"restore\"`) puts it back.{}{}{}{}",
                     written_name(&state, &which, &whole),
                     by_how_much(&was, &whole),
                     loose_words(&state, &loose),
