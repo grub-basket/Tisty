@@ -409,8 +409,8 @@ Las reglas, skills y memoria que lee cada agente, aunque no lo conectes, las gua
 
 La memoria que Tisty guarda para tu agente está a un comando o a una `@`. No tienes que aprender nombres de herramientas.
 
-**Ocho pedidos listos, y un nombre viejo.**
-Tisty le entrega a tu agente ocho pedidos, que este muestra como comandos. Hay un noveno, `consolidate`, el nombre viejo de `tidy`.
+**Nueve pedidos listos.**
+Tisty le entrega a tu agente nueve pedidos, que este muestra como comandos.
 
 - En Claude Code están en el menú de `/`. `/mcp__tisty__pick_up` y los demás los ejecutan.
 - Otros agentes que toman pedidos de un servidor los muestran en su propio menú.
@@ -434,7 +434,7 @@ Los pedidos:
   - Te muestra lo que encontró, numerado y con el arreglo que haría. Solo cambia lo que apruebas.
   - Nunca borra. Lo viejo queda marcado para que tú lo borres con un clic, lo guardes o le quites la marca.
   - Con una palabra detrás, como `/mcp__tisty__tidy Cocina`, revisa solo esa carpeta, lista o tema.
-- **Ordenar, con su nombre viejo** (`consolidate`): pasó a llamarse `tidy` y hace la misma pasada.
+- **Poner un documento en orden** (`consolidate`): corre la skill `tisty-consolidate` sobre el documento que nombres, o pregunta cuál. Diagnostica, espera tu palabra y después lo ordena de forma que se lea en un minuto. No borra nada.
 
 Cada uno toma una palabra detrás, como `/mcp__tisty__solved_before timeouts`. Si no le pones nada, trabaja con lo que se ha hablado en la conversación.
 
@@ -443,7 +443,7 @@ Con las [skills de Tisty](Hooks-y-skills#las-skills-de-tisty) encendidas:
 
 - Al empezar una sesión, el hook le entrega a tu agente sus tareas abiertas, y este empieza con `workspace_resume`. Eso es lo que hace `pick_up`.
 - «Deja esto listo para el próximo agente» hace lo de `leave_off`.
-- Para ordenar lo que guardas, escribe el pedido `tidy`. No es la skill `tisty-consolidate`, que ordena un solo documento que nombras.
+- Para ordenar lo que guardas, escribe el pedido `tidy`. Para poner un documento en orden, `consolidate` corre la skill `tisty-consolidate`.
 
 El pedido lo escribes tú. La skill la elige tu agente cuando le hablas con tus palabras.
 
@@ -523,6 +523,7 @@ Solo los corren los agentes nombrados arriba, en **Hooks**. Claude Desktop y Dee
 - En GitHub Copilot ese turno puede gastar una solicitud premium.
 - Cuando todos los pasos de su tarea están marcados o descartados, al menos uno marcado, y no la dijo hecha, Tisty le devuelve el turno una vez, para un `task_resolve` (`outcome: "done"`) con la prueba.
 - Después de un `git push`, un `gh pr create` o un `gh pr merge`, Tisty dice cuál pasó y le pide anotar el pull request, o la rama, en su tarea: en Claude Code, Devin Desktop y OpenCode en el acto, en los demás al terminar el turno. Si esa tarea es una madre con partes abiertas, nombra la parte en su lugar o, con varias, pregunta cuál y las nombra.
+- Después de decir que una tarea está hecha en una rama con commits que main no tiene, sin rama ni pull request nombrados en esa llamada ni anotados en la tarea, su madre o sus partes, Tisty le pide anotarlos (Claude Code, Devin Desktop y OpenCode).
 - Antes de dejar un archivo de texto fuera de un repo, se le pregunta una vez si va en Tisty ([[Hooks y skills|Hooks-y-skills]]).
 - El trabajo que no edita archivos, como planificar o investigar, no lo ven los hooks. Ahí solo le llega la pregunta en las respuestas.
 - **Recordarle al empezar y al terminar cada turno**, en **Configuración › Agentes › Puerta**, apaga los hooks de Tisty sin quitarlos.

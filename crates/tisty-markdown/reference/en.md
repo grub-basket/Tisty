@@ -330,7 +330,7 @@ An icon marks a line without spending a heading on it. Pick **An icon** in the `
 ::star:: Done
 ```
 
-- The name is one from Tisty's set, in English: lowercase, with dashes (`dog`, `bone`, `heart`, `rocket-thing`). The picker knows them all.
+- The name is one from Tisty's set, in English: lowercase, with dashes (`dog`, `bone`, `heart`, `rocket-thing`). The picker knows them all, and an agent lists them with `workspace_help` (`kind: "markdown"`, `topic: "icons"`).
 - The colours are `red`, `orange`, `amber`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `brown` and `gray`.
 - An icon cannot touch a letter or a digit: `a::star::b` stays as written.
 - A name or a colour Tisty does not have stays as written, `::nothing::` included.

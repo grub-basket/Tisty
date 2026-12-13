@@ -147,16 +147,18 @@ A task this version wrote comes as an index: each step with its `ref` and stage.
 On top of the index comes `up_next`: the one step Tisty works out comes next, with why. The agent never writes it.
 
 1. First what matters: a step marked important, or one with a failed pull request or an open issue, until that is fixed, solved or discarded.
-2. Then the step under way.
+2. Then the work under way, what moved last first.
 3. Then the first step not begun.
 
-A step done, said done or discarded never counts, and within each level the steps keep their order.
+A step done, said done or discarded never counts, and within the other levels the steps keep their order.
 
 ```json
 { "up_next": { "ref": "s-4k2s6j", "text": "Retries", "why": "failed pr" } }
 ```
 
 The text of the same answer says it in one line: `Up next: s-4k2s6j "Retries" (failed pr)`.
+
+When the alert comes from a record, the line names it, by its number if it has one. And when what moved last among the alerts and the work under way is not what comes next, a `Last worked:` line says which, and when.
 
 On a task with parts, each open part of the agent's competes at the level of its own `up_next`, after the task's own steps of that level: `{ "up_next": { "part": "01J…", "text": "Docs", "why": "failed pr" } }`. Yours, the hidden ones and those waiting on your word never come next.
 
@@ -169,7 +171,7 @@ The index is the read to start with. From it, the agent asks only for what it ne
 
 - `ref` opens one step, or one note whole by its id. A step brings its page, its notes and, at the end, its own history in `trail`: who planned it, ticked it, discarded it or said it done, and each stage its records went through, with when. What did not fit is counted in `trail_earlier`.
 - `view: "trail"` with that `ref` brings the step's whole history, notes included. Without `ref`, the whole task's. `only: "corrections"` keeps only what was set right.
-- `full: true` brings every page and the whole history at once, far larger than the index: only when it needs most pages.
+- `full: true` adds the step pages, the most useful first, and the history, the whole answer within 12,000 characters or `chars` up to 40,000. Up to 25 pages that do not fit are named with their `ref` and size, and the rest are counted. Only when it needs most pages.
 - On a mother, the `ref` of a part's step or record is refused, naming the part to read it on.
 
 **A document's card**
@@ -279,7 +281,7 @@ You read it just as it does. Each write replaces it whole, so it never grows.
 When a session leads a task and gives a step to another, the one working that step neither ticks it nor writes the state.
 It leaves a `task_note` with `step`, and its records on that step, and the step shows as doing.
 The lead ticks, writes the state and says the task done. A part keeps its own steps, records and state.
-`task_update` (`lead: true`) takes the lead over, and the answer says which session had it. Ticking while another open session leads is refused once; read again, it goes through as taken.
+`task_update` (`lead: true`) takes the lead over, and the answer says which session had it. Ticking while another open session leads is refused once; read again, it goes through as taken. A lead that wrote no state for 60 minutes has lapsed: the next session to write takes it, and the answer says so.
 
 ### 6. It notes only what changes something
 

@@ -330,7 +330,7 @@ Un icono marca una línea sin gastar un título en ella. Elige **Un icono** en e
 ::star:: Listo
 ```
 
-- El nombre es uno del juego de Tisty, en inglés: en minúsculas y con guiones (`dog`, `bone`, `heart`, `rocket-thing`). El buscador los conoce todos.
+- El nombre es uno del juego de Tisty, en inglés: en minúsculas y con guiones (`dog`, `bone`, `heart`, `rocket-thing`). El buscador los conoce todos, y un agente los lista con `workspace_help` (`kind: "markdown"`, `topic: "icons"`).
 - Los colores son `red`, `orange`, `amber`, `green`, `teal`, `blue`, `indigo`, `purple`, `pink`, `brown` y `gray`.
 - Un icono no puede tocar una letra ni un dígito: `a::star::b` queda tal cual.
 - Un nombre o un color que Tisty no tiene queda tal como está escrito, `::nada::` incluido.

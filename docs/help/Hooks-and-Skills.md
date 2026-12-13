@@ -126,7 +126,7 @@ If the agent wrote on a task in that session, or the pull request is already rec
 - In the other agents, it asks when the turn ends, in one message for all of them.
 
 **After it says a task is done**
-In Claude Code, Devin Desktop and OpenCode: if the session works on a branch other than main, with commits main lacks as of the last `git fetch`, and neither the task, its mother nor its parts records a branch or a pull request, Tisty tells the agent so and asks it to record it.
+In Claude Code, Devin Desktop and OpenCode: if the session works on a branch other than main, with commits main lacks as of the last `git fetch`, and neither the task, its mother nor its parts records a branch or a pull request, Tisty tells the agent so and asks it to record it. It says nothing when the call that says it done already names the branch or the pull request.
 
 **Before it keeps notes in a file of its own**
 It asks once whether that belongs in Tisty. This happens in two cases:
@@ -638,10 +638,10 @@ It goes to the last thing it left, not another agent's. To carry on with what an
 Tisty removes by itself the copies it left in your agents' folders, except those you changed.
 
 **They are not the ready-made requests.**
-Tisty also hands your agent [eight requests](Agents-and-MCP#ready-made-requests-and--mentions) used as commands, like `/mcp__tisty__pick_up`.
+Tisty also hands your agent [nine requests](Agents-and-MCP#ready-made-requests-and--mentions) used as commands, like `/mcp__tisty__pick_up`.
 
 - You type a request. Your agent picks a skill when you talk to it in your own words.
-- They do the same work, except one: the `tidy` request (or its old name, `consolidate`) tidies what Tisty keeps, while the `tisty-consolidate` skill tidies one document you name.
+- They do the same work, with one difference in names: the `tidy` request tidies what Tisty keeps, and `consolidate` runs the `tisty-consolidate` skill, which tidies one document you name.
 
 **They are not documents of yours.**
 They live inside the app, not in your store:

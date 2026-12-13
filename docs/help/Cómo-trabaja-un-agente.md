@@ -150,16 +150,18 @@ Una tarea escrita por esta versión llega como un índice: cada paso con su `ref
 Encima del índice llega `up_next`: el paso que Tisty calcula que sigue, con su porqué. El agente nunca lo escribe.
 
 1. Primero lo importante: un paso marcado como importante, o uno con un pull request fallido o un issue abierto, hasta que se arregla, se resuelve o se descarta.
-2. Después el paso en curso.
+2. Después lo que está en curso, primero lo que se movió al último.
 3. Después el primer paso sin empezar.
 
-Un paso hecho, dicho hecho o descartado nunca cuenta, y dentro de cada nivel los pasos van en su orden.
+Un paso hecho, dicho hecho o descartado nunca cuenta, y dentro de los otros niveles los pasos van en su orden.
 
 ```json
 { "up_next": { "ref": "s-4k2s6j", "text": "Reintentos", "why": "failed pr" } }
 ```
 
 El texto de la misma respuesta lo dice en una línea: `Up next: s-4k2s6j "Reintentos" (failed pr)`.
+
+Cuando la alerta sale de un registro, la línea lo nombra, con su número si lo tiene. Y cuando lo último que se movió, entre las alertas y lo que está en curso, no es lo que sigue, una línea `Last worked:` dice cuál es y cuándo.
 
 En una tarea con partes, una parte abierta del agente compite en el nivel de su propio `up_next`, después de los pasos propios de ese nivel: `{ "up_next": { "part": "01J…", "text": "Docs", "why": "failed pr" } }`. Las tuyas, las ocultas y las que esperan tu palabra nunca siguen.
 
@@ -172,7 +174,7 @@ El índice es la lectura con que empieza. Desde ahí, el agente pide solo lo que
 
 - `ref` abre un paso, o una nota entera por su id. Un paso trae su página, sus notas y, al final, su propio historial en `trail`: quién lo planeó, lo marcó, lo descartó o lo dio por hecho, y cada etapa por la que pasaron sus registros, con cuándo. Lo que no cupo se cuenta en `trail_earlier`.
 - `view: "trail"` con ese `ref` trae el historial entero del paso, notas incluidas. Sin `ref`, el de toda la tarea. `only: "corrections"` deja solo lo corregido.
-- `full: true` trae todas las páginas y el historial entero de una vez, mucho más largo que el índice: solo cuando necesita casi todas las páginas.
+- `full: true` suma las páginas de los pasos, primero las más útiles, y el historial, con la respuesta entera en 12 000 caracteres o en `chars` hasta 40 000. Hasta 25 páginas que no caben se nombran con su `ref` y su tamaño, y las demás se cuentan. Solo cuando necesita casi todas las páginas.
 - En una madre, el `ref` de un paso o registro de una parte se rechaza y nombra la parte donde leerlo.
 
 **La ficha de un documento**
@@ -282,7 +284,7 @@ La lees tú igual que él. Cada escritura la reemplaza entera, así que nunca cr
 Cuando una sesión lleva una tarea y le da un paso a otra, la que trabaja ese paso no lo marca ni escribe el estado.
 Deja un `task_note` con `step`, y sus registros en ese paso, y el paso queda en curso.
 La que la lleva marca, escribe el estado y dice que la tarea terminó. Una parte tiene sus propios pasos, registros y estado.
-`task_update` (`lead: true`) toma la tarea, y la respuesta dice qué sesión la llevaba. Marcar mientras otra sesión abierta la lleva se rechaza una vez; tras leerla de nuevo, pasa como tomada.
+`task_update` (`lead: true`) toma la tarea, y la respuesta dice qué sesión la llevaba. Marcar mientras otra sesión abierta la lleva se rechaza una vez; tras leerla de nuevo, pasa como tomada. Quien la lleva y no escribió el estado en 60 minutos la pierde: la toma la siguiente sesión que escriba, y la respuesta lo dice.
 
 ### 6. Anota solo lo que cambia algo
 
