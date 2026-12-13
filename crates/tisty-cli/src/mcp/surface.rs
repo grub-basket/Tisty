@@ -185,7 +185,7 @@ fn workspace_read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             | "trail" => said,
             other => {
                 return Err(Refused::Tool(format!(
-                    "`view` must be content, card, links, marks, table, versions, trail, or markdown — not {other:?}."
+                    "`view` must be content, card, links, marks, table, versions, trail, or markdown — not {other:?}. A document's outline is `view: \"card\"`."
                 )));
             }
         },

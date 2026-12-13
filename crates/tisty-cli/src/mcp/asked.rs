@@ -78,6 +78,17 @@ fn takes_null(shape: &Value) -> bool {
             .is_some_and(|all| all.iter().any(|one| one.get("type").is_some_and(named)))
 }
 
+// The keys agents reach for that mean something else here, and where that meaning lives.
+fn stray_hint(name: &str, stray: &str) -> &'static str {
+    match (name, stray) {
+        ("workspace_resume", "task") => {
+            " It reads the whole workspace; one task is `workspace_read` with `task`."
+        }
+        ("workspace_read", "id") => " Send the id as `task` or as `doc`.",
+        _ => "",
+    }
+}
+
 pub(super) fn only_what_it_takes(
     name: &str,
     taken: Option<&Takes>,
@@ -90,8 +101,9 @@ pub(super) fn only_what_it_takes(
         let mut known: Vec<&str> = taken.keys().map(String::as_str).collect();
         known.sort_unstable();
         return Err(Refused::Tool(format!(
-            "`{stray}` is not something `{name}` takes. It takes: {}.",
-            known.join(", ")
+            "`{stray}` is not something `{name}` takes. It takes: {}.{}",
+            known.join(", "),
+            stray_hint(name, stray)
         )));
     }
     for (key, sent) in said {

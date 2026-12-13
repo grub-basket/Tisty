@@ -393,9 +393,13 @@ fn parts_corrected(state: &State, log: &[Event], task: &Task, whole: &mut Value)
 
 pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "task") else {
-        return Err(Refused::Tool(
-            "`view: \"trail\"` is a task's history: send its `task` id.".into(),
-        ));
+        let doc = match args.get("doc").is_some() {
+            true => " A document's history is `view: \"versions\"`.",
+            false => "",
+        };
+        return Err(Refused::Tool(format!(
+            "`view: \"trail\"` is a task's history: send its `task` id.{doc}"
+        )));
     };
     if let Some(stray) = TASK_READ_ONLY.iter().find(|key| args.get(**key).is_some()) {
         return Err(Refused::Tool(format!(

@@ -379,6 +379,7 @@ fn vetted(name: &str, params: &Value) -> Result<(Value, Option<Takes>), (&'stati
         taken.as_ref(),
         params.get("arguments").cloned().unwrap_or(json!({})),
     );
+    let args = lenient::keyed(name, args);
     let args =
         mistaken::as_the_tools_read(parent_as_folder(name, args).map_err(|e| ("folderTwice", e))?);
     only_what_it_takes(name, taken.as_ref(), &args).map_err(|e| ("shape", e))?;

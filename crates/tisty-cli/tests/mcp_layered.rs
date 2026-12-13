@@ -3413,11 +3413,27 @@ fn only_takes_corrections_and_only_with_a_trail() {
     );
     assert!(other.contains("\"corrections\" alone"), "{other}");
 
-    let bare = talk.refused(
+    // Without `view`, `only` can mean nothing but the trail, and is read so.
+    let bare = talk.call(
         "workspace_read",
         json!({ "task": task, "only": "corrections" }),
     );
-    assert!(bare.contains("`only` filters a task's trail"), "{bare}");
+    let read_as = shown(&bare)["read_as"].as_array().unwrap();
+    assert!(
+        read_as
+            .iter()
+            .any(|one| one == "`only` with `view: \"trail\"`"),
+        "{bare}"
+    );
+    assert_eq!(shown(&bare)["only"], "corrections", "{bare}");
+    assert_eq!(shown(&bare)["corrections"], 0, "{bare}");
+
+    // Beside another view it still says where it belongs.
+    let carded = talk.refused(
+        "workspace_read",
+        json!({ "task": task, "view": "card", "only": "corrections" }),
+    );
+    assert!(carded.contains("`only` filters a task's trail"), "{carded}");
 }
 
 #[test]

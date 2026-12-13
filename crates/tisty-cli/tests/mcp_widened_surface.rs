@@ -1575,3 +1575,175 @@ fn a_lead_change_alone_has_no_was() {
     assert!(!refused(&said_to), "{said_to}");
     assert!(shown(&said_to).get("was").is_none(), "{said_to}");
 }
+
+fn without_notes(answer: &Value) -> Value {
+    let mut kept = shown(answer).clone();
+    let map = kept.as_object_mut().unwrap();
+    map.remove("read_as");
+    // A task's print carries the time it was read.
+    map.remove("print");
+    kept
+}
+
+fn read_as_lists(answer: &Value, note: &str) {
+    assert!(!refused(answer), "{answer}");
+    assert!(said(answer).starts_with("Read as:"), "{answer}");
+    let notes = shown(answer)["read_as"].as_array().unwrap();
+    assert!(
+        notes.iter().any(|one| one.as_str() == Some(note)),
+        "{note} not in {answer}"
+    );
+}
+
+#[test]
+fn a_search_scope_of_all_is_read_as_either() {
+    let served = Served::new();
+    filed(&served, "Run the audit");
+    served
+        .person()
+        .writes_doc("# Audit notes\n\nThe audit plan.\n");
+
+    let right = served.call(
+        "workspace_search",
+        json!({ "query": "audit", "scope": "either" }),
+    );
+    let loose = served.call(
+        "workspace_search",
+        json!({ "query": "audit", "scope": "all" }),
+    );
+
+    assert!(!refused(&right), "{right}");
+    read_as_lists(&loose, "`scope: \"all\"` as \"either\"");
+    assert_eq!(without_notes(&loose), without_notes(&right));
+}
+
+#[test]
+fn a_search_offset_is_read_as_after_and_is_refused_beside_one() {
+    let served = Served::new();
+    for title in ["Audit one", "Audit two", "Audit three"] {
+        filed(&served, title);
+    }
+
+    let right = served.call(
+        "workspace_search",
+        json!({ "query": "audit", "limit": 1, "after": 1 }),
+    );
+    let loose = served.call(
+        "workspace_search",
+        json!({ "query": "audit", "limit": 1, "offset": 1 }),
+    );
+    let first = served.call("workspace_search", json!({ "query": "audit", "limit": 1 }));
+
+    assert!(!refused(&right), "{right}");
+    read_as_lists(&loose, "`offset` as `after`");
+    assert_eq!(without_notes(&loose), without_notes(&right));
+    assert_ne!(without_notes(&loose), without_notes(&first));
+
+    let both = served.call(
+        "workspace_search",
+        json!({ "query": "audit", "limit": 1, "after": 1, "offset": 1 }),
+    );
+    assert!(refused(&both), "{both}");
+    assert!(said(&both).contains("`offset` is not something"), "{both}");
+}
+
+#[test]
+fn a_documents_outline_view_is_read_as_its_card() {
+    let served = Served::new();
+    let doc = served.person().writes_doc(SHOPPING);
+
+    let right = served.call("workspace_read", json!({ "doc": doc, "view": "card" }));
+    let loose = served.call("workspace_read", json!({ "doc": doc, "view": "outline" }));
+
+    assert!(!refused(&right), "{right}");
+    read_as_lists(&loose, "`view: \"outline\"` as \"card\"");
+    assert_eq!(without_notes(&loose), without_notes(&right));
+}
+
+#[test]
+fn only_without_a_view_on_a_task_reads_its_trail() {
+    let served = Served::new();
+    let id = filed(&served, "Run the audit");
+    served.call(
+        "task_note",
+        json!({ "action": "add", "task": id, "body": "Started the audit." }),
+    );
+
+    let right = served.call(
+        "workspace_read",
+        json!({ "task": id, "view": "trail", "only": "corrections" }),
+    );
+    let loose = served.call(
+        "workspace_read",
+        json!({ "task": id, "only": "corrections" }),
+    );
+
+    assert!(!refused(&right), "{right}");
+    read_as_lists(&loose, "`only` with `view: \"trail\"`");
+    assert_eq!(without_notes(&loose), without_notes(&right));
+}
+
+#[test]
+fn an_id_is_read_as_the_task_or_the_doc_it_is_shaped_like() {
+    let served = Served::new();
+    let task = filed(&served, "Run the audit");
+    let doc = served.person().writes_doc(SHOPPING);
+
+    let by_task = served.call("workspace_read", json!({ "task": task }));
+    let by_id = served.call("workspace_read", json!({ "id": task }));
+    read_as_lists(&by_id, "`id` as `task`");
+    assert_eq!(without_notes(&by_id), without_notes(&by_task));
+
+    let by_doc = served.call("workspace_read", json!({ "doc": doc }));
+    let by_id = served.call("workspace_read", json!({ "id": doc }));
+    read_as_lists(&by_id, "`id` as `doc`");
+    assert_eq!(without_notes(&by_id), without_notes(&by_doc));
+
+    let title = served.call("workspace_read", json!({ "id": "Run the audit" }));
+    assert!(refused(&title), "{title}");
+    assert!(
+        said(&title).contains("Send the id as `task` or as `doc`."),
+        "{title}"
+    );
+
+    let both = served.call("workspace_read", json!({ "id": task, "task": task }));
+    assert!(refused(&both), "{both}");
+    assert!(
+        said(&both).contains("Send the id as `task` or as `doc`."),
+        "{both}"
+    );
+}
+
+#[test]
+fn a_trail_asked_of_a_doc_and_a_schema_view_say_where_the_answer_lives() {
+    let served = Served::new();
+    let doc = served.person().writes_doc(SHOPPING);
+
+    let trail = served.call("workspace_read", json!({ "doc": doc, "view": "trail" }));
+    assert!(refused(&trail), "{trail}");
+    assert!(
+        said(&trail).contains("A document's history is `view: \"versions\"`"),
+        "{trail}"
+    );
+
+    let schema = served.call("workspace_read", json!({ "doc": doc, "view": "schema" }));
+    assert!(refused(&schema), "{schema}");
+    assert!(
+        said(&schema).contains("A document's outline is `view: \"card\"`"),
+        "{schema}"
+    );
+}
+
+#[test]
+fn resume_with_a_task_points_to_the_one_task_read() {
+    let served = Served::new();
+    let id = filed(&served, "Run the audit");
+
+    let answer = served.call("workspace_resume", json!({ "task": id }));
+
+    assert!(refused(&answer), "{answer}");
+    assert!(
+        said(&answer).contains("one task is `workspace_read`"),
+        "{answer}"
+    );
+}

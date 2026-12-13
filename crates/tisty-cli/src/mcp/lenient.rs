@@ -6,8 +6,37 @@ use super::read_as::note;
 const DONE: [&str; 3] = ["completed", "complete", "finished"];
 const NOT_DOING: [&str; 5] = ["cancelled", "canceled", "wont_do", "won't_do", "won't do"];
 
+// Keys the shape check would refuse, read first when only one meaning fits.
+pub(super) fn keyed(name: &str, mut args: Value) -> Value {
+    let Some(map) = args.as_object_mut() else {
+        return args;
+    };
+    match name {
+        "workspace_search" if !map.contains_key("after") => {
+            if let Some(offset) = map.remove("offset") {
+                map.insert("after".into(), offset);
+                note("`offset` as `after`".into());
+            }
+        }
+        "workspace_read" if !map.contains_key("task") && !map.contains_key("doc") => {
+            let meant = match map.get("id").and_then(Value::as_str).map(str::trim) {
+                Some(said) if said.parse::<TaskId>().is_ok() => "task",
+                Some(said) if doc_id_shaped(said) => "doc",
+                _ => return args,
+            };
+            if let Some(id) = map.remove("id") {
+                map.insert(meant.into(), id);
+                note(format!("`id` as `{meant}`"));
+            }
+        }
+        _ => {}
+    }
+    args
+}
+
 pub(super) fn as_meant(paths: &Paths, name: &str, mut args: Value) -> Value {
     aliased(name, &mut args);
+    trailed(name, &mut args);
     recorded(name, &mut args);
     projected(name, &mut args);
     fielded(name, &mut args);
@@ -43,6 +72,9 @@ fn aliased(name: &str, args: &mut Value) {
         "doc_edit_table" => ("action", |said| {
             (said.trim() == "set_cell").then_some("set")
         }),
+        // Without `scope` the search is already `either`: «all» can mean nothing else.
+        "workspace_search" => ("scope", |said| (said.trim() == "all").then_some("either")),
+        "workspace_read" => ("view", |said| (said.trim() == "outline").then_some("card")),
         _ => return,
     };
     let Some(said) = args.get(key).and_then(Value::as_str).map(str::to_string) else {
@@ -52,6 +84,16 @@ fn aliased(name: &str, args: &mut Value) {
         args[key] = json!(meant);
         note(format!("`{key}: \"{said}\"` as \"{meant}\""));
     }
+}
+
+// `only` filters nothing but a task's trail; beside a `doc` its own refusal says so.
+fn trailed(name: &str, args: &mut Value) {
+    let bare = args.get("view").is_none() && args.get("doc").is_none();
+    if name != "workspace_read" || !bare || args.get("only").is_none() {
+        return;
+    }
+    args["view"] = json!("trail");
+    note("`only` with `view: \"trail\"`".into());
 }
 
 fn recorded(name: &str, args: &mut Value) {
