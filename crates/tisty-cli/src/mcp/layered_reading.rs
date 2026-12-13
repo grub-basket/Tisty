@@ -777,6 +777,10 @@ impl Reading<'_> {
             && let Some(lead) = super::leading::lead_said(self.paths, self.task.id)
         {
             top.text.push_str(&format!("\nLed by {lead}."));
+            if lead != "this session" {
+                top.text
+                    .push_str(&format!(" {}", super::leading::LED_ELSEWHERE));
+            }
             top.whole.insert("lead".into(), json!(lead));
         }
         if self.wants("state") {

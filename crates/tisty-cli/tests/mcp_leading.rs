@@ -423,3 +423,112 @@ fn the_task_index_says_who_leads_it() {
     );
     assert!(told(&theirs).contains("Led by another session"), "{theirs}");
 }
+
+// Rewrites when the lead last wrote its state, as if it had been that many minutes ago.
+fn aged(served: &Served, task: &str, minutes: i64) {
+    let file = served.home.path().join("cache").join("leads").join(task);
+    let said = std::fs::read_to_string(&file).unwrap();
+    let mut words: Vec<String> = said.split_whitespace().map(str::to_string).collect();
+    let back = jiff::SignedDuration::from_secs(minutes * 60);
+    let at = jiff::Timestamp::now().checked_sub(back).unwrap();
+    words[1] = at.as_nanosecond().to_string();
+    std::fs::write(&file, words.join(" ")).unwrap();
+}
+
+#[test]
+fn a_lead_that_wrote_two_hours_ago_with_its_session_open_is_not_named_and_its_state_is_taken() {
+    let served = Served::new();
+    let mut first = served.session();
+    let task = proposes(&mut first);
+    states(&mut first, &task, "First wrote this.");
+    aged(&served, &task, 120);
+
+    let mut second = served.session();
+    let index = second.call("workspace_read", json!({ "task": task }));
+    assert!(
+        shown(&index).get("lead").is_none_or(Value::is_null),
+        "{index}"
+    );
+    assert!(!told(&index).contains("Led by"), "{index}");
+
+    let written = states(&mut second, &task, "Second wrote this.");
+    assert!(told(&written).contains(LED_BY_ANOTHER), "{written}");
+    assert!(told(&written).contains("2 hours ago"), "{written}");
+    assert!(shown(&written)["lead_taken"].is_string(), "{written}");
+    assert!(served.page(&task).contains("Second wrote this."));
+}
+
+#[test]
+fn a_lead_from_five_minutes_ago_with_its_session_open_refuses_once_and_names_task_update() {
+    let served = Served::new();
+    let mut first = served.session();
+    let task = proposes(&mut first);
+    states(&mut first, &task, "First wrote this.");
+    aged(&served, &task, 5);
+
+    let mut second = served.session();
+    let index = second.call("workspace_read", json!({ "task": task }));
+    assert!(told(&index).contains("Leave notes with `step`"), "{index}");
+    assert!(
+        told(&index).contains("`task_update` (`lead: true`)"),
+        "{index}"
+    );
+    assert!(
+        shown(&index)["lead"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("another session on this computer"),
+        "{index}"
+    );
+
+    let refused = refused_state(&mut second, &task, "Second wrote this.");
+    assert!(refused.contains("task_update"), "{refused}");
+    assert!(refused.contains("lead: true"), "{refused}");
+    assert!(!served.page(&task).contains("Second wrote this."));
+}
+
+#[test]
+fn letting_go_without_leading_names_the_fresh_leader_or_says_no_session_leads_it() {
+    let served = Served::new();
+    let mut first = served.session();
+    let task = proposes(&mut first);
+    states(&mut first, &task, "First wrote this.");
+    aged(&served, &task, 5);
+
+    let mut second = served.session();
+    let fresh = second.call("task_update", json!({ "task": task, "lead": false }));
+    assert!(
+        told(&fresh).contains("this session was not leading it; another session on this computer"),
+        "{fresh}"
+    );
+    assert!(told(&fresh).contains(" does"), "{fresh}");
+
+    aged(&served, &task, 120);
+    let idle = second.call("task_update", json!({ "task": task, "lead": false }));
+    assert!(
+        told(&idle).contains("this session was not leading it, and no session leads it now"),
+        "{idle}"
+    );
+
+    let mut third = served.session();
+    let never = proposes(&mut third);
+    let none = third.call("task_update", json!({ "task": never, "lead": false }));
+    assert!(
+        told(&none).contains("this session was not leading it, and no session leads it now"),
+        "{none}"
+    );
+}
+
+#[test]
+fn taking_the_lead_over_an_idle_lead_does_not_say_it_was_taken_from_anyone() {
+    let served = Served::new();
+    let mut first = served.session();
+    let task = proposes(&mut first);
+    states(&mut first, &task, "First wrote this.");
+    aged(&served, &task, 120);
+
+    let mut second = served.session();
+    let took = second.call("task_update", json!({ "task": task, "lead": true }));
+    assert!(told(&took).contains("this session leads it now"), "{took}");
+    assert!(!told(&took).contains("taken from"), "{took}");
+}

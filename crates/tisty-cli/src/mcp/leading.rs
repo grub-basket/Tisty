@@ -17,6 +17,9 @@ static READ: Mutex<BTreeMap<TaskId, jiff::Timestamp>> = Mutex::new(BTreeMap::new
 static STOPPED: Mutex<BTreeMap<TaskId, jiff::Timestamp>> = Mutex::new(BTreeMap::new());
 static TOLD_TAKEN: Mutex<BTreeSet<TaskId>> = Mutex::new(BTreeSet::new());
 
+/// A lead that wrote no state for this long has stopped leading, though its session stays open.
+pub(super) const LEAD_IDLE_MINUTES: i64 = 60;
+
 thread_local! {
     static TAKEN: RefCell<BTreeMap<TaskId, String>> = const { RefCell::new(BTreeMap::new()) };
 }
@@ -60,6 +63,15 @@ fn ours(lead: &Lead, me: &str) -> bool {
     lead.seat == me || lead.parent.is_some_and(|one| Some(one) == parent())
 }
 
+fn idle(lead: &Lead, now: jiff::Timestamp) -> bool {
+    now.as_second() - lead.at.as_second() >= LEAD_IDLE_MINUTES * 60
+}
+
+// Leading still: open, and its state written within the hour.
+fn leading(paths: &Paths, lead: &Lead) -> bool {
+    seats::open(paths.cache(), &lead.seat) && !idle(lead, jiff::Timestamp::now())
+}
+
 pub(super) fn may_state(paths: &Paths, task: TaskId, title: &str) -> Result<(), Refused> {
     let Some(me) = writer() else {
         return Ok(());
@@ -71,7 +83,7 @@ pub(super) fn may_state(paths: &Paths, task: TaskId, title: &str) -> Result<(), 
         return Ok(());
     }
     let open = seats::open(paths.cache(), &lead.seat);
-    if !open || taken_over(task, lead.at) {
+    if !open || idle(&lead, jiff::Timestamp::now()) || taken_over(task, lead.at) {
         taken(task, title, &lead, open);
         return Ok(());
     }
@@ -81,8 +93,9 @@ pub(super) fn may_state(paths: &Paths, task: TaskId, title: &str) -> Result<(), 
     Err(Refused::Tool(format!(
         "another session on this computer leads {title:?}: it wrote its state {} and is still \
          open, so nothing was ticked or written. If it gave you a step, leave a `task_note` with \
-         `step` instead; ticks, the state and saying it done are the lead's. If you took this \
-         task over, `workspace_read` it now and write the state with what it says.",
+         `step` instead; ticks, the state and saying it done are the lead's. If the person moved \
+         this task to you, `task_update` (`lead: true`) takes it, or `workspace_read` it now and \
+         write the state with what it says.",
         ago(lead.at, jiff::Timestamp::now()),
     )))
 }
@@ -138,8 +151,11 @@ pub(super) fn lead_said(paths: &Paths, task: TaskId) -> Option<String> {
     if writer().is_some_and(|me| ours(&lead, me)) {
         return Some("this session".into());
     }
-    seats::open(paths.cache(), &lead.seat).then(|| held_by(&lead, true))
+    leading(paths, &lead).then(|| held_by(&lead, true))
 }
+
+pub(super) const LED_ELSEWHERE: &str = "Leave notes with `step`; if the person moved the work to \
+                                         you, `task_update` (`lead: true`) takes it.";
 
 /// Saying a task done or not done is the lead's, as its state is; a task not found is told later.
 pub(super) fn may_resolve(paths: &Paths, args: &serde_json::Value) -> Result<(), Refused> {
@@ -175,7 +191,7 @@ pub(super) fn handed(paths: &Paths, task: TaskId, lead: bool) -> Result<String, 
     let before = seats::lead_of(paths.cache(), &task.to_string());
     let held = before.as_ref().is_some_and(|one| one.seat == me);
     let from = before
-        .filter(|one| !ours(one, me) && seats::open(paths.cache(), &one.seat))
+        .filter(|one| !ours(one, me) && leading(paths, one))
         .map(|one| held_by(&one, true));
     let changed = match lead {
         true if held => false,
@@ -202,7 +218,10 @@ pub(super) fn handed(paths: &Paths, task: TaskId, lead: bool) -> Result<String, 
         },
         (true, false) => "this session already led it".into(),
         (false, true) => "this session let go of it".into(),
-        (false, false) => "this session was not leading it".into(),
+        (false, false) => match from {
+            Some(from) => format!("this session was not leading it; {from} does"),
+            None => "this session was not leading it, and no session leads it now".into(),
+        },
     })
 }
 
