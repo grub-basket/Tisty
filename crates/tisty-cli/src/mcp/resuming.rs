@@ -535,7 +535,9 @@ const fn did(one: &'static str, many: &'static str) -> Did {
 }
 
 // A word that reads the same for one and for many is said once, uncounted; the rest are counted.
-fn what_it_did(event: &Event) -> Did {
+// A step taken off in the same write that adds steps to another task was handed on, not dropped:
+// `dropped` stays for a step set aside.
+fn what_it_did(event: &Event, handed: bool) -> Did {
     if let Op::TaskResolve { d, .. } = &event.op {
         return match d.drop {
             true => did("said not doing", "said not doing"),
@@ -549,7 +551,9 @@ fn what_it_did(event: &Event) -> Did {
         Some("task.step.done") => did("step ticked", "steps ticked"),
         Some("task.step.said") => did("step said done", "steps said done"),
         Some("task.step.undone" | "task.step.unsaid") => did("step unticked", "steps unticked"),
-        Some("task.step.drop" | "task.step.remove") => did("step dropped", "steps dropped"),
+        Some("task.step.drop") => did("step dropped", "steps dropped"),
+        Some("task.step.remove") if handed => did("step handed on", "steps handed on"),
+        Some("task.step.remove") => did("step taken off", "steps taken off"),
         Some("task.log") => did("note", "notes"),
         Some("task.log.edit") => did("note reworded", "notes reworded"),
         Some("task.record" | "task.record.stage") => did("record", "records"),
@@ -575,11 +579,11 @@ impl Went {
         }
     }
 
-    fn heard(&mut self, event: &Event, other: Option<String>, hand: String) {
+    fn heard(&mut self, event: &Event, handed: bool, other: Option<String>, hand: String) {
         self.others.extend(other);
         self.hands.insert(hand);
         self.last = self.last.max(event.timestamp);
-        let done = what_it_did(event);
+        let done = what_it_did(event, handed);
         match self.did.iter_mut().find(|(was, _)| *was == done) {
             Some((_, times)) => *times += 1,
             None => self.did.push((done, 1)),
@@ -671,11 +675,12 @@ pub(super) fn moved_since(
         .iter()
         .map(|(item, at)| Went::new(*item, log[*at].timestamp))
         .collect();
+    let landed = steps_landed(log);
     for (one, touch) in log.iter().zip(touches) {
         if let Some((item, other, hand)) = touch
             && let Some(at) = went.iter_mut().find(|was| was.item == item)
         {
-            at.heard(one, other, hand);
+            at.heard(one, handed_on(&landed, one), other, hand);
         }
     }
     let mut seen = asked.seen;
@@ -801,6 +806,33 @@ fn touched_task(
     // Writing a task's document is that task moving, never a document of its own.
     let kept = state.docs.get(&id.parse::<Ulid>().ok()?)?;
     owners.get(&kept.file).copied()
+}
+
+/// For each write, the tasks it added steps to.
+fn steps_landed(log: &[Event]) -> BTreeMap<ulid::Ulid, BTreeSet<String>> {
+    let mut landed: BTreeMap<ulid::Ulid, BTreeSet<String>> = BTreeMap::new();
+    for one in log {
+        if let Some(tx) = one.batch
+            && let Some((named, id)) = what_it_touched(one)
+            && named == "task.step.add"
+        {
+            landed.entry(tx).or_default().insert(id);
+        }
+    }
+    landed
+}
+
+// Taken off a task in the write that added steps to another, the steps went on there.
+fn handed_on(landed: &BTreeMap<ulid::Ulid, BTreeSet<String>>, event: &Event) -> bool {
+    let Some(tx) = event.batch else {
+        return false;
+    };
+    match what_it_touched(event) {
+        Some((named, id)) if named == "task.step.remove" => landed
+            .get(&tx)
+            .is_some_and(|tasks| tasks.iter().any(|one| *one != id)),
+        _ => false,
+    }
 }
 
 fn what_it_touched(event: &Event) -> Option<(String, String)> {

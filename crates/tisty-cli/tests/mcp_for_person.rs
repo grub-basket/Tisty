@@ -1473,3 +1473,25 @@ fn the_last_tick_names_a_ticked_step_a_failed_pull_request_raised_again() {
     assert!(why.contains("(ticked; its failed PR comes first)"), "{why}");
     assert!(!why.contains("call `task_resolve`"), "{why}");
 }
+
+#[test]
+fn a_step_handed_to_the_person_reads_as_handed_on_since_then() {
+    let served = Served::new();
+    let whole = served.files(json!({ "for": "agent", "title": "ship it", "steps": ["a", "b"] }));
+    served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": whole, "step": "b", "to_person": true }),
+    );
+
+    let back = served.call(
+        "workspace_resume",
+        json!({ "since": "2000-01-01T00:00:00Z" }),
+    );
+    let said = text(&back);
+    let line = said
+        .lines()
+        .find(|one| one.contains("\"ship it\""))
+        .unwrap_or_else(|| panic!("{said}"));
+    assert!(line.contains("1 step handed on"), "{said}");
+    assert!(!line.contains("dropped"), "{said}");
+}
