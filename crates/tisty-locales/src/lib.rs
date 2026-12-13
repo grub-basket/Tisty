@@ -281,7 +281,7 @@ fn flattened(
             Ok(())
         }
         _ => Err(format!(
-            "«{}» must be text in quotes",
+            "«{}» must be one text in quotes; several ways to say it go in that same text, separated by commas",
             at.split_once('.').map_or(at, |(_, key)| key)
         )),
     }

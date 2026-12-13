@@ -57,8 +57,13 @@ En alemán, esas dos líneas quedan así:
 - **Los plurales tienen una línea por forma.** `items_one` es para uno e `items_other` para varios. Si tu idioma tiene más formas, agrega `items_few` o `items_many` al lado.
 - **Usa `\"` para las comillas dentro de un texto,** o usa las comillas de tu idioma, como « ».
 
-Las palabras de la barra de captura van en listas, entre corchetes.
-Cada lista puede tener varias formas de decir lo mismo. Por ejemplo, `["miércoles", "miercoles"]` acepta la palabra con tilde y sin ella.
+Las palabras de la barra de captura, en `shell/nl.json`, son un texto por campo.
+Las formas de decir lo mismo van en ese mismo texto, separadas por comas, con la palabra de siempre primero. Por ejemplo, esto acepta la palabra con tilde y sin ella:
+
+```json
+"wednesday": "miércoles, miercoles",
+```
+
 Escríbelas en minúsculas.
 
 ## Paso a paso, en el navegador
@@ -90,7 +95,7 @@ Escríbelas en minúsculas.
 Si no sabes el código de tu idioma, búscalo como «ISO 639» con el nombre de tu idioma.
 
 Una variante regional, como `es-CL`, solo necesita lo que cambia respecto de `es`.
-Cada archivo tiene que estar igual. Pero un archivo que no cambias puede quedar solo con `{}` dentro.
+Cada archivo tiene que estar de todos modos, aunque un archivo que no cambias puede quedar solo con `{}`.
 
 ### 4. Traduce
 

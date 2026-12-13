@@ -32,8 +32,9 @@ include!(concat!(env!("OUT_DIR"), "/locales.rs"));
   forms; `rules` names that language, whose CLDR rules pick the form.
 - It watches the whole `locales/` folder, so a new language rebuilds.
 
-`tisty_core::i18n` holds the runtime for the `core` and `cli` groups: `t`,
-`t_with`, `t_count`, `found`, `known`, `lang_of`, `language_name`.
+`tisty_core::i18n` holds the runtime for the `core`, `cli`, `guide`, `markdown`
+and `spoken` groups: `t`, `t_with`, `t_count`, `found`, `known`, `lang_of`,
+`language_name`.
 
 ## When the build stops
 

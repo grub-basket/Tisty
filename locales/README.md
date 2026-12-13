@@ -11,7 +11,8 @@ locales/
     shell/*.json      what Tisty writes outside the window and what the
                       tisty command says, with the capture bar's words
   es/                 Spanish
-  es-CL/              Spanish from Chile, only what differs from es
+  fr/                 French
+  es-CL/              (example) Spanish from Chile, only what differs from es
 ```
 
 ## Three ways, the same pull request
@@ -41,7 +42,7 @@ If you already have one, skip this.
 ## Add a language
 
 1. Copy the `en/` folder and name the copy with the language's code: `de`,
-   `pt`, `de`. A region is fine too: `pt-BR`, `es-CL`, `zh-Hant`.
+   `pt`, `it`. A region is fine too: `pt-BR`, `es-CL`, `zh-Hant`.
 2. In `meta.json`, write the language's name as its speakers write it:
    `{ "name": "Deutsch" }`.
 3. Translate the texts on the right of each line, as much as you want.

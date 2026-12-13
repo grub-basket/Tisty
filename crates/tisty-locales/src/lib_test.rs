@@ -186,7 +186,11 @@ fn a_value_that_is_not_text_names_its_key_without_the_group() {
         r#"{"a": {"b": ["x"]}}"#,
     ] {
         let why = group_texts("core", raw, &mut out).unwrap_err();
-        assert_eq!(why, "«a.b» must be text in quotes", "{raw}");
+        assert!(
+            why.starts_with("«a.b» must be one text in quotes"),
+            "{raw}: {why}"
+        );
+        assert!(why.contains("separated by commas"), "{raw}: {why}");
     }
 }
 
@@ -338,7 +342,7 @@ fn a_leaf_that_is_not_text_names_its_file() {
     lang(dir.path(), "es", "Español", &[("core", r#"{"bye": 4}"#)]);
     let why = failure(dir.path(), &["core"]);
     assert!(
-        why.contains("locales/es/shell/core.json: «bye» must be text in quotes"),
+        why.contains("locales/es/shell/core.json: «bye» must be one text in quotes"),
         "{why}"
     );
 }
@@ -956,4 +960,24 @@ fn locales_not_found_say_where_they_were_looked_for() {
     let dir = tempfile::tempdir().unwrap();
     let why = locales_above(dir.path()).unwrap_err();
     assert!(why.starts_with("no locales/en/meta.json in "), "{why}");
+}
+
+#[test]
+fn the_examples_of_the_translation_guide_load_as_locale_files() {
+    let help = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/help");
+    for page in ["Translate-Tisty.md", "Traducir-Tisty.md"] {
+        let text = std::fs::read_to_string(help.join(page)).unwrap();
+        let mut blocks = 0;
+        let mut rest = text.as_str();
+        while let Some((_, after)) = rest.split_once("```json\n") {
+            let (block, next) = after.split_once("```").unwrap();
+            let body = block.trim().trim_end_matches(',');
+            let mut out = BTreeMap::new();
+            group_texts("shell", &format!("{{{body}}}"), &mut out)
+                .unwrap_or_else(|why| panic!("{page}: {why}\n{block}"));
+            blocks += 1;
+            rest = next;
+        }
+        assert!(blocks >= 3, "{page} shows {blocks} examples");
+    }
 }

@@ -57,8 +57,13 @@ In German, those two lines become:
 - **Plurals have one line per form.** `items_one` is for one, `items_other` for several. If your language has more forms, add `items_few` or `items_many` beside them.
 - **Use `\"` for quotes inside a text,** or use your language's own quotes, such as « ».
 
-The capture bar's words go in lists, between brackets.
-Each list can hold several ways to say the same thing. For example, in Spanish, `["miércoles", "miercoles"]` accepts the word with and without the accent.
+The capture bar's words, in `shell/nl.json`, are one text per field.
+Several ways to say the same thing go in that same text, separated by commas, the usual word first. For example, in Spanish, this accepts the word with and without the accent:
+
+```json
+"wednesday": "miércoles, miercoles",
+```
+
 Write them in lowercase.
 
 ## Step by step, in your browser
