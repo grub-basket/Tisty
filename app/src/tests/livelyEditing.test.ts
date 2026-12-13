@@ -43,11 +43,11 @@ describe("the whole-document editor hands its words back", () => {
     expect(leave.mock.calls[0][0]).toBe("- [ ] \n- [ ] keep");
   });
 
-  it("tidies a document written in, as a block always was, and hands back the last words", () => {
+  it("hands back the last words of a document written in, with its empty step as it stands", () => {
     const { editing, change, leave } = opened("- [ ] \n- [ ] keep");
     editing.view.dispatch({ changes: { from: 17, insert: "s" }, userEvent: "input.type" });
     editing.leave();
-    expect(leave.mock.calls[0][0]).toBe("- [ ] keeps");
-    expect(change).toHaveBeenLastCalledWith("- [ ] keeps");
+    expect(leave.mock.calls[0][0]).toBe("- [ ] \n- [ ] keeps");
+    expect(change).toHaveBeenLastCalledWith("- [ ] \n- [ ] keeps");
   });
 });

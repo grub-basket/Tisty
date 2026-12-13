@@ -1,9 +1,8 @@
 import { closeCompletion, completionStatus } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo } from "@codemirror/commands";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import {
   EditorState,
-  type Line,
   MapMode,
   Prec,
   type RangeSet,
@@ -107,23 +106,67 @@ const own = (event: ClipboardEvent, view: EditorView): boolean => {
   return true;
 };
 
-const pasting = (event: ClipboardEvent, view: EditorView, asking?: () => Asking | undefined) => {
-  if (own(event, view)) return true;
+// Word, Excel and browsers put a picture beside the words they copy; the words are what was meant.
+const attached = (event: ClipboardEvent, view: EditorView, asking?: () => Asking | undefined) => {
   const files = Array.from(event.clipboardData?.files ?? []);
   const pasted = asking?.()?.pasted;
-  // Word, Excel and browsers put a picture beside the words they copy; the words are what was meant.
   const words = Boolean(event.clipboardData?.getData("text/plain"));
-  if (files.length && pasted && !words) {
-    event.preventDefault();
-    pasted(files)
-      .then((text) => {
-        if (!text) return;
-        if (view.dom.isConnected) putBlock(view, text);
-        else asking?.()?.lost?.();
-      })
-      .catch(() => {});
-    return true;
+  if (!files.length || !pasted || words) return false;
+  event.preventDefault();
+  pasted(files)
+    .then((text) => {
+      if (!text) return;
+      if (view.dom.isConnected) putBlock(view, text);
+      else asking?.()?.lost?.();
+    })
+    .catch(() => {});
+  return true;
+};
+
+// The page reads a paste as code only inside a block of code, never inside a span of it, and the view asks the same.
+const inCodeBlock = (state: EditorState, at: number): boolean => {
+  for (let node = syntaxTree(state).resolveInner(at, 1); node.parent; node = node.parent) {
+    if (node.name === "FencedCode" || node.name === "CodeBlock") return true;
   }
+  return false;
+};
+
+// A host that pastes on its page lends the same reading here, so one clipboard gives the same words in both views.
+const hostPasted = (
+  event: ClipboardEvent,
+  view: EditorView,
+  plainly: boolean,
+  asking?: () => Asking | undefined,
+): boolean => {
+  const read = view.state.facet(hosted).pasted;
+  const data = event.clipboardData;
+  if (!read || !data) return false;
+  event.preventDefault();
+  const inCode = inCodeBlock(view.state, view.state.selection.main.head);
+  const put = landing(view, asking?.()?.lost);
+  let plain = "";
+  try {
+    plain = data.getData("text/plain").replace(/\r\n?/g, "\n");
+  } catch {}
+  // The clipboard is read before the event ends; only the translation comes back later.
+  // Words read as they were copied go in where the caret is; only words the reading made into Markdown open a block.
+  read(data, { coded: inCode, plainly })
+    .then((text) => put(text, !inCode && text !== plain))
+    .catch(() => put(plain, false));
+  return true;
+};
+
+const pasting = (
+  event: ClipboardEvent,
+  view: EditorView,
+  plainly: boolean,
+  asking?: () => Asking | undefined,
+) => {
+  if (view.state.facet(hosted).pasted) {
+    return attached(event, view, asking) || hostPasted(event, view, plainly, asking);
+  }
+  if (own(event, view)) return true;
+  if (attached(event, view, asking)) return true;
   return rich(event, { view, lost: asking?.()?.lost });
 };
 
@@ -252,28 +295,14 @@ export const caretAt = (source: string, read: string): number => {
   return source.length;
 };
 
-const EMPTY_STEP = /^[\s>]*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s*$/;
+/** Where the caret stood, counted in the text handed back, where a Windows line end takes two places. */
+export type Left = { readonly anchor: number; readonly head: number };
 
-// A step with no words is no step, and a blank line between steps splits them into two lists.
-export const tightened = (state: EditorState): string => {
-  const { doc } = state;
-  const lines: Line[] = [];
-  for (let at = 1; at <= doc.lines; at++) {
-    const line = doc.line(at);
-    if (coded(state, line.from) || !EMPTY_STEP.test(line.text)) lines.push(line);
-  }
-  const blank = (line: Line) => !line.text.trim() && !coded(state, line.from);
-  const kept = lines.filter((line, at) => {
-    if (!blank(line)) return true;
-    const back = lines
-      .slice(0, at)
-      .reverse()
-      .find((one) => !blank(one));
-    const ahead = lines.slice(at + 1).find((one) => !blank(one));
-    if (!ahead) return false;
-    return !(back && BOX.test(back.text) && BOX.test(ahead.text));
-  });
-  return kept.map((line) => line.text).join(state.lineBreak);
+export const sourceCaret = (state: EditorState): Left => {
+  const counted = (at: number) =>
+    state.lineBreak === "\r\n" ? at + state.doc.lineAt(at).number - 1 : at;
+  const { anchor, head } = state.selection.main;
+  return { anchor: counted(anchor), head: counted(head) };
 };
 
 const besideChosen = (view: EditorView, bar: HTMLElement): number | null => {
@@ -300,7 +329,7 @@ export const edited = (
   block: HTMLElement,
   said: string,
   onChange: (text: string) => void,
-  onLeave: (text: string, renamed: [string, string][]) => void,
+  onLeave: (text: string, renamed: [string, string][], caret: Left) => void,
   asking?: () => Asking | undefined,
 ): Editing => {
   const page = block.ownerDocument;
@@ -316,6 +345,18 @@ export const edited = (
   let asleep = (_: boolean) => {};
   let replace = () => {};
   let due: ReturnType<typeof setTimeout> | undefined;
+  // The browser sends the same paste for both shortcuts, so asking for no formatting is told by its keys, and lasts only for the paste they raise.
+  let plainly = false;
+  const plainAsked = (event: KeyboardEvent) => {
+    plainly =
+      (event.ctrlKey || event.metaKey) &&
+      event.shiftKey &&
+      (event.code === "KeyV" || event.key.toLowerCase() === "v");
+    if (plainly)
+      page.defaultView?.setTimeout(() => {
+        plainly = false;
+      });
+  };
   const flush = () => {
     if (due === undefined) return;
     clearTimeout(due);
@@ -326,18 +367,15 @@ export const edited = (
     if (gone) return;
     gone = true;
     settle(view);
-    // A document only looked at is left as it came; one written in loses its empty steps.
-    const tight = view.state.doc.eq(opening) ? view.state.sliceDoc() : tightened(view.state);
-    if (tight !== view.state.sliceDoc()) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: tight } });
-    }
+    // The Markdown view is the file as written: nothing is tidied on the way out, so the words leave as they stand.
     flush();
     const text = view.state.sliceDoc();
     const renamed = renamedIn(view.state);
+    const caret = sourceCaret(view.state);
     view.destroy();
     undock();
     host.replaceWith(block);
-    onLeave(text, renamed);
+    onLeave(text, renamed, caret);
   };
   const view = new EditorView({
     parent: host,
@@ -387,7 +425,15 @@ export const edited = (
         marked,
         slashing(owner.say, asking),
         EditorView.domEventHandlers({
-          paste: (event, view) => pasting(event, view, asking),
+          keydown: (event) => {
+            plainAsked(event);
+            return false;
+          },
+          paste: (event, view) => {
+            const literally = plainly;
+            plainly = false;
+            return pasting(event, view, literally, asking);
+          },
         }),
         dressing,
         EditorView.lineWrapping,
@@ -410,7 +456,6 @@ export const edited = (
       ],
     }),
   });
-  const opening = view.state.doc;
   const bar = barred(view, false, undefined, () => putTable(view, asking?.()), asking, true);
   follow = bar.follow;
   asleep = (yes) => bar.bar.classList.toggle("asleep", yes);

@@ -20,7 +20,16 @@ export {
   penLit,
   retyped,
 } from "./edit/barring";
-export { aimed, caretAt, type Editing, edited, shaped, worded } from "./edit/blocking";
+export {
+  aimed,
+  caretAt,
+  type Editing,
+  edited,
+  type Left,
+  shaped,
+  sourceCaret,
+  worded,
+} from "./edit/blocking";
 export { chooseOrLet, doubled, droppedBlock, moving } from "./edit/blocks";
 export { docked } from "./edit/docking";
 export {

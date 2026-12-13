@@ -1,5 +1,13 @@
 import { t } from "../locales";
-import { type Arrival, arrival, evenLines, pastedWords, TISTY_MARKDOWN } from "./clipboarding";
+import {
+  type Arrival,
+  arrival,
+  type Clipboard,
+  evenLines,
+  pastedWords,
+  TISTY_MARKDOWN,
+  type Translator,
+} from "./clipboarding";
 import { letterOf } from "./macKeys";
 import type { Begun } from "./pageBegun";
 import { blockPlaced, markedLanding, pastedAround, unfenced } from "./pageBlocks";
@@ -21,6 +29,30 @@ const wordsIn = (coming: Arrival) =>
       : coming.plain;
 
 const MENU_PASTE_MS = 1500;
+
+// Some browsers throw on a type the clipboard does not hold rather than answer empty.
+const read = (data: Clipboard | null, format: string): string => {
+  try {
+    return data?.getData(format) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+/** Code takes the letters as they were copied: a whole block of code copied from a page gives its own lines; anything else, the letters it reads as. */
+export const codedLetters = (data: Clipboard | null): string => {
+  const own = evenLines(read(data, TISTY_MARKDOWN));
+  const block = own && unfenced(own) !== own ? unfenced(own) : null;
+  return evenLines(block ?? read(data, "text/plain"));
+};
+
+/** The words a paste lands as on the page; the Markdown view asks the same, so one clipboard reads the same in both. */
+export const pastedAs = (
+  data: Clipboard | null,
+  by: Translator,
+  how: { readonly coded: boolean; readonly plainly: boolean },
+): Promise<string> =>
+  how.coded ? Promise.resolve(codedLetters(data)) : pastedWords(arrival(data, how.plainly), by);
 
 export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: Begun) => {
   const { page, hands } = writer;
@@ -73,10 +105,7 @@ export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: B
     // Code takes the letters as they were copied: no translation, no block moved to its own line.
     if (coded) {
       plainly = false;
-      // A whole block of code copied from a page gives its own lines; anything else, the letters it reads as.
-      const own = evenLines(data?.getData(TISTY_MARKDOWN) || "");
-      const block = own && unfenced(own) !== own ? unfenced(own) : null;
-      const letters = evenLines(block ?? data?.getData("text/plain") ?? "");
+      const letters = codedLetters(data);
       if (letters && !late(asked, (now, at) => laidOver(now, at, letters, true, mend))) lostPaste();
       return;
     }

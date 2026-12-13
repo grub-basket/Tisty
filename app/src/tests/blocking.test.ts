@@ -2,7 +2,7 @@ import { completionStatus } from "@codemirror/autocomplete";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { aimed, caretAt } from "tisty-editor/edit";
+import { aimed, caretAt, type Left, sourceCaret } from "tisty-editor/edit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { edited } from "../ui/hosting";
 
@@ -253,7 +253,7 @@ describe("writing a block in place", () => {
   });
 });
 
-describe("the steps of a block being left", () => {
+describe("the words of a block being left", () => {
   const leaving = (said: string, keys: string[]) => {
     const { page, one } = block();
     const changes: string[] = [];
@@ -275,18 +275,122 @@ describe("the steps of a block being left", () => {
     return { changes, left };
   };
 
-  it("drops the empty step an Enter leaves behind, and hands the tidy words back to be kept", () => {
+  it("keeps the empty step an Enter leaves behind, and hands the words back as they stand", () => {
     const { changes, left } = leaving("- [ ] Lavaloza", ["Enter", "Escape"]);
-    expect(left).toEqual(["- [ ] Lavaloza"]);
-    expect(changes[changes.length - 1]).toBe("- [ ] Lavaloza");
+    expect(left).toEqual(["- [ ] Lavaloza\n- [ ] "]);
+    expect(changes[changes.length - 1]).toBe("- [ ] Lavaloza\n- [ ] ");
   });
 
-  it("keeps no blank line after the last step, so the next one joins the same list", () => {
-    expect(leaving("- [ ] Lavaloza", ["Enter", "Enter"]).left).toEqual(["- [ ] Lavaloza"]);
+  it("keeps the blank line two Enters leave after the last step", () => {
+    expect(leaving("- [ ] Lavaloza", ["Enter", "Enter"]).left).toEqual(["- [ ] Lavaloza\n\n"]);
   });
 
-  it("leaves nothing when the only step was never written", () => {
-    expect(leaving("- [ ] ", ["Enter"]).left).toEqual([""]);
+  it("keeps a step that was never written", () => {
+    expect(leaving("- [ ] ", []).left).toEqual(["- [ ] "]);
+  });
+
+  const lines = (...rest: string[]) => rest.join("\n");
+  const documents: [string, string][] = [
+    [
+      "empty steps loose",
+      lines("Intro", "", "- [ ] ", "- [ ] uno", "", "- [ ] dos", "- [ ]", "", "fin"),
+    ],
+    [
+      "an empty step inside a math block",
+      lines("Intro", "", "$$", "- [ ] ", "", "", "x", "$$", "", "fin"),
+    ],
+    [
+      "an empty step inside an html block",
+      lines("Intro", "", "<div>", "- [ ] ", "", "</div>", "", "fin"),
+    ],
+    [
+      "an empty step inside a callout",
+      lines("Intro", "", "> [!NOTE]", "> - [ ] ", ">", "> - [ ] ", "", "fin"),
+    ],
+    [
+      "a blank line between two lists of steps",
+      lines("Intro", "", "- [ ] uno", "", "- [ ] dos", "", "", "fin"),
+    ],
+  ];
+
+  for (const eol of ["\n", "\r\n"]) {
+    const name = eol === "\n" ? "LF" : "CRLF";
+    for (const [what, doc] of documents) {
+      it(`hands back ${what} byte for byte but for the line edited (${name})`, () => {
+        const said = doc.split("\n").join(eol);
+        const { page, one } = block();
+        const left: string[] = [];
+        const editing = edited(
+          one,
+          said,
+          () => {},
+          (text) => left.push(text),
+        );
+        // Another line is written: the end of the first one.
+        editing.view.dispatch({ changes: { from: 5, insert: "!" }, userEvent: "input.type" });
+        editing.leave();
+        page.remove();
+        expect(left).toEqual([`Intro!${said.slice("Intro".length)}`]);
+      });
+    }
+  }
+});
+
+describe("the caret a block leaves behind", () => {
+  const leavingAt = (said: string, select: (view: EditorView) => void) => {
+    const { page, one } = block();
+    const carets: Left[] = [];
+    const left: string[] = [];
+    const editing = edited(
+      one,
+      said,
+      () => {},
+      (text, _, caret) => {
+        left.push(text);
+        carets.push(caret);
+      },
+    );
+    select(editing.view);
+    const live = sourceCaret(editing.view.state);
+    editing.leave();
+    page.remove();
+    return { live, caret: carets[0], text: left[0] };
+  };
+
+  it("counts the offsets in the text handed back, for a document with LF", () => {
+    const { caret, live } = leavingAt("uno\ndos\ntres", (view) =>
+      view.dispatch({ selection: { anchor: 6 } }),
+    );
+    expect(caret).toEqual({ anchor: 6, head: 6 });
+    expect(live).toEqual(caret);
+  });
+
+  it("counts each Windows line end as two places, with the caret on the third line", () => {
+    const said = "uno\r\ndos\r\ntres";
+    const { caret, live, text } = leavingAt(said, (view) => {
+      // The editor holds LF: "uno\ndos\ntres", the caret after "tr" on line 3.
+      view.dispatch({ selection: { anchor: view.state.doc.line(3).from + 2 } });
+    });
+    expect(text).toBe(said);
+    expect(caret).toEqual({ anchor: said.indexOf("tres") + 2, head: said.indexOf("tres") + 2 });
+    expect(text.slice(caret.head)).toBe("es");
+    expect(live).toEqual(caret);
+  });
+
+  it("tells both ends of a selection that is not empty", () => {
+    const said = "uno\r\ndos\r\ntres";
+    const { caret, text } = leavingAt(said, (view) =>
+      view.dispatch({ selection: { anchor: 1, head: view.state.doc.line(3).from + 2 } }),
+    );
+    expect(caret.anchor).toBe(1);
+    expect(text.slice(caret.anchor, caret.head)).toBe("no\r\ndos\r\ntr");
+  });
+
+  it("keeps the order of a selection made backwards", () => {
+    const { caret } = leavingAt("uno\ndos", (view) =>
+      view.dispatch({ selection: { anchor: 6, head: 1 } }),
+    );
+    expect(caret).toEqual({ anchor: 6, head: 1 });
   });
 });
 

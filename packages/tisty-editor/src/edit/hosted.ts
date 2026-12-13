@@ -13,12 +13,20 @@ export type TableEdit =
   | { readonly kind: "columnRemove"; readonly column: number }
   | { readonly kind: "sort"; readonly column: number; readonly down: boolean };
 
+/** What a paste carries, read while its event lasts. */
+export type Clipboard = { readonly getData: (format: string) => string };
+
+/** Where a paste lands: inside code it takes the letters, and no formatting was asked for by Ctrl+Shift+V. */
+export type Pasting = { readonly coded: boolean; readonly plainly: boolean };
+
 export type Hosted = {
   readonly say: (word: EditWord) => string;
   /** The table holding a byte of the body changed by the edits, or a refusal already in the reader's words. */
   readonly tableEditNear: (body: string, at: number, ...edits: TableEdit[]) => Promise<string>;
   readonly fromHtml: (html: string) => Promise<string>;
   readonly fromText: (text: string) => Promise<string | null>;
+  /** The page's own reading of a paste, so both views land the same words; without it the editor reads alone. */
+  readonly pasted?: (data: Clipboard, how: Pasting) => Promise<string>;
 };
 
 const NOBODY: Hosted = {
