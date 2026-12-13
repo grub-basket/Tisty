@@ -1325,6 +1325,24 @@ enum Part {
         next: Option<usize>,
         cut: bool,
     },
+    PastEnd {
+        from: usize,
+        last: usize,
+    },
+}
+
+fn nothing_between(from: usize, to: usize, last: usize) -> Refused {
+    Refused::Tool(match from > last {
+        true => format!(
+            "the page ends at line {last}, so `from` {from} names nothing to change. Nothing was \
+             changed. Name lines from 1 to {last}, or add at the end with `doc_edit` \
+             (`mode: \"append\"`)."
+        ),
+        false => format!(
+            "`from` is line {from} and `to` is line {to}, so there is nothing between them. The \
+             page ends at line {last}."
+        ),
+    })
 }
 
 /// The last line that fits in a budget of characters, counting from `start`.
@@ -1397,11 +1415,13 @@ fn part_asked(body: &str, args: &Value) -> Result<Part, Refused> {
         .map(|one| one as usize);
     if from.is_some() || to.is_some() {
         let from = from.unwrap_or(1).max(1);
+        // Reading past the end is a question with an empty answer, not a mistake.
+        if from > last {
+            return Ok(Part::PastEnd { from, last });
+        }
         let to = to.unwrap_or(last).min(last);
         if from > to {
-            return Err(Refused::Tool(format!(
-                "`from` is line {from} and `to` is line {to}, so there is nothing between them."
-            )));
+            return Err(nothing_between(from, to, last));
         }
         // Naming a run wide enough to cover the document was the way round the budget every other
         // way of reading one is held to.
@@ -1435,6 +1455,9 @@ fn part_asked(body: &str, args: &Value) -> Result<Part, Refused> {
                     ));
                 }
             }
+        }
+        if start > last {
+            return Ok(Part::PastEnd { from: start, last });
         }
         return Ok(bounded_part(body, start, last, room, last));
     }

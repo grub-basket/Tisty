@@ -1205,9 +1205,7 @@ pub(super) fn in_its_place(
                 .unwrap_or(last)
                 .min(last);
             if from > to {
-                return Err(Refused::Tool(format!(
-                    "`from` is line {from} and `to` is line {to}, so there is nothing between them."
-                )));
+                return Err(super::super::nothing_between(from, to, last));
             }
             (from, to)
         }

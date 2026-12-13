@@ -554,6 +554,59 @@ fn a_run_that_ends_before_it_starts_is_refused_and_one_line_alone_is_not() {
 }
 
 #[test]
+fn a_run_that_starts_past_the_last_line_is_an_empty_answer_not_a_refusal() {
+    let short = "uno\ndos\ntres\n";
+    for args in [json!({"from": 9}), json!({"from": 9, "to": 12})] {
+        match part_asked(short, &args) {
+            Ok(Part::PastEnd { from, last }) => assert_eq!((from, last), (9, 3), "{args}"),
+            _ => panic!("se esperaba PastEnd de {args}"),
+        }
+    }
+    assert_eq!(tramo(short, json!({"from": 3})), (3, 3, None));
+}
+
+#[test]
+fn a_cursor_past_the_last_line_is_an_empty_answer_too() {
+    let short = "uno\ndos\ntres\n";
+    let print = tisty_core::attach::printed(short.as_bytes());
+    match part_asked(short, &json!({"chars": 30, "cursor": 7, "print": print})) {
+        Ok(Part::PastEnd { from, last }) => assert_eq!((from, last), (7, 3)),
+        _ => panic!("se esperaba PastEnd con cursor"),
+    }
+}
+
+#[test]
+fn a_cursor_past_the_end_of_a_page_that_changed_is_refused_as_another_version() {
+    let before = "uno\ndos\ntres\ncuatro\ncinco\n";
+    let print = tisty_core::attach::printed(before.as_bytes());
+    let shorter = "uno\ndos\n";
+    let Err(Refused::Tool(why)) =
+        part_asked(shorter, &json!({"chars": 30, "cursor": 4, "print": print}))
+    else {
+        panic!("se esperaba el rechazo por version");
+    };
+    assert!(why.contains("written since you read"), "{why}");
+    assert!(part_asked(shorter, &json!({"chars": 30, "cursor": 4})).is_err());
+}
+
+#[test]
+fn nothing_between_points_to_append_past_the_end_and_names_both_lines_otherwise() {
+    let Refused::Tool(past) = nothing_between(9, 12, 3) else {
+        panic!("se esperaba un rechazo de herramienta");
+    };
+    assert!(past.contains("the page ends at line 3"), "{past}");
+    assert!(past.contains("append"), "{past}");
+    let Refused::Tool(inside) = nothing_between(3, 2, 3) else {
+        panic!("se esperaba un rechazo de herramienta");
+    };
+    assert!(
+        inside.contains("`from` is line 3 and `to` is line 2"),
+        "{inside}"
+    );
+    assert!(inside.contains("The page ends at line 3."), "{inside}");
+}
+
+#[test]
 fn a_budget_of_characters_says_where_to_carry_on_and_stops_saying_it_at_the_end() {
     let long = "0123456789\n".repeat(50);
     let (from, to, next) = tramo(&long, json!({"chars": 30}));

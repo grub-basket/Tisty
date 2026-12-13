@@ -242,9 +242,7 @@ fn lines_replaced(asked: &Asked, base: &str) -> Result<String, Refused> {
         ),
     };
     if from > to {
-        return Err(Refused::Tool(format!(
-            "`from` is line {from} and `to` is line {to}, so there is nothing between them."
-        )));
+        return Err(super::nothing_between(from, to, last));
     }
     let new = as_in(base, raw(asked.args, "content").unwrap_or_default());
     let tail = match new.is_empty() || new.ends_with('\n') {
