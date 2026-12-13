@@ -763,6 +763,9 @@ fn a_task_without_a_page_tells_no_document() {
 
 #[test]
 fn the_worst_index_stays_within_eight_thousand_characters_and_never_cuts_the_state() {
+    // A served index always knows its client, so the writers are named as an assistant, not as
+    // you; set here, the count no longer hangs on which test named the client first.
+    super::super::jsonrpc::speaking_as("claude-code");
     let mut tale = Tale::new();
     tale.describe(&"d".repeat(5_000));
     let state = format!("{}END-OF-STATE", "s".repeat(2_980));

@@ -304,7 +304,7 @@ fn an_unread_line_keeps_its_reason_and_does_not_count_as_read() {
     let (mut again, mut kept_again) = (String::new(), json!({}));
     assert!(!reader.on_line(&open, &mut again, &mut kept_again));
     assert_eq!(again, " — git: not read");
-    assert_eq!(kept_again["git"]["why"], "no_folder");
+    assert_eq!(kept_again["git"], json!({ "said": "not_read" }));
 }
 
 #[test]

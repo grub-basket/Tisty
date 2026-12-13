@@ -249,9 +249,13 @@ impl Reader {
                 kept["git"] = self::kept(&read);
                 true
             }
+            // Its reason is told once per answer, in the JSON as in the text.
             Some(Looked::Unread(unread)) => {
+                kept["git"] = match self.explained.contains(&unread) {
+                    true => json!({ "said": "not_read" }),
+                    false => unread.kept(),
+                };
                 said.push_str(&format!(" — git: {}", self.unread_label(&unread)));
-                kept["git"] = unread.kept();
                 false
             }
             None => false,
