@@ -97,7 +97,7 @@ fn workspace_tools() -> Vec<Value> {
                     "task": { "type": "string", "description": "Task ID, or its title if unique" },
                     "doc": { "type": "string" },
                     "view": { "type": "string", "enum": ["content", "card", "links", "marks", "table", "versions", "trail", "markdown"] },
-                    "fields": { "type": "array", "items": { "type": "string" }, "description": "Index keys, e.g. state, steps; the notes are `journal`, the page `document`" },
+                    "fields": { "type": "array", "items": { "type": "string" }, "description": "Index keys, e.g. state, steps; the notes are `journal`, the page `document`, the records `prs`, `issues`" },
                     "notes": { "type": "integer", "description": "Latest task notes; 0: all, steps' too, whole to 12,000 chars, else one line each" },
                     "only": { "type": "string", "enum": ["corrections"], "description": "With `view: \"trail\"`: what was set right" },
                     "ref": { "type": "string" },

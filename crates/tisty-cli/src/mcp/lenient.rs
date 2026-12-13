@@ -127,7 +127,8 @@ fn projected(name: &str, args: &mut Value) {
     }
 }
 
-// The index calls the notes `journal` and the page `document`; the words a reader reaches for first.
+// The index calls the notes `journal`, the page `document` and splits the records in two; the foot
+// carries the notes' weights. The words a reader reaches for first.
 fn fielded(name: &str, args: &mut Value) {
     if name != "workspace_read" {
         return;
@@ -135,15 +136,26 @@ fn fielded(name: &str, args: &mut Value) {
     let Some(asked) = args.get_mut("fields").and_then(Value::as_array_mut) else {
         return;
     };
-    for one in asked.iter_mut() {
-        let meant = match one.as_str().map(str::trim) {
-            Some("notes") => "journal",
-            Some("page") => "document",
-            _ => continue,
+    let mut read = Vec::with_capacity(asked.len());
+    for one in asked.drain(..) {
+        let meant: &[&str] = match one.as_str().map(str::trim) {
+            Some("notes") => &["journal"],
+            Some("page") => &["document"],
+            Some("records") => &["prs", "issues"],
+            Some("weights") => &["said"],
+            _ => {
+                read.push(one);
+                continue;
+            }
         };
-        note(format!("`fields: {one}` as \"{meant}\""));
-        *one = json!(meant);
+        let said = meant
+            .iter()
+            .map(|key| format!("\"{key}\""))
+            .collect::<Vec<_>>();
+        note(format!("`fields: {one}` as {}", said.join(", ")));
+        read.extend(meant.iter().map(|key| json!(key)));
     }
+    *asked = read;
 }
 
 fn task_keys(name: &str) -> &'static [&'static str] {

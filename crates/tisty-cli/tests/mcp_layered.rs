@@ -2309,6 +2309,98 @@ fn the_layered_index_says_in_its_structured_answer_how_to_read_deeper() {
 }
 
 #[test]
+fn fields_records_reads_as_prs_and_issues_and_says_so() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+    files_a_pr(&mut talk, &task);
+    talk.call(
+        "task_note",
+        record_args(
+            &task,
+            "Bug report",
+            json!({ "kind": "issue", "stage": "open", "url": "https://github.com/o/r/issues/3" }),
+        ),
+    );
+
+    let said = talk.call(
+        "workspace_read",
+        json!({ "task": task, "fields": ["records"] }),
+    );
+
+    assert!(shown(&said).get("prs").is_some(), "{said}");
+    assert!(shown(&said).get("issues").is_some(), "{said}");
+    let read_as = shown(&said)["read_as"].to_string();
+    assert!(
+        read_as.contains("`fields: \\\"records\\\"` as \\\"prs\\\", \\\"issues\\\""),
+        "{read_as}"
+    );
+}
+
+#[test]
+fn fields_weights_reads_as_the_foot_and_its_weights() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let said = talk.call(
+        "workspace_read",
+        json!({ "task": task, "fields": ["weights"] }),
+    );
+
+    assert!(shown(&said)["said"].is_string(), "{said}");
+    assert!(shown(&said).get("weights").is_some(), "{said}");
+}
+
+#[test]
+fn the_index_foot_comes_with_fields_only_when_said_is_asked() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let only = talk.call(
+        "workspace_read",
+        json!({ "task": task, "fields": ["description"] }),
+    );
+    assert!(shown(&only).get("said").is_none(), "{only}");
+    assert!(shown(&only).get("weights").is_none(), "{only}");
+    assert!(!told(&only).contains("This index holds"), "{}", told(&only));
+
+    let with = talk.call(
+        "workspace_read",
+        json!({ "task": task, "fields": ["description", "said"] }),
+    );
+    assert!(shown(&with)["said"].is_string(), "{with}");
+    assert!(shown(&with).get("weights").is_some(), "{with}");
+    assert!(told(&with).contains("This index holds"), "{}", told(&with));
+
+    let whole = talk.call("workspace_read", json!({ "task": task }));
+    assert!(shown(&whole)["said"].is_string(), "{whole}");
+    assert!(
+        told(&whole).contains("This index holds"),
+        "{}",
+        told(&whole)
+    );
+}
+
+#[test]
+fn an_invalid_field_is_refused_naming_the_words_a_reader_reaches_for() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposed(&mut talk, "Plan the week");
+
+    let said = talk.refused(
+        "workspace_read",
+        json!({ "task": task, "fields": ["recordz"] }),
+    );
+
+    let head: String = said.chars().take(160).collect();
+    for word in ["journal", "document", "prs", "issues"] {
+        assert!(head.contains(word), "{head}");
+    }
+}
+
+#[test]
 fn important_on_a_record_with_no_step_says_what_is_up_next_stays_as_it_was() {
     let served = Served::new();
     let mut talk = served.connect();

@@ -118,7 +118,8 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
         .find(|one| !READ_FIELDS.contains(&one.as_str()))
     {
         return Err(Refused::Tool(format!(
-            "`fields` has no {odd:?}: it takes {}. The page is `document`, the notes are `journal`.",
+            "`fields` has no {odd:?}. The notes are `journal`, the page `document`, the records \
+             `prs` and `issues`, the foot and its weights `said`; every key: {}.",
             READ_FIELDS.join(", ")
         )));
     }

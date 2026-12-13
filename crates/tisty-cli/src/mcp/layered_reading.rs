@@ -53,7 +53,7 @@ const KEY_NOTE_UP_TO: usize = 200;
 const PART_STATE_UP_TO: usize = 120;
 const PART_STATE_NARROW: usize = 60;
 // Said in both forms, since some clients hand the agent only the structured one.
-const INDEX_FOOT: &str = "This index holds the state, steps and records: `ref` opens a step, record or note, and \
+const INDEX_FOOT: &str = "This index holds the state, steps and records (`prs`, `issues`): `ref` opens a step, record or note, and \
                           `view: \"trail\"` the history.";
 
 pub(super) struct Reading<'a> {
@@ -1419,6 +1419,10 @@ pub(super) fn read(
     let refs = Refs::of(reading.task);
     let widened = widened(args)?;
     let told = match asked {
+        // Who picked `fields` already reads the index: the foot comes only when asked, as `said`.
+        Wanted::Index if !footed(reading.asked) => {
+            reading.index(&refs, widened, index_shown(reading.task), INDEX_AT_MOST)
+        }
         Wanted::Index => {
             let (foot, weights) = reading.foot();
             // The foot rides in both forms, the weights in the structured one: the room is what is left.
@@ -1479,6 +1483,10 @@ fn part_holding<'a>(reading: &Reading<'a>, said: &str) -> Option<&'a Task> {
             Refs::of(part).find(part, said).is_some()
                 || super::layer_refs::note(part, said).is_some()
         })
+}
+
+fn footed(asked: &[String]) -> bool {
+    asked.is_empty() || asked.iter().any(|one| one == "said")
 }
 
 #[cfg(test)]

@@ -7406,7 +7406,7 @@ fn read_tells_a_part_an_agent_said_done_as_waiting_on_the_person() {
 
     let read = served.call(
         "workspace_read",
-        serde_json::json!({ "task": &whole, "fields": ["parts"] }),
+        serde_json::json!({ "task": &whole, "fields": ["parts", "said"] }),
     );
 
     let text = read["result"]["content"][0]["text"].as_str().unwrap();
@@ -7512,7 +7512,7 @@ fn read_says_every_part_waits_once_when_all_of_them_do() {
 
     let read = served.call(
         "workspace_read",
-        serde_json::json!({ "task": &whole, "fields": ["parts"] }),
+        serde_json::json!({ "task": &whole, "fields": ["parts", "said"] }),
     );
 
     let said = content(&read);
