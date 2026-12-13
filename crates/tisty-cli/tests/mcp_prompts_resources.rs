@@ -174,7 +174,7 @@ fn the_words_each_prompt_hands_the_agent() {
         ("brainstorm", "subject"),
         ("sort_ideas", "subject"),
         ("tidy", "subject"),
-        ("consolidate", "subject"),
+        ("consolidate", "document"),
     ] {
         let given = served.prompted(name, json!({ takes: "the passport" }));
         said.push_str(&format!("## {name} «the passport»\n\n{given}\n\n"));
@@ -681,26 +681,67 @@ fn the_template_says_the_address_a_document_and_its_lines_are_read_at() {
 }
 
 #[test]
-fn consolidate_is_still_listed_and_hands_what_tidy_hands() {
+fn consolidate_puts_one_document_in_order_and_is_not_tidy() {
     let served = Served::new();
 
     let listed = served.ask("prompts/list", json!({}));
-    let names: Vec<&str> = listed["result"]["prompts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|one| one["name"].as_str().unwrap())
-        .collect();
-
-    assert_eq!(names.len(), 9, "{names:?}");
-    assert!(names.contains(&"consolidate"), "{names:?}");
-    assert!(names.contains(&"tidy"), "{names:?}");
-    for asked in [Value::Null, json!({}), json!({ "subject": "Kitchen" })] {
-        assert_eq!(
-            served.prompted("consolidate", asked.clone()),
-            served.prompted("tidy", asked)
-        );
+    let prompts = listed["result"]["prompts"].as_array().unwrap();
+    assert_eq!(prompts.len(), 9, "{listed}");
+    for one in prompts {
+        let description = one["description"].as_str().unwrap_or_default();
+        assert!(!description.contains("Moved to"), "{one}");
     }
+    let consolidate = prompts
+        .iter()
+        .find(|one| one["name"] == "consolidate")
+        .expect("consolidate is listed");
+    let takes = consolidate["arguments"].as_array().unwrap();
+    assert_eq!(takes.len(), 1, "{consolidate}");
+    assert_eq!(takes[0]["name"], "document", "{consolidate}");
+    assert_ne!(takes[0]["required"], true, "{consolidate}");
+
+    let given = served.prompted("consolidate", json!({ "document": "Kitchen" }));
+    assert!(given.contains("`tisty-consolidate`"), "{given}");
+    assert!(given.contains("«Kitchen»"), "{given}");
+    assert!(
+        given.contains("`kind: \"rules\"`, `topic: \"tisty-consolidate\"`"),
+        "{given}"
+    );
+    assert!(!given.starts_with("Tidy "), "{given}");
+    assert_ne!(
+        given,
+        served.prompted("tidy", json!({ "subject": "Kitchen" }))
+    );
+
+    for bare in [Value::Null, json!({})] {
+        let asked = served.prompted("consolidate", bare.clone());
+        assert!(asked.contains("`tisty-consolidate`"), "{asked}");
+        assert!(asked.contains("ask me which"), "{asked}");
+        assert!(!asked.contains("Kitchen"), "{asked}");
+        assert!(!asked.starts_with("Tidy "), "{asked}");
+        assert_ne!(asked, served.prompted("tidy", bare));
+    }
+
+    let old = served.ask(
+        "prompts/get",
+        json!({ "name": "consolidate", "arguments": { "subject": "Kitchen" } }),
+    );
+    assert_eq!(old["error"]["code"], -32602, "{old}");
+    assert!(
+        old["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("takes only `document`"),
+        "{old}"
+    );
+
+    let long = served.ask(
+        "prompts/get",
+        json!({ "name": "consolidate", "arguments": { "document": "x".repeat(2_001) } }),
+    );
+    assert_eq!(long["error"]["code"], -32602, "{long}");
+    let most = served.prompted("consolidate", json!({ "document": "x".repeat(2_000) }));
+    assert!(most.chars().count() < 3_000, "{}", most.chars().count());
 }
 
 #[test]

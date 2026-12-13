@@ -91,11 +91,12 @@ const PROMPTS: [Prompt; 9] = [
     },
     Prompt {
         name: "consolidate",
-        title: "Tidy, by its old name",
-        description: "Moved to `tidy`, which does the same pass.",
-        takes: "subject",
-        takes_what: TIDY_TAKES,
-        asks: tidying,
+        title: "Put one document back in order",
+        description: "Diagnose one document that grew by sessions, wait for my word, then fold \
+                      it into a shape I can read in a minute; nothing is deleted.",
+        takes: "document",
+        takes_what: "The document to put in order; left out, ask me which",
+        asks: consolidating,
     },
 ];
 
@@ -326,6 +327,18 @@ fn sorting_ideas(paths: &Paths, said: Option<&str>) -> String {
          with `doc_annotate` (`action: \"flag\"`). Tell me at the end what went where and what \
          waits for me.",
         sheet_named(paths)
+    )
+}
+
+fn consolidating(_: &Paths, said: Option<&str>) -> String {
+    let which = match said {
+        Some(said) => format!("on the document {}", quoted(said)),
+        None => "on one document; ask me which first, by its title".to_string(),
+    };
+    format!(
+        "Run the `tisty-consolidate` skill {which}. Read it first with `workspace_help` \
+         (`kind: \"rules\"`, `topic: \"tisty-consolidate\"`); «the person» in it is me. Follow \
+         it: the diagnosis, then my word, then one write."
     )
 }
 

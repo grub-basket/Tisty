@@ -96,13 +96,13 @@ expression: "said[\"result\"]"
     {
       "arguments": [
         {
-          "description": "A folder, a list or a subject to go over; left out, all of it, a folder or list at a time",
-          "name": "subject"
+          "description": "The document to put in order; left out, ask me which",
+          "name": "document"
         }
       ],
-      "description": "Moved to `tidy`, which does the same pass.",
+      "description": "Diagnose one document that grew by sessions, wait for my word, then fold it into a shape I can read in a minute; nothing is deleted.",
       "name": "consolidate",
-      "title": "Tidy, by its old name"
+      "title": "Put one document back in order"
     }
   ],
   "resultType": "complete",
