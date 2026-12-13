@@ -45,11 +45,27 @@ pub fn first_line(paths: &crate::Paths, state: &crate::State, task: &Task) -> Op
     let owner = crate::task_docs::owner(state, task.id);
     let kept = crate::task_docs::of(state, owner)?;
     let body = crate::docs::read(&paths.docs(), &kept.file).ok()?;
-    let first = said(&body)?
-        .lines()
-        .map(str::trim)
-        .find(|one| !one.is_empty() && crate::assistant_notes::signed(one).is_empty())?;
+    let first = said(&body)?.lines().map(str::trim).find(|one| {
+        !one.is_empty()
+            && heading_words(one).is_none()
+            && crate::assistant_notes::signed(one).is_empty()
+    })?;
     Some(crate::view::clipped(first))
+}
+
+fn heading_words(line: &str) -> Option<&str> {
+    let marks = line.chars().take_while(|one| *one == '#').count();
+    let rest = &line[marks..];
+    ((1..=6).contains(&marks) && rest.starts_with([' ', '\t'])).then(|| rest.trim())
+}
+
+pub fn untitled(state: &str) -> &str {
+    let state = state.trim_start();
+    let (first, rest) = state.split_once('\n').unwrap_or((state, ""));
+    match heading_words(first.trim_end()).is_some_and(named) && !rest.trim().is_empty() {
+        true => rest,
+        false => state,
+    }
 }
 
 pub fn blocked(line: &str) -> bool {
@@ -100,8 +116,8 @@ fn spoken_in(body: &str) -> Option<&'static str> {
 
 pub fn stated(body: &str, state: &str, lang: &str) -> String {
     let line = if body.contains("\r\n") { "\r\n" } else { "\n" };
-    let state =
-        crate::assistant_notes::kept_inside(state.replace("\r\n", "\n").trim()).replace('\n', line);
+    let state = crate::assistant_notes::kept_inside(untitled(&state.replace("\r\n", "\n")).trim())
+        .replace('\n', line);
     if let Some((_, words)) = crate::closing::held(body, headings()) {
         let head = body[..words.start].trim_end_matches(['\n', '\r']);
         let rest = &body[words.end..];

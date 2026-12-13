@@ -88,6 +88,16 @@ pub(super) fn noted_on_page(
     if written.is_ok() {
         notes_left(paths, owner, page.as_deref(), left.as_deref());
         let mut kept = json!({ "task": id.to_string(), "title": title, "replaced": replace });
+        let page = page.or_else(|| {
+            let (now, _) = super::opened(paths).ok()?;
+            tisty_core::task_docs::of(&now, owner).map(|kept| kept.file.clone())
+        });
+        if let Some(file) = &page
+            && let Ok(now) = tisty_core::docs::read(&paths.docs(), file)
+        {
+            kept["doc"] = json!(file);
+            kept["print"] = json!(tisty_core::attach::printed(now.as_bytes()));
+        }
         let said = match &folded {
             Some(was) => {
                 let before = was.slot.before.chars().count();

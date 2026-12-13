@@ -424,3 +424,52 @@ fn a_task_never_stated_or_without_a_page_is_not_held_up() {
     let other = Task::new(Ulid::generate(), "Other", "a1");
     assert!(!held_up(&paths, &state, &other));
 }
+
+#[test]
+fn a_state_opening_with_its_own_heading_leaves_one_state_heading() {
+    let page = stated(PAGE, "### Estado\n**Hecho:** x", "es");
+    assert!(!page.contains("#### Estado"), "{page}");
+    assert!(!page.contains("### Estado"), "{page}");
+    assert_eq!(page.matches("Estado").count(), 1, "{page}");
+    assert_eq!(said(&page), Some("**Hecho:** x"));
+    let english = stated("## Steps\n\n## Notes\n", "## State\nDone.", "en");
+    assert_eq!(said(&english), Some("Done."));
+    assert_eq!(english.matches("State").count(), 1, "{english}");
+}
+
+#[test]
+fn a_state_opening_with_another_heading_keeps_it() {
+    let page = stated(PAGE, "### Bloqueos\n- uno", "es");
+    assert_eq!(said(&page), Some("#### Bloqueos\n- uno"));
+}
+
+#[test]
+fn a_state_that_is_only_its_own_heading_is_kept_as_sent() {
+    let page = stated(PAGE, "### Estado", "es");
+    assert!(page.contains("#### Estado"), "{page}");
+}
+
+#[test]
+fn a_state_with_its_own_heading_in_windows_lines_still_drops_it() {
+    let page = stated(
+        "## Steps\r\n\r\n## Notes\r\n",
+        "### State\r\nOne.\r\nTwo.",
+        "en",
+    );
+    assert_eq!(
+        page,
+        "## Steps\r\n\r\n## State\r\n\r\nOne.\r\nTwo.\r\n\r\n## Notes\r\n"
+    );
+}
+
+#[test]
+fn the_first_line_of_a_state_skips_a_heading() {
+    let (_room, paths, state, task) = kept(
+        &page_saying("### Bloqueos\n\nFalta la clave.\nOtra."),
+        false,
+    );
+    assert_eq!(
+        first_line(&paths, &state, &task).as_deref(),
+        Some("Falta la clave.")
+    );
+}

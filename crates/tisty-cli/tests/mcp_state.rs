@@ -1460,3 +1460,85 @@ fn not_doing_is_never_held_by_records() {
     assert!(shown(&said).get("left_open").is_none(), "{said}");
     assert!(resolved_mark(&served, &task));
 }
+
+#[test]
+fn a_state_opening_with_its_own_heading_leaves_one_state_heading_and_a_prose_first_line() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposes(&mut talk);
+
+    talk.call(
+        "task_edit_steps",
+        json!({ "action": "set_state", "task": task, "state": "### State\n**Done:** signing works." }),
+    );
+
+    let page = served.page(&task);
+    assert!(!page.contains("#### State"), "{page}");
+    assert!(!page.contains("### State"), "{page}");
+    assert_eq!(page.matches("State").count(), 1, "{page}");
+    let state = tisty_core::task_state::said(&page).unwrap();
+    assert!(state.contains("**Done:** signing works."), "{state}");
+    let root = served.home.path().join("data");
+    let paths = tisty_core::Paths::new(root, served.home.path().join("config"));
+    let held = served.person().state();
+    let line = tisty_core::task_state::first_line(&paths, &held, &held.tasks[&person::task(&task)]);
+    assert_eq!(line.as_deref(), Some("**Done:** signing works."));
+}
+
+#[test]
+fn the_first_append_on_a_task_without_a_page_answers_its_page_and_print() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposes(&mut talk);
+
+    let said = talk.call(
+        "doc_edit",
+        json!({ "mode": "append", "doc": task, "content": "Opened the page." }),
+    );
+
+    let file = served.file(&task);
+    assert_eq!(shown(&said)["doc"], file.as_str(), "{said}");
+    let read = talk.call("workspace_read", json!({ "doc": file }));
+    assert_eq!(
+        shown(&said)["print"].as_str().unwrap(),
+        shown(&read)["print"].as_str().unwrap(),
+        "{said}"
+    );
+}
+
+#[test]
+fn an_append_on_a_task_answers_its_page_and_a_print_a_positional_patch_accepts() {
+    let served = Served::new();
+    let mut talk = served.connect();
+    let task = proposes(&mut talk);
+
+    talk.call(
+        "doc_edit",
+        json!({ "mode": "append", "doc": task, "content": "Opened the page." }),
+    );
+    let said = talk.call(
+        "doc_edit",
+        json!({ "mode": "append", "doc": task, "content": "Tried the old signatures first." }),
+    );
+
+    let file = served.file(&task);
+    assert_eq!(shown(&said)["doc"], file.as_str(), "{said}");
+    let read = talk.call("workspace_read", json!({ "doc": file }));
+    let print = shown(&said)["print"].as_str().unwrap();
+    assert_eq!(print, shown(&read)["print"].as_str().unwrap(), "{said}");
+    let body = shown(&read)["body"].as_str().unwrap();
+    let line = body
+        .lines()
+        .position(|one| one.contains("Tried the old signatures first."))
+        .unwrap()
+        + 1;
+
+    talk.call(
+        "doc_edit",
+        json!({ "mode": "patch", "doc": file, "from": line, "to": line, "print": print,
+            "content": "Tried the old signatures first, then the new ones." }),
+    );
+
+    let page = served.page(&task);
+    assert!(page.contains("then the new ones."), "{page}");
+}
