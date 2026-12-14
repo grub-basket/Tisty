@@ -1,0 +1,532 @@
+// The audit's scenarios E-01 to E-12 (Tisty-019) typed key by key, judged by the whole file they leave.
+// Pasting (E-04, and parts of E-02, E-05, E-11 and E-12) reaches the system's clipboard, and a table's cells
+// are written through the core: this bench does neither.
+// A case with `pending` stands for a finding still open (`pendingNative`, only where the browser writes the
+// plain words itself): it is run and told of, and never fails the run.
+
+const settled = async (frame) => {
+  await frame.parentFrame().waitForFunction(() => window.engines.drawn());
+};
+
+const spotIn = (frame, words, at) =>
+  frame.evaluate(
+    ([said, where]) => {
+      const walk = document.createTreeWalker(document.querySelector(".page"), NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+        const from = node.data.indexOf(said);
+        if (from < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, from + said.length);
+        const box = range.getBoundingClientRect();
+        return { x: where === "end" ? box.right + 1 : box.left + box.width / 2, y: box.top + box.height / 2 };
+      }
+      return null;
+    },
+    [words, at],
+  );
+
+const chosen = (frame, words) =>
+  frame.evaluate((said) => {
+    const walk = document.createTreeWalker(document.querySelector(".page"), NodeFilter.SHOW_TEXT);
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      const from = node.data.indexOf(said);
+      if (from < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, from);
+      range.setEnd(node, from + said.length);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      return true;
+    }
+    throw new Error(`no "${said}" on the page`);
+  }, words);
+
+const onScreen = async (frame, spot) => {
+  const sheet = await (await frame.frameElement()).boundingBox();
+  return { x: sheet.x + spot.x, y: sheet.y + spot.y };
+};
+
+// A case that takes an action back would pass on a page where the action never happened.
+const altered = async ({ page }, doc) => {
+  const text = await page.evaluate(() => window.engines.text());
+  if (text === doc) throw new Error("the first action changed nothing, so taking it back proves nothing");
+};
+
+// Words are dragged with the mouse as the app takes them: pressed on the chosen ones and let go elsewhere.
+const dragged = async ({ page, frame }, words, onto) => {
+  await settled(frame);
+  await chosen(frame, words);
+  await page.waitForTimeout(300);
+  const from = await spotIn(frame, words, "middle");
+  const to = await spotIn(frame, onto, "end");
+  if (!from || !to) throw new Error(`no "${words}" or "${onto}" to drag between`);
+  const start = await onScreen(frame, from);
+  const end = await onScreen(frame, to);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  await page.mouse.move(start.x + 8, start.y + 4, { steps: 3 });
+  await page.mouse.move(end.x, end.y, { steps: 12 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+};
+
+const boxClicked = async ({ page, frame }, at) => {
+  await settled(frame);
+  const spot = await frame.evaluate((nth) => {
+    const box = document.querySelectorAll(".page li.task > .check")[nth];
+    if (!box) throw new Error(`no box ${nth} on the page`);
+    const { x, y, width, height } = box.getBoundingClientRect();
+    return { x: x + width / 2, y: y + height / 2 };
+  }, at);
+  const { x, y } = await onScreen(frame, spot);
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(500);
+};
+
+// A Mac moves a row with Control and Option, and Alt alone on the rest.
+const moved = async ({ press, onMac }, arrow) => press(`${(await onMac()) ? "Control+Alt" : "Alt"}+${arrow}`);
+
+const leftView = async ({ command, page, frame }) => {
+  await command("e");
+  await page.waitForTimeout(800);
+  await settled(frame);
+};
+
+const openedView = async ({ command, page, frame }) => {
+  await command("e");
+  await frame.waitForSelector(".cm-content", { timeout: 20_000 });
+  await page.waitForTimeout(500);
+};
+
+// The view opens with the keys elsewhere, so the person clicks at the end of the last line.
+const toTheEnd = async ({ page, frame, press }) => {
+  const box = await frame.locator(".cm-line").filter({ hasText: /\S/ }).last().boundingBox();
+  await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+  await press("End");
+};
+
+// The document ends in one paragraph, "Fin", where the person goes on writing.
+const AFTER_FIN = "# T\n\nFin\n";
+
+const fromFin = (name, keys, want, extra = {}) => ({
+  name,
+  doc: AFTER_FIN,
+  run: async (hands) => {
+    await hands.clickAt("Fin");
+    await hands.press("Enter");
+    await keys(hands);
+  },
+  want,
+  ...extra,
+});
+
+const shortcuts = [
+  fromFin("e01HeadingTypedWithHashes", ({ typed }) => typed("## Dos"), "# T\n\nFin\n\n## Dos\n"),
+  fromFin(
+    "e01EmphasisTypedByItsMarks",
+    ({ typed }) => typed("**a** *b* ~~c~~ `d` fin"),
+    "# T\n\nFin\n\n**a** *b* ~~c~~ `d` fin\n",
+  ),
+  fromFin(
+    "e01LinkTypedByItsMarks",
+    ({ typed }) => typed("[x](https://a.co) y"),
+    "# T\n\nFin\n\n[x](https://a.co) y\n",
+  ),
+  fromFin("e01QuoteTypedByItsMark", ({ typed }) => typed("> cita"), "# T\n\nFin\n\n> cita\n"),
+  fromFin(
+    "e01ListNestedWithTabAndShiftTab",
+    async ({ typed, press }) => {
+      await typed("- uno");
+      await press("Enter");
+      await press("Tab");
+      await typed("dos");
+      await press("Enter");
+      await press("Shift+Tab");
+      await typed("tres");
+    },
+    "# T\n\nFin\n\n- uno\n  - dos\n- tres\n",
+  ),
+  fromFin(
+    "e01NumberedListTypedByItsMarks",
+    async ({ typed, press }) => {
+      await typed("1. uno");
+      await press("Enter");
+      await typed("dos");
+    },
+    "# T\n\nFin\n\n1. uno\n2. dos\n",
+  ),
+  fromFin("e01TaskBoxTypedByItsMarks", ({ typed }) => typed("- [ ] alfa"), "# T\n\nFin\n\n- [ ] alfa\n"),
+  fromFin("e01DoneBoxTypedByItsMarks", ({ typed }) => typed("- [x] beta"), "# T\n\nFin\n\n- [x] beta\n"),
+  fromFin(
+    "e01ImageTypedByItsMarks",
+    ({ typed }) => typed("![alt](u.png) sigue"),
+    "# T\n\nFin\n\n![alt](u.png) sigue\n",
+  ),
+  fromFin(
+    "e01RuleTypedByItsDashes",
+    async ({ typed, press }) => {
+      await typed("---");
+      await press("Enter");
+      await typed("sigue");
+    },
+    "# T\n\nFin\n\n---\n\nsigue\n",
+  ),
+  fromFin("e01BareBoxMarksMakeABox", ({ typed }) => typed("[ ] uno"), "# T\n\nFin\n\n- [ ] uno\n"),
+  {
+    name: "e01HashTypedOnTheTitleLineAddsNoSecondHash",
+    doc: "",
+    run: async ({ typed }) => typed("# Uno"),
+    want: /^# Uno\n?$/,
+  },
+];
+
+const code = [
+  fromFin(
+    "e02MarksInsideACodeBlockStayLiteral",
+    async ({ typed, press }) => {
+      await typed("```python");
+      await press("Enter");
+      await typed("[a](b) *x*");
+    },
+    "# T\n\nFin\n\n```python\n[a](b) *x*\n```\n",
+  ),
+  {
+    name: "e02DownArrowLeavesACodeBlockAtTheEnd",
+    doc: "# T\n\n```js\nuno\n```\n",
+    run: async ({ clickAt, press, typed }) => {
+      await clickAt("uno");
+      await press("ArrowDown");
+      await typed("fuera");
+    },
+    want: "# T\n\n```js\nuno\n```\n\nfuera\n",
+  },
+  {
+    name: "t19_10CommandEnterLeavesAQuoteAtTheEnd",
+    doc: "# T\n\n> cita\n",
+    run: async ({ clickAt, command, typed }) => {
+      await clickAt("cita");
+      await command("Enter");
+      await typed("fuera");
+    },
+    want: "# T\n\n> cita\n\nfuera",
+  },
+  {
+    name: "t19_10DownArrowLeavesACalloutAtTheEnd",
+    doc: "# T\n\n> [!NOTE]\n> aviso\n",
+    run: async ({ clickAt, press, typed }) => {
+      await clickAt("aviso");
+      await press("ArrowDown");
+      await typed("fuera");
+    },
+    want: "# T\n\n> [!NOTE]\n> aviso\n\nfuera",
+  },
+];
+
+const marked = (name, mark, want) => ({
+  name,
+  doc: AFTER_FIN,
+  run: async ({ clickAt, typed }) => {
+    await clickAt("Fin", true);
+    await typed(mark);
+  },
+  want,
+});
+
+const conversions = [
+  marked("e03ParagraphBecomesAListItem", "- ", "# T\n\n- Fin\n"),
+  marked("e03ParagraphBecomesATaskBox", "- [ ] ", "# T\n\n- [ ] Fin\n"),
+  marked("e03ParagraphBecomesAHeading", "## ", "# T\n\n## Fin\n"),
+  marked("e03ParagraphBecomesAQuote", "> ", "# T\n\n> Fin\n"),
+];
+
+const NOVEL = `"comillas" 'apóstrofo' (paréntesis) -- ... a*b _x_ <tag> @ana #tag  dos espacios, ñandú`;
+
+const writing = [
+  fromFin("e05NovelSignsStayAsTyped", ({ typed }) => typed(NOVEL), `# T\n\nFin\n\n${NOVEL}\n`),
+];
+
+const ACTA = "# Acta\n\n- [ ] Ana: revisar\n- [ ] Luis: firmar\n";
+
+const LISTED = "# Mover\n\n- uno\n- dos\n- tres\n";
+
+const moving = [
+  {
+    name: "e09AltUpMovesAListItem",
+    doc: LISTED,
+    run: async (hands) => {
+      await hands.clickAt("dos");
+      await moved(hands, "ArrowUp");
+    },
+    want: "# Mover\n\n- dos\n- uno\n- tres\n",
+  },
+  {
+    name: "e09UndoAndRedoWalkAMoveBackAndAgain",
+    doc: LISTED,
+    run: async (hands) => {
+      const { clickAt, press, command, onMac } = hands;
+      await clickAt("dos");
+      await moved(hands, "ArrowUp");
+      await command("z");
+      await press((await onMac()) ? "Meta+Shift+z" : "Control+y");
+    },
+    want: "# Mover\n\n- dos\n- uno\n- tres\n",
+  },
+  {
+    name: "e09TabAndShiftTabNestAListItemAndTakeItBack",
+    doc: LISTED,
+    run: async (hands) => {
+      await hands.clickAt("dos");
+      await hands.press("Tab");
+      await altered(hands, LISTED);
+      await hands.press("Shift+Tab");
+    },
+    want: LISTED,
+  },
+  {
+    name: "e09AltUpMovesAHeadingWithItsSection",
+    doc: "# Mover\n\n## Uno\n\naaa\n\n## Dos\n\nbbb\n",
+    run: async (hands) => {
+      await hands.clickAt("Dos");
+      await moved(hands, "ArrowUp");
+    },
+    want: "# Mover\n\n## Dos\n\nbbb\n\n## Uno\n\naaa\n",
+  },
+];
+
+const chooseLine = async ({ clickAt, press }) => {
+  await clickAt("alpha", true);
+  await press("Shift+ArrowRight", 5);
+};
+
+const styled = (name, key, want) => ({
+  name,
+  doc: "# T\n\nalpha\n",
+  run: async (hands) => {
+    await chooseLine(hands);
+    await hands.command(key);
+  },
+  want,
+});
+
+const formats = [
+  styled("e10CommandBWrapsTheChosenWords", "b", "# T\n\n**alpha**\n"),
+  styled("e10CommandIWrapsTheChosenWords", "i", "# T\n\n*alpha*\n"),
+];
+
+const BORDERS = [
+  "---",
+  "kind: note",
+  "---",
+  "",
+  "# Bordes",
+  "",
+  'Texto con <span style="color:red">HTML</span> y <br/> salto.',
+  "",
+  '<div class="x">',
+  "  <p>Bloque HTML</p>",
+  "</div>",
+  "",
+  "<!-- un comentario -->",
+  "",
+  "* estrella",
+  "",
+  "+ suma",
+  "",
+  "1) primero",
+  "",
+  "3. desde tres",
+  "",
+  "Enlace de [referencia][ref] y [otra][].",
+  "",
+  "Setext",
+  "------",
+  "",
+  "~~~",
+  "tildes",
+  "~~~",
+  "",
+  "    sangrado",
+  "",
+  "dos espacios  ",
+  "al final",
+  "",
+  "***",
+  "",
+  "palabra",
+  "",
+  '[ref]: https://example.com/r "Título ref"',
+  "[otra]: https://example.com/o",
+].join("\n");
+
+const borders = [
+  {
+    name: "e11EditingOneWordLeavesTheRestAsWritten",
+    doc: BORDERS,
+    run: async ({ clickAt, typed }) => {
+      await clickAt("palabra");
+      await typed("X");
+    },
+    want: BORDERS.replace("\npalabra\n", "\npalabraX\n"),
+  },
+];
+
+const besides = [
+  {
+    name: "e12WordsTypedAfterInlineCodeStayOutsideIt",
+    doc: "# T\n\nbefore `inline code` after\n",
+    run: async ({ clickAt, typed }) => {
+      await clickAt("after", true);
+      await typed("Z");
+    },
+    want: "# T\n\nbefore `inline code` Zafter\n",
+  },
+];
+
+const TWO = "# T\n\nuno dos tres\n\ncuatro cinco\n";
+
+const drags = [
+  {
+    name: "dragMovesAWordToAnotherParagraph",
+    doc: TWO,
+    run: (hands) => dragged(hands, "dos", "cinco"),
+    want: /^# T\n\nuno {1,2}tres\n\ncuatro cinco ?dos\n$/,
+  },
+  {
+    name: "dragUndoneInOneStep",
+    doc: TWO,
+    run: async (hands) => {
+      await dragged(hands, "dos", "cinco");
+      await altered(hands, TWO);
+      await hands.command("z");
+    },
+    want: TWO,
+  },
+];
+
+export const PAGE_BATTERY = [
+  ...shortcuts,
+  ...code,
+  ...conversions,
+  ...writing,
+  ...moving,
+  ...formats,
+  ...borders,
+  ...besides,
+  ...drags,
+];
+
+const TASK_PAGE = "## Descripción\n\nAntes\n\n## Para estar lista\n\n- [ ] paso\n";
+const TASK_WORDS = "## Descripción\n\nalfa beta gama\n\ndelta epsilon\n\n## Para estar lista\n";
+
+const tasks = [
+  {
+    name: "t19_01KeysAfterAHashInATaskDescriptionStayAsWords",
+    doc: TASK_PAGE,
+    inline: true,
+    run: async ({ clickAt, press, typed }) => {
+      await clickAt("Antes");
+      await press("Enter");
+      await typed("# Despues");
+      await press("Enter");
+      await typed("gamma");
+    },
+    want: "## Descripción\n\nAntes\n\n\\# Despues\n\ngamma\n\n## Para estar lista\n\n- [ ] paso\n",
+  },
+  {
+    name: "dragMovesAWordInATaskDescription",
+    doc: TASK_WORDS,
+    inline: true,
+    run: (hands) => dragged(hands, "beta", "epsilon"),
+    want: /^## Descripción\n\nalfa {1,2}gama\n\ndelta epsilon ?beta\n\n## Para estar lista\n$/,
+  },
+  {
+    name: "dragInATaskDescriptionUndoneInOneStep",
+    doc: TASK_WORDS,
+    inline: true,
+    run: async (hands) => {
+      await dragged(hands, "beta", "epsilon");
+      await altered(hands, TASK_WORDS);
+      await hands.command("z");
+    },
+    want: TASK_WORDS,
+  },
+];
+
+const afterViewAtTheEnd = (name, block, want) => ({
+  name,
+  doc: `# Pegado\n\n${block}\n`,
+  run: async (hands) => {
+    await openedView(hands);
+    await toTheEnd(hands);
+    await leftView(hands);
+    await hands.typed("W");
+  },
+  want: `# Pegado\n\n${want}\n`,
+});
+
+const views = [
+  {
+    name: "t19_03KeyAfterTwoViewTurnsKeepsTheTitleWhole",
+    doc: "# Titulo\n\nUltimo\n",
+    run: async (hands) => {
+      await openedView(hands);
+      await leftView(hands);
+      await hands.typed("Q");
+    },
+    want: "# QTitulo\n\nUltimo\n",
+  },
+  {
+    name: "t19_03CaretClickedBeforeTheViewStaysThere",
+    doc: "# Titulo\n\nUltimo parrafo\n",
+    run: async (hands) => {
+      await hands.clickAt("Ultimo");
+      await openedView(hands);
+      await leftView(hands);
+      await hands.typed("Z");
+    },
+    want: "# Titulo\n\nUltimoZ parrafo\n",
+  },
+  afterViewAtTheEnd("t19_03KeyAfterAViewEndedInAFormulaStaysWithIt", "$$\nx^2\n$$", "$$\nx^2\n$$W"),
+  afterViewAtTheEnd(
+    "t19_03KeyAfterAViewEndedInATableOpensALine",
+    "| a | b |\n| --- | --- |\n| 1 | 2 |",
+    "| a | b |\n| --- | --- |\n| 1 | 2 |\n\nW",
+  ),
+  afterViewAtTheEnd(
+    "t19_03KeyAfterAViewEndedInAFenceOpensALine",
+    "```js\nlet uno = 1;\n```",
+    "```js\nlet uno = 1;\n```\n\nW",
+  ),
+];
+
+const boxes = [
+  {
+    name: "e07TickingABoxChangesOnlyItsLine",
+    doc: ACTA,
+    run: (hands) => boxClicked(hands, 0),
+    want: "# Acta\n\n- [x] Ana: revisar\n- [ ] Luis: firmar\n",
+  },
+  {
+    name: "e07UndoPutsTheBoxBack",
+    doc: ACTA,
+    run: async (hands) => {
+      // The person has clicked the words first: a box clicked on a page never touched keeps the keys elsewhere.
+      await hands.clickAt("Acta");
+      await boxClicked(hands, 0);
+      await altered(hands, ACTA);
+      await hands.command("z");
+    },
+    want: ACTA,
+  },
+  {
+    name: "e08TickingAThirdLevelBoxChangesOnlyIt",
+    doc: "# Plan\n\n- [ ] uno\n  - [ ] dos\n    - [ ] tres\n",
+    run: (hands) => boxClicked(hands, 2),
+    want: "# Plan\n\n- [ ] uno\n  - [ ] dos\n    - [x] tres\n",
+  },
+];
+
+export const SHEET_BATTERY = [...boxes, ...tasks, ...views];

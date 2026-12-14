@@ -1,28 +1,38 @@
 import { chromium, webkit } from "playwright";
-import { CASES, PIECES } from "./engines/cases.mjs";
+import { PAGE_BATTERY, SHEET_BATTERY } from "./engines/battery.mjs";
+import { CASES as PAGE_CASES, PIECES } from "./engines/cases.mjs";
 import { changeOf, handsOn, launched, macIn, opened, sheetOf } from "./engines/hands.mjs";
 import { served } from "./engines/served.mjs";
 
 const SETTLED_MS = 600;
 const NOISE = /^(window|page): (ResizeObserver loop|Script error\.)/;
 
+const ENTRIES = ["page.ts", "sheet.tsx"];
 const ENGINES = {
   webkit: { name: "WebKit", type: webkit },
   chromium: { name: "Chromium", type: chromium },
   edge: { name: "Edge", type: chromium, launch: { channel: "msedge" } },
 };
 const native = process.argv.includes("--native");
+// Only the audit's battery (Tisty-019), the way it is run before a version.
+const battery = process.argv.includes("--battery");
 const onlyAt = process.argv.indexOf("--only");
 const only = onlyAt > 0 ? process.argv[onlyAt + 1] : null;
 const asked = process.argv
   .slice(2)
-  .filter((one, at, all) => one !== "--native" && one !== "--only" && all[at - 1] !== "--only");
+  .filter((one, at, all) => !["--native", "--battery", "--only"].includes(one) && all[at - 1] !== "--only");
 const unknown = asked.filter((one) => !Object.hasOwn(ENGINES, one));
 if (unknown.length > 0) {
   console.error(`no engine called ${unknown.join(", ")}: the engines are ${Object.keys(ENGINES).join(", ")}`);
   process.exit(2);
 }
 const chosen = (asked.length > 0 ? asked : ["webkit", "chromium"]).map((one) => ENGINES[one]);
+
+const CASES = [
+  ...(battery ? [] : PAGE_CASES),
+  ...PAGE_BATTERY,
+  ...SHEET_BATTERY.map((one) => ({ ...one, entry: "sheet.tsx" })),
+];
 
 const listening = (page) => page.evaluate(() => window.engines.hear());
 
@@ -33,22 +43,28 @@ const heardSaid = (heard) =>
     return `${inputType}: targets [${targets.map(range).join("; ")}], chosen ${range(chosen)}, caret at ${caretAt}`;
   });
 
-const ranIn = async (engine, url) => {
+const ranIn = async (engine, entry, url) => {
   const { browser, page } = await launched(engine.type, url, engine.launch, native);
   try {
     const mac = await macIn(page);
     const agent = await page.evaluate(() => navigator.userAgent);
+    // What a page imports late is loaded once and the page opened again, so no case meets a reload.
     await page.evaluate((doc) => window.engines.open(doc), PIECES);
+    if (entry === "sheet.tsx") {
+      await page.waitForTimeout(1000);
+      await page.keyboard.press(mac ? "Meta+e" : "Control+e");
+    }
     await page.waitForTimeout(3000);
     await opened(page, url);
     await listening(page);
     const results = new Map();
     for (const one of CASES) {
+      if ((one.entry ?? "page.ts") !== entry) continue;
       if ((one.macOnly && !mac) || (one.slowOnly && native) || (only && one.name !== only)) continue;
-      const frame = await sheetOf(page, one.doc);
-      await page.waitForTimeout(400);
       let threw = null;
       try {
+        const frame = await sheetOf(page, one.doc, one.inline);
+        await page.waitForTimeout(400);
         await one.run(handsOn(page, frame));
       } catch (error) {
         threw = error.message;
@@ -64,7 +80,7 @@ const ranIn = async (engine, url) => {
       const errors = (await page.evaluate(() => window.engines.errors())).filter((said) => !NOISE.test(said));
       const fits = await page.evaluate(() => window.engines.consistent());
       const heard = await page.evaluate(() => window.engines.heard());
-      results.set(one.name, { ...changeOf(one.doc, text), errors, fits, heard, threw });
+      results.set(one.name, { ...changeOf(one.doc, text), text, errors, fits, heard, threw });
     }
     return { engine, mac, agent, results };
   } finally {
@@ -72,19 +88,25 @@ const ranIn = async (engine, url) => {
   }
 };
 
+// `written` is what a pending case is forgiven; a case that could not run or a page that broke never is.
 const faultsOf = (one, name, result, agent) => {
-  const faults = [];
-  if (result.threw) faults.push(`${name} could not run the case: ${result.threw}`);
-  if (result.was !== one.was || result.now !== one.now) {
-    faults.push(
-      `${name} took ${JSON.stringify(result.was)} and wrote ${JSON.stringify(result.now)}, not ${JSON.stringify(one.was)} and ${JSON.stringify(one.now)}`,
+  const written = [];
+  const broken = [];
+  if (result.threw) broken.push(`${name} could not run the case: ${result.threw}`);
+  const whole = one.want !== undefined;
+  const missed = () => (one.want instanceof RegExp ? !one.want.test(result.text) : result.text !== one.want);
+  if (whole ? missed() : result.was !== one.was || result.now !== one.now) {
+    written.push(
+      whole
+        ? `${name} left ${JSON.stringify(result.text)}, not ${one.want instanceof RegExp ? one.want : JSON.stringify(one.want)}`
+        : `${name} took ${JSON.stringify(result.was)} and wrote ${JSON.stringify(result.now)}, not ${JSON.stringify(one.was)} and ${JSON.stringify(one.now)}`,
     );
-    faults.push(`${name} runs as ${agent}`);
-    for (const said of heardSaid(result.heard)) faults.push(`${name} heard ${said}`);
+    written.push(`${name} runs as ${agent}`);
+    for (const said of heardSaid(result.heard)) written.push(`${name} heard ${said}`);
   }
-  if (result.fits !== "ok") faults.push(`${name}: ${result.fits}`);
-  for (const error of result.errors) faults.push(`${name} met an error: ${error.slice(0, 300)}`);
-  return faults;
+  if (result.fits !== "ok") broken.push(`${name}: ${result.fits}`);
+  for (const error of result.errors) broken.push(`${name} met an error: ${error.slice(0, 300)}`);
+  return { written, broken };
 };
 
 const toldWhereRan = (runs) => {
@@ -98,10 +120,22 @@ const toldWhereRan = (runs) => {
 const judged = (runs, stopped) => {
   const names = runs.map(({ engine }) => engine.name);
   let failed = 0;
+  const waiting = new Set();
   for (const one of CASES) {
-    const faults = runs.flatMap(({ engine, agent, results }) =>
-      results.has(one.name) ? faultsOf(one, engine.name, results.get(one.name), agent) : [],
-    );
+    const faults = runs.flatMap(({ engine, agent, results }) => {
+      if (!results.has(one.name)) return [];
+      const { written, broken } = faultsOf(one, engine.name, results.get(one.name), agent);
+      const open = one.pending ?? (native ? one.pendingNative : undefined);
+      if (!open) return [...broken, ...written];
+      // A fix lands from another branch, so a mark left behind is told and never fails the run.
+      if (written.length > 0) waiting.add(one.name);
+      console.log(
+        written.length > 0
+          ? `todo ${one.name} in ${engine.name}: ${open}`
+          : `fixed ${one.name} in ${engine.name}, take off its pending mark: ${open}`,
+      );
+      return broken;
+    });
     if (faults.length === 0) continue;
     failed++;
     console.error(`x  ${one.name}`);
@@ -117,16 +151,25 @@ const judged = (runs, stopped) => {
     console.error(`\nthe ${ran} cases that ran in ${names.join(" and ")} wrote as they should, but ${stopped.join(" and ")} stopped`);
     return;
   }
-  console.log(`ok all ${ran} cases write ${names.length > 1 ? "the same " : ""}in ${names.join(" and ")}, as they should`);
+  const left = waiting.size > 0 ? `, but for ${waiting.size} still pending` : "";
+  console.log(
+    `ok all ${ran} cases write ${names.length > 1 ? "the same " : ""}in ${names.join(" and ")}, as they should${left}`,
+  );
 };
 
 const ranApart = async (engine) => {
-  const server = await served();
-  try {
-    return await ranIn(engine, server.url);
-  } finally {
-    await server.close();
+  const runs = [];
+  for (const entry of ENTRIES) {
+    if (!CASES.some((one) => (!only || one.name === only) && (one.entry ?? "page.ts") === entry)) continue;
+    const server = await served(entry);
+    try {
+      runs.push(await ranIn(engine, entry, server.url));
+    } finally {
+      await server.close();
+    }
   }
+  if (runs.length === 0) throw new Error(`no case called ${only}`);
+  return { ...runs[0], results: new Map(runs.flatMap((one) => [...one.results])) };
 };
 
 const settled = await Promise.allSettled(chosen.map(ranApart));
