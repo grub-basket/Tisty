@@ -618,10 +618,10 @@ Esto se midió sobre una bitácora de trabajo de 256 KB en Markdown, frente a un
 
 **Conectarse también cuesta**
 
-- La descripción de las herramientas de Tisty pesa cerca de una décima parte de esa bitácora. Es más de un tercio menos que antes, y un test impide que vuelva a crecer.
+- La descripción de las herramientas de Tisty pesa unos 35 KB, cerca de un 14 % de esa bitácora. Ningún test le pone tope: se mide, para que cada cambio pueda decir cuánto le suma.
 - Un agente que carga las herramientas solo a medida que las usa no la paga entera.
-- Uno que las carga todas en cada sesión ahorra entre un 77 y un 88 %.
-- Con menos de unos 35 KB de notas, un archivo plano sale más barato.
+- Uno que las carga todas en cada sesión ahorra entre un 74 y un 85 %.
+- Con menos de unos 43 KB de notas, un archivo plano sale más barato.
 - Se cuentan caracteres, incluido el JSON que acompaña cada respuesta. Los tokens los siguen de cerca.
 
 ## Lo que conviene saber antes de conectar uno

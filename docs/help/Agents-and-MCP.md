@@ -617,10 +617,10 @@ This was measured on a 256 KB Markdown work log, against an agent that rereads t
 
 **Connecting costs something too**
 
-- The description of Tisty's tools weighs about a tenth of that log. That is more than a third less than before, and a test keeps it from growing.
+- The description of Tisty's tools weighs about 35 KB, some 14% of that log. No test caps it: it is measured, so that each change can say what it adds.
 - An agent that loads tools only as it uses them does not pay it whole.
-- One that loads every tool each session saves 77–88%.
-- Below some 35 KB of notes, a plain file is cheaper.
+- One that loads every tool each session saves 74–85%.
+- Below some 43 KB of notes, a plain file is cheaper.
 - The counts are characters, with the JSON each answer carries included. Tokens follow them closely.
 
 ## The one thing worth knowing before you connect one
