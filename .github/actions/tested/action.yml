@@ -102,4 +102,5 @@ runs:
           require_job_success "$front_run" "frontend" "frontend"
           require_job_success "$front_run" "the page writes the same in WebKit and Chromium" "frontend"
           require_job_success "$front_run" "the installer installs, the program works and it uninstalls" "frontend"
+          require_job_success "$front_run" "the desktop window works when driven like a person" "frontend"
         fi
