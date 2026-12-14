@@ -11,6 +11,11 @@ const drafts = stored<Record<string, Draft>>("tisty.clashing", (said) =>
   Object.fromEntries(Object.entries(said).filter((one): one is [string, Draft] => drafted(one[1]))),
 );
 
+/** A task's page may have no file yet, so its words are kept under the task. */
+export const taskKey = (id: string): string => `task:${id}`;
+
+export const ofTask = (key: string): boolean => key.startsWith("task:");
+
 export const draftOf = (id: string): Draft | undefined => drafts.current()[id];
 
 // A draft the browser had no room for lives only in this window, so the log says so.
@@ -19,10 +24,10 @@ export const keepDraft = (id: string, draft: Draft): void => {
     noteTrouble("draftUnkept", id).catch(() => {});
 };
 
-// A draft of a document no longer listed has nothing left to be woven into.
+// A draft of a document no longer listed has nothing left to be woven into; a task's is not the list's to judge.
 export const keepDraftsOf = (alive: ReadonlySet<string>): void => {
   const now = drafts.current();
-  const left = Object.entries(now).filter(([id]) => alive.has(id));
+  const left = Object.entries(now).filter(([id]) => alive.has(id) || ofTask(id));
   if (left.length < Object.keys(now).length) drafts.put(Object.fromEntries(left));
 };
 

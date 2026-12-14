@@ -91,3 +91,38 @@ describe("closing Tisty", () => {
     cut("cuelga otra vez");
   });
 });
+
+describe("staying after the question about unsaved words", () => {
+  it("gives the focus and the caret back to the page being typed on", async () => {
+    void kept("foco", "a medio guardar", never).catch(() => {});
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const page = frame.contentDocument as Document;
+    const editable = page.createElement("div");
+    editable.tabIndex = 0;
+    editable.textContent = "Palabras que el disco rechazo";
+    page.body.append(editable);
+    frame.focus();
+    editable.focus();
+    page.getSelection()?.collapse(editable.firstChild as Text, 8);
+    const question = document.createElement("button");
+    document.body.append(question);
+    asksSure(() => {
+      question.focus();
+      return Promise.resolve(false);
+    });
+
+    const going = departing();
+    await vi.advanceTimersByTimeAsync(PATIENCE);
+    await going;
+    question.remove();
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(document.activeElement).toBe(frame);
+    expect(page.activeElement).toBe(editable);
+    expect(page.getSelection()?.anchorOffset).toBe(8);
+    expect(ipc.calls[ipc.calls.length - 1]).toBe("parting_stays");
+    cut("foco");
+    frame.remove();
+  });
+});

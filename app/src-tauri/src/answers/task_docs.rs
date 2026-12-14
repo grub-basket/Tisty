@@ -81,8 +81,12 @@ pub fn task_doc_make(
     id: String,
     body: Option<String>,
 ) -> Answer<String> {
+    making(&session, id, body)
+}
+
+pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>) -> Answer<String> {
     let id = task_id(&id)?;
-    let mut session = held(&session);
+    let mut session = held(session);
     // Another process may have written since, and a document made twice is two of them.
     session.reload()?;
     if let Some(file) = file_of(&session, id) {
@@ -116,6 +120,10 @@ pub fn task_doc_make(
     // Words that reached the disk first are newer than what was typed over the page they replace.
     if written && !created {
         return Err(Refusal::about("documentMoved", file));
+    }
+    // Minded as made, so whatever an agent writes into it next is woven, not written over.
+    if created {
+        session.mind_body(&file, &tisty_core::docs::settled(&first));
     }
     Ok(file)
 }
@@ -433,3 +441,7 @@ pub(crate) fn round_cleared(session: &mut Session, id: TaskId, said: &str) {
 #[cfg(test)]
 #[path = "task_docs_merge_test.rs"]
 mod merge_mine_tests;
+
+#[cfg(test)]
+#[path = "task_docs_make_test.rs"]
+mod make_tests;

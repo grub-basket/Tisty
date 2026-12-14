@@ -57,6 +57,18 @@ describe("keepDraftsOf", () => {
     expect(stillKept()).toEqual([LISTED]);
   });
 
+  it("never lets go of a task page's draft, which the list of documents does not know", () => {
+    keepDraft("task:one", draft);
+    keepDraftsOf(new Set([LISTED]));
+
+    expect(draftOf("task:one")).toEqual(draft);
+    expect(stillKept().sort()).toEqual([LISTED, "task:one"]);
+    keepDraftsOf(new Set());
+    expect(draftOf("task:one")).toEqual(draft);
+    expect(draftOf(LISTED)).toBeUndefined();
+    letDraftGo("task:one");
+  });
+
   it("touches nothing when every draft is of a listed document", () => {
     keepDraftsOf(new Set([LISTED, GONE]));
 

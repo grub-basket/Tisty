@@ -123,6 +123,17 @@ describe("the saves of one document", () => {
     cut("varios");
   });
 
+  it("leave a task page's unanswered words out of the list's, for the page sends them again itself", async () => {
+    await kept("task:uno", "palabras", () => Promise.reject({ code: "internal" })).catch(() => {});
+    await kept("doc-uno", "otras", () => Promise.reject({ code: "internal" })).catch(() => {});
+
+    expect(unansweredWords("task:uno")).toBe("palabras");
+    expect(unsettled()).toBe(true);
+    expect(allUnanswered().map(([id]) => id)).toEqual(["doc-uno"]);
+    cut("task:uno");
+    cut("doc-uno");
+  });
+
   it("let go of the words of one refused for good, yet still weave from one that stopped before it", async () => {
     let first: SaveTurn | undefined;
     void kept("para siempre", "uno", (turn) => {

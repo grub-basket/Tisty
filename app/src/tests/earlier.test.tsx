@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed, Settings, Task } from "../core";
+import { taskKey } from "../drafts";
 import { awayOf, saidOf, type Earlier as Version, whenOf, writerOf, writerWhy } from "../earlier";
 import { fill, perCount, t } from "../locales";
 import { cut, unsettled } from "../saving";
@@ -158,6 +159,8 @@ const list = () => screen.getByRole("list", { name: t("earlierList") });
 
 beforeEach(() => {
   cut("d-1");
+  // A clash on a task's page keeps its words as a draft, which the next case would open with.
+  cut(taskKey("one"));
   ipc.calls = [];
   ipc.rows = [claudes, elsewhere, yours];
   ipc.bodies = { [A]: "# Acta\n\nlo primero", [B]: "# Acta\n\nlo del asistente" };

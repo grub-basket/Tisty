@@ -14,10 +14,20 @@ import {
 } from "../core";
 import { useSigning } from "../crediting";
 import { WROTE } from "../detailing";
+import { type Draft, draftOf, keepDraft, letDraftGo, taskKey } from "../drafts";
 import { stamped } from "../format";
 import { fill, t } from "../locales";
-import { backoff } from "../pacing";
-import { holds, queued, settled as saved } from "../saving";
+import { backoff, beat } from "../pacing";
+import {
+  answered,
+  codeOf,
+  cut,
+  holds,
+  kept as keptOnce,
+  queued,
+  refusedForGood,
+  settled as saved,
+} from "../saving";
 import { sure } from "../sure";
 import type { StepsSeen } from "./dressing";
 import { useKeptHeight } from "./heights";
@@ -29,11 +39,13 @@ import { type LoadedSheet, sheetLoaded } from "./sheetLoaded";
 import { StirredBar } from "./Tidied";
 import { useTaskAsks } from "./taskAsking";
 import { useEarlier } from "./useEarlier";
+import { AT_MOST, SETTLES } from "./useKeeping";
 import { useWholeKeys } from "./wholeKeys";
 
 const UNSEEN: StepsSeen = { said: {}, steps: [] };
 
-const SETTLES = 700;
+// Refusals that a later try can get past; any other waits for the next words or for leaving the app.
+const PASSING = new Set(["documentHeldOpen", "documentBeingWritten", "saveStuck", "internal"]);
 
 interface Props {
   task: Task;
@@ -130,6 +142,8 @@ export default function TaskWords({
       .then(([found, ready]) => {
         if (!live) return;
         if (found) holding.current?.(found.held);
+        // A closed task's page takes no more words, so a draft left for it is let go.
+        if (!open) letDraftGo(taskKey(task.id));
         setSheet(() => ready);
         setDoc(found);
         setSeen((one) => one + 1);
@@ -206,6 +220,8 @@ export default function TaskWords({
     );
   // A task's document is made by the first words written on it, never by looking at the task.
   const make = doc.file || doc.held ? undefined : (body: string) => taskDocMake(task.id, body);
+  // Words a failed save left on this computer come back over the page they were typed on.
+  const left = doc.held ? undefined : draftOf(taskKey(task.id));
   return (
     <div ref={kept.ref} className="task-words">
       <Written
@@ -215,6 +231,7 @@ export default function TaskWords({
         doc={doc}
         seat={seat}
         make={make}
+        left={left}
         label={task.title}
         onSettle={doc.held ? undefined : onSettle}
         onError={onError}
@@ -268,6 +285,7 @@ function Written({
   doc,
   seat,
   make,
+  left,
   label,
   onSettle,
   onError,
@@ -290,6 +308,7 @@ function Written({
   doc: TaskDoc;
   seat: Seat;
   make?: (body: string) => Promise<string>;
+  left?: Draft;
   label: string;
   onSettle?: (
     before: string,
@@ -314,9 +333,9 @@ function Written({
   // A task's page keeps its template's sections, so it is written by block alone.
   const { allAsked } = useWholeKeys(true, false);
   const signing = useSigning("inside");
-  const [text, setText] = useState(doc.body);
+  const key = taskKey(task.id);
+  const [text, setText] = useState(left?.words ?? doc.body);
   const waiting = useRef<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failed = useRef(onError);
   failed.current = onError;
   const moved = useRef(onMoved);
@@ -329,19 +348,40 @@ function Written({
   const made = useRef<Promise<string> | null>(null);
   // Once the disk has moved on, what was typed over the old words is not written over the new.
   const stale = useRef(false);
-  const known = useRef(doc.body);
+  // A draft is woven over the body it was typed on, which is what the disk held then.
+  const known = useRef(left?.base ?? doc.body);
   const learnt = useRef(doc.body);
-  const typed = useRef(doc.body);
+  const typed = useRef(left?.words ?? doc.body);
+  // A settle this page made on its own leaves the sheet's «before» behind, so the next one starts from what was learnt.
+  const ahead = useRef(false);
   const [clash, setClash] = useState(false);
   const weaving = useRef<Promise<boolean>>(Promise.resolve(true));
+  // Words from the disk handed to the sheet and not drawn yet: a key typed meanwhile was typed over `from`, not over them.
+  const taking = useRef<{ from: string; to: string } | null>(null);
+  useEffect(() => {
+    if (taking.current?.to === text) taking.current = null;
+  }, [text]);
+  // Read again from the disk: nothing typed here is left to save, or the page going would keep it as a draft.
+  const readAgain = useCallback(() => {
+    waiting.current = null;
+    cut(taskKey(task.id));
+    moved.current();
+  }, [task.id]);
 
   // Typing that came while one weave was out is woven again over it, so none of it is dropped.
+  // The page woven comes back to be taken in place; `true` alone when it could not be read again.
   const weave = useCallback(
-    async (base: string): Promise<boolean> => {
+    async (base: string): Promise<string | boolean> => {
       let from = base;
       let mine = typed.current;
       while (await taskDocMerge(task.id, from, mine).catch(() => false)) {
-        if (typed.current === mine) return true;
+        if (typed.current === mine) {
+          const found = await taskDocOpen(task.id)
+            .then(real)
+            .catch(() => null);
+          if (!found) return true;
+          if (typed.current === mine) return found.body;
+        }
         from = mine;
         mine = typed.current;
       }
@@ -350,17 +390,49 @@ function Written({
     [task.id],
   );
 
+  // The woven page replaces the words where they changed: the sheet stays, and so do its caret and focus.
+  const tookIn = useCallback(
+    (body: string) => {
+      waiting.current = null;
+      stale.current = false;
+      // What the agent wrote is the task's already: only what is typed after it is still to settle.
+      if (unsettled.current === null) learnt.current = body;
+      answered(key);
+      letDraftGo(key);
+      taking.current = body === typed.current ? null : { from: typed.current, to: body };
+      known.current = body;
+      typed.current = body;
+      setText(body);
+    },
+    [key],
+  );
+
   // What was typed is woven into what moved on beneath it, or kept until the person chooses.
+  // The weave waits in the save's line, so leaving the app waits for it before asking.
   const clashed = useCallback(
     (e: unknown) => {
       const named = (e as { name?: string } | null)?.name;
       if (!file.current && named) file.current = named;
       if (stale.current) return;
       stale.current = true;
-      weaving.current = weave(known.current);
-      void weaving.current.then((woven) => (woven ? moved.current() : setClash(true)));
+      const base = known.current;
+      // Taken in inside the line, so whoever waits on the saves finds the page already settled.
+      weaving.current = queued(key, async () => {
+        const woven = await weave(base);
+        if (typeof woven === "string") {
+          tookIn(woven);
+          return true;
+        }
+        if (woven) {
+          readAgain();
+          return true;
+        }
+        keepDraft(key, { words: typed.current, base });
+        setClash(true);
+        return false;
+      }).catch(() => false);
     },
-    [weave],
+    [key, weave, tookIn, readAgain],
   );
 
   // The first words written make the file; whatever comes after waits for it to be there.
@@ -382,10 +454,16 @@ function Written({
   }, []);
 
   // Settles wait their turn, so two of them never weigh the same old text and add a step twice.
-  const settled = (before: string, now: string, renamed?: readonly [string, string][]) => {
+  const settled = (
+    before: string,
+    now: string,
+    renamed?: readonly [string, string][],
+    own = false,
+  ) => {
     if (!onSettle) return;
     line.current = line.current.then(async () => {
-      const from = unsettled.current ?? before;
+      const from = unsettled.current ?? (own || ahead.current ? learnt.current : before);
+      ahead.current = own;
       let refused: unknown = null;
       const problem = await ensure(now)
         .then(() => onSettle(from, now, renamed))
@@ -410,35 +488,72 @@ function Written({
   const flushing = useRef<() => void>(() => {});
   const retry = useMemo(() => backoff(() => flushing.current()), []);
   const heldSaid = useRef(false);
+  // A page that is gone sends nothing more: its words wait in the draft, and a late retry would write them over newer ones.
+  const live = useRef(true);
   useEffect(() => () => retry.reset(), [retry]);
 
+  const pace = useMemo(() => beat(() => flushing.current(), SETTLES, AT_MOST), []);
   const flush = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+    pace.stop();
     const next = waiting.current;
     waiting.current = null;
-    if (next === null || stale.current) return;
-    queued(`words:${task.id}`, async () => {
+    if (next === null) return;
+    if (!live.current) return keepDraft(key, { words: next, base: known.current });
+    // While a clash waits on the person, what is typed over it stays on this computer, kept up to date.
+    if (stale.current) return keepDraft(key, { words: next, base: known.current });
+    const base = known.current;
+    // Kept, so a save that failed is still owed when the app is left, and a draft holds the words.
+    keptOnce(key, next, async () => {
       const first = !file.current && !made.current;
       const into = await ensure(next);
       if (!first) await docWrite(into, next);
       known.current = next;
+      letDraftGo(key);
       retry.reset();
       heldSaid.current = false;
     }).catch((e) => {
-      const code = (e as { code?: string } | null)?.code;
+      const code = codeOf(e);
+      if (code === "saveLate") return;
+      if (!refusedForGood(e)) keepDraft(key, { words: next, base });
       if (code === "documentMoved") clashed(e);
-      else if (code === "documentHeldOpen") {
+      else if (refusedForGood(e)) failed.current?.(e);
+      else {
+        // A refusal that may pass is tried again on its own, and leaving the app sends the words once more.
         waiting.current ??= next;
-        retry.later();
+        if (live.current && PASSING.has(code ?? "")) retry.later();
         if (!heldSaid.current) failed.current?.(e);
         heldSaid.current = true;
-      } else failed.current?.(e);
+      }
     });
-  }, [task.id, ensure, clashed, retry]);
+  }, [key, ensure, clashed, retry, pace]);
   flushing.current = flush;
 
-  useEffect(() => holds(flush), [flush]);
+  // Leaving the app, or the page, settles what the view still held: the Markdown view tells its boxes only when it closes.
+  const settleLeft = () => {
+    if (!onSettle || stale.current) return;
+    if (typed.current === learnt.current) return;
+    void queued(key, () => {
+      if (!stale.current && typed.current !== learnt.current)
+        settled(learnt.current, typed.current, undefined, true);
+      return line.current;
+    });
+  };
+  const parting = useRef(() => {});
+  parting.current = () => {
+    flush();
+    settleLeft();
+  };
+
+  // Only leaving settles: a flush asked mid-typing would make a step of a line still being written.
+  useEffect(
+    () =>
+      holds(() => flushing.current(), {
+        resend: () => parting.current(),
+        // Words on the screen the disk does not hold yet: leaving the app asks first.
+        holding: () => typed.current !== known.current,
+      }),
+    [],
+  );
   // Words that moved on the disk reach the page only when nothing typed is waiting; otherwise they are woven.
   // The sheet takes them where they changed, so the caret and the block being written stay put.
   useEffect(() => {
@@ -447,6 +562,7 @@ function Written({
       if (!file.current && named) file.current = named;
       if (stale.current || body === known.current) return;
       if (waiting.current !== null || typed.current !== known.current) return clashed(null);
+      taking.current = body === typed.current ? null : { from: typed.current, to: body };
       known.current = body;
       typed.current = body;
       if (unsettled.current === null) learnt.current = body;
@@ -466,16 +582,39 @@ function Written({
     window.addEventListener("blur", flush);
     return () => {
       window.removeEventListener("blur", flush);
-      flush();
     };
   }, [flush]);
+  // The last words go as the page does; whatever answers after finds it gone and arms no retry.
+  useEffect(
+    () => () => {
+      parting.current();
+      live.current = false;
+    },
+    [],
+  );
+
+  // A draft left by a failed save is woven over the page it was typed on, or made into it when there is none yet.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once, as the page opens.
+  useEffect(() => {
+    if (!left) return;
+    if (file.current) return clashed(null);
+    waiting.current = left.words;
+    flush();
+  }, []);
 
   const wrote = (next: string) => {
     setText(next);
     typed.current = next;
+    // The sheet wrote over the words it held before the disk's reached it: those keys are woven over the disk's.
+    const took = taking.current;
+    if (took && !stale.current) {
+      taking.current = null;
+      known.current = took.from;
+      waiting.current = null;
+      return clashed(null);
+    }
     waiting.current = next;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(flush, SETTLES);
+    pace.soon();
   };
 
   const mineStands = () => {
@@ -489,13 +628,10 @@ function Written({
         settled(learnt.current, mine);
         return line.current;
       })
-      .then(
-        () => moved.current(),
-        (e: unknown) => {
-          failed.current?.(e);
-          setClash(true);
-        },
-      );
+      .then(readAgain, (e: unknown) => {
+        failed.current?.(e);
+        setClash(true);
+      });
   };
 
   return (
@@ -512,7 +648,7 @@ function Written({
           </button>
           <button
             type="button"
-            onClick={() => moved.current()}
+            onClick={readAgain}
             className="rounded-[10px] border border-line px-2 py-0.5 text-[11.5px] hover:bg-hover"
           >
             {t("clashLook")}

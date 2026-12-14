@@ -1,4 +1,4 @@
-import { letDraftGo } from "./drafts";
+import { letDraftGo, ofTask } from "./drafts";
 import { setAside } from "./keptAside";
 
 export const PATIENCE = 30_000;
@@ -122,10 +122,14 @@ export const lostTrack = (id: string, n?: number): boolean =>
 
 export const unansweredWords = (id: string): string | undefined => unanswered.get(id)?.words;
 
+/** Words that reached the disk some other way, by a weave, need no answer any more. */
+export const answered = (id: string): void => forget(id);
+
 export const stalledOn = (id: string): boolean => unanswered.get(id)?.stuck ?? false;
 
+// A task's words are sent again by its own page: they are no document a list could write.
 export const allUnanswered = (): [string, string][] =>
-  [...unanswered].map(([id, one]) => [id, one.words]);
+  [...unanswered].filter(([id]) => !ofTask(id)).map(([id, one]) => [id, one.words]);
 
 export const cut = (id: string): void => {
   const line = lines.get(id);

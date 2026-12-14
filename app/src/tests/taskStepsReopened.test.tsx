@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../core";
-import { settled as leaving } from "../saving";
+import { leftUnsaved as leaving } from "../saving";
 import TaskWords from "../ui/TaskWords";
 
 const ipc = vi.hoisted(() => ({
@@ -67,7 +67,7 @@ describe("a box ticked in a task's open Markdown view before the app closes", ()
   });
 
   // T19-15: reopening marks boxes as the log has them (`task_doc_open` runs `stages::ticked`).
-  it.fails("is settled into the task's steps before the app lets go", async () => {
+  it("is settled into the task's steps before the app lets go", async () => {
     const asked: [string, string][] = [];
     await tickedInMarkdownViewThenClosed(asked);
     await waitFor(() => expect(asked).toEqual([["- [ ] uno\n", "- [x] uno\n"]]));
