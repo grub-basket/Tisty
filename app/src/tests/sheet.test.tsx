@@ -385,7 +385,7 @@ describe("the sheet in the main window", () => {
     expect(writes.slice(before), whence.slice(before).join("\n---\n")).toEqual([]);
   });
 
-  it("never takes back with Ctrl+Z the words another hand wrote meanwhile", async () => {
+  const typedThenTheirs = async (theirs: string) => {
     const writes: string[] = [];
     ipc.drawn = '<h1 data-at="0-9"><span data-src="2-9">Compras</span></h1>';
     const sheet = (value: string) => (
@@ -406,7 +406,7 @@ describe("the sheet in the main window", () => {
       }),
     );
     await waitFor(() => expect(writes).toContain("# Comprass\n"));
-    view.rerender(sheet("# Comprass\n\nDe un agente.\n"));
+    view.rerender(sheet(theirs));
     const before = writes.length;
     page
       .querySelector(".page")
@@ -414,7 +414,21 @@ describe("the sheet in the main window", () => {
         new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }),
       );
     await new Promise((done) => setTimeout(done, 400));
-    expect(writes.slice(before)).toEqual([]);
+    return writes.slice(before);
+  };
+
+  it("takes back only your own words with Ctrl+Z and keeps what another hand wrote meanwhile", async () => {
+    expect(await typedThenTheirs("# Comprass\n\nDe un agente.\n")).toEqual([
+      "# Compras\n\nDe un agente.\n",
+    ]);
+  });
+
+  it("still takes back your own words when another hand wrote right after them in the same line", async () => {
+    expect(await typedThenTheirs("# Comprass de hoy\n")).toEqual(["# Compras de hoy\n"]);
+  });
+
+  it("never takes back with Ctrl+Z words another hand wrote over your own", async () => {
+    expect(await typedThenTheirs("# Mercado\n")).toEqual([]);
   });
 
   it("lays files dropped on the page after the block they land on, or at the end", async () => {

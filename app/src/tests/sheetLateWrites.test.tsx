@@ -380,3 +380,81 @@ describe("keys held for the next cell when that cell cannot open", () => {
     expect(told).toEqual([t("tableKeysUnder")]);
   });
 });
+
+describe("Ctrl+Z after words came from an agent into another paragraph", () => {
+  it("takes back the person's own words and keeps the agent's paragraph", async () => {
+    const writes: string[] = [];
+    const sheet = (value: string) => (
+      <Sheet
+        file="compras.md"
+        value={value}
+        label="Compras"
+        onWrite={(text) => writes.push(text)}
+      />
+    );
+    const view = render(sheet(WORDS));
+    const page = await writable(view.container);
+    page
+      .getSelection()
+      ?.collapse(page.querySelector('.page [data-src="2-9"]')?.firstChild as Text, 7);
+    page.querySelector(".page")?.dispatchEvent(
+      new InputEvent("beforeinput", {
+        inputType: "insertText",
+        data: "s",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await waitFor(() => expect(writes).toContain("# Comprass\n\nleche\n"));
+
+    view.rerender(sheet("# Comprass\n\nleche\n\nDe un agente.\n"));
+    await settled();
+    const before = writes.length;
+    page
+      .querySelector(".page")
+      ?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }),
+      );
+
+    await waitFor(() => expect(writes.length).toBeGreaterThan(before));
+    expect(writes[writes.length - 1]).toBe("# Compras\n\nleche\n\nDe un agente.\n");
+  });
+
+  it("finds the person's words where an agent's change before them moved them", async () => {
+    const writes: string[] = [];
+    const sheet = (value: string) => (
+      <Sheet
+        file="compras.md"
+        value={value}
+        label="Compras"
+        onWrite={(text) => writes.push(text)}
+      />
+    );
+    const view = render(sheet(WORDS));
+    const page = await writable(view.container);
+    page
+      .getSelection()
+      ?.collapse(page.querySelector('.page [data-src="11-16"]')?.firstChild as Text, 5);
+    page.querySelector(".page")?.dispatchEvent(
+      new InputEvent("beforeinput", {
+        inputType: "insertText",
+        data: "s",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await waitFor(() => expect(writes).toContain("# Compras\n\nleches\n"));
+
+    view.rerender(sheet("# Compras del día\n\nleches\n"));
+    await settled();
+    const before = writes.length;
+    page
+      .querySelector(".page")
+      ?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }),
+      );
+
+    await waitFor(() => expect(writes.length).toBeGreaterThan(before));
+    expect(writes[writes.length - 1]).toBe("# Compras del día\n\nleche\n");
+  });
+});

@@ -64,6 +64,7 @@ import { PASTE_PLAIN } from "./macKeys";
 import { mended as mendedText } from "./mending";
 import Page from "./Page";
 import { calloutIn } from "./pageCallouts";
+import { rebasedOver } from "./pageHistory";
 import { seatedNow } from "./pageLate";
 import { blockChoices, pageChoices, pasteHeard } from "./pageMenu";
 import type { Act } from "./pageMoving";
@@ -448,12 +449,11 @@ export default function Sheet(props: Readonly<Props>) {
     settled(was);
     latest.current = value;
     settledOn.current = value;
-    // Words from another hand are not the person's to take back, so what Ctrl+Z held before them is let go.
+    // Ctrl+Z keeps the person's own steps; the Markdown view keeps its own, so there they are let go.
     if (turnsOn.current.file === file) {
       const { turns } = turnsOn.current;
-      turns.undone.length = 0;
-      turns.redone.length = 0;
-      turns.left = undefined;
+      if (!open.current) rebasedOver(turns, was, value);
+      else for (const stack of [turns.undone, turns.redone]) stack.length = 0;
     }
     const writer = onPage ? pageWriter.current?.hands : undefined;
     if (writer && !open.current) writer.outside(was, value);

@@ -1,9 +1,57 @@
 import type { Caret } from "./pageCaret";
 import { changeOf, type Edit } from "./pageEdits";
 import type { Laying } from "./pageLaying";
-import { recorded, type Turns, titleBegun, turnOf, type Writer } from "./pageWriter";
+import { recorded, type Turn, type Turns, titleBegun, turnOf, type Writer } from "./pageWriter";
 
 type Stack = Turns["undone"];
+
+type Shift = { readonly from: number; readonly to: number; readonly length: number };
+
+const movedBy = (at: number, one: Shift, ahead: boolean) => {
+  const by = one.length - (one.to - one.from);
+  if (at < one.from || (at === one.from && !ahead)) return at;
+  if (at > one.to || (at === one.to && ahead)) return at + by;
+  return ahead ? one.from + one.length : one.from;
+};
+
+const carried = (turn: Turn, before: Shift, after: Shift, ahead: boolean, redo: boolean): Turn => {
+  const [ofAt, ofAfter] = redo ? [after, before] : [before, after];
+  const at = movedBy(turn.at, ofAt, ahead);
+  if (turn.after === undefined) return { ...turn, at };
+  return { ...turn, at, after: movedBy(turn.after, ofAfter, ahead) };
+};
+
+// Each step stands in the words the one above it left, so the change is carried down from the top.
+const rebased = (stack: Stack, change: Shift, redo: boolean) => {
+  let one = change;
+  const kept: Turn[] = [];
+  for (const turn of [...stack].reverse()) {
+    const end = turn.from + turn.added.length;
+    const back = turn.removed.length - turn.added.length;
+    const by = one.length - (one.to - one.from);
+    if (one.to <= turn.from) {
+      kept.push({ ...carried(turn, one, one, true, redo), from: turn.from + by });
+    } else if (one.from >= end) {
+      const below = { ...one, from: one.from + back, to: one.to + back };
+      kept.push(carried(turn, below, one, false, redo));
+      one = below;
+    } else {
+      const from = Math.min(one.from, turn.from);
+      const reach = Math.max(one.to, end);
+      one = { from, to: reach + back, length: reach + by - from };
+    }
+  }
+  stack.splice(0, stack.length, ...kept.reverse());
+};
+
+export const rebasedOver = (turns: Turns, was: string, now: string) => {
+  turns.left = undefined;
+  if (was === now) return;
+  const one = changeOf(was, now);
+  const change = { from: one.from, to: one.to, length: one.insert.length };
+  rebased(turns.undone, change, false);
+  rebased(turns.redone, change, true);
+};
 
 export type PageHistory = ReturnType<typeof historyOn>;
 
