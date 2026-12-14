@@ -1,5 +1,5 @@
 import { byteFrom, type Reckoned, unitFrom } from "../placing";
-import { blankAt, lineEnd, type Span } from "./pageEdits";
+import { blankAt, changeOf, lineEnd, lineStart, type Span } from "./pageEdits";
 import { foldReached } from "./pageFolds";
 import { closing, opening } from "./pageLists";
 import { balanced, wordsFrom } from "./pageMarks";
@@ -8,6 +8,7 @@ import {
   atGhost,
   caretLaidOn,
   elementOf,
+  inCode,
   lineOfCaret,
   SOLID_PIECE,
   scrolledAround,
@@ -29,7 +30,7 @@ import {
   topsAt,
 } from "./pageSpots";
 import { type Choice, mendOf, spanReached, wholeReach } from "./pageWholes";
-import { choiceKept, keptUnlaid, type Point, type Writer } from "./pageWriter";
+import { choiceKept, type Kept, keptUnlaid, type Point, type Writer } from "./pageWriter";
 
 export type Caret = ReturnType<typeof caretOn>;
 
@@ -38,6 +39,27 @@ export type Taken = ReturnType<Caret["taken"]>;
 type Spot = [Node, number];
 
 export type Standing = { readonly range: AbstractRange | null; readonly lagging: boolean };
+
+const FENCED = "figure.code[data-at]";
+const FRONT = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+const FENCE_LINE = /^[ \t]*(?:`{3,}|~{3,})[ \t]*\r?$/;
+const LINE_MARKS =
+  /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/;
+
+// A key put inside a line's hashes, quote marks or bullet would split them, so the place moves to where the caret shows.
+const pastMarks = (text: string, at: number, spot: [Node, number]) => {
+  if (inCode(spot[0])) return null;
+  const start = lineStart(text, at);
+  const marks = LINE_MARKS.exec(text.slice(start, lineEnd(text, at)))?.[0] ?? "";
+  return marks.trim() && at < start + marks.length ? start + marks.length : null;
+};
+
+const carriedAcross = (was: string, now: string) => {
+  if (was === now) return (at: number) => at;
+  const { from, to, insert } = changeOf(was, now);
+  return (at: number) =>
+    at <= from ? at : at >= to ? at + insert.length - (to - from) : from + insert.length;
+};
 
 const wholeEnd = (text: string, range: AbstractRange, known: Reckoned | null) => {
   const past = placeOf(wholeBehind(range.endContainer, range.endOffset));
@@ -73,8 +95,9 @@ export const caretOn = (writer: Writer) => {
     return Math.min(line.name + before.toString().length, line.end);
   };
 
-  const spanOfRange = (range: AbstractRange, reached = false): Span | null => {
-    const text = hands.text();
+  // A page still drawn from older words is read in them, and the place carried into the words asked for.
+  const spanOfRange = (range: AbstractRange, reached = false, now = hands.text()): Span | null => {
+    const text = writer.laidFrom ?? now;
     const same = writer.kept && range.collapsed && range.startContainer === writer.kept.node;
     if (same && writer.kept && range.startOffset === writer.kept.offset)
       return { from: writer.kept.at, to: writer.kept.at };
@@ -87,7 +110,8 @@ export const caretOn = (writer: Writer) => {
       ? from
       : (wholeEnd(text, range, known) ?? pointAt(range.endContainer, range.endOffset, false));
     if (from === null || to === null) return null;
-    return { from: Math.min(from, to), to: Math.max(from, to) };
+    const across = carriedAcross(text, now);
+    return { from: across(Math.min(from, to)), to: across(Math.max(from, to)) };
   };
 
   const shownAt = (at: number): AbstractRange | null => {
@@ -119,7 +143,8 @@ export const caretOn = (writer: Writer) => {
       return { range: picked, lagging: false };
     const text = hands.text();
     if (blankAt(text, kept.at)) return { range: null, lagging: true };
-    if (picked && spanOfRange(picked)?.from === kept.at) return { range: picked, lagging: false };
+    const shown = writer.laidFrom === null && picked && spanOfRange(picked)?.from === kept.at;
+    if (shown) return { range: picked, lagging: false };
     return { range: shownAt(kept.at), lagging: true };
   };
 
@@ -136,10 +161,10 @@ export const caretOn = (writer: Writer) => {
     return { from, to: at };
   };
 
-  const caretSpan = () => {
+  const caretSpan = (now = hands.text()) => {
     if (writer.kept && writer.kept.offset < 0) return { from: writer.kept.at, to: writer.kept.at };
     const range = chosen();
-    return range && (unbegun("insertText", range) ?? spanOfRange(range));
+    return range && (unbegun("insertText", range) ?? spanOfRange(range, false, now));
   };
 
   const spanChosen = (range: AbstractRange): Span | null => {
@@ -259,6 +284,25 @@ export const caretOn = (writer: Writer) => {
     return null;
   };
 
+  // A fence's own lines are not drawn as code, so a place on them stands at the code's start or past the block.
+  const pastFence = (text: string, at: number): Kept | null => {
+    const sheet = page.querySelector(".page");
+    const byte = byteFrom(writer.reckoned, text, at);
+    const fence = (sheet ? topsAt(sheet, byte) : []).find((one) => one.matches(FENCED));
+    const span = placeOf(fence);
+    if (!span) return null;
+    const start = unitFrom(writer.reckoned, text, span[0]);
+    let end = unitFrom(writer.reckoned, text, span[1]);
+    while (end > start && /[\r\n]/.test(text[end - 1] ?? "")) end--;
+    const line = lineStart(text, at);
+    const last = lineStart(text, end);
+    const code = Math.min(lineEnd(text, start) + 1, end);
+    if (line === start && last > start) return { node: page.body, offset: -1, at: code };
+    if (line !== last || last <= code || !FENCE_LINE.test(text.slice(last, end))) return null;
+    const lead = opening(text, end, "");
+    return { node: page.body, offset: -1, at: end, lead, tail: closing(text, end) };
+  };
+
   const beforeWhole = (text: string, at: number) => {
     const sheet = page.querySelector(".page");
     const byte = byteFrom(writer.reckoned, text, at);
@@ -303,6 +347,11 @@ export const caretOn = (writer: Writer) => {
         lead: opening(text, past, ""),
         tail: closing(text, past),
       };
+    const fenced =
+      writer.kept.lead === undefined && writer.kept.chosenFrom === undefined && !shaping
+        ? pastFence(text, writer.kept.at)
+        : null;
+    if (fenced) writer.kept = fenced;
     const within =
       writer.kept.lead === undefined && !shaping ? beforeWhole(text, writer.kept.at) : null;
     if (within !== null) writer.kept = { node: page.body, offset: -1, at: within };
@@ -312,9 +361,20 @@ export const caretOn = (writer: Writer) => {
     const ghost = unwritten
       ? ghostAt(page, hands.text(), writer.kept.at, known, writer.kept.lead)
       : null;
-    const found: [Node, number] | null = ghost ? [ghost, 0] : spotAt(writer.kept.at);
+    let found: [Node, number] | null = ghost ? [ghost, 0] : spotAt(writer.kept.at);
     if (!found) return;
+    const marked =
+      ghost || writer.kept.chosenFrom !== undefined ? null : pastMarks(text, writer.kept.at, found);
+    if (marked !== null) {
+      writer.kept = { ...writer.kept, at: marked };
+      found = spotAt(marked) ?? found;
+    }
     const titled = ghost?.matches(TITLE_SLOT) ?? false;
+    // A title's place is drawn only on an empty page: with words before the place, the page shown is an older one.
+    if (titled && text.slice(0, writer.kept.at).replace(FRONT, "").trim()) {
+      writer.kept = { ...writer.kept, node: page.body, offset: -1 };
+      return;
+    }
     if (titled && writer.kept.lead === undefined)
       writer.kept = { ...writer.kept, lead: "# ", tail: "" };
     focused();

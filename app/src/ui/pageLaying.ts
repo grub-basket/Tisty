@@ -58,6 +58,7 @@ export const layingOn = (
   let behind: Reckoned | null = null;
   let catching: ReturnType<typeof setTimeout> | undefined;
   let drawing = 0;
+  let asked: string | null = null;
   const holding = holdingOn(page);
 
   const reckonedOf = (text: string, unit: number): Reckoned => {
@@ -70,7 +71,8 @@ export const layingOn = (
     writer.reckoned = null;
     writer.whole = true;
     holding.before(change);
-    return hands.redraw(hands.text());
+    asked = hands.text();
+    return hands.redraw(asked);
   };
 
   const told = () => {
@@ -135,6 +137,7 @@ export const layingOn = (
     const sheet = page.querySelector(".page");
     const laid = sheet && near && patched(sheet, near, by, [edit.from, edit.to]);
     if (!sheet || !laid) return redrawn({ from, removed, by });
+    writer.laidFrom = hands.text() === now ? null : now;
     hands.dressed(sheet, laid);
     opened(page, laid);
     rested(now);
@@ -225,7 +228,8 @@ export const layingOn = (
     writer.reckoned = null;
     writer.whole = true;
     try {
-      hands.redraw(hands.text());
+      asked = hands.text();
+      hands.redraw(asked);
     } catch (again) {
       reported(again);
     }
@@ -237,6 +241,7 @@ export const layingOn = (
     if (page.documentElement.classList.contains("untitled")) writer.whole = true;
     // A page left with nothing written waits at its title, which only a whole drawing lays.
     if (!now.trim()) writer.whole = true;
+    writer.laidFrom ??= was;
     caughtUp(was);
     unlaid += 1;
     drawing += 1;
@@ -289,12 +294,18 @@ export const layingOn = (
 
   const late = lateOn(writer, put, () => over);
 
+  const landed: typeof holding.landed = (layCaret, caretInSight) => {
+    writer.laidFrom = asked !== null && asked !== hands.text() ? asked : null;
+    asked = null;
+    holding.landed(layCaret, caretInSight);
+  };
+
   return {
     put,
     late,
     laidOut,
     stop,
-    landed: holding.landed,
+    landed,
     heldAcross,
     typedNatively,
     caughtUp,

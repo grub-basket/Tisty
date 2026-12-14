@@ -1,5 +1,3 @@
-import { Transaction } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
 import { save as intoFile } from "@tauri-apps/plugin-dialog";
 import {
   type CSSProperties,
@@ -46,7 +44,7 @@ import { type Held, type PiecePlace, viewPiece } from "../pieceWindow";
 import { docPlaced, docPlacedNear } from "../placing";
 import { named } from "../previews";
 import { settled as savedAll } from "../saving";
-import { inEditor, reanchored, spanOf, touches } from "./anchoring";
+import { inEditor, reanchored, touches } from "./anchoring";
 import { cardedAt, movedCard, putCard } from "./carded";
 import { LANGUAGES, languageAt, spokenIn } from "./codeLanguages";
 import { copiedWords } from "./copying";
@@ -89,6 +87,7 @@ import Skeleton from "./Skeleton";
 import { seatedChoices, useSeated } from "./seated";
 import { ASIDE_MARGIN, settles } from "./seeking";
 import { editorAsking } from "./sheetAsking";
+import { cameInto, cameTo, caretHeadIn, caretTopIn, openedAt } from "./sheetMarkdown";
 import { carried, firstInSight } from "./sighted";
 import { spelledAgain } from "./spelledAgain";
 import { movedBlock } from "./sticking";
@@ -179,14 +178,6 @@ type MenuShown = {
   unpicked?: (sought?: string) => void;
 };
 
-const cameTo = (view: EditorView | undefined) => {
-  if (!view) return;
-  view.focus();
-  view.dispatch({
-    effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }),
-  });
-};
-
 // A fenced block is written from its first line inside; anything else from where it starts.
 const sourceIn = (text: string, at: number) => {
   if (!/^(`{3}|~{3})/.test(text.slice(at, at + 3))) return at;
@@ -270,6 +261,7 @@ export default function Sheet(props: Readonly<Props>) {
   // Where the caret stands in the whole text, so the whole document opens where the block was.
   const caretNow = useRef<(() => number) | null>(null);
   const caretTop = useRef<(() => number | undefined) | null>(null);
+  const leftAt = useRef<number | null>(null);
   // One fading at a time: a mark laid again outlives the timer of the one before.
   const fading = useRef<ReturnType<typeof setTimeout> | null>(null);
   const markIn = (writing: Editing["view"], at: { from: number; to: number }) => {
@@ -487,7 +479,8 @@ export default function Sheet(props: Readonly<Props>) {
       element,
       latest.current,
       (text) => written(spliced(text)),
-      (_, renamed) => {
+      (_, renamed, caret) => {
+        leftAt.current = caret?.head ?? null;
         open.current = null;
         follows.current = null;
         veiled.current?.();
@@ -505,54 +498,19 @@ export default function Sheet(props: Readonly<Props>) {
         ),
     );
     follows.current = (_, now) => {
-      // The words come in place, the caret carried along, instead of the view ending.
+      // The words come in place, the caret carried along, instead of the view ending; Ctrl+Z never takes them back.
       const writing = (open.current as Editing | null)?.view;
       if (!writing) return false;
-      const kept = writing.state.sliceDoc();
-      // The editor keeps the line ends it opened with, whatever the agent wrote with.
-      const theirs = now.replace(/\r?\n$/, "").replace(/\r?\n/g, writing.state.lineBreak);
-      const span = spanOf(kept, theirs);
-      const changes = {
-        from: inEditor(kept, span.from),
-        to: inEditor(kept, span.to),
-        insert: span.insert,
-      };
       end = now.length;
       mine = now;
-      // Not the person's to undo: Ctrl+Z takes back their words, never the agent's.
-      if (changes.from !== changes.to || changes.insert) {
-        const to = changes.from + inEditor(span.insert, span.insert.length);
-        writing.dispatch({
-          changes,
-          userEvent: "outside",
-          annotations: Transaction.addToHistory.of(false),
-        });
-        markIn(writing, { from: changes.from, to });
-      }
+      const theirs = cameInto(writing, now);
+      if (theirs) markIn(writing, theirs);
       return true;
     };
-    caretTop.current = () => {
-      const writing = open.current?.view;
-      if (typeof writing?.coordsAtPos !== "function") return undefined;
-      return writing.coordsAtPos(writing.state.selection.main.head)?.top;
-    };
-    caretNow.current = () => {
-      const writing = open.current?.view;
-      const head = writing?.state.selection.main.head ?? 0;
-      // Back to the text's own count, where a Windows line end takes two places.
-      const ends =
-        writing?.state.lineBreak === "\r\n" ? writing.state.doc.lineAt(head).number - 1 : 0;
-      return head + ends;
-    };
+    caretTop.current = () => caretTopIn(open.current?.view);
+    caretNow.current = () => caretHeadIn(open.current?.view);
     open.current.kept(said.current.kept ?? true);
-    const editing = open.current.view;
-    const length = editing.state.doc.length;
-    editing.dispatch({
-      selection: all
-        ? { anchor: 0, head: length }
-        : { anchor: Math.min(inEditor(latest.current, caret), length) },
-      scrollIntoView: caret > 0,
-    });
+    openedAt(open.current.view, latest.current, caret, all);
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a cell open or being saved holds the last words, so the view turns once they land.
@@ -587,9 +545,12 @@ export default function Sheet(props: Readonly<Props>) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `pageWritten` reads only refs, so the view alone decides.
   useEffect(() => {
-    const back = !markdown && open.current ? (caretNow.current?.() ?? null) : null;
-    const stays = back === null ? undefined : (caretTop.current?.() ?? undefined);
+    // The caret is read as the view leaves, once what it writes on the way out has settled.
+    const read = !markdown && open.current ? (caretNow.current?.() ?? null) : null;
+    const stays = read === null ? undefined : (caretTop.current?.() ?? undefined);
+    leftAt.current = null;
     if (!markdown) left();
+    const back = read === null ? null : (leftAt.current ?? read);
     if (onPage) {
       // A document just come in is written on once its own page is drawn, not over the one before.
       if (shownFile.current === file) pageWritten(shown.current?.document ?? null);

@@ -60,7 +60,7 @@ describe("the typing harness", () => {
 });
 
 describe("keys typed after the words changed from outside", () => {
-  it.fails("land at the caret's place in the new words, not inside the heading above it", () => {
+  it("land at the caret's place in the new words, not inside the heading above it", () => {
     const { here } = opened(OLD, OLD_PLACED);
     document.getSelection()?.collapse(wordsOf('[data-src="11-16"]'), 0);
     const next = `Añadí ñandú\n\n${OLD}`;
@@ -77,7 +77,7 @@ describe("keys typed while the core has not answered", () => {
   const HOLA_PLACED =
     '<p data-at="0-5"><span data-src="0-4">Hola</span></p><p data-at="6-10"><span data-src="6-9">Uno</span></p>';
 
-  it.fails("land where the caret was put by a click, not where the last key left it", () => {
+  it("land where the caret was put by a click, not where the last key left it", () => {
     const { here } = opened(HOLA, HOLA_PLACED, () => new Promise(() => {}));
     document.getSelection()?.collapse(wordsOf('[data-src="0-4"]'), 4);
     typed("a");

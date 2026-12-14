@@ -147,6 +147,8 @@ export type Writer = {
   composing: Composing | null;
   leftFrom: string | null | undefined;
   reckoned: Reckoned | null;
+  /** The words the page is drawn from while a change waits to be laid; null once it shows the words. */
+  laidFrom: string | null;
 };
 
 export const writerOf = (page: Document, hands: Hands): Writer => ({
@@ -164,4 +166,5 @@ export const writerOf = (page: Document, hands: Hands): Writer => ({
   composing: null,
   leftFrom: undefined,
   reckoned: null,
+  laidFrom: null,
 });

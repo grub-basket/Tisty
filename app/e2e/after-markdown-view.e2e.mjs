@@ -7,6 +7,12 @@ const run = driving("after-markdown-view");
 const TITLE = "Vuelta de la vista";
 const FIRST = "Primer parrafo escrito";
 const LAST = "Ultimo parrafo";
+// `$$` is a formula inside its paragraph, so a key after it stays in that paragraph, as it does in the Markdown view.
+const ENDED = [
+  { name: "formula", block: "$$\nx^2 + y^2\n$$", last: "$$", inside: true },
+  { name: "tabla", block: "| a | b |\n| --- | --- |\n| 1 | 2 |", last: "| 1 | 2 |" },
+  { name: "valla", block: "```js\nlet uno = 1;\n```", last: "```" },
+];
 
 const toggled = async () => {
   await run.browser.keys(["Control", "e"]);
@@ -41,13 +47,16 @@ describe("keys typed right after leaving the Markdown view", { concurrency: fals
     await written(run.browser, FIRST);
   });
 
-  it("keeps the title whole when a key follows two Ctrl+E", { todo: "T19-03, carril EG" }, async () => {
+  // With no click before, the view opens at the start of the words, and a key back on the page lands in the title.
+  it("keeps the title whole when a key follows two Ctrl+E", async () => {
     await toggled();
     await toggled();
     await keyed(run.browser, "Q");
     const saved = await savedMarkdown(run.home, FIRST);
-    assert.ok(lines(saved.text).includes(`# ${TITLE}`), `the title lost its "# " start:\n${saved.text}`);
+    const title = lines(saved.text).find((line) => line.includes(TITLE.slice(1)));
+    assert.match(title ?? "", /^# /, `the title lost its "# " start:\n${saved.text}`);
     assert.ok(saved.text.includes("Q"), `the key typed after Ctrl+E is not in the file:\n${saved.text}`);
+    assert.ok(!/Q#/.test(saved.text), `the key landed before the title's "#":\n${saved.text}`);
   });
 
   // The paste is checked on its own, so a clipboard that refused it fails here and is never taken for the bug.
@@ -63,9 +72,31 @@ describe("keys typed right after leaving the Markdown view", { concurrency: fals
     await written(run.browser, LAST);
   });
 
-  it("writes where the caret was after pasting a document in the Markdown view", { todo: "T19-03, carril EG" }, async () => {
+  it("writes where the caret was after pasting a document in the Markdown view", async () => {
     await keyed(run.browser, "Z");
     const saved = await savedMarkdown(run.home, LAST);
     assert.ok(lines(saved.text).includes(`${LAST}Z`), `the key did not land at the end of "${LAST}":\n${saved.text}`);
   });
+
+  // A block drawn whole ends the pasted words: the key opens a line after it, never glued to its last line.
+  for (const { name, block, last, inside } of ENDED) {
+    it(`writes after ${name} that ends the words pasted in the Markdown view`, async () => {
+      const marker = `Bloque ${name}`;
+      await run.browser.keys(["Control", "n"]);
+      await (await run.browser.$("iframe")).waitForDisplayed();
+      await run.browser.pause(2000);
+      await toggled();
+      await run.browser.execute((words) => navigator.clipboard.writeText(words), `# ${marker}\n\n${block}`);
+      await run.browser.keys(["Control", "v"]);
+      await run.browser.pause(500);
+      await toggled();
+      await written(run.browser, marker);
+      await keyed(run.browser, "W");
+      const saved = await savedMarkdown(run.home, marker);
+      const all = lines(saved.text);
+      const closed = inside ? all.includes(`${last}W`) : all.slice(all.lastIndexOf(last) + 1).some((line) => line.includes("W"));
+      assert.ok(closed, `the key did not land right after ${name}:\n${saved.text}`);
+      assert.ok(!all.some((line) => /# W$/.test(line)), `the key came with a title's "# ":\n${saved.text}`);
+    });
+  }
 });

@@ -50,7 +50,7 @@ export const historyOn = (writer: Writer, caret: Caret, laying: Laying) => {
 
   // The caret goes with the words it stood in, as far into them as it was.
   // Words changed from beside the page, as a table's cell, are laid block by block and leave the caret where it is.
-  const keptAcross = (one: Edit) => {
+  const keptAcross = (one: Edit, drawn = hands.text()) => {
     const by = one.insert.length - (one.to - one.from);
     const moved = (at: number) => (at <= one.from ? at : Math.max(one.from, at + by));
     writer.pending = null;
@@ -63,7 +63,7 @@ export const historyOn = (writer: Writer, caret: Caret, laying: Laying) => {
     const held = caret.chosen();
     const sheet = page.querySelector(".page");
     const was =
-      held?.collapsed && sheet?.contains(held.startContainer) ? caret.caretSpan()?.from : null;
+      held?.collapsed && sheet?.contains(held.startContainer) ? caret.caretSpan(drawn)?.from : null;
     writer.kept =
       was === null || was === undefined ? null : { node: page.body, offset: -1, at: moved(was) };
   };
@@ -81,7 +81,7 @@ export const historyOn = (writer: Writer, caret: Caret, laying: Laying) => {
   const outside = (was: string, next: string) => {
     if (next === was) return;
     const one = changeOf(was, next);
-    keptAcross(one);
+    keptAcross(one, was);
     laying.laidOut(was, next, one);
   };
 
