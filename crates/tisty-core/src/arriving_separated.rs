@@ -5,7 +5,49 @@ const CSV_FIELDS: usize = 3;
 /// Rows copied out of a spreadsheet as plain text, a tab between their cells, as a Markdown table.
 pub fn tabbed_table(text: &str) -> Option<String> {
     let lines: Vec<&str> = text.trim_matches('\n').lines().collect();
-    tabbed(&lines).map(|rows| drawn(&rows))
+    tabbed(&lines)
+        .or_else(|| quoted_tabbed(text))
+        .map(|rows| drawn(&rows))
+}
+
+// Excel quotes a cell that holds a line break, a tab or a quote, and doubles the quotes inside it.
+fn quoted_tabbed(text: &str) -> Option<Vec<Vec<String>>> {
+    let text = text.replace("\r\n", "\n");
+    let text = text.trim_matches('\n');
+    if !text.contains('"') || text.lines().all(|one| one.starts_with('\t')) {
+        return None;
+    }
+    let mut rows = vec![vec![String::new()]];
+    let mut chars = text.chars().peekable();
+    while let Some(one) = chars.next() {
+        let row = rows.last_mut()?;
+        let field = row.last_mut()?;
+        match one {
+            '"' if field.is_empty() => {
+                loop {
+                    match chars.next()? {
+                        '"' if chars.peek() == Some(&'"') => {
+                            chars.next();
+                            field.push('"');
+                        }
+                        '"' => break,
+                        inside => field.push(inside),
+                    }
+                }
+                if chars
+                    .peek()
+                    .is_some_and(|next| !matches!(next, '\t' | '\n'))
+                {
+                    return None;
+                }
+            }
+            '\t' => row.push(String::new()),
+            '\n' => rows.push(vec![String::new()]),
+            _ => field.push(one),
+        }
+    }
+    let wide = rows.first()?.len();
+    (rows.len() >= 2 && wide >= 2 && rows.iter().all(|one| one.len() == wide)).then_some(rows)
 }
 
 /// Rows written as CSV, a comma between their cells and quotes around a cell that holds one.
@@ -92,7 +134,14 @@ fn fields(line: &str) -> Option<Vec<String>> {
 }
 
 fn drawn(rows: &[Vec<String>]) -> String {
-    let cell = |said: &str| said.trim().replace('|', "\\|");
+    let cell = |said: &str| {
+        said.lines()
+            .map(str::trim)
+            .filter(|one| !one.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+            .replace('|', "\\|")
+    };
     let mut out = Vec::new();
     for (at, row) in rows.iter().enumerate() {
         let said: Vec<String> = row.iter().map(|one| cell(one)).collect();
