@@ -2,9 +2,15 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../core";
-import type { TaskRecord } from "../layered";
+import type { PartLayer, TaskRecord } from "../layered";
 import { fill, perCount, t } from "../locales";
-import AgentWord, { agentWords, confirmWord, leftOpenOf } from "../ui/AgentWord";
+import AgentWord, {
+  agentWords,
+  confirmWord,
+  discardedSaid,
+  leftOpenOf,
+  partLeftOpen,
+} from "../ui/AgentWord";
 import TaskList from "../ui/TaskList";
 import { knowAgents } from "../who";
 
@@ -215,6 +221,71 @@ describe("what a done word leaves open", () => {
   it("is absent with no records at all", () => {
     expect(left({}, [])).toBeNull();
     expect(leftOpenOf(task({}))).toBeUndefined();
+  });
+});
+
+describe("the steps an agent's done set aside", () => {
+  const aside = (said: Parameters<typeof task>[0], discarded?: number) =>
+    render(
+      <AgentWord
+        task={task(said, { volume: { steps_discarded: discarded } as Task["volume"] })}
+        signing="agent"
+        onConfirm={vi.fn()}
+        onKeepOpen={vi.fn()}
+      />,
+    ).container.querySelector("[data-set-aside]");
+
+  it("says how many beside the done word", () => {
+    expect(aside({}, 2)?.textContent).toBe(perCount("saidStepsDiscarded", 2));
+    expect(aside({}, 2)?.textContent).toBe("2 steps discarded");
+  });
+
+  it("says nothing with none set aside, or beside a word that will not be done", () => {
+    expect(aside({}, 0)).toBeNull();
+    expect(aside({}, undefined)).toBeNull();
+    expect(aside({ drop: true }, 2)).toBeNull();
+  });
+
+  it("words one and none", () => {
+    expect(discardedSaid(1)).toBe(perCount("saidStepsDiscarded", 1));
+    expect(discardedSaid(0)).toBeUndefined();
+    expect(discardedSaid(undefined)).toBeUndefined();
+  });
+});
+
+describe("what a part leaves open", () => {
+  const PR = "https://github.com/o/r/pull/1";
+  const part = (more: Partial<PartLayer>) =>
+    ({ id: "p", title: "p", stage: "open", prs: [], issues: 0, ...more }) as unknown as PartLayer;
+
+  it("counts its pull requests, issues and pending items", () => {
+    const said = partLeftOpen(
+      part({
+        prs: [record("pr", "open"), record("pr", "open", PR), record("pr", "merged", PR)],
+        issues: 2,
+        pending: 1,
+      }),
+    );
+
+    expect(said).toBe(
+      fill(
+        "leftOpen",
+        [
+          perCount("leftOpenBranches", 1),
+          perCount("layerOpenPrs", 1),
+          perCount("layerOpenIssues", 2),
+          perCount("layerOpenPending", 1),
+        ].join(", "),
+      ),
+    );
+  });
+
+  it("counts pending and issues with no pull request, and nothing with nothing open", () => {
+    expect(partLeftOpen(part({ issues: 1, pending: 2 }))).toBe(
+      fill("leftOpen", `${perCount("layerOpenIssues", 1)}, ${perCount("layerOpenPending", 2)}`),
+    );
+    expect(partLeftOpen(part({}))).toBeUndefined();
+    expect(partLeftOpen(part({ prs: [record("pr", "merged", PR)] }))).toBeUndefined();
   });
 });
 

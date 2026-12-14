@@ -1993,6 +1993,8 @@
   "leftOpenBranches_other": "{{count}} branches with no PR",
   "leftOpenFailed_one": "{{count}} failed PR",
   "leftOpenFailed_other": "{{count}} failed PRs",
+  "saidStepsDiscarded_one": "{{count}} step discarded",
+  "saidStepsDiscarded_other": "{{count}} steps discarded",
   "stepsSaidMany_one": "An agent says this step is done",
   "stepsSaidMany_other": "An agent says these steps are done",
   "stepsSaidTake": "Tick them",

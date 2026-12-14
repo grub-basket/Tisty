@@ -1993,6 +1993,8 @@
   "leftOpenBranches_other": "{{count}} branches sans PR",
   "leftOpenFailed_one": "{{count}} PR en échec",
   "leftOpenFailed_other": "{{count}} PR en échec",
+  "saidStepsDiscarded_one": "{{count}} étape abandonnée",
+  "saidStepsDiscarded_other": "{{count}} étapes abandonnées",
   "stepsSaidMany_one": "Un agent dit que cette étape est faite",
   "stepsSaidMany_other": "Un agent dit que ces étapes sont faites",
   "stepsSaidTake": "Les cocher",

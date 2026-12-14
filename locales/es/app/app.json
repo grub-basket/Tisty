@@ -1993,6 +1993,8 @@
   "leftOpenBranches_other": "{{count}} ramas sin PR",
   "leftOpenFailed_one": "{{count}} PR fallido",
   "leftOpenFailed_other": "{{count}} PR fallidos",
+  "saidStepsDiscarded_one": "{{count}} paso descartado",
+  "saidStepsDiscarded_other": "{{count}} pasos descartados",
   "stepsSaidMany_one": "Un agente dice que este paso está listo",
   "stepsSaidMany_other": "Un agente dice que estos pasos están listos",
   "stepsSaidTake": "Marcarlos",

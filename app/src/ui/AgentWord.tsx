@@ -1,6 +1,6 @@
 import type { Task } from "../core";
 import type { Signing } from "../crediting";
-import { isBranch, openStage, type TaskRecord } from "../layered";
+import { isBranch, openStage, type PartLayer, type TaskRecord } from "../layered";
 import { fill, perCount, t } from "../locales";
 import { proofOf } from "../owners";
 import { clientNamed } from "../who";
@@ -21,21 +21,51 @@ export const agentWords = (task: Task, signing: Signing): string | undefined => 
   return t(said.drop ? "agentSaidNotDoing" : "agentSaidDone");
 };
 
-// What the person confirms with a done still open: a branch with no PR, a PR not merged, an issue.
-export const leftOpenOf = (task: Task): string | undefined => {
-  const open = (task.records ?? []).filter((one) => openStage(one.stage));
+interface LeftOpen {
+  failed: number;
+  branches: number;
+  prs: number;
+  issues: number;
+  pending: number;
+}
+
+const openIn = (records: readonly TaskRecord[]): LeftOpen => {
+  const open = records.filter((one) => openStage(one.stage));
   const count = (hit: (one: TaskRecord) => boolean) => open.filter(hit).length;
   const failed = (one: TaskRecord) => one.kind === "pr" && one.stage === "failed";
+  return {
+    failed: count(failed),
+    branches: count((one) => isBranch(one) && !failed(one)),
+    prs: count((one) => one.kind === "pr" && !isBranch(one) && !failed(one)),
+    issues: count((one) => one.kind === "issue"),
+    pending: count((one) => one.kind === "pending"),
+  };
+};
+
+const leftOpenSaid = (left: LeftOpen): string | undefined => {
   const counted = [
-    ["leftOpenFailed", count(failed)],
-    ["leftOpenBranches", count((one) => isBranch(one) && !failed(one))],
-    ["layerOpenPrs", count((one) => one.kind === "pr" && !isBranch(one) && !failed(one))],
-    ["layerOpenIssues", count((one) => one.kind === "issue")],
-    ["layerOpenPending", count((one) => one.kind === "pending")],
+    ["leftOpenFailed", left.failed],
+    ["leftOpenBranches", left.branches],
+    ["layerOpenPrs", left.prs],
+    ["layerOpenIssues", left.issues],
+    ["layerOpenPending", left.pending],
   ] as const;
   const named = counted.filter(([, n]) => n > 0).map(([key, n]) => perCount(key, n));
   return named.length > 0 ? fill("leftOpen", named.join(", ")) : undefined;
 };
+
+// What the person closes with a done still open: a branch with no PR, a PR not merged, an issue.
+// Said beside every way to close it, before the click, whoever's word it waits on.
+export const leftOpenOf = (task: Task): string | undefined =>
+  leftOpenSaid(openIn(task.records ?? []));
+
+// A part's line carries its pull requests whole and only counts the rest.
+export const partLeftOpen = (part: PartLayer): string | undefined =>
+  leftOpenSaid({ ...openIn(part.prs), issues: part.issues, pending: part.pending ?? 0 });
+
+// An agent's done that set steps aside says so beside its word, without holding the close back.
+export const discardedSaid = (discarded: number | undefined): string | undefined =>
+  discarded ? perCount("saidStepsDiscarded", discarded) : undefined;
 
 export const confirmWord = (task: Task): string =>
   task.resolved?.drop ? t(task.repeat ? "endRepeat" : "discardIt") : t("markDone");
@@ -47,6 +77,7 @@ export default function AgentWord({ task, signing, onConfirm, onKeepOpen }: Prop
     "flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-px hover:bg-line";
   const proof = proofOf(task);
   const leftOpen = drop ? undefined : leftOpenOf(task);
+  const setAside = drop ? undefined : discardedSaid(task.volume?.steps_discarded);
   const landed = [
     task.resolved.branch && `⎇ ${task.resolved.branch}`,
     task.resolved.pr && fill("saidPr", task.resolved.pr),
@@ -73,6 +104,11 @@ export default function AgentWord({ task, signing, onConfirm, onKeepOpen }: Prop
           {signing === "mark" && <span aria-hidden="true">◆ </span>}
           {agentWords(task, signing)}
         </span>
+        {setAside && (
+          <span data-set-aside="" className="mr-1 text-faint">
+            {setAside}
+          </span>
+        )}
         <button
           type="button"
           tabIndex={-1}

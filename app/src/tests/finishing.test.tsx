@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Task } from "../core";
+import { fill, perCount } from "../locales";
 import Detail from "../ui/Detail";
 import { knowAgents } from "../who";
 
@@ -367,5 +368,57 @@ describe("what an agent says should not be done", () => {
     await userEvent.click(screen.getByRole("button", { name: /still to do/i }));
 
     expect(on.back).toHaveBeenCalled();
+  });
+});
+
+describe("what a task leaves open beside its close", () => {
+  const branches = Array.from({ length: 2 }, (_, i) => ({
+    id: `r${i}`,
+    kind: "pr",
+    stage: "open",
+    title: `b${i}`,
+  }));
+  const marked = { at: "2026-08-06T18:40:00Z", by: "dev_agent", entry: "e1" };
+
+  it("is said beside the Done button of an open task with open records", () => {
+    open(task({ records: branches } as Partial<Task>));
+
+    const line = document.querySelector("[data-left-open]");
+    expect(line?.textContent).toBe(fill("leftOpen", perCount("leftOpenBranches", 2)));
+    expect(line?.nextElementSibling).toBe(screen.getByTestId("task-done"));
+  });
+
+  it("is absent with no open records", () => {
+    open(task({ records: [] } as Partial<Task>));
+
+    expect(document.querySelector("[data-left-open]")).toBeNull();
+  });
+
+  it("is absent when the agent's word is that it will not be done", () => {
+    open(task({ records: branches, resolved: { ...marked, drop: true } } as Partial<Task>));
+
+    expect(document.querySelector("[data-left-open]")).toBeNull();
+  });
+
+  it("says the steps an agent's done set aside in its banner, and not for a drop", () => {
+    open(
+      task({
+        resolved: marked,
+        volume: { steps_discarded: 2 },
+      } as unknown as Partial<Task>),
+    );
+
+    expect(document.querySelector("[data-set-aside]")?.textContent).toContain(
+      perCount("saidStepsDiscarded", 2),
+    );
+    cleanup();
+    open(
+      task({
+        resolved: { ...marked, drop: true },
+        volume: { steps_discarded: 2 },
+      } as unknown as Partial<Task>),
+    );
+
+    expect(document.querySelector("[data-set-aside]")).toBeNull();
   });
 });

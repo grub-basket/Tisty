@@ -17,6 +17,7 @@ import { fill, perCount, t } from "../locales";
 import { placed, said } from "../quadrants";
 import { taskLinkChoice } from "../taskMenus";
 import { agentNamed, clientNamed } from "../who";
+import { discardedSaid, leftOpenOf } from "./AgentWord";
 import Belongs from "./Belongs";
 import CitedBy from "./CitedBy";
 import { useEdge } from "./edging";
@@ -294,6 +295,11 @@ export default function Detail({
           {resolver
             ? fill(task.resolved.drop ? "agentNamedSaidNotDoing" : "agentNamedSaidDone", resolver)
             : t(task.resolved.drop ? "agentSaidNotDoing" : "agentSaidDone")}
+          {!task.resolved.drop && task.volume?.steps_discarded ? (
+            <span data-set-aside="" className="font-normal text-soft">
+              · {discardedSaid(task.volume.steps_discarded)}
+            </span>
+          ) : null}
           <span className="ml-auto font-normal text-faint">{stamped(task.resolved.at)}</span>
         </p>
       )}
@@ -508,6 +514,7 @@ function Settled({
   }, [asking]);
   const owing = task.status === "open" && (left ?? 0) > 0;
   const open = task.status === "open";
+  const stillOpen = open ? leftOpenOf(task) : undefined;
   const reading = readingOf(task);
   const seat =
     "flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 hover:bg-hover";
@@ -666,6 +673,15 @@ function Settled({
                 <>
                   {owing && (
                     <span className="shrink-0 px-2">{fill("partsLeft", String(left))}</span>
+                  )}
+                  {stillOpen && (
+                    <span
+                      data-left-open=""
+                      title={stillOpen}
+                      className="min-w-0 truncate px-2 text-hue-amber"
+                    >
+                      {stillOpen}
+                    </span>
                   )}
                   <button
                     type="button"

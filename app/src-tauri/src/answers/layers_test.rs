@@ -730,6 +730,35 @@ mod whole {
     }
 
     #[test]
+    fn a_part_tells_its_open_pending_records_and_its_discarded_steps() {
+        let (mut state, id, parts) = with_parts(1);
+        let part = state.tasks.get_mut(&parts[0]).unwrap();
+        let thrown = Step {
+            dropped: Some(Dropped {
+                why: "no".into(),
+                at: at(0),
+                by: DeviceId("dev_me".into()),
+                via: None,
+            }),
+            ..bare("d", "a1", false)
+        };
+        part.steps = vec![bare("one", "a0", true), thrown];
+        part.retally();
+        for stage in [RecordStage::Open, RecordStage::Merged] {
+            let mut waiting = pr(None, None, stage);
+            waiting.kind = RecordKind::Pending;
+            part.records.push(waiting);
+        }
+
+        let told = &layers_of(&state, id).unwrap().parts[0];
+        let json = serde_json::to_value(told).unwrap();
+
+        assert_eq!((told.pending, told.discarded), (1, 1));
+        assert_eq!(json["pending"], 1);
+        assert_eq!(json["discarded"], 1);
+    }
+
+    #[test]
     fn a_record_of_the_whole_that_a_part_holds_by_repo_and_url_is_listed_on_the_parts() {
         let (mut state, id, parts) = with_parts(1);
         let shared = pr(Some("https://x/pull/1"), Some("a/b"), RecordStage::Open);
@@ -918,6 +947,8 @@ mod whole {
                 all: 0,
                 failed: 0,
                 issues: 0,
+                pending: 0,
+                discarded: 0,
                 important: 0,
                 alert: false,
                 for_person: true,

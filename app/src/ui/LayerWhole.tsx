@@ -2,6 +2,7 @@ import { useState } from "react";
 import { dayOf } from "../format";
 import type { Layers, PartLayer, StepStage, TurnsLayer } from "../layered";
 import { fill, perCount, t } from "../locales";
+import { discardedSaid, partLeftOpen } from "./AgentWord";
 import { ImportantMark, StageGlyph } from "./LayerBits";
 import Section from "./Section";
 
@@ -15,14 +16,16 @@ const PART_WORD = {
 
 const finishedStage = (stage: StepStage) => stage === "done" || stage === "discarded";
 
-export const partFacts = (part: PartLayer): string =>
+// `leftSaid`: the line beside the button already counts what is open, so it is not counted twice.
+export const partFacts = (part: PartLayer, leftSaid = false): string =>
   [
     t(PART_WORD[part.stage]),
     part.all > 0 ? fill("layerPartSteps", String(part.done), String(part.all)) : "",
-    part.failed ? perCount("layerPartFailed", part.failed) : "",
-    part.issues ? perCount("layerOpenIssues", part.issues) : "",
+    part.failed && !leftSaid ? perCount("layerPartFailed", part.failed) : "",
+    part.issues && !leftSaid ? perCount("layerOpenIssues", part.issues) : "",
     part.forPerson ? t("layerPartForYou") : "",
     part.waiting === "saidDone" ? t("layerPartSaidDone") : "",
+    part.waiting === "saidDone" ? (discardedSaid(part.discarded) ?? "") : "",
     part.waiting === "saidNotDoing" ? t("layerPartSaidNotDoing") : "",
   ]
     .filter(Boolean)
@@ -37,6 +40,8 @@ interface PartsProps {
 function PartRow({ part, onOpen, onComplete }: PartsProps & { part: PartLayer }) {
   const off = part.stage === "discarded";
   const closes = onComplete && !finishedStage(part.stage);
+  const left = closes ? partLeftOpen(part) : undefined;
+  const facts = partFacts(part, Boolean(left));
   return (
     <li className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-baseline gap-x-[9px] gap-y-0.5 border-t border-hair py-1.5 first:border-t-0">
       {closes ? (
@@ -64,7 +69,14 @@ function PartRow({ part, onOpen, onComplete }: PartsProps & { part: PartLayer })
           ›
         </span>
       </span>
-      <span className="col-start-2 text-[11.5px] text-faint">{partFacts(part)}</span>
+      <span className="col-start-2 text-[11.5px] text-faint">
+        {facts}
+        {left && (
+          <span data-left-open="" className="text-hue-amber">
+            {facts ? ` · ${left}` : left}
+          </span>
+        )}
+      </span>
     </li>
   );
 }

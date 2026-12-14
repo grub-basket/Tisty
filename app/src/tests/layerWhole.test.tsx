@@ -208,6 +208,86 @@ describe("PartsSection", () => {
   });
 });
 
+describe("what an open part leaves open, beside its complete button", () => {
+  const branches = (n: number) =>
+    Array.from({ length: n }, (_, i) => rec(`b${i}`, "open", { branch: `feat/b${i}` }));
+  const said = perCount("leftOpenBranches", 3);
+
+  it("says 3 branches with no PR beside the button, with no agent word", () => {
+    const layers: Layers = { steps: [], parts: [part("p1", { stage: "doing", prs: branches(3) })] };
+    const { container } = render(<PartsSection layers={layers} onComplete={vi.fn()} />);
+
+    const line = container.querySelector("[data-left-open]");
+    expect(line?.textContent).toContain(fill("leftOpen", said));
+    expect(line?.textContent?.endsWith("Still open: 3 branches with no PR")).toBe(true);
+    expect(screen.getByRole("button", { name: fill("completeIt", "part-p1") })).toBeTruthy();
+  });
+
+  it("shows nothing with no open records", () => {
+    const layers: Layers = {
+      steps: [],
+      parts: [
+        part("p1", { stage: "doing", prs: [rec("m", "merged", { url: "https://x.test/p/1" })] }),
+      ],
+    };
+    const { container } = render(<PartsSection layers={layers} onComplete={vi.fn()} />);
+
+    expect(container.querySelector("[data-left-open]")).toBeNull();
+  });
+
+  it("shows nothing when the part cannot be completed from here", () => {
+    const layers: Layers = { steps: [], parts: [part("p1", { stage: "doing", prs: branches(3) })] };
+    const { container } = render(<PartsSection layers={layers} />);
+
+    expect(container.querySelector("[data-left-open]")).toBeNull();
+  });
+
+  it("does not count a failed PR twice in the same row", () => {
+    const layers: Layers = {
+      steps: [],
+      parts: [
+        part("p1", {
+          stage: "doing",
+          failed: 1,
+          issues: 1,
+          prs: [rec("f", "failed"), rec("b", "open", { branch: "x" })],
+        }),
+      ],
+    };
+    const { container } = render(<PartsSection layers={layers} onComplete={vi.fn()} />);
+
+    const row = container.querySelector("[data-left-open]")?.parentElement?.textContent ?? "";
+    expect(row).toContain(perCount("leftOpenFailed", 1));
+    expect(row).not.toContain(perCount("layerPartFailed", 1));
+    expect(row.split(perCount("layerOpenIssues", 1))).toHaveLength(2);
+  });
+});
+
+describe("a part's discarded steps", () => {
+  it("are said beside an agent's done word", () => {
+    expect(partFacts(part("p", { waiting: "saidDone", discarded: 2 }))).toBe(
+      [t("layerPartTodo"), t("layerPartSaidDone"), perCount("saidStepsDiscarded", 2)].join(" · "),
+    );
+    expect(partFacts(part("p", { waiting: "saidDone", discarded: 2 }))).toContain(
+      "2 steps discarded",
+    );
+  });
+
+  it("are left out of a drop word, and when there is no word", () => {
+    expect(partFacts(part("p", { waiting: "saidNotDoing", discarded: 2 }))).not.toContain(
+      perCount("saidStepsDiscarded", 2),
+    );
+    expect(partFacts(part("p", { discarded: 2 }))).toBe(t("layerPartTodo"));
+  });
+
+  it("leaves failed and issues to the line beside the button when it says them", () => {
+    const one = part("p", { failed: 1, issues: 1 });
+
+    expect(partFacts(one)).toContain(perCount("layerPartFailed", 1));
+    expect(partFacts(one, true)).toBe(t("layerPartTodo"));
+  });
+});
+
 describe("partFacts", () => {
   it("tells only the stage of a part with nothing else to say", () => {
     expect(partFacts(part("p"))).toBe(t("layerPartTodo"));

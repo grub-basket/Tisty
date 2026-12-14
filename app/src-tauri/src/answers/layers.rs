@@ -63,6 +63,10 @@ pub struct PartLayer {
     pub all: usize,
     pub failed: usize,
     pub issues: usize,
+    /// Pending items still open, so the line beside the button can say all that is left.
+    pub pending: usize,
+    /// Steps set aside, said beside an agent's word that the part is done.
+    pub discarded: usize,
     pub important: usize,
     pub alert: bool,
     pub for_person: bool,
@@ -237,6 +241,12 @@ fn part_of(state: &State, line: mother::PartLine) -> PartLayer {
         all: line.steps.all,
         failed: line.failed,
         issues: line.issues,
+        pending: part
+            .records
+            .iter()
+            .filter(|one| one.kind == RecordKind::Pending && one.stage.open())
+            .count(),
+        discarded: line.steps.discarded,
         important: line.important,
         alert: line.alert(),
         for_person: !state.agents_own(part),

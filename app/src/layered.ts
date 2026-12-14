@@ -81,6 +81,8 @@ export interface PartLayer {
   all: number;
   failed: number;
   issues: number;
+  pending?: number;
+  discarded?: number;
   important: number;
   alert: boolean;
   forPerson: boolean;

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Task, Whole } from "../core";
-import { fill, t } from "../locales";
+import { fill, perCount, t } from "../locales";
 import Detail from "../ui/Detail";
 import TaskList from "../ui/TaskList";
 import { knowAgents } from "../who";
@@ -101,6 +101,61 @@ describe("a task with parts in a list", () => {
     listed([task("P", "pack", { part_of: "W" })]);
 
     expect(screen.getByTitle(fill("partOf", "move house")).textContent).toContain("⌂ move house");
+  });
+});
+
+describe("what an open part leaves open", () => {
+  const branches = Array.from({ length: 3 }, (_, i) => ({
+    id: `r${i}`,
+    kind: "pr",
+    stage: "open",
+    title: `b${i}`,
+  })) as unknown as Task["records"];
+
+  const shownParts = async (one: Task, ...more: Task[]) => {
+    parts.splice(0, parts.length, one, ...more);
+    const { container } = opened(task("W", "move house"), { whole, onAddPart: vi.fn() });
+    await waitFor(() => expect(screen.getByText(one.title)).not.toBeNull());
+    return container;
+  };
+
+  it("says 3 branches with no PR under the open part", async () => {
+    const container = await shownParts(task("P", "pack", { part_of: "W", records: branches }));
+
+    expect(container.querySelector("[data-left-open]")?.textContent).toBe(
+      fill("leftOpen", perCount("leftOpenBranches", 3)),
+    );
+  });
+
+  it("says nothing with no open records", async () => {
+    const container = await shownParts(task("P", "pack", { part_of: "W", records: [] }));
+
+    expect(container.querySelector("[data-left-open]")).toBeNull();
+  });
+
+  it("says nothing under a closed part", async () => {
+    const container = await shownParts(
+      task("P", "pack", { part_of: "W", records: [] }),
+      task("Q", "paint", { part_of: "W", status: "done", records: branches }),
+    );
+
+    expect(container.querySelector("[data-left-open]")).toBeNull();
+  });
+
+  it("says the steps an agent's done set aside beside its word, and not beside a drop", async () => {
+    const said = { at: "2026-12-13T10:00:00Z", by: "agent", entry: "e" };
+    const container = await shownParts(
+      task("P", "pack", { part_of: "W", resolved: said, volume: { steps: 2, steps_discarded: 2 } }),
+      task("Q", "paint", {
+        part_of: "W",
+        resolved: { ...said, drop: true },
+        volume: { steps: 1, steps_discarded: 1 },
+      }),
+    );
+
+    const shown = container.querySelectorAll("[data-set-aside]");
+    expect(shown).toHaveLength(1);
+    expect(shown[0]?.textContent).toBe(` · ${perCount("saidStepsDiscarded", 2)}`);
   });
 });
 
