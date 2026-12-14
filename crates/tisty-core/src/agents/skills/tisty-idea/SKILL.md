@@ -51,7 +51,7 @@ This is an idea, and this is not:
    - Its subject has a document: append it there as a sticky note of its own (template C).
    - In those cases nothing goes on the sheet: say where it went and why, that «help me define this» goes on with it, and stop.
 3. **Jot it.** One `doc_edit` (`doc: "Ideas"`, `mode: "append"`): one list item per idea, plain (template A). 140 characters at most: Tisty refuses a longer one. Under 80 as a rule, so it reads at a glance.
-4. **Tell the person** the note as you wrote it, so they can change the name, and the Ideas sheet by its link.
+4. **Tell the person** the note as you wrote it, so they can change the name, and the Ideas sheet by the `link_for_the_person` step 3's answer brought: no read is needed for it.
    - If something was said around the idea → name in one line what stays out of the sheet, say that it lives only in this chat, and ask once whether to keep it: «Las cifras y lo del papá del Nico no van en la hoja y hoy quedan solo en este chat. ¿Te los guardo en un documento "Idea: …"?» Their no, or no answer, is the end of it.
    - Say what comes next: «help me define this» defines it (`tisty-define`), «let's build it» builds it (`tisty-task`).
 5. **Only on their yes, or when they ask to keep the detail too,** give it a document (template B): `workspace_read` the sheet (`doc`) for the date, minute and colour the note got, then `doc_create` «Idea: its name» (`body`, the title its `#` line) in the folder of its subject (ask when none fits, and make it with `doc_organize`, `action: "create_folder"`, once they agree).

@@ -165,11 +165,7 @@ fn the_daily_skill_keeps_its_limits() {
 }
 
 fn the_daily_text() -> &'static str {
-    SHIPPED
-        .iter()
-        .find(|(name, _)| skill_of(name) == "tisty-daily")
-        .expect("the daily skill ships")
-        .1
+    the_text_of("tisty-daily")
 }
 
 #[test]
@@ -236,4 +232,49 @@ fn the_daily_skill_writes_a_named_past_day_into_that_day() {
     ] {
         assert!(!text.contains(gone), "{gone}");
     }
+}
+
+fn the_text_of(skill: &str) -> &'static str {
+    SHIPPED
+        .iter()
+        .find(|(name, _)| skill_of(name) == skill)
+        .unwrap_or_else(|| panic!("{skill}"))
+        .1
+}
+
+#[test]
+fn the_handoff_skill_keeps_paths_readable_and_writes_the_state_last() {
+    let text = the_text_of("tisty-handoff");
+    for kept in [
+        "Put a path or a command in backticks",
+        "On a task you lead, write it here, after the notes and records of step 2, finished or not",
+    ] {
+        assert!(text.contains(kept), "{kept}");
+    }
+}
+
+#[test]
+fn the_handoff_skill_reads_the_task_page_whole_before_compacting_it() {
+    let text = the_text_of("tisty-handoff");
+    for kept in [
+        "On a task you lead, when `workspace_read` brings `document.notes_to_compact`",
+        "read the page whole last, right before the digest (`workspace_read`, `doc` the task's `document.file`",
+        "On one another session leads, leave them: compacting is the lead's.",
+        "`topic: \"tasks/page\"`",
+    ] {
+        assert!(text.contains(kept), "{kept}");
+    }
+}
+
+#[test]
+fn the_idea_skill_links_the_sheet_without_reading_it() {
+    let text = the_text_of("tisty-idea");
+    assert!(text.contains(
+        "the Ideas sheet by the `link_for_the_person` step 3's answer brought: no read is needed for it."
+    ));
+}
+
+#[test]
+fn the_daily_skill_says_both_reads_fit_read_only_work() {
+    assert!(the_daily_text().contains("Both fit read-only work"));
 }
