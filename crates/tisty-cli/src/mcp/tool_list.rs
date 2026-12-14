@@ -16,8 +16,8 @@ fn shaped(what: Value) -> Value {
     Value::Object(kept)
 }
 
-/// What an agent is handed: each item of `tasks` and `parts` names only `title` and `for`, since
-/// every byte of this list is paid on every connection; the description says the rest.
+/// What an agent is handed: each item of `tasks` and `parts` shows a few fields and names the rest
+/// in its description, which keeps the list short without hiding a field.
 /// The hints sit as literals beside each tool, where a directory that reads the source finds them;
 /// a test holds them to `EFFECTS`.
 pub(super) fn tools() -> Value {
@@ -64,26 +64,26 @@ fn workspace_tools() -> Vec<Value> {
             "description": "Find open or archived tasks and docs by text, source, parent, list, folder, tag, owner or dates; `due` lists what is overdue, due today or soon, by date. Returns IDs, titles and a matching line, never bodies: open one with `workspace_read`. Search before creating. Task filters but `tag` exclude docs. `{}` gives lists, folders and tags; page with `after`.",
             "inputSchema": shaped(json!({
                 "properties": {
-                    "mode": { "type": "string", "enum": ["search", "source", "project", "folder", "taxonomy", "in_doc"] },
-                    "query": { "type": "string" },
-                    "doc": { "type": "string" },
+                    "mode": { "type": "string", "enum": ["search", "source", "project", "folder", "taxonomy", "in_doc"], "description": "Inferred if left out; `taxonomy`: lists, folders, tags; `in_doc`: lines in `doc`; `project`: parts of `part_of`; `folder`: its docs, no filters" },
+                    "query": { "type": "string", "description": "Words to find, accents ignored; quote a phrase. Optional when a filter is sent" },
+                    "doc": { "type": "string", "description": "With `query`: search the lines inside this doc" },
                     "around": { "type": "integer", "description": "`in_doc` context lines (0-10)" },
-                    "source": { "type": "string" },
-                    "part_of": { "type": "string" },
-                    "list": { "type": "string" },
-                    "folder": { "type": "string" },
-                    "tag": { "type": "string" },
-                    "for": { "type": "string", "enum": ["agent", "person"] },
-                    "due": { "type": "string", "enum": ["overdue", "today", "soon"], "description": "Open tasks: past due, due today, or a deadline within 3 days" },
-                    "by_agent": { "type": "boolean" },
-                    "said_done": { "type": "boolean" },
-                    "from_source": { "type": "string" },
-                    "date_from": { "type": "string", "description": "YYYY-MM-DD" },
-                    "date_to": { "type": "string", "description": "YYYY-MM-DD" },
-                    "scope": { "type": "string", "enum": ["open", "archive", "either"] },
-                    "lines": { "type": "boolean" },
-                    "limit": { "type": "integer" },
-                    "after": { "type": "integer" }
+                    "source": { "type": "string", "description": "Exact source (URL, message ID): is a task already filed from it? Not with `query`" },
+                    "part_of": { "type": "string", "description": "Parent task ID; alone, its parts grouped by stage" },
+                    "list": { "type": "string", "description": "Filter tasks by exact list name" },
+                    "folder": { "type": "string", "description": "Docs in this folder (name, path or ID); alone, it lists them" },
+                    "tag": { "type": "string", "description": "Filter by tag, # optional; docs too" },
+                    "for": { "type": "string", "enum": ["agent", "person"], "description": "Filter tasks by owner" },
+                    "due": { "type": "string", "enum": ["overdue", "today", "soon"], "description": "Open tasks past due (a deadline, or a day with no deadline), due today, or a deadline within 3 days; said done ones come marked unless `said_done` is false" },
+                    "by_agent": { "type": "boolean", "description": "true: tasks an agent created; false: those the person wrote" },
+                    "said_done": { "type": "boolean", "description": "true: open tasks whose said done or not doing waits on the person; false: the rest" },
+                    "from_source": { "type": "string", "description": "Filter tasks whose `source` starts with this, e.g. a repo URL" },
+                    "date_from": { "type": "string", "description": "Tasks whose day or deadline is on or after it, YYYY-MM-DD" },
+                    "date_to": { "type": "string", "description": "Tasks whose day or deadline is on or before it, YYYY-MM-DD" },
+                    "scope": { "type": "string", "enum": ["open", "archive", "either"], "description": "Open, archived or either (default)" },
+                    "lines": { "type": "boolean", "description": "false: titles only, without the matching line" },
+                    "limit": { "type": "integer", "description": "Max results: 10 by default, up to 100; parts 50, up to 100; a folder's docs 50, up to 200" },
+                    "after": { "type": "integer", "description": "Results to skip, to page past `limit`" }
                 }
             }))
         }),
@@ -95,21 +95,21 @@ fn workspace_tools() -> Vec<Value> {
             "inputSchema": shaped(json!({
                 "properties": {
                     "task": { "type": "string", "description": "Task ID, or its title if unique" },
-                    "doc": { "type": "string" },
-                    "view": { "type": "string", "enum": ["content", "card", "links", "marks", "table", "versions", "trail", "markdown"] },
+                    "doc": { "type": "string", "description": "Doc ID, or a task-page file from `workspace_search`" },
+                    "view": { "type": "string", "enum": ["content", "card", "links", "marks", "table", "versions", "trail", "markdown"], "description": "Default `content`; `card`: outline, `print` and links; `trail`: a task's history" },
                     "fields": { "type": "array", "items": { "type": "string" }, "description": "Index keys, e.g. state, steps; the notes are `journal`, the page `document`, the records `prs`, `issues`" },
                     "notes": { "type": "integer", "description": "Latest task notes; 0: all, steps' too, whole to 12,000 chars, else one line each" },
                     "only": { "type": "string", "enum": ["corrections"], "description": "With `view: \"trail\"`: what was set right" },
                     "ref": { "type": "string", "description": "Opens a step, record or note; a note brings its files' text" },
-                    "full": { "type": "boolean" },
+                    "full": { "type": "boolean", "description": "`task`: every page and the trail at once, often several times the index" },
                     "section": { "type": ["integer", "string"], "description": "Heading's `at` on the card, or its title" },
-                    "from": { "type": "integer" },
-                    "to": { "type": "integer" },
+                    "from": { "type": "integer", "description": "`doc`: first line to read, from 1" },
+                    "to": { "type": "integer", "description": "`doc`: last line, with `from`; the end if left out" },
                     "chars": { "type": "integer", "description": "Char budget: a doc part; a task's `full`, `notes: 0` or note `ref`, to 40,000" },
                     "cursor": { "type": "integer", "description": "Chunked read's `next`; trail/versions: entries to skip" },
                     "print": { "type": "string", "description": "Your last `print`: `unchanged` if same" },
-                    "version": { "type": "string" },
-                    "links": { "type": "string", "enum": ["cite", "mention", "structure", "tag", "uses", "all"] },
+                    "version": { "type": "string", "description": "`doc`: a past version from `view: \"versions\"`, read instead of the body" },
+                    "links": { "type": "string", "enum": ["cite", "mention", "structure", "tag", "uses", "all"], "description": "With `view: \"links\"`: which neighbours (default all)" },
                     "table": table_ref_field(),
                     "limit": { "type": "integer", "description": "links: neighbours (default 50, max 100); trail, versions: latest entries (default and max 40)" }
                 }
@@ -165,21 +165,21 @@ fn task_tools(items: Items) -> Vec<Value> {
             "name": "task_update",
             "title": "Update open task metadata",
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
-            "description": "Change an open task's title, description, dates, reminders, priority, tags, list or parent, its owner, or who leads it. Steps/`state` via `task_edit_steps`, journal via `task_note`, done via `task_resolve`. `description` replaces whole (read first). Dates, reminders, priority and tags change on any open task when asked; null clears a date, `priority` or `part_of`. Returns what changed and, in `was`, what it replaced.",
+            "description": "Change an open task's title, description, dates, reminders, priority, tags, list or parent, its owner, or who leads it. Steps/`state` via `task_edit_steps`, journal via `task_note`, done via `task_resolve`. `description` replaces whole (read first). Dates, reminders, priority and tags change on any open task when asked, one already said done too, but its `title` and `description` are refused; null clears a date, `priority` or `part_of`. Returns what changed and, in `was`, what it replaced.",
             "inputSchema": on_a_task(
                 json!({
-                    "title": { "type": "string" },
-                    "description": { "type": "string" },
+                    "title": { "type": "string", "description": "New short name" },
+                    "description": { "type": "string", "description": "Details in Markdown; replaces the whole description" },
                     "date": { "type": ["string", "null"], "description": "YYYY-MM-DD" },
                     "deadline": { "type": ["string", "null"], "description": "YYYY-MM-DD" },
-                    "add_reminders": { "type": "array", "items": { "type": "string" } },
-                    "remove_reminders": { "type": "array", "items": { "type": "string" } },
+                    "add_reminders": { "type": "array", "items": { "type": "string" }, "description": "Future local times to ring, YYYY-MM-DD HH:MM; a day alone rings at 09:00" },
+                    "remove_reminders": { "type": "array", "items": { "type": "string" }, "description": "Ring times to drop, as `workspace_read` lists them" },
                     "priority": { "type": ["string", "null"], "enum": ["do", "decide", "delegate", "minor", null], "description": "Eisenhower quadrant; null clears" },
-                    "add_tags": { "type": "array", "items": { "type": "string" } },
-                    "remove_tags": { "type": "array", "items": { "type": "string" } },
-                    "list": { "type": "string" },
-                    "new_list": { "type": "boolean" },
-                    "part_of": { "type": ["string", "null"] },
+                    "add_tags": { "type": "array", "items": { "type": "string" }, "description": "Tags to add, # optional" },
+                    "remove_tags": { "type": "array", "items": { "type": "string" }, "description": "Tags to take off, # optional" },
+                    "list": { "type": "string", "description": "Name of an existing list to move it to" },
+                    "new_list": { "type": "boolean", "description": "Create `list` when the person asked for a new list" },
+                    "part_of": { "type": ["string", "null"], "description": "ID of the open task it goes under; null takes it out" },
                     "lead": { "type": "boolean", "description": "true: you lead it; false: let it go" },
                     "for": { "type": "string", "enum": ["person", "agent"], "description": "person: hand this whole task to them, with `body` (some steps only: `task_edit_steps` `to_person`); agent: ask for theirs" },
                     "body": { "type": "string", "description": "With `for`: why, for the person" }
@@ -191,11 +191,11 @@ fn task_tools(items: Items) -> Vec<Value> {
             "name": "task_edit_steps",
             "title": "Manage task steps and state",
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
-            "description": "Work an open task's checklist as you go: add, tick, untick, reword, discard, mark important, move, or remove/hand off steps, or write its page `state`. Use it for progress; the task's title, dates or owner go through `task_update`, a decision or finding through `task_note`, and ending it through `task_resolve`. Fields by action: `add` `steps` (+`before`/`after`), `tick` `steps` (+`state`), `set_state` `state` alone, `reword` `step`+`text`, `discard` `steps`+`why`, `move` `step`+`before`/`after`, `remove` `steps` and `to` or `to_person`. On `person` tasks `tick` is your word for them to confirm. Writing `state` makes this session the task's lead. Refused, changing nothing: a closed task or one already said done; `before`/`after` or `why` on another action; rewording a ticked step; removing a step with notes, records or a page (discard it); ticking or writing `state` while another session leads it. A `tick` whose `state` cannot be written keeps its ticks. Returns the steps left and the next call.",
+            "description": "Work an open task's checklist as you go: add, tick, untick, reword, discard, mark important, move, or remove/hand off steps, or write its page `state`. Use it for progress; the task's title, dates or owner go through `task_update`, a decision or finding through `task_note`, and ending it through `task_resolve`. Each field names the actions it goes with. On `person` tasks `tick` is your word for them to confirm. Writing `state` makes this session the task's lead. Refused, changing nothing: a closed task or one already said done; `before`/`after` or `why` on another action; rewording a ticked step; removing a step with notes, records or a page (discard it); ticking or writing `state` while another session leads it. A `tick` whose `state` cannot be written keeps its ticks. Returns the steps left and the next call.",
             "inputSchema": on_a_task(
                 json!({
                     "action": { "type": "string", "enum": ["add", "tick", "untick", "reword", "remove", "set_state", "discard", "undiscard", "important", "unimportant", "move"], "description": "What to do to the steps, or `set_state` for the state alone" },
-                    "steps": { "type": "array", "items": { "type": "string" }, "description": "Step refs or texts as `workspace_read` shows them; new texts to `add` (<=100 chars); for `important`, also a record ref or note ID" },
+                    "steps": { "type": "array", "items": { "type": "string" }, "description": "All but `reword`, `move` and `set_state`: refs or texts as `workspace_read` shows them; `add`: new texts (<=100 chars); `important`: record refs, note IDs" },
                     "step": { "type": "string", "description": "One step ref or text; `reword` and `move` take it" },
                     "before": { "type": "string", "description": "`add`/`move`: the step it goes before" },
                     "after": { "type": "string", "description": "`add`/`move`: the step it goes after" },
@@ -205,7 +205,7 @@ fn task_tools(items: Items) -> Vec<Value> {
                     "to_person": { "type": "boolean", "description": "`remove`: `to_person: true` hands the steps to the person's part of the top task (parts hold no parts), made once and reused after" },
                     "title": { "type": "string", "description": "With `to_person`: the person's part by this name, made if none" },
                     "new": { "type": "boolean", "description": "With `to_person`: make another part for the person instead of reusing theirs" },
-                    "state": { "type": "string", "description": "Where the task stands, written on its page for the next reader" }
+                    "state": { "type": "string", "description": "`set_state`, or `tick` too: where the task stands, written on its page for the next reader" }
                 }),
                 &["action"],
             )
@@ -214,12 +214,12 @@ fn task_tools(items: Items) -> Vec<Value> {
             "name": "task_note",
             "title": "Add or reword a task journal note",
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
-            "description": "Write in an open task's journal what a later reader must know: a decision, blocker, ruled-out path or fact learnt, as a dated note. Use it while working; progress goes in `state` via `task_edit_steps`, long drafts or tables on the task page via `doc_edit`, and the end of a task via `task_resolve`. `add` appends a note, optionally on one `step`, marked `important`, or superseding an older one with `replaces` (the old one stays, read as replaced). With `record`, `add` also files a PR, issue or pending item, or moves one on. `reword` overwrites one of your notes in place, by its `note` ID, keeping its step and mark: the journal then shows only the new text, and the earlier wording stays in the task's trail (`workspace_read`, `view: \"trail\"`), cut at 300 chars. Refused, writing nothing: a note past 4,000 chars; a closed task, unless a `record` it has, still open, moves on; `reword` of a note the person or another client wrote, on a task already said done, or with `step`, `record` or `important`; `important` with `record`; a `replaces` naming a note already replaced, the person's, or the one proposing the end. Returns the note ID, or the record's `ref` with `record`.",
+            "description": "Write in an open task's journal what a later reader must know: a decision, blocker, ruled-out path or fact learnt, as a dated note. Use it while working; progress goes in `state` via `task_edit_steps`, long drafts or tables on the task page via `doc_edit`, and the end of a task via `task_resolve`. `add` appends a note. With `record`, `add` also files a PR, issue or pending item, or moves one on. `reword` overwrites one of your notes in place, by its `note` ID, keeping its step and mark: the journal then shows only the new text, and the earlier wording stays in the task's trail (`workspace_read`, `view: \"trail\"`), cut at 300 chars. Refused, writing nothing: a note past 4,000 chars; a closed task, unless a `record` it has, still open, moves on; `reword` of a note the person or another client wrote, on a task already said done, or with `step`, `record` or `important`; `important` with `record`; a `replaces` naming a note already replaced, the person's, or the one proposing the end. Returns the note ID, or the record's `ref` with `record`.",
             "inputSchema": on_a_task(
                 json!({
                     "action": { "type": "string", "enum": ["add", "reword"], "description": "`add` a new note; `reword` an existing one in place" },
                     "body": { "type": "string", "description": "The note, <=4,000 chars; a path or command in backticks reads back whole; with a new `record`, its first line is the title unless `record.title` is sent" },
-                    "replaces": { "type": "string", "description": "`add`: ID of an earlier agent note this supersedes" },
+                    "replaces": { "type": "string", "description": "`add`: ID of an earlier agent note this supersedes; the old one stays, read as replaced" },
                     "note": { "type": "string", "description": "`reword`: ID of a note you wrote through this client, from `workspace_read`" },
                     "step": { "type": "string", "description": "`add`: ref or text of the step it is about; unless `important`, the note reads that step as begun" },
                     "important": { "type": "boolean", "description": "`add`: a decision, block or must-know; the task's index lists it" },
@@ -296,20 +296,20 @@ fn doc_tools() -> Vec<Value> {
             "name": "doc_edit_table",
             "title": "Edit a document table by row/column",
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false },
-            "description": "Change one table in a doc or task page by cell, row or column, never its raw Markdown: the safe way to write a table (`doc_edit` is for prose). `set` (`row`, `column`, `value`), `add_row` (`values`), `remove_row` (`row`), `sort` (`column`, `down`), `add_column` (`title`, `type`), `rename_column` (`column`, `title`), `set_type` (`column`, `type`), `remove_column` (`column`). Read it first (`workspace_read`, `view: \"table\"`). Returns columns, rows, off-type cells and the new `print`; undo with `doc_edit` `restore`.",
+            "description": "Change one table in a doc or task page by cell, row or column, never its raw Markdown: the safe way to write a table (`doc_edit` is for prose): set a cell, add or remove a row, sort, or add, rename, retype or remove a column; each field names the actions it goes with. Read it first (`workspace_read`, `view: \"table\"`). Returns columns, rows, off-type cells and the new `print`; undo with `doc_edit` `restore`.",
             "inputSchema": shaped(json!({
                 "properties": {
-                    "doc": { "type": "string" },
-                    "action": { "type": "string", "enum": ["set", "add_row", "remove_row", "sort", "set_type", "rename_column", "add_column", "remove_column"] },
+                    "doc": { "type": "string", "description": "Doc or task-page ID" },
+                    "action": { "type": "string", "enum": ["set", "add_row", "remove_row", "sort", "set_type", "rename_column", "add_column", "remove_column"], "description": "The one change to make, as the tool lists them" },
                     "table": table_ref_field(),
-                    "row": { "anyOf": [{ "type": "integer" }, { "type": "string" }], "description": "1-based number or first-cell text" },
-                    "column": { "anyOf": [{ "type": "integer" }, { "type": "string" }], "description": "1-based number or header" },
-                    "value": { "type": "string" },
-                    "values": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "Column title to value" },
-                    "title": { "type": "string" },
-                    "type": { "type": "string", "description": "Column type, e.g. `number` or `money USD sum`" },
-                    "down": { "type": "boolean" },
-                    "print": { "type": "string" },
+                    "row": { "anyOf": [{ "type": "integer" }, { "type": "string" }], "description": "`set`/`remove_row`: 1-based number or first-cell text" },
+                    "column": { "anyOf": [{ "type": "integer" }, { "type": "string" }], "description": "`set`, `sort` and the column actions but `add_column`: 1-based number or header" },
+                    "value": { "type": "string", "description": "`set`: the cell's new text" },
+                    "values": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] }, "description": "`add_row`: column title to value" },
+                    "title": { "type": "string", "description": "`add_column`/`rename_column`: the column's (new) title" },
+                    "type": { "type": "string", "description": "`add_column`/`set_type`: column type, e.g. `number` or `money USD sum`" },
+                    "down": { "type": "boolean", "description": "`sort`: true for descending" },
+                    "print": { "type": "string", "description": "The `print` you read: if the doc changed since, nothing is written" },
                     "keep_compaction": kept_compaction_field()
                 },
                 "required": ["doc", "action"]
@@ -319,21 +319,21 @@ fn doc_tools() -> Vec<Value> {
             "name": "doc_organize",
             "title": "Organize folders, pages, and translations",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
-            "description": "Arrange where docs live without touching their text; deletes nothing. `create_folder` (`name`, parent `folder`, `icon`, `color`; <=6 deep), `rename_folder` (`folder`, new `name`), `move_folder` (`name` into `folder`, \"\" for the top), `file` (`docs` into `folder`, or out without it), `add_page`/`remove_page`/`reorder_pages` (pages of `parent`, 1 level), `link_translation`/`unlink_translation` (`docs[0]`, `parent`). Repeating one changes nothing. Text: `doc_edit`; archive or flag: `doc_annotate`. Returns where each now sits.",
+            "description": "Arrange where docs live without touching their text; deletes nothing: create, rename or move folders (<=6 deep), file docs in a folder or out of any, add, remove or reorder a doc's pages (1 level), and link or unlink translations; each field names the actions it goes with. Repeating one changes nothing. Text: `doc_edit`; archive or flag: `doc_annotate`. Returns where each now sits.",
             "inputSchema": shaped(json!({
                 "properties": {
-                    "action": { "type": "string", "enum": ["create_folder", "rename_folder", "move_folder", "file", "add_page", "remove_page", "reorder_pages", "link_translation", "unlink_translation"] },
-                    "docs": { "type": "array", "items": { "type": "string" } },
-                    "folder": { "type": "string" },
-                    "parent": { "type": "string", "description": "Parent doc ID, or a translation's primary" },
-                    "position": { "type": "string", "enum": ["first", "last"] },
-                    "after": { "type": "string" },
-                    "before": { "type": "string" },
-                    "order": { "type": "array", "items": { "type": "string" } },
-                    "lang": { "type": "string", "description": "BCP-47 tag" },
-                    "name": { "type": "string" },
-                    "icon": { "type": "string", "description": "Emoji or icon name" },
-                    "color": { "type": "string", "enum": FOLDER_COLORS }
+                    "action": { "type": "string", "enum": ["create_folder", "rename_folder", "move_folder", "file", "add_page", "remove_page", "reorder_pages", "link_translation", "unlink_translation"], "description": "The one arrangement to make, as the tool lists them" },
+                    "docs": { "type": "array", "items": { "type": "string" }, "description": "Doc IDs to `file`, `add_page` or `remove_page`; one for a translation" },
+                    "folder": { "type": "string", "description": "Name, path or ID: the parent of `create_folder`, the one renamed, where `move_folder` goes (\"\" for the top) or `file` puts docs" },
+                    "parent": { "type": "string", "description": "Pages and translations: the parent doc ID, or a translation's primary" },
+                    "position": { "type": "string", "enum": ["first", "last"], "description": "`add_page`: first or last" },
+                    "after": { "type": "string", "description": "`add_page`: the page it goes after" },
+                    "before": { "type": "string", "description": "`add_page`: the page it goes before" },
+                    "order": { "type": "array", "items": { "type": "string" }, "description": "`reorder_pages`: every page of `parent`, in the new order" },
+                    "lang": { "type": "string", "description": "`link_translation`: the translation's BCP-47 tag" },
+                    "name": { "type": "string", "description": "`create_folder`/`rename_folder`: the (new) name; `move_folder`: the folder that moves" },
+                    "icon": { "type": "string", "description": "`create_folder`: emoji or icon name" },
+                    "color": { "type": "string", "enum": FOLDER_COLORS, "description": "`create_folder`: its color" }
                 },
                 "required": ["action"]
             }))
@@ -345,7 +345,7 @@ fn doc_tools() -> Vec<Value> {
             "description": "Set a doc's status, never its text. `archive`/`unarchive` when the person asks. `flag` asks the person to delete a doc or an idea (`sheet#heading`), the only removal path for agents: needs `reason` and `body`, plus `instead` for duplicate_of, moved or superseded; `unflag` lifts an agent's flag. `summarize` keeps an agent-only `summary` and `notes`. Several `docs` per call; nothing is deleted. Text: `doc_edit`; folders: `doc_organize`.",
             "inputSchema": shaped(json!({
                 "properties": {
-                    "action": { "type": "string", "enum": ["archive", "unarchive", "flag", "unflag", "summarize"] },
+                    "action": { "type": "string", "enum": ["archive", "unarchive", "flag", "unflag", "summarize"], "description": "`archive`/`unarchive` when asked; `flag` asks the person to delete, `unflag` lifts your flag; `summarize` keeps agent notes" },
                     "docs": { "type": "array", "items": { "type": "string" }, "description": "Doc IDs, or `sheet#heading` for an idea; one for `summarize`" },
                     "folder": { "type": "string", "description": "`archive`/`unarchive`: also file it in this folder" },
                     "reason": { "type": "string", "enum": ["duplicate_of", "moved", "superseded", "wrong", "obsolete", "scratch"], "description": "`flag`: why it should go" },
@@ -368,7 +368,7 @@ fn file_tools() -> Vec<Value> {
         "description": "Copy files between Tisty and this computer: the only tool for local paths, and only under Downloads, Documents, Pictures, Desktop or temp. Use it when a file on disk is the source or the target; text you already hold goes in with `doc_create` or `doc_edit`. `attach` copies any file (<=650 MB) onto an open task's journal, as a note, or onto a doc's end. `import_doc` makes a doc from one `.md` file and the local files it links (title: `title`, else its heading, else the file name); an exported task page instead replaces its task's page. `export_doc` copies a doc, its pages and files, or a `task`'s page and the files on its notes, into a new subfolder of `path` named after it, and changes nothing in Tisty. Refused, writing nothing: a path outside those folders or missing; `attach` with both or neither of `task` and `doc`, on a closed task, a locked or put-away doc, or a file whose bytes belie its extension; `import_doc` of a file that is not UTF-8 markdown or is too long, or whose subject a doc already has, unless `anyway`; `export_doc` into a folder that already holds that subfolder. Returns what went where: the note or doc, the file's label, or the folder written.",
         "inputSchema": shaped(json!({
             "properties": {
-                "action": { "type": "string", "enum": ["attach", "import_doc", "export_doc"] },
+                "action": { "type": "string", "enum": ["attach", "import_doc", "export_doc"], "description": "`attach` a file to a task or doc; `import_doc` a .md; `export_doc` a doc or task into a folder" },
                 "path": { "type": "string", "description": "Absolute path: the file to attach or import, or the folder to export into" },
                 "task": { "type": "string", "description": "`attach`: task ID whose journal keeps the file; `export_doc`: task to copy out" },
                 "doc": { "type": "string", "description": "`attach`: doc whose end keeps the file; `export_doc`: the doc to copy out" },
@@ -405,25 +405,42 @@ fn part_props() -> serde_json::Map<String, Value> {
     .unwrap_or_default()
 }
 
-// What a client is shown of an item: only the two fields it cannot do without, open to the rest.
+// What a client is shown of an item: the fields it cannot do without, with the rest named.
 fn named_item(required: &[&str]) -> Value {
     json!({
         "type": "object",
         "properties": {
-            "title": { "type": "string" },
-            "for": { "type": "string", "enum": ["agent", "person"] }
+            "title": { "type": "string", "description": "Short name of the task" },
+            "for": { "type": "string", "enum": ["agent", "person"], "description": "\"agent\" or \"person\"" }
         },
         "required": required
     })
+}
+
+// The item's own description names every field the whole item takes that it does not show.
+fn naming_the_rest(mut shown: Value, whole: &Value) -> Value {
+    let rest: Vec<&str> = whole["properties"]
+        .as_object()
+        .into_iter()
+        .flat_map(|all| all.keys())
+        .filter(|key| shown["properties"].get(key.as_str()).is_none())
+        .map(String::as_str)
+        .collect();
+    shown["description"] = json!(format!(
+        "Also takes {}, each as the top-level field",
+        rest.join(", ")
+    ));
+    shown
 }
 
 fn part_item(items: Items) -> Value {
     match items {
         Items::Named => {
             let mut shown = named_item(&["title"]);
+            shown["properties"]["for"]["description"] = json!("Defaults to the parent's");
             shown["properties"]["steps"] = json!({ "type": "array", "items": { "type": "string" }, "description": "<=100 chars each" });
-            shown["properties"]["tags"] = json!({ "type": "array", "items": { "type": "string" } });
-            shown
+            shown["properties"]["tags"] = json!({ "type": "array", "items": { "type": "string" }, "description": "Tags to add" });
+            naming_the_rest(shown, &part_item(Items::Whole))
         }
         Items::Whole => shaped(json!({
             "properties": Value::Object(part_props()),
@@ -434,7 +451,7 @@ fn part_item(items: Items) -> Value {
 
 fn task_item(items: Items) -> Value {
     if let Items::Named = items {
-        return named_item(&["title", "for"]);
+        return naming_the_rest(named_item(&["title", "for"]), &task_item(Items::Whole));
     }
     let mut props = part_props();
     props.insert(
@@ -460,7 +477,7 @@ fn record_field() -> Value {
         "properties": {
             "kind": { "type": "string", "enum": ["pr", "issue", "pending"], "description": "Needed to file a new one" },
             "stage": { "type": "string", "enum": ["open", "failed", "fixed", "merged", "solved", "discarded"], "description": "failed, fixed, merged: PRs; solved: the rest" },
-            "title": { "type": "string" },
+            "title": { "type": "string", "description": "Its name; resent with `ref` or `url`, it renames the record; met by its branch alone, it stays" },
             "url": { "type": "string", "description": "Its PR or issue link, as `https://github.com/owner/repo/pull/123`" },
             "ref": { "type": "string", "description": "To update one without `url`" },
             "repo": { "type": "string", "description": "`host/owner/name`, without `url`" },
@@ -483,7 +500,7 @@ fn table_ref_field() -> Value {
 }
 
 fn kept_compaction_field() -> Value {
-    json!({ "type": "boolean" })
+    json!({ "type": "boolean", "description": "Only once the person said here to keep a compaction that waits on them" })
 }
 
 fn on_a_task(fields: Value, also_required: &[&str]) -> Value {

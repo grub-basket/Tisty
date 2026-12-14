@@ -9,17 +9,19 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": false
   },
-  "description": "Change an open task's title, description, dates, reminders, priority, tags, list or parent, its owner, or who leads it. Steps/`state` via `task_edit_steps`, journal via `task_note`, done via `task_resolve`. `description` replaces whole (read first). Dates, reminders, priority and tags change on any open task when asked; null clears a date, `priority` or `part_of`. Returns what changed and, in `was`, what it replaced.",
+  "description": "Change an open task's title, description, dates, reminders, priority, tags, list or parent, its owner, or who leads it. Steps/`state` via `task_edit_steps`, journal via `task_note`, done via `task_resolve`. `description` replaces whole (read first). Dates, reminders, priority and tags change on any open task when asked, one already said done too, but its `title` and `description` are refused; null clears a date, `priority` or `part_of`. Returns what changed and, in `was`, what it replaced.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
       "add_reminders": {
+        "description": "Future local times to ring, YYYY-MM-DD HH:MM; a day alone rings at 09:00",
         "items": {
           "type": "string"
         },
         "type": "array"
       },
       "add_tags": {
+        "description": "Tags to add, # optional",
         "items": {
           "type": "string"
         },
@@ -44,6 +46,7 @@ expression: tool
         ]
       },
       "description": {
+        "description": "Details in Markdown; replaces the whole description",
         "type": "string"
       },
       "for": {
@@ -59,12 +62,15 @@ expression: tool
         "type": "boolean"
       },
       "list": {
+        "description": "Name of an existing list to move it to",
         "type": "string"
       },
       "new_list": {
+        "description": "Create `list` when the person asked for a new list",
         "type": "boolean"
       },
       "part_of": {
+        "description": "ID of the open task it goes under; null takes it out",
         "type": [
           "string",
           "null"
@@ -85,12 +91,14 @@ expression: tool
         ]
       },
       "remove_reminders": {
+        "description": "Ring times to drop, as `workspace_read` lists them",
         "items": {
           "type": "string"
         },
         "type": "array"
       },
       "remove_tags": {
+        "description": "Tags to take off, # optional",
         "items": {
           "type": "string"
         },
@@ -101,6 +109,7 @@ expression: tool
         "type": "string"
       },
       "title": {
+        "description": "New short name",
         "type": "string"
       }
     },

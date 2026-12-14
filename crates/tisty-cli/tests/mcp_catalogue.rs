@@ -675,6 +675,38 @@ fn every_tool_says_its_title_description_and_arguments() {
     }
 }
 
+// A field with no words leaves the agent to guess from its name, and a wrong guess costs a refused call.
+fn undescribed(path: &str, schema: &Value, missing: &mut Vec<String>) {
+    let Some(fields) = schema["properties"].as_object() else {
+        return;
+    };
+    for (field, said) in fields {
+        let here = format!("{path}.{field}");
+        let described = said["description"]
+            .as_str()
+            .is_some_and(|text| !text.trim().is_empty());
+        if !described {
+            missing.push(here.clone());
+        }
+        undescribed(&here, said, missing);
+        undescribed(&format!("{here}[]"), &said["items"], missing);
+    }
+}
+
+#[test]
+fn every_field_an_agent_can_send_says_what_it_is() {
+    let said = ask(&[request("tools/list", &json!({}))]);
+    let mut missing = Vec::new();
+    for tool in said[0]["result"]["tools"].as_array().unwrap() {
+        let name = tool["name"].as_str().unwrap();
+        undescribed(name, &tool["inputSchema"], &mut missing);
+    }
+    assert!(
+        missing.is_empty(),
+        "fields with no description: {missing:?}"
+    );
+}
+
 #[test]
 fn the_plan_prompt_hands_over_the_plan_recipe() {
     let said = ask(&[request(

@@ -52,8 +52,10 @@ expression: tool
       "parts": {
         "description": "Up to 32 subtasks, each with the task fields but `parts`; `for` defaults to the parent's",
         "items": {
+          "description": "Also takes date, deadline, description, list, new_list, priority, remind, repeat, source, until, each as the top-level field",
           "properties": {
             "for": {
+              "description": "Defaults to the parent's",
               "enum": [
                 "agent",
                 "person"
@@ -68,12 +70,14 @@ expression: tool
               "type": "array"
             },
             "tags": {
+              "description": "Tags to add",
               "items": {
                 "type": "string"
               },
               "type": "array"
             },
             "title": {
+              "description": "Short name of the task",
               "type": "string"
             }
           },
@@ -126,8 +130,10 @@ expression: tool
       "tasks": {
         "description": "Up to 32 tasks, each with this call's fields; nothing else goes beside it",
         "items": {
+          "description": "Also takes again, date, deadline, description, list, new_list, part_of, parts, priority, remind, repeat, source, steps, tags, until, each as the top-level field",
           "properties": {
             "for": {
+              "description": "\"agent\" or \"person\"",
               "enum": [
                 "agent",
                 "person"
@@ -135,6 +141,7 @@ expression: tool
               "type": "string"
             },
             "title": {
+              "description": "Short name of the task",
               "type": "string"
             }
           },

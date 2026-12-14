@@ -14,6 +14,7 @@ expression: tool
     "additionalProperties": false,
     "properties": {
       "after": {
+        "description": "Results to skip, to page past `limit`",
         "type": "integer"
       },
       "around": {
@@ -21,21 +22,23 @@ expression: tool
         "type": "integer"
       },
       "by_agent": {
+        "description": "true: tasks an agent created; false: those the person wrote",
         "type": "boolean"
       },
       "date_from": {
-        "description": "YYYY-MM-DD",
+        "description": "Tasks whose day or deadline is on or after it, YYYY-MM-DD",
         "type": "string"
       },
       "date_to": {
-        "description": "YYYY-MM-DD",
+        "description": "Tasks whose day or deadline is on or before it, YYYY-MM-DD",
         "type": "string"
       },
       "doc": {
+        "description": "With `query`: search the lines inside this doc",
         "type": "string"
       },
       "due": {
-        "description": "Open tasks: past due, due today, or a deadline within 3 days",
+        "description": "Open tasks past due (a deadline, or a day with no deadline), due today, or a deadline within 3 days; said done ones come marked unless `said_done` is false",
         "enum": [
           "overdue",
           "today",
@@ -44,9 +47,11 @@ expression: tool
         "type": "string"
       },
       "folder": {
+        "description": "Docs in this folder (name, path or ID); alone, it lists them",
         "type": "string"
       },
       "for": {
+        "description": "Filter tasks by owner",
         "enum": [
           "agent",
           "person"
@@ -54,18 +59,23 @@ expression: tool
         "type": "string"
       },
       "from_source": {
+        "description": "Filter tasks whose `source` starts with this, e.g. a repo URL",
         "type": "string"
       },
       "limit": {
+        "description": "Max results: 10 by default, up to 100; parts 50, up to 100; a folder's docs 50, up to 200",
         "type": "integer"
       },
       "lines": {
+        "description": "false: titles only, without the matching line",
         "type": "boolean"
       },
       "list": {
+        "description": "Filter tasks by exact list name",
         "type": "string"
       },
       "mode": {
+        "description": "Inferred if left out; `taxonomy`: lists, folders, tags; `in_doc`: lines in `doc`; `project`: parts of `part_of`; `folder`: its docs, no filters",
         "enum": [
           "search",
           "source",
@@ -77,15 +87,19 @@ expression: tool
         "type": "string"
       },
       "part_of": {
+        "description": "Parent task ID; alone, its parts grouped by stage",
         "type": "string"
       },
       "query": {
+        "description": "Words to find, accents ignored; quote a phrase. Optional when a filter is sent",
         "type": "string"
       },
       "said_done": {
+        "description": "true: open tasks whose said done or not doing waits on the person; false: the rest",
         "type": "boolean"
       },
       "scope": {
+        "description": "Open, archived or either (default)",
         "enum": [
           "open",
           "archive",
@@ -94,9 +108,11 @@ expression: tool
         "type": "string"
       },
       "source": {
+        "description": "Exact source (URL, message ID): is a task already filed from it? Not with `query`",
         "type": "string"
       },
       "tag": {
+        "description": "Filter by tag, # optional; docs too",
         "type": "string"
       }
     },

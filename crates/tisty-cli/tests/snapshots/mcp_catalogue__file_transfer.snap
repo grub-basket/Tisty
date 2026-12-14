@@ -14,6 +14,7 @@ expression: tool
     "additionalProperties": false,
     "properties": {
       "action": {
+        "description": "`attach` a file to a task or doc; `import_doc` a .md; `export_doc` a doc or task into a folder",
         "enum": [
           "attach",
           "import_doc",

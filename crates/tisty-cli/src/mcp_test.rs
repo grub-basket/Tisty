@@ -167,7 +167,7 @@ fn every_tool_says_what_it_takes_and_asks_only_for_what_it_declares() {
         );
         let none = serde_json::Map::new();
         let fields = shape["properties"].as_object().unwrap_or(&none);
-        // A field is described only where its name, type and options cannot say what it takes.
+        // Every field says what it takes; `tests/mcp_catalogue.rs` holds the nested ones too.
         for (field, said) in fields {
             assert!(
                 said.get("description")

@@ -9,11 +9,12 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": false
   },
-  "description": "Change one table in a doc or task page by cell, row or column, never its raw Markdown: the safe way to write a table (`doc_edit` is for prose). `set` (`row`, `column`, `value`), `add_row` (`values`), `remove_row` (`row`), `sort` (`column`, `down`), `add_column` (`title`, `type`), `rename_column` (`column`, `title`), `set_type` (`column`, `type`), `remove_column` (`column`). Read it first (`workspace_read`, `view: \"table\"`). Returns columns, rows, off-type cells and the new `print`; undo with `doc_edit` `restore`.",
+  "description": "Change one table in a doc or task page by cell, row or column, never its raw Markdown: the safe way to write a table (`doc_edit` is for prose): set a cell, add or remove a row, sort, or add, rename, retype or remove a column; each field names the actions it goes with. Read it first (`workspace_read`, `view: \"table\"`). Returns columns, rows, off-type cells and the new `print`; undo with `doc_edit` `restore`.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
       "action": {
+        "description": "The one change to make, as the tool lists them",
         "enum": [
           "set",
           "add_row",
@@ -35,18 +36,22 @@ expression: tool
             "type": "string"
           }
         ],
-        "description": "1-based number or header"
+        "description": "`set`, `sort` and the column actions but `add_column`: 1-based number or header"
       },
       "doc": {
+        "description": "Doc or task-page ID",
         "type": "string"
       },
       "down": {
+        "description": "`sort`: true for descending",
         "type": "boolean"
       },
       "keep_compaction": {
+        "description": "Only once the person said here to keep a compaction that waits on them",
         "type": "boolean"
       },
       "print": {
+        "description": "The `print` you read: if the doc changed since, nothing is written",
         "type": "string"
       },
       "row": {
@@ -58,7 +63,7 @@ expression: tool
             "type": "string"
           }
         ],
-        "description": "1-based number or first-cell text"
+        "description": "`set`/`remove_row`: 1-based number or first-cell text"
       },
       "table": {
         "anyOf": [
@@ -72,13 +77,15 @@ expression: tool
         "description": "1-based number or heading above it"
       },
       "title": {
+        "description": "`add_column`/`rename_column`: the column's (new) title",
         "type": "string"
       },
       "type": {
-        "description": "Column type, e.g. `number` or `money USD sum`",
+        "description": "`add_column`/`set_type`: column type, e.g. `number` or `money USD sum`",
         "type": "string"
       },
       "value": {
+        "description": "`set`: the cell's new text",
         "type": "string"
       },
       "values": {
@@ -89,7 +96,7 @@ expression: tool
             "boolean"
           ]
         },
-        "description": "Column title to value",
+        "description": "`add_row`: column title to value",
         "type": "object"
       }
     },

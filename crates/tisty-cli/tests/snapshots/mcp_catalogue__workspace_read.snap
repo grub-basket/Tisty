@@ -22,6 +22,7 @@ expression: tool
         "type": "integer"
       },
       "doc": {
+        "description": "Doc ID, or a task-page file from `workspace_search`",
         "type": "string"
       },
       "fields": {
@@ -32,9 +33,11 @@ expression: tool
         "type": "array"
       },
       "from": {
+        "description": "`doc`: first line to read, from 1",
         "type": "integer"
       },
       "full": {
+        "description": "`task`: every page and the trail at once, often several times the index",
         "type": "boolean"
       },
       "limit": {
@@ -42,6 +45,7 @@ expression: tool
         "type": "integer"
       },
       "links": {
+        "description": "With `view: \"links\"`: which neighbours (default all)",
         "enum": [
           "cite",
           "mention",
@@ -94,12 +98,15 @@ expression: tool
         "type": "string"
       },
       "to": {
+        "description": "`doc`: last line, with `from`; the end if left out",
         "type": "integer"
       },
       "version": {
+        "description": "`doc`: a past version from `view: \"versions\"`, read instead of the body",
         "type": "string"
       },
       "view": {
+        "description": "Default `content`; `card`: outline, `print` and links; `trail`: a task's history",
         "enum": [
           "content",
           "card",

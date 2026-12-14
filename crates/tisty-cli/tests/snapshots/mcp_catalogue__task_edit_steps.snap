@@ -9,7 +9,7 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": false
   },
-  "description": "Work an open task's checklist as you go: add, tick, untick, reword, discard, mark important, move, or remove/hand off steps, or write its page `state`. Use it for progress; the task's title, dates or owner go through `task_update`, a decision or finding through `task_note`, and ending it through `task_resolve`. Fields by action: `add` `steps` (+`before`/`after`), `tick` `steps` (+`state`), `set_state` `state` alone, `reword` `step`+`text`, `discard` `steps`+`why`, `move` `step`+`before`/`after`, `remove` `steps` and `to` or `to_person`. On `person` tasks `tick` is your word for them to confirm. Writing `state` makes this session the task's lead. Refused, changing nothing: a closed task or one already said done; `before`/`after` or `why` on another action; rewording a ticked step; removing a step with notes, records or a page (discard it); ticking or writing `state` while another session leads it. A `tick` whose `state` cannot be written keeps its ticks. Returns the steps left and the next call.",
+  "description": "Work an open task's checklist as you go: add, tick, untick, reword, discard, mark important, move, or remove/hand off steps, or write its page `state`. Use it for progress; the task's title, dates or owner go through `task_update`, a decision or finding through `task_note`, and ending it through `task_resolve`. Each field names the actions it goes with. On `person` tasks `tick` is your word for them to confirm. Writing `state` makes this session the task's lead. Refused, changing nothing: a closed task or one already said done; `before`/`after` or `why` on another action; rewording a ticked step; removing a step with notes, records or a page (discard it); ticking or writing `state` while another session leads it. A `tick` whose `state` cannot be written keeps its ticks. Returns the steps left and the next call.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -43,7 +43,7 @@ expression: tool
         "type": "boolean"
       },
       "state": {
-        "description": "Where the task stands, written on its page for the next reader",
+        "description": "`set_state`, or `tick` too: where the task stands, written on its page for the next reader",
         "type": "string"
       },
       "step": {
@@ -51,7 +51,7 @@ expression: tool
         "type": "string"
       },
       "steps": {
-        "description": "Step refs or texts as `workspace_read` shows them; new texts to `add` (<=100 chars); for `important`, also a record ref or note ID",
+        "description": "All but `reword`, `move` and `set_state`: refs or texts as `workspace_read` shows them; `add`: new texts (<=100 chars); `important`: record refs, note IDs",
         "items": {
           "type": "string"
         },

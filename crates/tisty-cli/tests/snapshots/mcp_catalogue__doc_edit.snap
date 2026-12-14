@@ -38,6 +38,7 @@ expression: tool
         "type": "integer"
       },
       "keep_compaction": {
+        "description": "Only once the person said here to keep a compaction that waits on them",
         "type": "boolean"
       },
       "mode": {
