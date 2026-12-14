@@ -20,7 +20,7 @@
     "locales": "node scripts/locales.mjs",
     "translate": "node scripts/translate.mjs",
     "check:quick": "node scripts/check.mjs --quick",
-    "lint:md": "markdownlint-cli2",
+    "lint:md": "markdownlint-cli2 && node scripts/closed-counts.mjs",
     "notices": "node scripts/third-party.mjs",
     "guide": "node app/scripts/guide.mjs",
     "format:md": "markdownlint-cli2 --fix"

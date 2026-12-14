@@ -57,6 +57,34 @@ fn said_in_help(kind: Kind, place: &Place) -> String {
     format!("~/{}{folder_mark}", steps(rest).join("/"))
 }
 
+fn named_in_full(kind: Kind, place: &Place) -> String {
+    let file = kind.file(place).expect("every hook client has a file");
+    let appdata = place.appdata.as_deref().expect("appdata");
+    if let Ok(rest) = file.strip_prefix(appdata) {
+        return format!("`%APPDATA%\\{}`", steps(rest).join("\\"));
+    }
+    let rest = file
+        .strip_prefix(&place.home)
+        .expect("under the home folder");
+    format!("`~/{}`", steps(rest).join("/"))
+}
+
+#[test]
+fn the_privacy_policy_names_every_hook_file_tisty_reads() {
+    let policy = include_str!("../../../../PRIVACY.md");
+    let home = Path::new("/h");
+    for os in [Os::Linux, Os::Windows] {
+        let place = place(home, os);
+        for kind in ALL {
+            let named = named_in_full(kind, &place);
+            assert!(
+                policy.contains(&named),
+                "PRIVACY.md does not name {named}, the hook file of {kind:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn the_agents_folder_help_names_every_hook_file_tisty_reads() {
     let home = Path::new("/h");

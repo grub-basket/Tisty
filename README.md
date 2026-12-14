@@ -10,7 +10,7 @@ memory.</strong></p>
 
 <p>Local Markdown notes, documents and tasks for Windows and macOS, with a
 local MCP server — and it works just as well without an agent.<br/>
-<strong>No accounts. No subscriptions. No telemetry. No server.</strong></p>
+<strong>No accounts. No subscriptions. No telemetry.</strong></p>
 
 **English** · [Español](https://www.tisty.app/es/)
 
@@ -101,7 +101,7 @@ Silicon or Intel); agents in WSL connect directly to Tisty on Windows.
 ### Connect Your Agent
 
 Open **Settings › Agents** in Tisty to connect your installed agents
-automatically (Node.js 18+ required for the npm launcher), or add it manually:
+automatically, or add it manually (the npm launcher needs Node.js 18+):
 
 ```json
 {
@@ -114,7 +114,7 @@ automatically (Node.js 18+ required for the npm launcher), or add it manually:
 }
 ```
 
-Native commands for Claude Code, Codex, Cursor, GitHub Copilot and Gemini CLI
+Native setups for Claude Code, Codex, Cursor, GitHub Copilot and Gemini CLI
 are in the [Agents and MCP guide](https://www.tisty.app/docs/agents-and-mcp/).
 
 ## Privacy & Architecture
@@ -122,35 +122,25 @@ are in the [Agents and MCP guide](https://www.tisty.app/docs/agents-and-mcp/).
 Tisty runs a Rust core inside a native Tauri window, with plain `.md` files and
 an append-only JSONL log on your disk and a SQLite cache to read them fast.
 There is no AI inside, no account and no telemetry, and you close the local MCP
-door whenever you like with **Stop it**. The only request Tisty makes unasked
-is a version check when it opens and once a day, verified against its
-signature; it sends nothing. [PRIVACY.md](PRIVACY.md),
+door whenever you like with **Stop it**. Unasked, Tisty checks for a new version,
+saying only which one it runs; syncing and shared documents add checks
+of their own. [PRIVACY.md](PRIVACY.md),
 [SECURITY.md](SECURITY.md) and [TERMS.md](TERMS.md) spell it out, including the
 parts that aren't reassuring.
 
 ## Alternatives
 
-| Project | Platform | Where your data lives | Licence |
-| :-- | :-- | :-- | :-- |
-| **Tisty** | Windows, macOS | Your disk, no account | AGPL-3.0 |
-| [Obsidian](https://obsidian.md) | Desktop & mobile | Your disk (paid sync) | Closed source |
-| [Logseq](https://github.com/logseq/logseq) | Desktop & iOS | Your disk | AGPL-3.0 |
-| [Joplin](https://github.com/laurent22/joplin) | Desktop & mobile | Your disk, sync you pick | AGPL-3.0 |
-| [Notion](https://www.notion.com) / [Todoist](https://todoist.com) | Everywhere | Their servers, account | Closed source |
-| [Basic Memory](https://github.com/basicmachines-co/basic-memory) | Windows, macOS, Linux, web | Your disk (paid cloud) | AGPL-3.0 |
-| [claude-mem](https://github.com/thedotmack/claude-mem) | Windows, macOS, Linux | Your disk | Apache-2.0 |
-| [Beads](https://github.com/gastownhall/beads) | Windows, macOS, Linux, FreeBSD | A database in your repo | MIT |
-| [Backlog.md](https://github.com/MrLesk/Backlog.md) | Windows, macOS, Linux | Files in your repo | MIT |
-| [ai-memory](https://github.com/akitaonrails/ai-memory) | macOS, Linux; Windows via WSL2 | A server you run | MIT |
-
-Each is better than Tisty at something: Obsidian and Logseq have a decade of
-plugins, Joplin runs on your phone, Notion models anything you can describe and
-Todoist catches a task faster. The agent-memory tools search by meaning, take
-notes on their own or live inside one repo. Tisty is the app you open yourself:
+Others are better than Tisty at something: [Obsidian](https://obsidian.md) and
+[Logseq](https://github.com/logseq/logseq) have a decade of plugins,
+[Joplin](https://github.com/laurent22/joplin) runs on your phone,
+[Notion](https://www.notion.com) models anything you can describe and
+[Todoist](https://todoist.com) catches a task faster. The agent-memory tools
+search by meaning, take notes on their own or live inside one repo. Tisty is
+the app you open yourself:
 your [tasks](https://www.tisty.app/docs/tasks/) and
 [documents](https://www.tisty.app/docs/documents/) for every project, where
 your agent helps and [you keep the last word](https://www.tisty.app/docs/agents-and-mcp/).
-I checked all of them in December 2026; the
+I checked them in December 2026; the
 [full comparison](https://www.tisty.app/compare/) has the details.
 
 ## Documentation
@@ -213,9 +203,7 @@ and screens also under [CC BY 4.0](docs/CONTENT-LICENCE.md)). See
 [COMMERCIAL.md](docs/COMMERCIAL.md) for organisations that cannot comply with
 AGPL, [DISTRIBUTION.md](docs/DISTRIBUTION.md) for store-build terms, and
 [THIRD-PARTY-BUNDLED.md](THIRD-PARTY-BUNDLED.md) and
-[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) for bundled dependencies:
-Tauri, serde, jiff, SQLite, React, CodeMirror, Mermaid, KaTeX and many more do
-the heavy lifting.
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) for bundled dependencies.
 The contract in `contracts/` carries an
 [additional permission](contracts/ADDITIONAL-PERMISSION.md) so Folio can include
 it under its own licence. The name, the logo and the mascot are not part of the

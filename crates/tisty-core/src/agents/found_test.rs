@@ -475,3 +475,21 @@ fn a_copy_of_tistys_own_skill_is_never_brought_in_as_a_document() {
         "a document writes there too"
     );
 }
+
+#[test]
+fn the_privacy_policy_names_every_file_agents_leaves_out() {
+    let policy = include_str!("../../../../PRIVACY.md");
+    let named = SETTINGS
+        .iter()
+        .chain(CREDENTIALS.iter())
+        .chain(CREDENTIAL_ENDINGS.iter())
+        .map(|one| format!("`{one}`"))
+        .chain(
+            [".env.*", "id_rsa*", "id_ed25519*"]
+                .iter()
+                .map(|one| format!("`{one}`")),
+        );
+    for one in named {
+        assert!(policy.contains(&one), "PRIVACY.md does not name {one}");
+    }
+}
