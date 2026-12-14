@@ -58,7 +58,7 @@ Finishing, dropping and deleting are always yours.
 ## Never
 
 - Close a task, reopen it or delete it. It can only ask you to reopen one closed as done: see [Asking to reopen](#asking-to-reopen-a-closed-task).
-- End or change a routine, or create a list you didn't ask for.
+- End or change a routine, or make a list named like one you have. It makes a new list only when you ask for one: a rule it follows, not a lock.
 - Use your undo and redo: what you did in the window stays out of its reach.
 - Touch sync, settings or your computers.
 - Tick a step of yours, or finish a task of yours: it can only say they are done.

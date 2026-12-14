@@ -58,7 +58,7 @@ Terminar, descartar y borrar siempre es tuyo.
 ## Nunca
 
 - Cerrar una tarea, reabrirla ni borrarla. Solo puede pedirte que reabras una cerrada como hecha: mira [Pedir reabrir](#pedir-reabrir-una-tarea-cerrada).
-- Terminar o cambiar una rutina, ni crear una lista que no pediste.
+- Terminar o cambiar una rutina, ni crear una lista con el nombre de una que ya tienes. Crea una lista nueva solo si se lo pides: es una regla que sigue, no un candado.
 - Usar tu deshacer y rehacer: lo que hiciste tú en la ventana queda fuera de su alcance.
 - Tocar la sincronización, los ajustes o tus equipos.
 - Marcar un paso tuyo o terminar una tarea tuya: solo puede decir que están listos.

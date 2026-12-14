@@ -3646,7 +3646,7 @@ describe("letting an assistant file work here", () => {
 
     await userEvent.click(screen.getByRole("tab", { name: /^what it can and cannot do$/i }));
     const never = screen.getByRole("region", { name: t("agentsCannotTitle") });
-    expect(within(never).getByText("Complete, reopen, drop or delete a task")).toBeTruthy();
+    expect(within(never).getByText("Close a task, reopen it or delete it")).toBeTruthy();
     expect(within(never).getAllByRole("listitem")).toHaveLength(
       t("agentsCannot").split(" · ").length,
     );
