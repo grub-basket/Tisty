@@ -4,6 +4,7 @@ import type { Begun } from "./pageBegun";
 import { behindOn } from "./pageBehind";
 import type { Caret, Standing } from "./pageCaret";
 import { deletingOn } from "./pageDeleting";
+import { type Carried, carriedOver, heldWords, landedAt } from "./pageDragging";
 import type { Span } from "./pageEdits";
 import type { Formats } from "./pageFormats";
 import type { PageHistory } from "./pageHistory";
@@ -100,7 +101,7 @@ export const inputOn = (
       ((held && caret.unbegun(kind, held)) ??
         (spread ? caret.spanChosen(range) : caret.spanOfRange(range, kind.startsWith("delete"))));
     return (
-      (!spread && begun.waited(kind, standing.range)) ||
+      (!spread && kind !== "insertFromDrop" && begun.waited(kind, standing.range)) ||
       (spanned && pastBlock ? beforeFeeds(hands.text(), spanned) : spanned)
     );
   };
@@ -186,7 +187,8 @@ export const inputOn = (
     const held = picked ?? range;
     const begunNow =
       writer.kept?.lead !== undefined &&
-      (writer.kept.offset < 0 || Boolean(held && atGhost(held.startContainer, held.startOffset)));
+      ((writer.kept.offset < 0 && kind !== "insertFromDrop") ||
+        Boolean(held && atGhost(held.startContainer, held.startOffset)));
     if (begunNow && kind.startsWith("delete")) return begun.dropBegun();
     const reached = reachedOf(kind, standing, aim, held);
     if (!range || !reached) return noPlace(kind);
@@ -209,7 +211,8 @@ export const inputOn = (
     if (kind === "insertReplacementText") return putting.putOver(one, typed, literal, mend);
     if (kind === "insertParagraph" || kind === "insertLineBreak")
       return typing.lineParted(kind, text, one, range, coded, mend);
-    if (kind === "insertFromPaste") return pasting.pasted(one, carried, literal, mend);
+    if (kind === "insertFromPaste" || kind === "insertFromDrop")
+      return pasting.pasted(one, carried, literal, mend);
     if (kind.startsWith("delete")) {
       const how = { joining: joining !== null, spread, literal, mend };
       return deleting.deleted(kind, text, one, how);
@@ -238,11 +241,30 @@ export const inputOn = (
     data: string | null,
     carried: DataTransfer | null,
   ) => {
-    const standing = behind.caughtUp() ?? caret.standing();
+    const caught = behind.caughtUp() ?? caret.standing();
+    const standing = kind === "insertFromDrop" && named ? { range: named, lagging: false } : caught;
     if (kind.startsWith("delete") && deleting.unplaced(kind, standing))
       return behind.hold(kind, false);
     behind.dropped();
     inputTaken(kind, named, data, carried, standing);
+  };
+
+  // The browser takes dragged words away before it lets them down, so they stay until they land and move in one step.
+  let dragged: { readonly words: Carried | null } | null = null;
+  const dragHeld = (aimed: StaticRange | undefined) => {
+    const held = heldWords(writer, caret);
+    const source = aimed ? caret.spanOfRange(aimed, true) : null;
+    const same =
+      held && (!source || (held.words.from <= source.from && source.to <= held.words.to));
+    dragged = { words: same ? held : null };
+    page.defaultView?.setTimeout(() => {
+      dragged = null;
+    });
+  };
+  const dragLanded = (named: StaticRange | undefined) => {
+    const was = dragged?.words;
+    dragged = null;
+    if (was && named) carriedOver(writer, caret, laying, was, named);
   };
 
   const asked = (event: InputEvent) => {
@@ -250,7 +272,11 @@ export const inputOn = (
     // Plain words in plain spans the browser writes itself; the page reads them back once it has.
     if (native.taken(event)) return;
     event.preventDefault();
-    const [named] = event.getTargetRanges?.() ?? [];
+    const [aimed] = event.getTargetRanges?.() ?? [];
+    const dropping = event.inputType === "insertFromDrop";
+    const named = (dropping && landedAt(page)) || aimed;
+    if (event.inputType === "deleteByDrag") return dragHeld(aimed);
+    if (dropping && dragged) return dragLanded(named);
     keyTaken(lineKind(event.inputType), named, event.data, event.dataTransfer);
   };
 

@@ -48,20 +48,53 @@ const carriedTo = (text: string, words: Span, to: number, said?: string, left?: 
     ? colonsMoved(text, words, to)
     : movedWords(text, words, to, said, left);
 
+const landings = new WeakMap<Document, Range>();
+
+// WebKit aims a drop at the words dragged, not where they are let go, so the drop itself says where.
+export const landedAt = (page: Document) => landings.get(page) ?? null;
+
+export type Carried = {
+  readonly words: Span;
+  readonly said: string;
+  readonly carried: string;
+  readonly left: string;
+};
+
+export const heldWords = (writer: Writer, caret: Caret): Carried | null => {
+  const taken = caret.taken();
+  if (!taken) return null;
+  const { from, to, carried, left } = taken;
+  return { words: { from, to }, said: writer.hands.text().slice(from, to), carried, left };
+};
+
+// Words carried within the page land where they are let go, in one step to undo, or stay where they were.
+export const carriedOver = (
+  writer: Writer,
+  caret: Caret,
+  laying: Laying,
+  was: Carried,
+  point: AbstractRange,
+) => {
+  const to = caret.spanOfRange(point)?.from;
+  const text = writer.hands.text();
+  if (text.slice(was.words.from, was.words.to) !== was.said) return;
+  const fenced = was.carried !== was.said;
+  if (fenced && inCode(point.startContainer)) return;
+  const carried = fenced ? apart(text, to ?? 0, was.carried) : was.carried;
+  const moved = to === undefined ? null : carriedTo(text, was.words, to, carried, was.left);
+  if (moved) laying.put(...moved);
+};
+
 // The window takes the system's drags for its files, so words are carried by the pointer, as a block by its grip.
 export const draggingOn = (writer: Writer, caret: Caret, laying: Laying) => {
-  const { page, hands } = writer;
+  const { page } = writer;
   const mark = page.createElement("div");
   mark.className = "page-drop-caret";
   mark.hidden = true;
   page.body.append(mark);
-  type Held = {
+  type Held = Carried & {
     readonly x: number;
     readonly y: number;
-    readonly words: Span;
-    readonly said: string;
-    readonly carried: string;
-    readonly left: string;
     moved: boolean;
   };
   let held: Held | null = null;
@@ -95,14 +128,7 @@ export const draggingOn = (writer: Writer, caret: Caret, laying: Laying) => {
     if (!was || !point) return;
     page.querySelector<HTMLElement>(".page")?.focus({ preventScroll: true });
     if (!was.moved) return page.getSelection()?.collapse(point.startContainer, point.startOffset);
-    const to = caret.spanOfRange(point)?.from;
-    const text = hands.text();
-    if (text.slice(was.words.from, was.words.to) !== was.said) return;
-    const fenced = was.carried !== was.said;
-    if (fenced && inCode(point.startContainer)) return;
-    const carried = fenced ? apart(text, to ?? 0, was.carried) : was.carried;
-    const moved = to === undefined ? null : carriedTo(text, was.words, to, carried, was.left);
-    if (moved) laying.put(...moved);
+    carriedOver(writer, caret, laying, was, point);
   };
 
   const pressed = (event: MouseEvent) => {
@@ -114,27 +140,28 @@ export const draggingOn = (writer: Writer, caret: Caret, laying: Laying) => {
     const point = pointAt(page, event.clientX, event.clientY);
     if (!range || range.collapsed || !point) return;
     if (range.comparePoint(point.startContainer, point.startOffset) !== 0) return;
-    const taken = caret.taken();
+    const taken = heldWords(writer, caret);
     if (!taken) return;
     event.preventDefault();
-    const { from, to, carried, left } = taken;
-    held = {
-      x: event.clientX,
-      y: event.clientY,
-      words: { from, to },
-      said: hands.text().slice(from, to),
-      carried,
-      left,
-      moved: false,
-    };
+    held = { ...taken, x: event.clientX, y: event.clientY, moved: false };
     page.addEventListener("mousemove", dragged);
     page.addEventListener("mouseup", dropped);
   };
 
+  const landed = (event: DragEvent) => {
+    const point = pointAt(page, event.clientX, event.clientY);
+    if (!point) return;
+    landings.set(page, point);
+    page.defaultView?.setTimeout(() => landings.delete(page));
+  };
+
   page.addEventListener("mousedown", pressed, true);
+  page.addEventListener("drop", landed, true);
   return {
     stop: () => {
       page.removeEventListener("mousedown", pressed, true);
+      page.removeEventListener("drop", landed, true);
+      landings.delete(page);
       page.removeEventListener("mousemove", dragged);
       page.removeEventListener("mouseup", dropped);
       mark.remove();
