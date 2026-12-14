@@ -591,6 +591,10 @@ Tisty itself holds it to.
 - **It copies only a file you point at**, from Downloads, Documents, Pictures,
   the desktop and the temporary folder, judged by its bytes rather than its
   name; a Markdown file brings in only what sits in its own folder or below.
+- **It reads and copies out only the files Tisty keeps.** It reads the text of a
+  text file attached to a note of a task it may read, and may copy that task's
+  page with the files on its notes to those same folders; a reference that
+  climbs out of Tisty's attachments, or points anywhere else, is refused.
 
 **What this does not protect against.** An assistant under prompt injection is
 still an assistant with your permission: it can file nonsense, write documents

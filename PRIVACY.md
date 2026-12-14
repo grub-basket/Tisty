@@ -1049,7 +1049,12 @@ happens on its own:
   document, write one again whole, mark a document that had its day for you to
   delete, archive or keep, put one away or bring it back when you ask, jot
   ideas on your Ideas sheet and mark the old ones the same way, keep a copy of a
-  file you point it at, and read what is already there. Writing a document
+  file you point it at, and read what is already there, including the text of a
+  text file attached to a note of a task it may read. It may also copy such a
+  task's page and the files on its notes, or a document, out to Downloads,
+  Documents, Pictures, the desktop or the temporary folder; what it reads or
+  copies of an attachment comes only from the files Tisty keeps, never from
+  elsewhere on your disk. Writing a document
   in Agents only leaves a proposal: nothing reaches the files your assistants
   read until you approve it on the document's card, and then only on the
   computers where Agents syncs and you applied it. It may not

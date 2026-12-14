@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Hand counts of Tisty's own requests went stale as the code grew; the texts name each request instead.
-export const FILES = ["README.md", "PRIVACY.md", "docs/help/Privacy.md", "docs/help/Privacidad.md"];
+export const FILES = ["README.md", "PRIVACY.md", "SECURITY.md", "docs/help/Privacy.md", "docs/help/Privacidad.md"];
 
 const NUMBER = "(?:one|two|three|four|five|six|una|dos|tres|cuatro|cinco|seis)";
 
