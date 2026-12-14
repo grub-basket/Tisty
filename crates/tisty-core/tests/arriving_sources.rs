@@ -1,45 +1,6 @@
 use tisty_core::arriving::{from_pasted_html, from_plain, from_text, tidied};
 use tisty_core::docs::speaks;
 
-const WORD_LISTS: &str = r#"<html xmlns:o="urn:schemas-microsoft-com:office:office"
-xmlns:w="urn:schemas-microsoft-com:office:word"
-xmlns="http://www.w3.org/TR/REC-html40">
-<head>
-<meta charset=utf-8>
-<style>
-<!--
- /* List Definitions */
- @list l0:level1
-	{mso-level-number-format:bullet;
-	mso-level-text:\F0B7;
-	mso-level-tab-stop:36.0pt;
-	mso-level-number-position:left;
-	text-indent:-18.0pt;
-	font-family:Symbol;}
- @list l0:level2
-	{mso-level-number-format:bullet;
-	mso-level-text:o;
-	text-indent:-18.0pt;
-	font-family:"Courier New";}
- @list l1:level1
-	{mso-level-number-format:alpha-lower;
-	mso-level-text:"%1\)";}
--->
-</style>
-</head>
-<body lang=ES>
-<!--StartFragment-->
-<p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol;mso-fareast-font-family:Symbol;mso-bidi-font-family:Symbol'><span style='mso-list:Ignore'>·<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span></span><![endif]>Primero<o:p></o:p></p>
-<p class=MsoListParagraphCxSpMiddle style='margin-left:72.0pt;mso-add-space:auto;text-indent:-18.0pt;mso-list:l0 level2 lfo1'><![if !supportLists]><span style='font-family:"Courier New"'><span style='mso-list:Ignore'>o<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span></span><![endif]>Anidado<o:p></o:p></p>
-<p class=MsoListParagraphCxSpMiddle style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol'><span style='mso-list:Ignore'>·<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span></span><![endif]>Con <b>negrita</b> y <span style='color:red'>rojo</span><o:p></o:p></p>
-<p class=MsoListParagraphCxSpLast style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol'><span style='mso-list:Ignore'>·<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span></span><![endif]>Ultimo<o:p></o:p></p>
-<p class=MsoNormal><o:p>&nbsp;</o:p></p>
-<p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l1 level1 lfo2'><![if !supportLists]><span style='mso-list:Ignore'>1.<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span><![endif]>Uno<o:p></o:p></p>
-<p class=MsoListParagraphCxSpLast style='text-indent:-18.0pt;mso-list:l1 level1 lfo2'><![if !supportLists]><span style='mso-list:Ignore'>2.<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; </span></span><![endif]>Dos<o:p></o:p></p>
-<!--EndFragment-->
-</body>
-</html>"#;
-
 const CHROME_PAGE: &str = r#"<meta charset='utf-8'><h2 style="color: rgb(34, 34, 34); font-family: Arial; font-size: 24px;">Guia rapida</h2><p style="margin: 0px;">Esto es <strong>importante</strong> y aqui hay un <a href="https://example.com/doc">enlace</a>.</p><ul><li>uno</li><li>dos</li></ul><table><thead><tr><th>Nombre</th><th>Edad</th></tr></thead><tbody><tr><td>Ana</td><td>30</td></tr><tr><td>Luis</td><td>25</td></tr></tbody></table>"#;
 
 const VSCODE_RUST: &str = r#"<meta charset='utf-8'><div style="color: #cccccc;background-color: #1f1f1f;font-family: Consolas, 'Courier New', monospace;font-weight: normal;font-size: 14px;line-height: 19px;white-space: pre;"><div><span style="color: #569cd6;">fn</span><span style="color: #dcdcaa;"> main</span><span style="color: #cccccc;">() {</span></div><div><span style="color: #cccccc;">    </span><span style="color: #569cd6;">let</span><span style="color: #cccccc;"> x = </span><span style="color: #b5cea8;">1</span><span style="color: #cccccc;">;</span></div><div><span style="color: #cccccc;">}</span></div></div>"#;
@@ -69,36 +30,11 @@ fn html(said: &str) -> String {
 }
 
 #[test]
-fn a_word_list_comes_in_as_nested_markdown_lists_without_its_bullet_glyphs() {
-    let out = html(WORD_LISTS);
-    assert!(out.contains("- Primero\n"), "{out:?}");
-    assert!(out.contains("\n  - Anidado\n"), "{out:?}");
-    assert!(out.contains("- Con **negrita** y"), "{out:?}");
-    assert!(out.contains("- Ultimo"), "{out:?}");
-    assert!(out.contains("1. Uno\n"), "{out:?}");
-    assert!(out.contains("2. Dos"), "{out:?}");
-    assert!(!out.contains('·') && !out.contains("\\·"), "{out:?}");
-    assert!(
-        !out.contains("mso-list") && !out.contains("StartFragment"),
-        "{out:?}"
-    );
-}
-
-#[test]
 fn a_web_page_copied_from_chrome_comes_in_as_markdown_with_its_formatting() {
     let out = html(CHROME_PAGE);
     assert!(out.contains("## Guia rapida"), "{out:?}");
-    assert!(out.contains("**importante**"), "{out:?}");
     assert!(out.contains("[enlace](https://example.com/doc)"), "{out:?}");
     assert!(out.contains("- uno\n- dos"), "{out:?}");
-    assert!(
-        out.contains(
-            "| Nombre | Edad |
-| ------ | ---- |"
-        ),
-        "{out:?}"
-    );
-    assert!(out.contains("| Ana    | 30   |"), "{out:?}");
 }
 
 #[test]

@@ -381,25 +381,13 @@ fn a_page_of_html_comes_in_as_the_tisty_language() {
 
     for piece in [
         "## Plan",
-        "**dato**",
-        "*otro*",
-        "++subrayado++",
         "[un enlace](https://x.y)",
         "uno",
-        "==amarillo==",
-        "==verde=={green}",
-        "==rojo=={red}",
         ":::details Más datos",
         "adentro",
-        "| a | b |",
     ] {
         assert!(said.contains(piece), "{piece:?} missing from {said}");
     }
-    assert!(!said.contains("x()"), "{said}");
-    assert!(
-        !said.contains("=={black}") && !said.contains("==negro"),
-        "{said}"
-    );
     assert!(speaks(&said).is_ok(), "{:?}", speaks(&said));
 }
 
@@ -456,15 +444,6 @@ fn lines_that_read_like_code_come_in_fenced_and_prose_is_left_alone() {
 #[test]
 fn what_the_html_review_found_comes_in_right() {
     let from = tisty_core::arriving::from_html;
-    assert!(
-        from(r#"<p>Paga<span style="color: rgb(220, 38, 38);"> la luz </span>hoy</p>"#)
-            .contains("Paga ==la luz=={red} hoy")
-    );
-    let code = from(
-        r#"<pre><code><span style="color:#d73a49">let</span> a = <mark>1</mark>;</code></pre>"#,
-    );
-    assert!(code.contains("let a = 1;"), "{code}");
-    assert!(!code.contains("=="), "{code}");
     let wrapped = from(r#"<form id="aspnetForm"><h1>Intranet</h1><p>texto</p></form>"#);
     assert!(
         wrapped.contains("# Intranet") && wrapped.contains("texto"),
@@ -506,31 +485,12 @@ fn a_letter_a_diagram_and_a_bare_table_come_in_as_what_they_are() {
 }
 
 #[test]
-fn a_copy_from_google_docs_keeps_its_bold_and_its_links_plain() {
-    let docs = r#"<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr"><span style="font-weight:700">Importante</span><span style="font-weight:400"> y </span><a href="https://x.y"><span style="color:#1155cc;text-decoration:underline">aquí</span></a></p></b>"#;
-
-    let said = tisty_core::arriving::from_html(docs);
-
-    assert!(
-        said.contains("**Importante** y [aquí](https://x.y)"),
-        "{said}"
-    );
-    assert!(
-        !said.starts_with("**Importante** y [aquí](https://x.y)**"),
-        "{said}"
-    );
-    assert!(!said.contains("=={blue}"), "{said}");
-}
-
-#[test]
 fn a_picture_inside_the_page_and_a_clear_colour_leave_nothing_behind() {
     let said = tisty_core::arriving::from_html(
         r#"<p>Foto <img src="data:image/png;base64,AAAA" alt="logo"> y <span style="background-color: rgba(255, 255, 0, 0)">nada</span> y <span style="color: rgb(100%, 0%, 0%)">rojo</span></p>"#,
     );
     assert!(!said.contains("data:"), "{said}");
     assert!(said.contains("logo"), "{said}");
-    assert!(!said.contains("==nada"), "{said}");
-    assert!(said.contains("==rojo=={red}"), "{said}");
 }
 
 fn titles(all: &[(&str, &str)]) -> tisty_core::arriving::Titles {

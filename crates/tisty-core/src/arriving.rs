@@ -4,6 +4,10 @@ mod breaks;
 mod html;
 #[path = "arriving_lists.rs"]
 mod lists;
+#[path = "arriving_marks.rs"]
+mod marks;
+#[path = "arriving_noise.rs"]
+mod noise;
 #[path = "arriving_obsidian.rs"]
 mod obsidian;
 #[path = "arriving_pasted.rs"]
@@ -14,6 +18,8 @@ mod plain;
 mod separated;
 #[path = "arriving_spaces.rs"]
 mod spaces;
+#[path = "arriving_tables.rs"]
+mod tables;
 #[path = "arriving_word.rs"]
 mod word;
 
