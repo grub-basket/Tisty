@@ -1,7 +1,7 @@
 //! Marks a page paints on its words: highlight, underline, bold, slant and colour, said as the language's own marks.
 //! Code, check boxes and strikes a pasted or imported page carries belong here too.
 
-use htmd::element_handler::{HandlerResult, Handlers};
+use htmd::element_handler::{Context, HandlerResult, Handlers};
 use htmd::node::Node;
 use htmd::{Element, HtmlToMarkdownBuilder};
 
@@ -15,6 +15,12 @@ pub(super) fn hooked(builder: HtmlToMarkdownBuilder) -> HtmlToMarkdownBuilder {
         .add_handler(vec!["u", "ins"], underlined)
         .add_handler(vec!["span", "font"], painted)
         .add_handler(vec!["b"], bolded)
+        .add_handler(vec!["pre"], fenced)
+        .add_handler(vec!["input"], boxed)
+        .add_handler(vec!["s", "del", "strike"], struck)
+        .add_handler(vec!["sup", "sub"], raised)
+        .add_handler(vec!["kbd"], keyed)
+        .add_handler(vec!["a"], linked)
 }
 
 // Highlighted code paints its words with the same tags, and a mark inside code would change the code.
@@ -87,6 +93,14 @@ fn painted(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> 
     .iter()
     .any(|one| style.contains(one));
     let slanted = style.contains("font-style:italic");
+    let crossed = style.contains("line-through");
+    // Google Docs raises a figure with a style on a span, not with `sup` or `sub`.
+    let lifted = ["vertical-align:super", "vertical-align:sub"]
+        .iter()
+        .position(|one| style.contains(one));
+    if let Some(said) = lifted.and_then(|at| scripted(element.node, at == 0)) {
+        return Some(said.into());
+    }
     // A link's own colour is how a page shows it is a link, not a colour anyone chose for its words.
     let hue = match within(element.node, &["a"]) {
         true => None,
@@ -98,7 +112,7 @@ fn painted(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> 
                     .and_then(|one| nearest(one, false))
             }),
     };
-    if !heavy && !slanted && hue.is_none() {
+    if !heavy && !slanted && !crossed && hue.is_none() {
         return handlers.fallback(element);
     }
     let mut out = inner(handlers, element);
@@ -107,6 +121,9 @@ fn painted(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> 
     }
     if heavy {
         out = wrapped(&out, "**", "**").content;
+    }
+    if crossed {
+        out = wrapped(&out, "~~", "~~").content;
     }
     Some(match hue {
         Some(hue) => pen(&out, Some(&hue)),
@@ -130,6 +147,340 @@ fn bolded(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
         return Some(inner(handlers, element).into());
     }
     handlers.fallback(element)
+}
+
+// GitHub writes highlighted code as a `pre` of coloured spans with no `code` inside; it is still a block of code.
+fn fenced(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
+    // A fence cannot open inside a line, such as a table's cell; there the `pre` stays htmd's.
+    if element.context.is_inline() {
+        return handlers.fallback(element);
+    }
+    let shown: Vec<Node> = kids(element.node)
+        .filter(|one| !one.text().is_some_and(|said| said.trim().is_empty()))
+        .collect();
+    let holds_code = kids(element.node).any(|one| one.tag_name() == Some("code"));
+    let walked = match (holds_code, shown.as_slice()) {
+        // A `code` alone in the `pre` is htmd's, unless only GitHub's box around it names the language.
+        (true, [code]) if code.tag_name() == Some("code") => {
+            match (
+                own_language(code),
+                own_language(element.node),
+                boxed_language(element.node),
+            ) {
+                (None, None, Some(language)) => (code.clone(), language),
+                _ => return handlers.fallback(element),
+            }
+        }
+        (true, _) => return handlers.fallback(element),
+        (false, _) => {
+            let language = own_language(element.node)
+                .or_else(|| boxed_language(element.node))
+                .unwrap_or_default();
+            (element.node.clone(), language)
+        }
+    };
+    let (node, language) = walked;
+    // A fence holds letters only: a bold or a link inside it would show its marks, not set them.
+    let mut said = String::new();
+    lettered(&node, &mut said);
+    let said = said.trim_end_matches('\n');
+    let said = said.strip_prefix('\n').unwrap_or(said);
+    if said.trim().is_empty() {
+        return handlers.fallback(element);
+    }
+    let longest = said
+        .split(|one| one != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let fence = "`".repeat(longest.max(2) + 1);
+    Some(format!("\n\n{fence}{language}\n{said}\n{fence}\n\n").into())
+}
+
+fn lettered(node: &Node, out: &mut String) {
+    for child in kids(node) {
+        match (child.text(), child.tag_name()) {
+            (Some(said), _) => out.push_str(&said),
+            (None, Some("br")) => out.push('\n'),
+            (None, Some(name)) if super::html::SKIPPED.contains(&name) => {}
+            _ => lettered(&child, out),
+        }
+    }
+}
+
+// An element says its language in `lang`, `data-lang` or a `language-` class.
+fn own_language(node: &Node) -> Option<String> {
+    let said = ["lang", "data-lang"]
+        .iter()
+        .find_map(|name| node.attr(name).map(|one| one.trim().to_string()))
+        .filter(|one| !one.is_empty())
+        .or_else(|| {
+            classes(node).find_map(|one| {
+                one.strip_prefix("language-")
+                    .or_else(|| one.strip_prefix("lang-"))
+                    .map(str::to_string)
+            })
+        })?;
+    fit_language(said)
+}
+
+// GitHub names the language on the box around the `pre`: `highlight-source-rust`, `highlight-text-html-basic`.
+fn boxed_language(node: &Node) -> Option<String> {
+    let said = std::iter::successors(node.parent(), Node::parent).find_map(|up| {
+        classes(&up).find_map(|one| {
+            one.strip_prefix("highlight-source-")
+                .or_else(|| one.strip_prefix("highlight-text-"))
+                .and_then(|rest| rest.split('-').next())
+                .map(str::to_string)
+        })
+    })?;
+    fit_language(said)
+}
+
+fn fit_language(said: String) -> Option<String> {
+    let fit = !said.is_empty()
+        && said
+            .chars()
+            .all(|one| one.is_ascii_alphanumeric() || "+-#_.".contains(one));
+    fit.then_some(said)
+}
+
+fn classes(node: &Node) -> impl Iterator<Item = String> {
+    node.attr("class")
+        .map(|one| one.to_string())
+        .unwrap_or_default()
+        .split_ascii_whitespace()
+        .map(str::to_string)
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+// A ticked box at the head of a list item is a task; GitHub and Notion copy it as a form's check box.
+fn boxed(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
+    let checkbox =
+        attr(element, "type").is_some_and(|one| one.trim().eq_ignore_ascii_case("checkbox"));
+    if !checkbox {
+        return handlers.fallback(element);
+    }
+    if !within(element.node, &["li"]) {
+        return Some("".into());
+    }
+    Some(match element.node.attr("checked").is_some() {
+        true => "[x] ".into(),
+        false => "[ ] ".into(),
+    })
+}
+
+fn struck(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
+    let words = inner(handlers, element);
+    Some(match coded(element.node) {
+        true => words.into(),
+        false => wrapped(&words, "~~", "~~"),
+    })
+}
+
+// x² must not arrive as x2: a raised or lowered figure keeps its own character, or else a formula.
+fn raised(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
+    if coded(element.node) {
+        return Some(inner(handlers, element).into());
+    }
+    let up = element.node.tag_name() == Some("sup");
+    match scripted(element.node, up) {
+        Some(said) => Some(said.into()),
+        None => handlers.fallback(element),
+    }
+}
+
+// Only bare words are raised; a note's link inside a `sup` is left for the noise to judge.
+fn scripted(node: &Node, up: bool) -> Option<String> {
+    let mut words = String::new();
+    for child in kids(node) {
+        words.push_str(&child.text()?);
+    }
+    let words = words.trim();
+    if words.is_empty() {
+        return None;
+    }
+    let table: &[(char, char)] = if up { &RAISED } else { &LOWERED };
+    let mapped: Option<String> = words
+        .chars()
+        .map(|one| {
+            table
+                .iter()
+                .find(|(from, _)| *from == one)
+                .map(|(_, to)| *to)
+        })
+        .collect();
+    Some(mapped.unwrap_or_else(|| {
+        let side = if up { '^' } else { '_' };
+        format!("${side}{{{}}}$", formula_words(words))
+    }))
+}
+
+fn formula_words(words: &str) -> String {
+    let mut out = String::new();
+    for one in words.chars() {
+        match one {
+            '\\' => out.push_str("\\backslash "),
+            '^' => out.push_str("\\wedge "),
+            '~' => out.push_str("\\sim "),
+            '{' | '}' | '$' | '%' | '&' | '#' | '_' => {
+                out.push('\\');
+                out.push(one);
+            }
+            _ if one.is_whitespace() => out.push_str("\\ "),
+            _ => out.push(one),
+        }
+    }
+    out
+}
+
+const RAISED: [(char, char); 60] = [
+    ('0', '⁰'),
+    ('1', '¹'),
+    ('2', '²'),
+    ('3', '³'),
+    ('4', '⁴'),
+    ('5', '⁵'),
+    ('6', '⁶'),
+    ('7', '⁷'),
+    ('8', '⁸'),
+    ('9', '⁹'),
+    ('+', '⁺'),
+    ('-', '⁻'),
+    ('−', '⁻'),
+    ('=', '⁼'),
+    ('(', '⁽'),
+    (')', '⁾'),
+    ('a', 'ᵃ'),
+    ('b', 'ᵇ'),
+    ('c', 'ᶜ'),
+    ('d', 'ᵈ'),
+    ('e', 'ᵉ'),
+    ('f', 'ᶠ'),
+    ('g', 'ᵍ'),
+    ('h', 'ʰ'),
+    ('i', 'ⁱ'),
+    ('j', 'ʲ'),
+    ('k', 'ᵏ'),
+    ('l', 'ˡ'),
+    ('m', 'ᵐ'),
+    ('n', 'ⁿ'),
+    ('o', 'ᵒ'),
+    ('p', 'ᵖ'),
+    ('r', 'ʳ'),
+    ('s', 'ˢ'),
+    ('t', 'ᵗ'),
+    ('u', 'ᵘ'),
+    ('v', 'ᵛ'),
+    ('w', 'ʷ'),
+    ('x', 'ˣ'),
+    ('y', 'ʸ'),
+    ('z', 'ᶻ'),
+    ('A', 'ᴬ'),
+    ('B', 'ᴮ'),
+    ('D', 'ᴰ'),
+    ('E', 'ᴱ'),
+    ('G', 'ᴳ'),
+    ('H', 'ᴴ'),
+    ('I', 'ᴵ'),
+    ('J', 'ᴶ'),
+    ('K', 'ᴷ'),
+    ('L', 'ᴸ'),
+    ('M', 'ᴹ'),
+    ('N', 'ᴺ'),
+    ('O', 'ᴼ'),
+    ('P', 'ᴾ'),
+    ('R', 'ᴿ'),
+    ('T', 'ᵀ'),
+    ('U', 'ᵁ'),
+    ('V', 'ⱽ'),
+    ('W', 'ᵂ'),
+];
+
+const LOWERED: [(char, char); 35] = [
+    ('0', '₀'),
+    ('1', '₁'),
+    ('2', '₂'),
+    ('3', '₃'),
+    ('4', '₄'),
+    ('5', '₅'),
+    ('6', '₆'),
+    ('7', '₇'),
+    ('8', '₈'),
+    ('9', '₉'),
+    ('+', '₊'),
+    ('-', '₋'),
+    ('−', '₋'),
+    ('=', '₌'),
+    ('(', '₍'),
+    (')', '₎'),
+    ('a', 'ₐ'),
+    ('e', 'ₑ'),
+    ('h', 'ₕ'),
+    ('i', 'ᵢ'),
+    ('j', 'ⱼ'),
+    ('k', 'ₖ'),
+    ('l', 'ₗ'),
+    ('m', 'ₘ'),
+    ('n', 'ₙ'),
+    ('o', 'ₒ'),
+    ('p', 'ₚ'),
+    ('r', 'ᵣ'),
+    ('s', 'ₛ'),
+    ('t', 'ₜ'),
+    ('u', 'ᵤ'),
+    ('v', 'ᵥ'),
+    ('x', 'ₓ'),
+    ('β', 'ᵦ'),
+    ('γ', 'ᵧ'),
+];
+
+// The language has no key of its own, and a `<kbd>` tag is refused; a key reads best as code, as typed.
+fn keyed(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
+    let said = handlers.walk_children_content(
+        element.node,
+        Context {
+            literal: true,
+            ..element.context
+        },
+    );
+    let key = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    // MDN writes a shortcut as keys inside a key; only the outer one is set as code.
+    if coded(element.node) || within(element.node, &["kbd"]) || key.is_empty() {
+        return Some(said.into());
+    }
+    let longest = key.split(|one| one != '`').map(str::len).max().unwrap_or(0);
+    let ticks = "`".repeat(longest + 1);
+    let pad = if key.starts_with('`') || key.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    Some(format!("{ticks}{pad}{key}{pad}{ticks}").into())
+}
+
+// A link that runs a script or carries a page in itself is no place to go: its words arrive, its destination does not.
+fn linked(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
+    let goes = attr(element, "href").unwrap_or_default();
+    match scripted_destination(&goes) {
+        true => Some(inner(handlers, element).into()),
+        false => handlers.fallback(element),
+    }
+}
+
+/// Whether a link's destination runs something when followed, read as a browser reads its scheme.
+pub(super) fn scripted_destination(goes: &str) -> bool {
+    let flat: String = goes
+        .trim_start_matches(|one: char| one <= ' ')
+        .chars()
+        .filter(|one| !matches!(one, '\t' | '\n' | '\r'))
+        .take(16)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    ["javascript:", "vbscript:", "data:"]
+        .iter()
+        .any(|scheme| flat.starts_with(scheme))
 }
 
 fn styled(element: &Element, names: &[&str]) -> Option<(u8, u8, u8)> {

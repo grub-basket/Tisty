@@ -100,8 +100,11 @@ fn converted(html: &str, pasted: bool) -> String {
             Some(HandlerResult::from("\n\n---\n\n"))
         })
         // A break kept as `<br>` arrives as Tisty's own line break or blank line, as one typed in Markdown does.
-        .add_handler(vec!["br"], |_: &dyn Handlers, _: &Element| {
-            Some(HandlerResult::from("<br>"))
+        // Inside a block of code a break is the next line of the code.
+        .add_handler(vec!["br"], |_: &dyn Handlers, element: &Element| {
+            let coded = std::iter::successors(element.node.parent(), Node::parent)
+                .any(|up| up.tag_name() == Some("pre"));
+            Some(HandlerResult::from(if coded { "\n" } else { "<br>" }))
         })
         .add_handler(vec!["summary"], |_: &dyn Handlers, _: &Element| {
             Some(HandlerResult::from(""))
