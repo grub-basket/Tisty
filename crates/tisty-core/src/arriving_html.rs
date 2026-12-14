@@ -129,7 +129,8 @@ fn converted(html: &str, pasted: bool) -> String {
             },
         );
     // The later hook is asked first and hands an element it leaves down with `handlers.fallback`.
-    let builder = super::noise::hooked(super::marks::hooked(super::tables::hooked(builder)));
+    let builder =
+        super::noise::hooked(super::marks::hooked(super::tables::hooked(builder)), pasted);
     let converter = builder.build();
     let Ok(tree) = converter.html_to_tree(&html) else {
         return String::new();

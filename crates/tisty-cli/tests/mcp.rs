@@ -3193,7 +3193,7 @@ fn every_key_a_whole_read_hands_back_can_be_asked_for_alone() {
         "task_create",
         serde_json::json!({ "for": "agent", "title": "renew the passport",
             "description": "Before the trip.",
-            "deadline": "2026-12-20",
+            "deadline": on(6),
             "tags": ["travel"],
             "steps": ["book the appointment"],
             "source": "mail:42",

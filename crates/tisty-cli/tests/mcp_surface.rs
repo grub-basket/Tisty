@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 mod person;
+use person::in_days;
 
 struct Served {
     home: TempDir,
@@ -279,8 +280,8 @@ fn task_update_on_a_person_task_is_atomic_when_refused_and_whole_when_applied() 
         json!({
             "task": task_id,
             "title": "Mutated title",
-            "date": "2027-03-05",
-            "deadline": "2027-03-01"
+            "date": in_days(94),
+            "deadline": in_days(90)
         }),
     );
     assert!(refused(&failed), "{failed}");

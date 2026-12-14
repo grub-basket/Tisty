@@ -37,6 +37,7 @@ tisty-platform.workspace = true
 icu_plurals.workspace = true
 icu_locale_core.workspace = true
 htmd.workspace = true
+url.workspace = true
 roxmltree.workspace = true
 strsim.workspace = true
 log.workspace = true

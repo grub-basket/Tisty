@@ -155,6 +155,9 @@ fn fenced(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
     if element.context.is_inline() {
         return handlers.fallback(element);
     }
+    if super::tables::in_a_cell() {
+        return spanned(element.node).map(Into::into);
+    }
     let shown: Vec<Node> = kids(element.node)
         .filter(|one| !one.text().is_some_and(|said| said.trim().is_empty()))
         .collect();
@@ -195,6 +198,28 @@ fn fenced(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
         .unwrap_or(0);
     let fence = "`".repeat(longest.max(2) + 1);
     Some(format!("\n\n{fence}{language}\n{said}\n{fence}\n\n").into())
+}
+
+// A grid's cell holds one line, so its `pre` is said as code within the line.
+fn spanned(node: &Node) -> Option<String> {
+    let mut said = String::new();
+    lettered(node, &mut said);
+    let line = said.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.is_empty() {
+        return None;
+    }
+    let longest = line
+        .split(|one| one != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let ticks = "`".repeat(longest + 1);
+    let pad = if line.starts_with('`') || line.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    Some(format!("{ticks}{pad}{line}{pad}{ticks}"))
 }
 
 fn lettered(node: &Node, out: &mut String) {

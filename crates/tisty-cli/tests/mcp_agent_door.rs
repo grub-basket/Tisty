@@ -8,6 +8,7 @@ use tisty_core::event::Handing;
 use tisty_core::model::Status;
 
 mod person;
+use person::in_days;
 
 struct Served {
     home: TempDir,
@@ -584,18 +585,16 @@ fn moving_a_step_works_on_a_task_the_person_wrote() {
 fn a_repeat_with_an_end_day_is_carried_after_replay() {
     let served = Served::new();
 
+    let end = in_days(90);
     let id = served.files(json!({
         "for": "agent", "title": "water the plants",
-        "repeat": "2 weeks", "until": "2027-03-01"
+        "repeat": "2 weeks", "until": end
     }));
 
     let repeat = served.task(&id).repeat.expect("the task repeats");
     assert_eq!(repeat.each.every, 2);
     assert_eq!(repeat.each.unit, tisty_core::model::Unit::Week);
-    assert_eq!(
-        repeat.until.map(|d| d.to_string()),
-        Some("2027-03-01".into())
-    );
+    assert_eq!(repeat.until.map(|d| d.to_string()), Some(end));
 }
 
 #[test]
@@ -638,7 +637,7 @@ fn a_date_cleared_with_null_is_cleared_on_a_task_the_person_wrote() {
     let served = Served::new();
     served.person().captures("sign the lease");
     let id = served.person().id_of("sign the lease");
-    served.person().dates(id, "2026-12-20");
+    served.person().dates(id, &in_days(6));
     assert!(served.task(&id.to_string()).date.is_some());
 
     let said = served.call(
@@ -655,24 +654,19 @@ fn a_deadline_moves_and_says_where_it_was() {
     let served = Served::new();
     served.person().captures("sign the lease");
     let id = served.person().id_of("sign the lease").to_string();
-    answered(&served.call(
-        "task_update",
-        json!({ "task": id, "deadline": "2026-12-20" }),
-    ));
+    let (due, later) = (in_days(6), in_days(14));
+    answered(&served.call("task_update", json!({ "task": id, "deadline": due })));
 
-    let said = served.call(
-        "task_update",
-        json!({ "task": id, "deadline": "2026-12-28" }),
-    );
+    let said = served.call("task_update", json!({ "task": id, "deadline": later }));
 
     let said_text = text(&said);
     assert!(
-        said_text.contains("2026-12-20") && said_text.contains("2026-12-28"),
+        said_text.contains(&due) && said_text.contains(&later),
         "{said_text}"
     );
     assert_eq!(
         served.task(&id).deadline.map(|d| d.date().to_string()),
-        Some("2026-12-28".into())
+        Some(later)
     );
 }
 
@@ -841,24 +835,22 @@ fn said_done(served: &Served, id: &str) {
 fn a_task_said_done_still_moves_its_deadline_and_priority_and_says_where_they_were() {
     let served = Served::new();
     let id = served.mine("sign the lease");
+    let (due, later) = (in_days(6), in_days(14));
     answered(&served.call(
         "task_update",
-        json!({ "task": id, "deadline": "2026-12-20", "priority": "do" }),
+        json!({ "task": id, "deadline": due, "priority": "do" }),
     ));
     said_done(&served, &id);
 
     let said = served.call(
         "task_update",
-        json!({ "task": id, "deadline": "2026-12-28", "priority": "decide" }),
+        json!({ "task": id, "deadline": later, "priority": "decide" }),
     );
 
     let kept = answered(&said);
     assert!(kept.get("was").is_some(), "{said}");
     let task = served.task(&id);
-    assert_eq!(
-        task.deadline.map(|d| d.date().to_string()),
-        Some("2026-12-28".into())
-    );
+    assert_eq!(task.deadline.map(|d| d.date().to_string()), Some(later));
     assert_eq!(format!("{:?}", task.priority).to_lowercase(), "decide");
     assert!(task.resolved.is_some());
 }
@@ -868,20 +860,17 @@ fn a_task_said_done_still_takes_a_deadline_with_a_reminder() {
     let served = Served::new();
     let id = served.mine("sign the lease");
     said_done(&served, &id);
-    let remind = jiff::ZonedDateTime::now()
-        .checked_add(jiff::Span::new().try_days(2).unwrap())
-        .unwrap()
-        .date();
+    let (remind, due) = (in_days(2), in_days(16));
 
     let said = served.call(
         "task_update",
-        json!({ "task": id, "deadline": "2026-12-30", "add_reminders": [format!("{remind}T09:00")] }),
+        json!({ "task": id, "deadline": due, "add_reminders": [format!("{remind}T09:00")] }),
     );
 
     answered(&said);
     assert_eq!(
         served.task(&id).deadline.map(|d| d.date().to_string()),
-        Some("2026-12-30".into())
+        Some(due)
     );
 }
 

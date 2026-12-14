@@ -403,6 +403,24 @@ fn a_pre_inside_a_table_cell_opens_no_fence() {
     assert!(!body.contains("```"), "{body}");
 }
 
+// Synthetic: a web page as it puts it on the clipboard, until real samples land.
+#[test]
+fn a_pre_with_code_inside_a_table_cell_is_one_code_span() {
+    let body = landed(
+        "<table><tr><th>Ej</th><th>Dice</th></tr>\
+         <tr><td><pre><code>let x = `a`;\n  x|y</code></pre></td><td>uno</td></tr></table>",
+    );
+    assert!(body.contains(r"| ``let x = `a`; x\|y`` | uno  |"), "{body}");
+}
+
+// Synthetic: Pygments as it puts numbered code on the clipboard, until real samples land.
+#[test]
+fn a_pre_in_a_table_laid_out_in_one_row_keeps_its_fence() {
+    let body =
+        landed("<table><tr><td><pre>1\n2</pre></td><td><pre>fn a()\n{}</pre></td></tr></table>");
+    assert!(body.contains("```\nfn a()\n{}\n```"), "{body}");
+}
+
 // Synthetic: a chat as it puts it on the clipboard, until real samples land.
 #[test]
 fn a_key_in_a_plain_line_keeps_its_key() {
@@ -411,7 +429,6 @@ fn a_key_in_a_plain_line_keeps_its_key() {
 
 // Synthetic: a chat as it puts it on the clipboard, until real samples land.
 #[test]
-#[ignore = "waits for kbd in FORMATTING (lane EL); turned on in wave 2c"]
 fn a_key_in_lines_typed_as_markdown_keeps_its_key() {
     let body = landed("<div>- pulsa <kbd>Ctrl</kbd></div><div>- fin</div>");
     assert!(body.contains("`Ctrl`"), "{body}");

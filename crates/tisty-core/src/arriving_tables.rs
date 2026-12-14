@@ -17,7 +17,8 @@ const COLSPAN_AT_MOST: usize = 1000;
 const ROWSPAN_AT_MOST: usize = 65_534;
 const SLOTS_AT_MOST: usize = 1 << 20;
 const JOINED: &str = " · ";
-const BLOCKS: [&str; 12] = [
+// A `pre` is not among them: a data table can hold code, said inline in its cell.
+const BLOCKS: [&str; 11] = [
     "h1",
     "h2",
     "h3",
@@ -27,10 +28,33 @@ const BLOCKS: [&str; 12] = [
     "ul",
     "ol",
     "dl",
-    "pre",
     "blockquote",
     "hr",
 ];
+
+thread_local! {
+    static CELLS_OPEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether the walk is inside a cell of a table said as a grid, where only one line fits.
+pub(super) fn in_a_cell() -> bool {
+    CELLS_OPEN.with(|open| open.get() > 0)
+}
+
+struct CellOpen;
+
+impl CellOpen {
+    fn opened() -> Self {
+        CELLS_OPEN.with(|open| open.set(open.get() + 1));
+        Self
+    }
+}
+
+impl Drop for CellOpen {
+    fn drop(&mut self) {
+        CELLS_OPEN.with(|open| open.set(open.get().saturating_sub(1)));
+    }
+}
 
 struct Cell {
     said: String,
@@ -182,7 +206,10 @@ fn gridded(handlers: &dyn Handlers, rows: &[Row]) -> Option<Grid> {
                     slot.get_or_insert(Slot { cell, first });
                 }
             }
-            let said = handlers.walk_children_content(&node, Context::BLOCK);
+            let said = {
+                let _open = CellOpen::opened();
+                handlers.walk_children_content(&node, Context::BLOCK)
+            };
             grid.cells.push(Cell {
                 said: celled(&said),
                 head,

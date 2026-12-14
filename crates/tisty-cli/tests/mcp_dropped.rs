@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 mod person;
+use person::in_days;
 
 const NOBODY: &str = "01J00000000000000000000000";
 const CARD_KEYS: [&str; 6] = ["id", "title", "status", "dropped", "reason", "reason_by"];
@@ -301,7 +302,7 @@ fn a_dropped_task_refuses_to_be_written() {
     );
     let reminded = served.call(
         "task_update",
-        json!({ "task": id, "add_reminders": ["2030-01-01T10:00"] }),
+        json!({ "task": id, "add_reminders": [format!("{}T10:00", in_days(2))] }),
     );
 
     for said in [&noted, &ticked, &reminded] {

@@ -16,6 +16,11 @@ fn here() -> jiff::ZonedDateTime {
         .unwrap()
 }
 
+pub fn in_days(days: i64) -> String {
+    let span = jiff::Span::new().days(days);
+    here().checked_add(span).unwrap().date().to_string()
+}
+
 const PHONE: &str = "dev_phone001";
 
 pub fn task(said: &str) -> TaskId {

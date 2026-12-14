@@ -41,7 +41,7 @@ const BLOCKS: [&str; 24] = [
 const SPACED: [&str; 8] = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote"];
 
 // A rule between messages divides them without dressing a word; the typed Markdown around it still reads as typed.
-const FORMATTING: [&str; 27] = [
+const FORMATTING: [&str; 28] = [
     "h1",
     "h2",
     "h3",
@@ -68,6 +68,7 @@ const FORMATTING: [&str; 27] = [
     "strike",
     "sup",
     "sub",
+    "kbd",
     "details",
 ];
 
@@ -252,7 +253,7 @@ fn style(node: &Node) -> Option<String> {
 }
 
 fn skipped(node: &Node) -> bool {
-    tag(node).is_some_and(|name| super::html::SKIPPED.contains(&name))
+    tag(node).is_some_and(|name| super::html::SKIPPED.contains(&name)) || super::noise::noise(node)
 }
 
 // A tag or a style that changes how words look is formatting; a paragraph, a line or a plain span is not.

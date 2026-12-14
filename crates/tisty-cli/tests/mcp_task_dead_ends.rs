@@ -8,6 +8,7 @@ use tisty_core::event::TaskPatch;
 use tisty_core::model::DateSpec;
 
 mod person;
+use person::in_days;
 
 struct Served {
     home: TempDir,
@@ -337,113 +338,84 @@ fn assert_moves(
 #[test]
 fn an_agent_moves_the_deadline_of_a_person_task_it_filed_in_a_batch() {
     let served = Served::new();
+    let (first, eve, exam) = (in_days(3), in_days(4), in_days(5));
     let said = served.call(
         "task_create",
         json!({ "tasks": [
-            { "title": "Control de Cálculo II", "for": "person", "list": "Learning", "deadline": "2026-12-17" },
+            { "title": "Control de Cálculo II", "for": "person", "list": "Learning", "deadline": first },
             { "title": "Examen de Programación", "for": "person", "list": "Learning",
-              "deadline": "2026-12-19", "remind": ["2026-12-18T20:00"] },
+              "deadline": exam, "remind": [format!("{eve}T20:00")] },
         ] }),
     );
     answered(&said);
     let id = served.person().id_of("Examen de Programación").to_string();
-    assert_moves(
-        &served,
-        &id,
-        "deadline",
-        "2026-12-19",
-        "2026-12-18",
-        json!({}),
-    );
+    assert_moves(&served, &id, "deadline", &exam, &eve, json!({}));
 }
 
 // estudiante L36
 #[test]
 fn an_agent_moves_the_deadline_of_a_person_task_filed_on_its_own() {
     let served = Served::new();
+    let (due, sooner) = (in_days(4), in_days(2));
     let id = agent_files_for_person(
         &served,
         "Pagar la matrícula",
-        json!({ "list": "Learning", "deadline": "2026-12-18" }),
+        json!({ "list": "Learning", "deadline": due }),
     );
-    assert_moves(
-        &served,
-        &id,
-        "deadline",
-        "2026-12-18",
-        "2026-12-16",
-        json!({}),
-    );
+    assert_moves(&served, &id, "deadline", &due, &sooner, json!({}));
 }
 
 // hogar L4 -> L7
 #[test]
 fn an_agent_moves_the_deadline_of_the_person_task_it_just_filed() {
     let served = Served::new();
+    let (eve, due, later) = (in_days(2), in_days(3), in_days(4));
     let id = agent_files_for_person(
         &served,
         "Pagar la luz",
-        json!({ "list": "Money", "deadline": "2026-12-15", "remind": ["2026-12-14T09:00"] }),
+        json!({ "list": "Money", "deadline": due, "remind": [format!("{eve}T09:00")] }),
     );
-    assert_moves(
-        &served,
-        &id,
-        "deadline",
-        "2026-12-15",
-        "2026-12-16",
-        json!({}),
-    );
+    assert_moves(&served, &id, "deadline", &due, &later, json!({}));
 }
 
 // hogar L38
 #[test]
 fn an_agent_moves_the_date_of_a_person_task() {
     let served = Served::new();
+    let (day, next) = (in_days(5), in_days(6));
     let id = agent_files_for_person(
         &served,
         "Cumpleaños de Mateo (8 años)",
-        json!({ "list": "Family", "date": "2026-12-19" }),
+        json!({ "list": "Family", "date": day }),
     );
-    assert_moves(&served, &id, "date", "2026-12-19", "2026-12-20", json!({}));
+    assert_moves(&served, &id, "date", &day, &next, json!({}));
 }
 
 // freelance L95
 #[test]
 fn an_agent_moves_the_deadline_of_an_invoice_task_for_the_person() {
     let served = Served::new();
+    let (due, later) = (in_days(4), in_days(6));
     let id = agent_files_for_person(
         &served,
         "Cobrar factura 0123 a Taller Norte",
-        json!({ "deadline": "2026-12-18" }),
+        json!({ "deadline": due }),
     );
-    assert_moves(
-        &served,
-        &id,
-        "deadline",
-        "2026-12-18",
-        "2026-12-20",
-        json!({}),
-    );
+    assert_moves(&served, &id, "deadline", &due, &later, json!({}));
 }
 
 // influencer L81
 #[test]
 fn an_agent_moves_a_deadline_the_person_has_changed_since() {
     let served = Served::new();
+    let (due, theirs, later) = (in_days(3), in_days(2), in_days(4));
     let id = agent_files_for_person(
         &served,
         "Grabar short setup de escritorio en 15 s",
-        json!({ "list": "Work", "deadline": "2026-12-15" }),
+        json!({ "list": "Work", "deadline": due }),
     );
-    person_moves_deadline(&served, &id, "2026-12-14");
-    assert_moves(
-        &served,
-        &id,
-        "deadline",
-        "2026-12-14",
-        "2026-12-16",
-        json!({}),
-    );
+    person_moves_deadline(&served, &id, &theirs);
+    assert_moves(&served, &id, "deadline", &theirs, &later, json!({}));
 }
 
 // opensource L68
@@ -473,10 +445,11 @@ fn a_reminder_lands_on_any_task_of_the_person_once_the_log_is_replayed() {
     let served = Served::new();
     let written = served.person().captures("Pagar el arriendo").to_string();
     let filed = agent_files_for_person(&served, "Pagar la luz", json!({}));
+    let ahead = format!("{}T09:00", in_days(2));
     for id in [&written, &filed] {
         answered(&served.call(
             "task_update",
-            json!({ "task": id, "add_reminders": ["2026-12-14T09:00"] }),
+            json!({ "task": id, "add_reminders": [ahead] }),
         ));
         let state = served.person().state();
         assert_eq!(state.tasks[&person::task(id)].reminders.len(), 1, "{id}");
