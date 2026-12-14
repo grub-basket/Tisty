@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { TISTY_MARKDOWN } from "../ui/clipboarding";
 import { wired, worn } from "../ui/dressing";
 import { begunOpening } from "../ui/pageBlocks";
 import { foldedInto, type Turn, turnsAnew } from "../ui/pageWriter";
@@ -87,7 +88,7 @@ const key = (inputType: string, data: string | null = null) =>
   sheet().dispatchEvent(
     new InputEvent("beforeinput", { inputType, data, bubbles: true, cancelable: true }),
   );
-const pasted = (plain: string, html = "") => {
+const pasted = (plain: string, html = "", own = "") => {
   const event = new InputEvent("beforeinput", {
     inputType: "insertFromPaste",
     bubbles: true,
@@ -96,7 +97,14 @@ const pasted = (plain: string, html = "") => {
   Object.defineProperty(event, "getTargetRanges", { value: () => [] });
   Object.defineProperty(event, "dataTransfer", {
     value: {
-      getData: (kind: string) => (kind === "text/html" ? html : kind === "text/plain" ? plain : ""),
+      getData: (kind: string) =>
+        kind === "text/html"
+          ? html
+          : kind === "text/plain"
+            ? plain
+            : kind === TISTY_MARKDOWN
+              ? own
+              : "",
     },
   });
   sheet().dispatchEvent(event);
@@ -211,6 +219,27 @@ describe("a paste after Shift+Enter", () => {
     pasted("x");
     await settled();
     expect(text()).toBe("Hola\\\nx\n");
+  });
+});
+
+describe("a paste on a line just begun in a task's notes", () => {
+  it("lands a heading of Tisty's own type as bold words", async () => {
+    document.documentElement.classList.add("untitled");
+    const text = onPage("Hola\n", '<p data-at="0-5"><span data-src="0-4">Hola</span></p>');
+    const words = document.querySelector('[data-src="0-4"]')?.firstChild as Text;
+    document.getSelection()?.collapse(words, words.length);
+    sheet().dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    pasted("Título", "", "# Título");
+    await settled();
+    expect(text()).toContain("**Título**");
+    expect(text()).not.toMatch(/^#/m);
   });
 });
 

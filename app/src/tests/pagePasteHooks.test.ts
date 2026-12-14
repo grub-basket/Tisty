@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../locales";
 import { escapedMarks, TISTY_MARKDOWN, type Translator } from "../ui/clipboarding";
 import { wired, worn } from "../ui/dressing";
+import { landedWords, pastedAs, unsectioned } from "../ui/pagePasting";
 import type { Hands } from "../ui/pageWriter";
 import { type PageWriting, writtenOn } from "../ui/pageWriting";
 
@@ -629,5 +630,255 @@ describe("the menu's paste without formatting", () => {
     await settled();
     expect(text()).toContain("\\*\\*a\\*\\*");
     expect(text()).toContain("T(**b**)");
+  });
+});
+
+const inNotes = (by: Translator, look = "untitled") => {
+  document.documentElement.classList.add(...look.split(" "));
+  const text = onPage(by, "Hola\n", '<p data-at="0-5"><span data-src="0-4">Hola</span></p>');
+  atEnd();
+  return text;
+};
+
+describe("a heading pasted in a task's notes", () => {
+  afterEach(() => document.documentElement.classList.remove("shaping"));
+
+  it("lands a typed # as letters, as typing it does", async () => {
+    const text = inNotes(translating());
+    pasted({ plain: "# Título\n\nTexto" });
+    await settled();
+    expect(text()).toContain("\\# Título");
+    expect(text()).not.toMatch(/^#/m);
+  });
+
+  it("lands a heading of a page as bold words", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue("## Título ##\n\nTexto");
+    const text = inNotes(by);
+    pasted({ html: "<h2>Título</h2><p>Texto</p>", plain: "Título\nTexto" });
+    await settled();
+    expect(text()).toContain("**Título**\n\nTexto");
+    expect(text()).not.toMatch(/^#/m);
+  });
+
+  it("lands a heading of Tisty's own words as bold words", async () => {
+    const text = inNotes(translating());
+    pasted({ own: "# Título\n\nTexto" });
+    await settled();
+    expect(text()).toContain("**Título**\n\nTexto");
+  });
+
+  it("escapes a heading whose words already hold bold", async () => {
+    const text = inNotes(translating());
+    pasted({ own: "# **Uno** dos" });
+    await settled();
+    expect(text()).toContain("\\# **Uno** dos");
+  });
+
+  it("leaves a # inside a fenced block and a tag as they are", async () => {
+    const text = inNotes(translating());
+    pasted({ own: "```sh\n# comentario\n```\n\n#etiqueta" });
+    await settled();
+    expect(text()).toContain("```sh\n# comentario\n```");
+    expect(text()).toContain("#etiqueta");
+    expect(text()).not.toContain("\\#");
+  });
+
+  it("does not escape twice after Ctrl+Shift+V", async () => {
+    const text = inNotes(translating());
+    plainShortcut();
+    pasted({ plain: "# Título" });
+    await settled();
+    expect(text()).toContain("\\# Título");
+    expect(text()).not.toContain("\\\\#");
+  });
+
+  it("keeps the heading on a document", async () => {
+    const text = onPage(
+      translating(),
+      "Hola\n",
+      '<p data-at="0-5"><span data-src="0-4">Hola</span></p>',
+    );
+    atEnd();
+    pasted({ own: "# Título" });
+    await settled();
+    expect(text()).toMatch(/^# Título/m);
+  });
+
+  it("keeps the heading while the task's shape is being changed", async () => {
+    const text = inNotes(translating(), "untitled shaping");
+    pasted({ own: "# Título" });
+    await settled();
+    expect(text()).toMatch(/^# Título/m);
+  });
+});
+
+const TABBED = "a\tb\nc\td";
+const DRAWN = "| a | b |\n| --- | --- |\n| c | d |";
+
+describe("a table the html loses", () => {
+  it("lands the plain text's table when the html gives none", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue("a b\n\nc d");
+    by.fromText.mockResolvedValue(DRAWN);
+    const text = onPage(by);
+    atEnd();
+    pasted({ html: "<table><tr><td>a</td><td>b</td></tr></table>", plain: TABBED });
+    await settled();
+    expect(by.fromText).toHaveBeenCalledWith(TABBED);
+    expect(text()).toContain(DRAWN);
+  });
+
+  it("keeps the html's own table and never asks the plain text", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue("| x | y |\n| --- | --- |\n| z | w |");
+    const text = onPage(by);
+    atEnd();
+    pasted({ html: "<table><tr><th>x</th></tr></table>", plain: TABBED });
+    await settled();
+    expect(by.fromText).not.toHaveBeenCalled();
+    expect(text()).toContain("| x | y |");
+  });
+
+  it("keeps the html when the plain text's tabs make no table", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue("[enlace](https://a.b) y **más**");
+    by.fromText.mockResolvedValue(null);
+    const text = onPage(by);
+    atEnd();
+    pasted({
+      html: "<p><a href='https://a.b'>enlace</a>\ty <b>más</b></p>",
+      plain: "enlace\ty más",
+    });
+    await settled();
+    expect(text()).toContain("[enlace](https://a.b) y **más**");
+  });
+
+  it("never asks the plain text when it holds no tab", async () => {
+    const by = translating();
+    const text = onPage(by);
+    atEnd();
+    pasted({ html: "<p>hola</p>", plain: "hola" });
+    await settled();
+    expect(by.fromText).not.toHaveBeenCalled();
+    expect(text()).toContain("HTML");
+  });
+});
+
+describe("unsectioned", () => {
+  it.each([
+    ["~~~\n# a\n~~~\n# b", "~~~\n# a\n~~~\n**b**"],
+    ["~~~\n# a\n```\n# b", "~~~\n# a\n```\n# b"],
+    ["````\n# a\n```\n# b\n````\n# c", "````\n# a\n```\n# b\n````\n**c**"],
+    ["```\n# a\n``` x\n# b", "```\n# a\n``` x\n# b"],
+    ["## x ##", "**x**"],
+    ["# x #####", "**x**"],
+    ["#", "\\#"],
+    ["   # x", "   **x**"],
+    ["    # x", "    # x"],
+    ["Título\n=====", "Título\n\\====="],
+    ["Total\n---", "Total\n\\---"],
+    ["*Total* hoy\n---", "*Total* hoy\n\\---"],
+    ["# T\n---", "**T**\n\n---"],
+    ["a\n\n---", "a\n\n---"],
+    ["- a\n---", "- a\n---"],
+    ["> # Nota", "> **Nota**"],
+    ["- # Nota", "- **Nota**"],
+    ["1. ## Nota", "1. **Nota**"],
+    ["- a\n\n  ```\n  # c\n  ```", "- a\n\n  ```\n  # c\n  ```"],
+    ["> Resumen\n> ---", "> Resumen\n> \\---"],
+    ["> Resumen\n> ===", "> Resumen\n> \\==="],
+    ["- Resumen\n  ---", "- Resumen\n  \\---"],
+    ["> a\n>\n> ---", "> a\n>\n> ---"],
+    ["> # T\n> ---", "> **T**\n>\n> ---"],
+    ["# *", "\\# *"],
+    ["## ---", "\\## ---"],
+    ["# a\\", "\\# a\\"],
+    ["Texto\n\n    - # x", "Texto\n\n    - # x"],
+    ["    # x\n    - # y", "    # x\n    - # y"],
+    ["- a\n\n    - # x", "- a\n\n    - **x**"],
+    ["#tag y", "#tag y"],
+    ["# a\ntexto\n### b", "**a**\ntexto\n**b**"],
+    ["# a **b**", "\\# a **b**"],
+  ])("turns %j into %j", (said, expected) => {
+    expect(unsectioned(said, false)).toBe(expected);
+  });
+
+  it("escapes every heading when the words were typed", () => {
+    expect(unsectioned("# a\n## b ##\n#", true)).toBe("\\# a\n\\## b ##\n\\#");
+    expect(unsectioned("> # a\n# T\n---", true)).toBe("> \\# a\n\\# T\n\n---");
+  });
+});
+
+describe("landedWords", () => {
+  const HTML = { kind: "html", html: "<table><tr><td>a</td></tr></table>", plain: TABBED } as const;
+
+  it("keeps the html words when the plain text cannot be translated", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue("a b");
+    by.fromText.mockRejectedValue(new Error("no core"));
+    await expect(landedWords(HTML, by)).resolves.toBe("a b");
+  });
+
+  it("keeps the html words when the plain text gives no table", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue("a b");
+    by.fromText.mockResolvedValue("a b c d");
+    await expect(landedWords(HTML, by)).resolves.toBe("a b");
+  });
+
+  it("keeps the html's table without asking the plain text", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue(DRAWN);
+    await expect(landedWords(HTML, by)).resolves.toBe(DRAWN);
+    expect(by.fromText).not.toHaveBeenCalled();
+  });
+
+  it("keeps the html's table inside a quote without asking the plain text", async () => {
+    const by = translating();
+    const quoted = "> | a | b |\n> | --- | --- |\n> | c | d |";
+    by.fromHtml.mockResolvedValue(quoted);
+    await expect(landedWords(HTML, by)).resolves.toBe(quoted);
+    expect(by.fromText).not.toHaveBeenCalled();
+  });
+
+  it("keeps a list whose plain text is cut by tabs when the html holds no table", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue("- Uno\n- Dos");
+    by.fromText.mockResolvedValue("| • | Uno |\n| --- | --- |\n| • | Dos |");
+    const list = {
+      kind: "html",
+      html: "<ul><li>Uno</li><li>Dos</li></ul>",
+      plain: "•\tUno\n•\tDos",
+    } as const;
+    await expect(landedWords(list, by)).resolves.toBe("- Uno\n- Dos");
+    expect(by.fromText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ kind: "own", text: TABBED }],
+    [{ kind: "literal", text: TABBED }],
+    [{ kind: "plain", plain: TABBED }],
+  ] as const)("never asks the plain text twice for %j", async (coming) => {
+    const by = translating();
+    by.fromText.mockResolvedValue("x");
+    await landedWords(coming, by);
+    expect(by.fromText.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(by.fromHtml).not.toHaveBeenCalled();
+  });
+
+  it("lands the plain text's table through pastedAs for html with tabs", async () => {
+    const by = translating();
+    by.fromHtml.mockResolvedValue("a b\n\nc d");
+    by.fromText.mockResolvedValue(DRAWN);
+    const data = {
+      getData: (kind: string) =>
+        kind === "text/html"
+          ? "<table><tr><td>a</td></tr></table>"
+          : kind === "text/plain"
+            ? TABBED
+            : "",
+    };
+    await expect(pastedAs(data, by, { coded: false, plainly: false })).resolves.toBe(DRAWN);
   });
 });
