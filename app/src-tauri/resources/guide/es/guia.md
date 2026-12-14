@@ -152,6 +152,7 @@ De la tarea en la que está, marca los pasos y anota en su bitácora lo que prob
 La próxima sesión parte de ahí, y cuesta una fracción de releer tus archivos Markdown.
 
 - **Puede** crear tareas, escribir documentos, agregar o corregir en los que puede escribir, anotar y ordenar ideas contigo, y marcar lo que ya cumplió su vida, con el porqué.
+- **Puede pedir** reabrir una tarea cerrada como hecha, diciendo por qué. Sigue cerrada mientras decides: **Reabrir** o **Dejarla cerrada**.
 - **Puede decir** que una tarea o un paso está listo. Una tarea que hace por ti va en **Lo hace el agente**, aparte de **Te toca**, con las primeras líneas de su prueba. Espera en **Por confirmar** hasta que la confirmas (varias a la vez con **Confirmar las N hechas**) o la devuelves con **Sigue pendiente**. Lo que solo tú puedes hacer, te lo pasa a una tarea tuya. Los pasos te esperan con **Marcarlos** o **Todavía no**.
 - **No puede** cerrar, descartar ni borrar una tarea, borrar un documento o una idea, marcar un paso tuyo ni mover un día que pusiste tú sin que se lo pidas. En una tarea que escribiste tú, puede cambiar la descripción, la página y los pasos abiertos, como en un documento.
 - **No ve tu diario** mientras no lo abras tú. Una vez abierto, lo lee y solo agrega al final de hoy o de un día pasado que nombres.
@@ -273,6 +274,8 @@ Tu lista de tareas se mira de cuatro maneras:
 Una quinta, **◆ Por confirmar**, aparece solo mientras algo espera.
 Ahí está lo que un agente dijo que está hecho o que no conviene hacer, con las dos respuestas en cada fila.
 Y cuando una lista tiene una tarea de un agente, se divide en **Te toca** y **Lo hace el agente**.
+
+**Revisión semanal**, en la fila de vistas de la barra lateral, junta lo que conviene mirar una vez por semana: tareas sin lista, ideas que esperan, documentos que un agente marcó como pasados y los que no abres ni escribes hace 60 días. Te lo puede recordar cada semana.
 
 Las cuatro cuentas del día, arriba en la barra lateral, abren lo que cuentan:
 
@@ -414,6 +417,8 @@ Espera a que la ordenes: se vuelve tarea, va al documento de su tema o se aparta
 1. Abre la captura rápida.
 2. `Tab` cambia de **Tarea** a **Idea**.
 3. Escríbela, y `Enter` la deja en **Ideas**, el documento anclado arriba en la **Biblioteca**. Queda con su fecha, y no eliges carpeta.
+
+Para tener su propio atajo, elige uno en **Configuración › Tareas y avisos**, como `Ctrl` + `Alt` + `I`. Abre el mismo campo listo para una idea.
 
 En la barra lateral se llama siempre **Ideas** y lleva una ampolleta, diga lo que diga su título.
 Así no la confundes con **Brainsty**, justo arriba.
@@ -966,6 +971,7 @@ Está aquí para cuando lo necesites.
 | Atajo | Qué hace |
 | --- | --- |
 | `Ctrl` + `Shift` + `Space` | Capturar una tarea sin abrir la ventana |
+| `Ctrl` + `Alt` + `I` (si lo eliges en **Configuración › Tareas y avisos**) | Anotar una idea para Ideas desde cualquier parte |
 | `Tab` (en la captura rápida) | Cambiar entre una tarea, una idea para Ideas y el diario de hoy |
 | `Ctrl`/`⌘` + `Enter` | Terminar la tarea señalada; en un documento, un salto de página |
 | `/` | Insertar algo dentro de un documento; `Ctrl`/`⌘` + `/` abre ese menú en cualquier punto |

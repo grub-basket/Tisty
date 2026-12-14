@@ -152,6 +152,7 @@ On the task it's on, it ticks the steps and notes in its journal what it tried a
 The next session starts there, and costs a fraction of rereading your Markdown files.
 
 - **It can** create tasks, write documents, add to or correct the ones it may write in, jot and sort ideas with you, and mark what has had its day, saying why.
+- **It can ask** to reopen a task closed as done, saying why. It stays closed while you decide: **Reopen** or **Leave closed**.
 - **It can say** that a task or a step is done. A task it does for you sits under **The agent does it**, apart from **Yours to do**, with the first lines of its proof. It waits in **To confirm** until you confirm it (several at once with **Confirm the N done**) or send it back with **Still to do**. What only you can do, it hands to a task of yours. The steps wait for you with **Tick them** or **Not yet**.
 - **It cannot** close, drop or delete a task, delete a document or an idea, tick a step of yours or move a day you set unless you ask. On a task you wrote, it may change the description, the page and the open steps, as in a document.
 - **It does not see your diary** until you open it yourself. Once open, it reads it and only adds to the end of today, or of a day gone by you name.
@@ -273,6 +274,8 @@ Your task list can be seen four ways:
 A fifth, **◆ To confirm**, shows only while something waits.
 It holds what an agent said is done or shouldn't be done, with both answers on each row.
 And once a list holds an agent's task, it splits into **Yours to do** and **The agent does it**.
+
+**Weekly review**, in the sidebar's row of views, gathers what is worth a look once a week: tasks with no list, ideas waiting, documents an agent marked as past and those you have not opened or written in 60 days. It can remind you every week.
 
 The day's four counts, at the top of the sidebar, open what they count:
 
@@ -414,6 +417,8 @@ It waits for you to sort it out: it becomes a task, goes into the document on it
 1. Open the quick capture.
 2. `Tab` switches from **Task** to **Idea**.
 3. Type it, and `Enter` drops it in **Ideas**, the document pinned at the top of the **Library**. It gets its date, and you don't choose a folder.
+
+For a shortcut of its own, pick one in **Settings › Tasks and reminders**, such as `Ctrl` + `Alt` + `I`. It opens the same field ready for an idea.
 
 In the sidebar it's always called **Ideas** and wears a light bulb, whatever its title says.
 That way you never mistake it for **Brainsty**, just above.
@@ -966,6 +971,7 @@ It's here for when you need it.
 | Shortcut | What it does |
 | --- | --- |
 | `Ctrl` + `Shift` + `Space` | Capture a task without opening the window |
+| `Ctrl` + `Alt` + `I` (once picked in **Settings › Tasks and reminders**) | Jot an idea for Ideas from anywhere |
 | `Tab` (in the quick capture) | Switch between a task, an idea for Ideas and today's diary |
 | `Ctrl`/`⌘` + `Enter` | Complete the task you are on; in a document, a page break |
 | `/` | Insert something inside a document; `Ctrl`/`⌘` + `/` opens that menu anywhere |
