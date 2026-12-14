@@ -31,18 +31,18 @@ report will never be dismissed for being inconvenient.
 
 - **The data never leaves your machine unless you tell it to.** No account, no
   telemetry. Nothing you keep reaches a service of ours unless you press Share
-  on a document; then that document reaches Folio
-  sealed, so nothing readable sits on our side to breach. Tisty makes one check
-  of its own — a daily GET for a version manifest and one for its signature,
-  carrying nothing but the version you are running — and two more requests only
-  if you press the button that offers you an update, or, once you turn on
-  automatic updates, by themselves when one exists. A copy from the Microsoft
-  Store makes none of them unless the Store's catalog does not answer: it asks
-  Windows what the Store has for it and reads that catalog. It is written out in
-  full in [PRIVACY.md](PRIVACY.md), down to the headers, and so are the few
-  others — the guide, the help's pictures, a link's preview, the pictures from
-  the internet in the viewer of a file from outside, the signed `cloud.json` at
-  most once an hour while you sync, and those of Folio.
+  on a document; then that document reaches Folio sealed, so nothing readable
+  sits on our side to breach. On its own, Tisty checks for a newer version, when
+  it opens and through the day, with a GET for a version manifest and one for
+  its signature, carrying nothing but the version you are running; syncing and a
+  document that has a link add checks of their own. The rest waits for you:
+  updating (or, once you turn on automatic updates, the download that follows a
+  newer version by itself), the guide, the help's pictures, a link's preview,
+  the pictures from the internet in the viewer of a file from outside,
+  connecting a cloud, and sharing. A copy from the Microsoft Store asks Windows
+  what the Store has for it and reads the Store's catalog, and the manifest only
+  if the catalog does not answer. Each one is written out in
+  [PRIVACY.md](PRIVACY.md), down to the headers.
 - **A cloud account is reached only if you choose it.** Tisty can sync straight
   with your own Google Drive since 1.30, your own OneDrive since 1.31 and a
   WebDAV server of your own since 1.32; Dropbox is reached only through a folder
@@ -71,7 +71,8 @@ report will never be dismissed for being inconvenient.
   A build signed with any other key is refused, so a release that is not the
   maintainer's cannot arrive this way, whatever it claims to be. Two narrower
   guards sit in front of that one: the address an update is fetched from must be
-  where this project's releases live, not merely whatever the feed named, and the
+  on a host where this project's releases live, not merely whatever the feed
+  named (the host is what is checked, not the rest of the address), and the
   signature must name the very version offered, so an older signed installer
   cannot be passed off as a newer one; and
   the download is given a deadline, so a server that answers slowly forever is
@@ -84,10 +85,11 @@ report will never be dismissed for being inconvenient.
   key below. The rule that nothing older than what is running may be offered
   belongs to the feed: what the Store offers is the Store's to decide, and Tisty
   shows that offer whatever number comes with it.
-- **What the world sends is read to a limit, never to the end.** Two kinds of
-  request go to an address Tisty did not choose, each asked for by a button: one
-  preview of one link, and the pictures from the internet in the viewer of a
-  file from outside. A page is read to 256 KiB and the picture it offers to
+- **What the world sends is read to a limit, never to the end.** A request goes
+  to an address Tisty did not choose only when you press a button for it: a
+  link's preview, which asks the page and then the picture it names, possibly
+  on another site, and the pictures from the internet in the viewer of a file
+  from outside. A page is read to 256 KiB and the picture it offers to
   400 KiB — read *to* the cap off the wire, not fetched whole and measured
   afterwards, so how much of your memory a page takes is not that page's
   decision. The request has a deadline of six seconds, the answer is parsed
@@ -152,15 +154,13 @@ report will never be dismissed for being inconvenient.
 - **No plugin system.** Nothing loads third-party code into the process.
 - **`unsafe` is forbidden** at the workspace level, not merely discouraged. The
   window's crate is the one exception, and a narrow one: it denies `unsafe`
-  too, and lets it in only where the operating system offers no other door — the
-  webview on both systems, `sysctl` and the notification centre on macOS, and on
-  Windows the shell, the imaging component, a program's version information, a
-  file's identity on disk, the notice that the path changed, the watch on the
-  taskbar's theme, DPAPI, the Store's dialog, booking a reminder with the
-  system, asking to be reopened after an update and the warning that comes
-  before Windows closes it — each function marked one by one, and the Windows
-  imaging module and the macOS notification module each as a whole, in seven
-  files, and a test fails if a mark appears in any other.
+  too, and lets it in only where the operating system offers no other door,
+  such as notifications, the clipboard, spell checking and printing to PDF on
+  both systems, `sysctl` on macOS, and on Windows the shell, the imaging
+  component, a program's version information, a file's identity on disk, the
+  taskbar, DPAPI, the Store and the updater's restart. It is marked where it is
+  needed, in the files a test lists by name, and that test fails if a mark
+  appears in any other.
 - **A release is held to what CI already proved.** A tag on a commit that did
   not pass CI on `main` is not released. The updater's signature is checked
   against the key the build ships before anything is published, and every file
@@ -546,150 +546,59 @@ back cannot be caught by a reader on the web.
 
 ## An assistant, while the door is open
 
-Tisty speaks MCP so an assistant already running on your machine can file work
-for
-you. That door comes open on a new install and closes with one click; what
-follows is what holds it.
+Tisty speaks MCP so an assistant already running on your machine can work with
+you. That door comes open on a new install and closes with one click. What an
+assistant may and may not do is in
+[What an agent may do](docs/help/MCP-Permissions.md); what follows is what
+Tisty itself holds it to.
 
-**Admitting one is an event in your log, not a line in a settings file.**
-Nothing
-arriving over the wire can register an agent; the log decides who may write, so
-an
-assistant cannot grant itself a voice by editing the file it can reach.
-
-**It writes under a device of its own.** Throwing it out leaves everything it
-wrote in place. What it files is tagged,
-and it
-may only file into a list that already exists — it cannot make one.
-
-**It cannot reach what you hid.** A task you folded away is neither returned nor
-counted; a count of one would say the thing exists. What it reads comes back
-without
-the absolute paths of your disk.
-
-**Your diary is out of its sight until you open it.** While the diary is shut,
-every tool answers about it as about a document that is not there, and nothing
-lists or counts it. Open, an assistant reads it and only adds to the end of
-today, signed; every other change is refused. Only Tisty 1.48 or later knows
-this door, so the Diary does not start a diary while a computer of yours says
-it runs an older version, or has never said which. Once a diary exists, the
-place you sync with asks for 1.48, and an older computer stops before it reads
-the place. Two gaps stay open:
-
-- A folder kept in step by another program can hand a computer the history
-  before that word. A computer that was unknown when the diary began could take
-  the diary in that moment.
-- A diary you make by hand, by writing `diary: on` in a document's properties
-  or by bringing one in, is not held back. Only the place's word protects it.
-
-A `.tistyx` parcel made with «Export everything» still carries the diary.
-
-**What it says about work being finished only ever adds.** An assistant can mark
-a task as finished, with the account of what it did: one it filed, or one you
-wrote, where the mark is only its word for you to take or not. It cannot close
-anything, and the mark takes nothing out of your list: what is due today
-or overdue stays in the band you look for it in. Saying it twice over a mark you
-have not seen yet is refused, so a text it reads somewhere cannot fill your
-journal by repetition. Taking the mark off is yours alone — and doing so keeps
-the account, so you can see what it claimed and why you disagreed.
-
-Asking to reopen a task closed as done is a word of the same kind. Its reason
-goes into the task's journal, and the task stays closed until you press
-**Reopen** or **Leave closed**. One ask waits at a time, and once you leave the
-task closed it cannot ask again. It cannot ask about a dropped task or a
-routine's turn at all.
-
-**A body it did not read is a body it cannot replace.** An assistant may write a
-whole document again, not only add to it — but only by sending back the print
-that document read at when it last looked. If you have written in it since, the
-write is refused and it has to read again. It can be wrong about a document; it
-cannot quietly take what you wrote while it was thinking. What it wrote over is
-kept in the document's earlier versions on this computer either way.
-
-**It can take one step back, and only when that step is the whole distance.**
-That kept body is not only held, it is reachable: `doc_edit` (`mode: "restore"`)
-puts it back, and what it replaces is kept in turn, so going back destroys
-nothing and going back twice leaves the document where it started. But not every
-write leaves that step — adding to the end does not, and your own saves from the
-window do not, though they still keep earlier versions when the history cuts one
-— so what `doc_edit` (`mode: "restore"`) puts back is not always one step
-behind. Kept alongside it is the print the document read at when it was set
-aside, and going back is refused unless the document still reads exactly that
-way. An assistant that wrote this morning does not undo an afternoon of yours by
-reaching for the wrong tool.
-
-It can still do it on purpose: `even_if_more` goes back over writing done
-since, and an assistant that has read the document may decide that is what it
-wants. What that call writes over is kept in turn, so the same call again puts
-your afternoon back — and the answer says it went further than one write, which
-is the thing to look for if a document is suddenly shorter than you left it.
-
-**It can go back further, and only to what this computer kept.**
-`workspace_read` with `view: "versions"` lists a document's earlier versions and
-`version` reads one, so an assistant sees what it said before without guessing.
-`doc_edit` (`mode: "restore"`) with `version` puts one back over everything
-written since; what it replaces is kept in turn, and the same call without
-`version` undoes it. A version kept only on another of your computers is listed,
-never read or put back from here. **Empty the history** in the window is yours
-alone: no tool deletes versions. The diary's earlier versions are refused to
-every assistant, even while the diary is open to agents.
-
-**It cannot write your agents' rules.** The Agents folder holds the files
-every assistant on this computer reads before it starts — a page an assistant
-read somewhere could otherwise plant an instruction for all of them. So an
-assistant reads those documents but never writes them: `doc_edit` (`replace`,
-`append` and `rewrite`) on one of them keeps the change apart as a proposal, and
-nothing reaches a document or a file until you approve it on its card; on an
-assistant's memory it is refused outright. Every other tool that names an Agents
-document or the folder, by any argument that can carry one, is refused before it
-touches anything. No assistant may add or change an `agent:` line, in any
-document of any folder, which is what decides the file a document is written to.
-Names are matched loosely — case, accents, spaces and invisible characters do
-not count — so a folder dressed up as `AGENTS` is still refused. While two
-Agents folders are not yet joined, both are guarded the same way.
-`workspace_read` of a document with a proposal says so, with `approved: false`,
-so an assistant never mistakes what it proposed for what your agents read.
-
-**It does not see what you put away.** A task you hid, the pages hung under it
-and your diary, until you open it, are refused like documents that do not
-exist, and they never show as a neighbour or as something alike. A task you
-dropped it sees only as decided not to do: its title, its day and the reason
-noted, nothing of its page, journal or steps, and it cannot write to it.
-Where your writing links to one of those tasks, the assistant reads «a task
-out of sight», with no title or id; if it writes that document back, Tisty
-restores your link byte for byte, so the hidden task cannot be lost through a
-write that never saw it.
-
-**Attachments are the one thing that leaves the machine.** They reach the shared
-folder, and from there whatever cloud client you run. So the file an assistant
-may
-copy is judged by its bytes rather than its name: pictures, PDFs, plain text and
-office documents pass; a private key, a PKCS#12 bundle or a file shaped like an
-environment file is refused even when renamed to `.png`. Files outside
-Downloads,
-Documents, Pictures, Desktop and the temporary folder are refused before
-anything is
-read, and the path is canonicalised first, so traversal does not reach past it.
-
-**And a file an assistant copies is one you pointed at, not one a document
-chose.** Bringing a markdown file in copies what its text points at beside it, so
-the document does not break the day it moves — and «beside it» is the rule rather
-than a turn of phrase: only what sits in that file's own folder, or below it, is
-followed. A link that climbs out with `..` is not fetched; its link is taken out,
-its words stay, and the answer names it. The five folders above are still the
-ceiling, but they are no longer the fence: the text of a markdown file somebody
-sent you cannot pick which of your own files are copied into a store that syncs.
+- **Admitting one is an event in your log**, not a line in a settings file, so
+  an assistant cannot grant itself a voice by editing a file it can reach.
+- **It writes under a device of its own**, and what it files is tagged
+  `#agent`. Throwing it out leaves what it wrote in place.
+- **It closes, reopens and deletes no task, document or folder.** Its word that
+  a task is done, or should not be done, is a mark you confirm, and it takes
+  nothing out of your list. It takes back only a mark it gave through this same
+  client on this computer, while the task is open; any other mark stays until
+  its agent takes it back or you answer, and taking one back keeps the account.
+  It may ask you to reopen a task closed as done, and the task stays closed
+  until you answer.
+- **It files into a list you have**, and makes a new one only when you ask:
+  that is a rule it is given, not a lock. A name that reads like one of your
+  lists is refused.
+- **On one computer, one session leads a task at a time.** Writing its state, or
+  saying it done or not done, is the lead's; another session there leaves notes.
+  A lead that writes no state for an hour stops leading, though its session
+  stays open, and another session can then take the task.
+- **What you put out of sight stays out.** A task you hid, the pages under it
+  and your diary, until you open it to agents, are refused like things that do
+  not exist and are not counted; filing again from the source of a hidden task
+  only learns that you put it out of sight, with nothing of it named. A task you
+  dropped reaches it as your decision alone: its title, its day and the reason.
+- **Your diary, once open, only grows.** An assistant adds at the end of a day,
+  signed, and every other change is refused. Older computers are the gap: a
+  folder another program keeps in step can hand them the diary before the word
+  that holds them back, and a diary you make by hand, with `diary: on`, is not
+  held back from them.
+- **A body it did not read is a body it cannot replace.** Writing a whole
+  document again needs the print it read; what it wrote over is kept in the
+  document's earlier versions, and going back is refused when you wrote since,
+  unless it asks for it. A version kept on another of your computers is never
+  read from here, and emptying the history is yours.
+- **It cannot write your agents' rules.** A change in Agents stays a proposal
+  until you approve it on its card, no assistant adds or changes an `agent:`
+  line, and a folder dressed up as `AGENTS` is refused the same way.
+- **It copies only a file you point at**, from Downloads, Documents, Pictures,
+  the desktop and the temporary folder, judged by its bytes rather than its
+  name; a Markdown file brings in only what sits in its own folder or below.
 
 **What this does not protect against.** An assistant under prompt injection is
-still
-an assistant with your permission: it can file nonsense, write documents you did
-not ask for, write over one you already had with a version of its own, put back
-over a document a body from before you wrote in it — which it has to ask for,
-and which is kept and can be put back — and
-put a screenshot holding a password into a task, because a
-screenshot is a picture and Tisty cannot read what is in it. Anything it reads
-travels wherever that assistant travels — that is between it and you, and it is
-why closing the door is one click.
+still an assistant with your permission: it can file nonsense, write documents
+you did not ask for, write over one you had, put back over a document a body
+from before you wrote in it, which is kept and can be put back, and put a
+screenshot holding a password into a task, because Tisty cannot read what is in
+a picture. Anything it reads travels wherever that assistant travels — that is
+between it and you, and it is why closing the door is one click.
 
 ## Supported versions
 
