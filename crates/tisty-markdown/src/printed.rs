@@ -231,7 +231,7 @@ fn runs(spans: &[Span], text: &str) -> Vec<Value> {
             continue;
         };
         let (words, code) = match &span.mark {
-            Mark::Code => (code_words(said), true),
+            Mark::Code { celled } => (code_words(said, *celled), true),
             Mark::Break => {
                 out.push(json!({ "type": "hardBreak" }));
                 continue;

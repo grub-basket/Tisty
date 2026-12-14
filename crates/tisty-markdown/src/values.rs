@@ -95,7 +95,7 @@ fn worded(holds: &Holds, cell: &Block, text: &str) -> String {
                     out.push_str(&text[piece]);
                 }
             }
-            Mark::Code => out.push_str(&code_words(&text[span.at.clone()])),
+            Mark::Code { celled } => out.push_str(&code_words(&text[span.at.clone()], *celled)),
             Mark::Ref { name } => out.push_str(name),
             Mark::Emoji { glyph } => out.push_str(glyph),
             Mark::Tag { name } => {

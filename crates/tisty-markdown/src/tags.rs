@@ -69,7 +69,18 @@ pub fn spots(line: &str) -> Vec<(Range<usize>, String)> {
             at += 1;
             continue;
         }
-        if bytes[at] != b'#' || code {
+        if code {
+            at += 1;
+            continue;
+        }
+        // An HTML tag or an autolink is markup the reader never shows as words.
+        if bytes[at] == b'<'
+            && let Some(shut) = markup_end(&line[at..])
+        {
+            at += shut;
+            continue;
+        }
+        if bytes[at] != b'#' || entity_at(line, at) || aimed(&line[..at]) {
             at += 1;
             continue;
         }
@@ -123,6 +134,28 @@ pub fn trailing_from(line: &str) -> Option<usize> {
         .chars()
         .any(char::is_alphanumeric);
     (cut < line.trim_end().len() && worded).then_some(cut)
+}
+
+fn markup_end(rest: &str) -> Option<usize> {
+    let opens = rest.strip_prefix('<')?;
+    if !opens.starts_with(|one: char| one.is_ascii_alphabetic() || one == '/' || one == '!') {
+        return None;
+    }
+    opens.find('>').map(|shut| shut + 2)
+}
+
+// Written as an entity, `&#8212;` or `&#x2014;`, it is a character to any reader, never an ampersand and a label.
+fn entity_at(line: &str, hash: usize) -> bool {
+    let rest = &line[hash + 1..];
+    let wide = rest.bytes().take_while(u8::is_ascii_alphanumeric).count();
+    line[..hash].ends_with('&') && wide > 0 && rest[wide..].starts_with(';')
+}
+
+// A link's destination, `[ver](#parte)` or `[ver]: #parte`, says where it goes, never what it is about.
+fn aimed(before: &str) -> bool {
+    let before = before.trim_end_matches('<').trim_end();
+    before.ends_with("](")
+        || (before.ends_with("]:") && before.trim_start_matches([' ', '\t', '>']).starts_with('['))
 }
 
 // A backslash keeps the hash a plain character, unless that backslash is itself escaped.

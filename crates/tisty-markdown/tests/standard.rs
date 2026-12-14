@@ -143,3 +143,64 @@ fn a_run_of_spaces_stays_as_written_where_it_means_something_else() {
         assert_eq!(alone(kept), out, "{kept:?}");
     }
 }
+
+// What a CommonMark reader makes of a text, with each single line break read as a break, as Tisty reads it.
+fn meaning(text: &str, breaks: bool) -> Vec<String> {
+    use pulldown_cmark::{Event, Options, Parser, Tag};
+    let options = Options::ENABLE_TABLES
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_GFM
+        | Options::ENABLE_FOOTNOTES;
+    let mut said: Vec<String> = Vec::new();
+    let mut words = String::new();
+    for event in Parser::new_ext(text, options) {
+        let one = match event {
+            Event::Text(part) => {
+                words.push_str(&part.replace('\u{a0}', " "));
+                continue;
+            }
+            Event::SoftBreak if breaks => "break".to_string(),
+            Event::SoftBreak => " ".to_string(),
+            Event::HardBreak => "break".to_string(),
+            Event::Start(Tag::Link { dest_url, .. }) => format!("link {dest_url}"),
+            other => format!("{other:?}"),
+        };
+        if !words.is_empty() {
+            said.push(std::mem::take(&mut words));
+        }
+        said.push(one);
+    }
+    said
+}
+
+#[test]
+fn a_text_goes_out_saying_what_tisty_shows_even_where_a_backslash_would_change_it() {
+    for text in [
+        "## foo ##\n  ###   bar    ###\n",
+        "__\nfoo bar__\n",
+        "a *\nb* c\n",
+        ";\n* \n%\n",
+        "| Table | Header |\n|-------|--------|\n| Table | Body   |\n|\n| Not   | Enough |\n",
+        "| Table | Header |\n|-------|--------|\n| Table | Body   |\n|\t\n| Not   | Enough |\n",
+        "> [foo   bar]: /url\n>\n> [foo\n> bar]\n",
+        "[first\n    -\nsecond]: https://example.com\n\n[first\n    -\nsecond]\n",
+        "[^foo\n]: https://rust-lang.org\n\n[^foo\n]\n",
+        "[\n ]\n\n[\n ]: /uri\n",
+        "**fuerte**\nsigue y _suave_\notra\n",
+    ] {
+        assert_eq!(
+            meaning(&alone(text), false),
+            meaning(text, true),
+            "{text:?} went out as {:?}",
+            alone(text)
+        );
+    }
+}
+
+#[test]
+fn a_break_goes_out_as_a_backslash_wherever_that_reads_the_same() {
+    assert_eq!(alone("**fuerte**\nsigue"), "**fuerte**\\\nsigue");
+    assert_eq!(alone("a_b\nc *d*\ne"), "a_b\\\nc *d*\\\ne");
+    assert_eq!(alone("[a](b)\nc"), "[a](b)\\\nc");
+}

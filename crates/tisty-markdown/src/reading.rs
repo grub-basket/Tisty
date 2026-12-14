@@ -117,7 +117,11 @@ fn tokened(text: &str, within: Range<usize>, defined: &Defined, blocks: &mut Vec
             Event::Rule => shelve(&mut open, blocks, leaf(Kind::Rule, at)),
             Event::TaskListMarker(ticked) => tick(&mut open, ticked),
             Event::Text(_) => spot(&mut open, Mark::Text, at),
-            Event::Code(_) => spot(&mut open, Mark::Code, at),
+            // In a table cell `\|` is how a pipe is written, even inside code.
+            Event::Code(_) => {
+                let celled = open.last().is_some_and(|one| one.kind == Kind::Cell);
+                spot(&mut open, Mark::Code { celled }, at);
+            }
             Event::FootnoteReference(label) => spot(
                 &mut open,
                 Mark::NoteRef {
@@ -267,7 +271,9 @@ fn repeated(text: &str, skip: usize, blocks: &[Block], found: &[Block]) -> Vec<B
         at += line.len();
         let said = line.trim();
         // The cheap look first: asking every block about every line made a long document quadratic.
-        if !said.starts_with('[') || said.starts_with("[^") || held.holds(start) {
+        // A definition's block starts at its bracket, after any indent.
+        let bracket = start + line.len() - line.trim_start().len();
+        if !said.starts_with('[') || said.starts_with("[^") || held.holds(bracket) {
             continue;
         }
         let Some((label, to)) = said[1..].split_once("]:") else {
@@ -330,11 +336,26 @@ fn leaf(kind: Kind, at: Range<usize>) -> Block {
 }
 
 fn spot(open: &mut [Block], mark: Mark, at: Range<usize>) {
-    if let Some(block) = open.last_mut()
-        && block.kind != Kind::Html
-    {
-        block.spans.push(Span { mark, at });
+    let Some(block) = open.last_mut().filter(|one| one.kind != Kind::Html) else {
+        return;
+    };
+    let span = Span { mark, at };
+    // Words a tight item holds after a block of its own come after that block, so they are a paragraph there.
+    if matches!(block.kind, Kind::Item { .. }) && !block.inner.is_empty() {
+        if block
+            .inner
+            .last()
+            .is_none_or(|last| last.kind != Kind::Paragraph)
+        {
+            block.inner.push(leaf(Kind::Paragraph, span.at.clone()));
+        }
+        if let Some(words) = block.inner.last_mut() {
+            words.at.end = words.at.end.max(span.at.end);
+            words.spans.push(span);
+        }
+        return;
     }
+    block.spans.push(span);
 }
 
 fn mark_of(tag: &Tag<'_>) -> Option<Mark> {

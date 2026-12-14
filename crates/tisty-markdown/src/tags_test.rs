@@ -87,3 +87,50 @@ fn a_hash_with_one_letter_is_no_tag_to_move() {
     assert!(!only_tags("#a"));
     assert_eq!(trailing_from("# T #x"), None);
 }
+
+fn read(line: &str) -> Vec<String> {
+    spots(line).into_iter().map(|(_, tag)| tag).collect()
+}
+
+#[test]
+fn a_numeric_entity_is_a_character_and_no_tag() {
+    assert!(read("una raya &#x2014; y &#8212; y &#X2F; y &#abcdef0;").is_empty());
+    // Only what reads as an entity is passed over: a hash after an ampersand with words is still a tag.
+    assert_eq!(read("Tom &#general"), vec!["general"]);
+}
+
+#[test]
+fn a_link_s_destination_is_where_it_goes_and_no_tag() {
+    assert!(read("[ver](#seccion) y ![p](#dibujo) y [a]( <#lejos> )").is_empty());
+    assert!(read("[nota]: #seccion").is_empty());
+    assert!(read("   [nota]:   <#seccion> \"t\"").is_empty());
+    assert_eq!(read("[ver](#seccion) y #real"), vec!["real"]);
+}
+
+#[test]
+fn a_hash_inside_html_or_an_autolink_is_no_tag() {
+    assert!(
+        read("<a h*#ref=\"hi\"> y <a href=\"#arriba\">x</a> y <https://x.y/#parte>").is_empty()
+    );
+    assert!(read("<span title=\"#nada\">").is_empty());
+}
+
+#[test]
+fn a_tag_beside_marks_brackets_and_quotes_is_still_a_tag() {
+    assert_eq!(read("**#negrita** y *#suave*"), vec!["negrita", "suave"]);
+    assert_eq!(
+        read("(#urgente) y \"#citado\" y [#corchete]"),
+        vec!["urgente", "citado", "corchete"]
+    );
+    assert_eq!(read("a < b #menor y c > d"), vec!["menor"]);
+    assert_eq!(read("x <y #suelto sin cierre"), vec!["suelto"]);
+}
+
+#[test]
+fn a_hash_in_a_link_destination_is_no_tag_but_one_in_parentheses_is() {
+    assert!(read("[a](<#x>) y [b](#y) y [c]: #z").is_empty());
+    assert_eq!(
+        read("(#tag) y [a](#x) y [b](<#y>) #fin"),
+        vec!["tag", "fin"]
+    );
+}

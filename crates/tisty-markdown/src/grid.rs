@@ -389,54 +389,44 @@ impl Line {
     }
 }
 
-// A backslash and the character after it are one piece, so what it escapes is never read on its own.
-fn pieces(said: &str) -> impl Iterator<Item = &str> {
-    let mut at = 0;
-    std::iter::from_fn(move || {
-        let mut chars = said[at..].chars();
-        let first = chars.next()?;
-        let wide = first.len_utf8()
-            + chars
-                .next()
-                .filter(|_| first == '\\')
-                .map_or(0, char::len_utf8);
-        let piece = &said[at..at + wide];
-        at += wide;
-        Some(piece)
-    })
-}
-
-// Cells split at each `|` a backslash does not escape; the pipe that would end the line stays a cell of its own.
+// As the reader does, a pipe right after a backslash is never a border, however many backslashes come before it.
 fn split(said: &str) -> Vec<String> {
     let mut cells = vec![String::new()];
-    for piece in pieces(said) {
-        if piece == "|" {
+    for one in said.chars() {
+        let last = cells.last_mut().expect("a cell");
+        if one == '|' && !last.ends_with('\\') {
             cells.push(String::new());
-        } else if let Some(last) = cells.last_mut() {
-            last.push_str(piece);
+        } else {
+            last.push(one);
         }
     }
     cells
 }
 
-// Words put in a cell: on one line, its pipes escaped, its spaces kept as wide as the cell was.
+// Words put in a cell: on one line, its pipes escaped, its spaces as the cell had them and as wide as it was.
 fn put(cell: &str, said: &str) -> String {
-    let words: String = pieces(said.trim())
-        .map(|piece| match piece {
-            "|" => r"\|",
-            "\r" | "\n" => " ",
-            _ => piece,
-        })
-        .collect();
-    let lead = &cell[..cell.len() - cell.trim_start().len()];
-    let lead = if lead.is_empty() || cell.trim().is_empty() {
+    let mut words = String::with_capacity(said.len());
+    for one in said.trim().chars() {
+        match one {
+            '|' if !words.ends_with('\\') => words.push_str(r"\|"),
+            '\r' | '\n' => words.push(' '),
+            _ => words.push(one),
+        }
+    }
+    let kept = cell.trim();
+    let (lead, tail) = if kept.is_empty() {
+        (" ", " ")
+    } else {
+        let lead = &cell[..cell.len() - cell.trim_start().len()];
+        (lead, &cell[cell.trim_end().len()..])
+    };
+    let tail = if tail.is_empty() && words.ends_with('\\') {
         " "
     } else {
-        lead
+        tail
     };
-    let made = format!("{lead}{words} ");
-    let wide = cell.chars().count();
-    let short = wide.saturating_sub(made.chars().count());
+    let made = format!("{lead}{words}{tail}");
+    let short = cell.chars().count().saturating_sub(made.chars().count());
     format!("{made}{}", " ".repeat(short))
 }
 
@@ -515,7 +505,7 @@ impl Lines {
                 row_in(*row)?;
                 column_in(*column)?;
                 let line = &mut self.body[*row];
-                line.padded(many);
+                line.padded(column + 1);
                 line.cells[*column] = put(&line.cells[*column], said);
             }
             Edit::Rename { column, said } => {

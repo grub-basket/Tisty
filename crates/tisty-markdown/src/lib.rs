@@ -126,7 +126,7 @@ pub enum Mark {
     Emphasis,
     Strong,
     Strike,
-    Code,
+    Code { celled: bool },
     Link { to: String },
     Image { src: String },
     Html,

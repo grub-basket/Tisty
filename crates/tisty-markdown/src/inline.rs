@@ -271,8 +271,9 @@ fn shut(mark: Option<&Mark>, out: &mut String) {
 fn atomic(one: &Span, spans: &[Span], text: &str, kept: &HashSet<usize>, out: &mut String) {
     let said = &text[one.at.clone()];
     match &one.mark {
-        Mark::Code => {
-            let _ = write!(out, "<code>{}</code>", spaced(&escaped(&code_words(said))));
+        Mark::Code { celled } => {
+            let words = code_words(said, *celled);
+            let _ = write!(out, "<code>{}</code>", spaced(&escaped(&words)));
         }
         Mark::Image { src } => pictured(src, &alt(one, spans, text), filed(said), out),
         Mark::Icon { name, hue } => {
@@ -406,13 +407,29 @@ fn placed_words(piece: Range<usize>, text: &str, out: &mut String) {
     out.push_str("</span>");
 }
 
+// Only what CommonMark reads as an entity: seven digits at most, or six hexadecimal ones.
 fn entity(said: &str) -> bool {
-    said.len() > 2
-        && said.starts_with('&')
-        && said.ends_with(';')
-        && said[1..said.len() - 1]
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '#')
+    let Some(name) = said.strip_prefix('&').and_then(|one| one.strip_suffix(';')) else {
+        return false;
+    };
+    let (digits, most, hex) = match name.strip_prefix('#') {
+        Some(number) => match number.strip_prefix(['x', 'X']) {
+            Some(hex) => (hex, 6, true),
+            None => (number, 7, false),
+        },
+        None => {
+            return name.starts_with(|c: char| c.is_ascii_alphabetic())
+                && name.chars().all(|c| c.is_ascii_alphanumeric());
+        }
+    };
+    (1..=most).contains(&digits.len())
+        && digits.chars().all(|c| {
+            if hex {
+                c.is_ascii_hexdigit()
+            } else {
+                c.is_ascii_digit()
+            }
+        })
 }
 
 // An entity arrives as its own piece, already valid html; everything else is escaped.
@@ -424,9 +441,14 @@ fn words(said: &str, out: &mut String) {
     }
 }
 
-pub(crate) fn code_words(said: &str) -> String {
+pub(crate) fn code_words(said: &str, celled: bool) -> String {
     let wall = said.chars().take_while(|c| *c == '`').count();
     let inner = &said[wall..said.len() - wall.min(said.len() - wall)];
+    let inner = if celled {
+        std::borrow::Cow::Owned(inner.replace("\\|", "|"))
+    } else {
+        std::borrow::Cow::Borrowed(inner)
+    };
     let joined = inner
         .split('\n')
         .enumerate()

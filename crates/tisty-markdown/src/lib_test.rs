@@ -214,7 +214,7 @@ fn a_paragraph_knows_every_mark_in_it_and_where_it_sits() {
         (Mark::Strike, "~~d~~"),
         (Mark::Text, "d"),
         (Mark::Text, ", "),
-        (Mark::Code, "`e`"),
+        (Mark::Code { celled: false }, "`e`"),
         (Mark::Text, " and "),
         (
             Mark::Link {

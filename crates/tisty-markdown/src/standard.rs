@@ -73,8 +73,9 @@ fn outward(
         Kind::Paragraph | Kind::Heading(_) => spaced_out(block, text, edits),
         _ => {}
     }
+    let bracketed = bracketed_breaks(block, text);
     for span in &block.spans {
-        spanned(span, text, toward, edits);
+        spanned(span, (text, block.at.start, &bracketed), toward, edits);
     }
     for inner in &block.inner {
         outward(inner, text, toward, edits);
@@ -112,16 +113,27 @@ fn spaced_out(block: &Block, text: &str, edits: &mut Edits) {
         let after = text[end..block.at.end].chars().next();
         let inside = before.is_some_and(|one| !matches!(one, '\n' | '#'))
             && after.is_some_and(|one| !matches!(one, '\r' | '\n'));
-        if end - at > 1 && at > block.at.start && inside && !held(at) {
+        if end - at > 1 && at > block.at.start && inside && !held(at) && !shutting(block, text, end)
+        {
             edits.push((at + 1..end, "&nbsp;".repeat(end - at - 1)));
         }
         at = end;
     }
 }
 
+// The spaces before the hashes that close a heading, `## Title ##`, belong to the hashes and never show.
+fn shutting(block: &Block, text: &str, at: usize) -> bool {
+    let rest = &text[at..block.at.end];
+    let rest = rest[..rest.find('\n').unwrap_or(rest.len())].trim_end();
+    matches!(block.kind, Kind::Heading(_))
+        && text[block.at.clone()].trim_start().starts_with('#')
+        && !rest.is_empty()
+        && rest.bytes().all(|one| one == b'#')
+}
+
 fn spanned(
     span: &crate::Span,
-    text: &str,
+    (text, from, bracketed): (&str, usize, &[usize]),
     toward: &dyn Fn(Toward) -> Option<String>,
     edits: &mut Edits,
 ) {
@@ -155,7 +167,10 @@ fn spanned(
         }
         Mark::Emoji { glyph } => edits.push((span.at.clone(), glyph.clone())),
         // A single line break is a break in Tisty, and CommonMark would join the two lines.
-        Mark::Break if !said.starts_with(['\\', ' ']) => edits.push((start..start, "\\".into())),
+        Mark::Break if !said.starts_with(['\\', ' ']) => {
+            let inside = bracketed.binary_search(&start).is_ok();
+            edits.push((start..start, broken(text, from, start, inside).into()));
+        }
         Mark::Ref { name } if said.starts_with("[[") => {
             let words = match toward(Toward::Ref(name)) {
                 Some(at) => format!("[{name}](<{at}>)"),
@@ -176,6 +191,61 @@ fn spanned(
         }
         _ => {}
     }
+}
+
+// A backslash is a character too: where it would open a mark, end a table row, fill a list item or join a link's label, two spaces break the line instead.
+fn broken(text: &str, from: usize, at: usize, bracketed: bool) -> &'static str {
+    let line = &text[text[..at].rfind('\n').map_or(0, |one| one + 1).max(from)..at];
+    if line.ends_with(' ') {
+        " "
+    } else if line.trim_end().ends_with('|') || opens_a_run(line.trim_end()) || bracketed {
+        "  "
+    } else {
+        "\\"
+    }
+}
+
+fn opens_a_run(line: &str) -> bool {
+    let Some(mark) = line
+        .chars()
+        .next_back()
+        .filter(|one| matches!(one, '*' | '_' | '~'))
+    else {
+        return false;
+    };
+    line.trim_end_matches(mark)
+        .chars()
+        .next_back()
+        .is_none_or(|one| !one.is_alphanumeric())
+}
+
+// The breaks inside a `[` not yet shut, found in one walk over the block.
+fn bracketed_breaks(block: &Block, text: &str) -> Vec<usize> {
+    let mut breaks = block
+        .spans
+        .iter()
+        .filter(|one| one.mark == Mark::Break)
+        .map(|one| one.at.start)
+        .peekable();
+    let bytes = text.as_bytes();
+    let (mut depth, mut at, mut inside) = (0usize, block.at.start, Vec::new());
+    while let Some(&next) = breaks.peek() {
+        if at >= next || at >= block.at.end {
+            if depth > 0 {
+                inside.push(next);
+            }
+            breaks.next();
+            continue;
+        }
+        match bytes[at] {
+            b'\\' => at += 1,
+            b'[' => depth += 1,
+            b']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        at += 1;
+    }
+    inside
 }
 
 // Only the brackets and the target change, so whatever is marked inside the words keeps its own edits.
