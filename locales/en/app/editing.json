@@ -1,4 +1,8 @@
 {
   "keyNoPlace": "That key found no place on the page to be written, so nothing was written",
-  "keysBelowBlock": "This part is not written in place, so what you typed went on a line under it"
+  "keysBelowBlock": "This part is not written in place, so what you typed went on a line under it",
+  "textSize": "Text size",
+  "textSizeWhy": "How large documents and tasks read on this computer. {{name}} makes the text larger or smaller, and {{other}} puts it back.",
+  "textSizeShipped": "{{name}} (as shipped)",
+  "textSizeWords": "zoom larger smaller font Ctrl+= Ctrl+- Ctrl+0"
 }

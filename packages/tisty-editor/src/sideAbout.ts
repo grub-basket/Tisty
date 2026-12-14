@@ -2,6 +2,7 @@ import { glyph, type ReadWord, type Say } from "tisty-sheet";
 import { offered, type Paper } from "./paper";
 import type { About, Act, Book, Choosing, Measuring, Pick, Tone, Tongue } from "./side";
 import { listed, made, pressed, toggle, tooled } from "./sideParts";
+import { zoomOf } from "./zoomed";
 
 type Of<K extends About["kind"]> = Extract<About, { kind: K }>;
 
@@ -105,9 +106,10 @@ const picker = (page: Document, say: Say, tongues: readonly Tongue[]) => {
   opener.addEventListener("click", () => {
     if (!list.hidden) return shut();
     const at = opener.getBoundingClientRect();
-    list.style.top = `${at.bottom + 4}px`;
-    list.style.left = `${at.left}px`;
-    list.style.width = `${at.width}px`;
+    const zoom = zoomOf(page);
+    list.style.top = `${at.bottom / zoom + 4}px`;
+    list.style.left = `${at.left / zoom}px`;
+    list.style.width = `${at.width / zoom}px`;
     list.hidden = false;
     opener.setAttribute("aria-expanded", "true");
     page.addEventListener("mousedown", away, true);

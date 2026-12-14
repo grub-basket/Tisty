@@ -132,6 +132,35 @@ describe("a switch the system holds", () => {
   });
 });
 
+describe("the text size row", () => {
+  it("keeps the size chosen on this computer", async () => {
+    const { textSizeNow, sizeText } = await import("../textSize");
+    sizeText(1);
+    render(
+      <Window
+        kept={kept()}
+        amend={() => {}}
+        wake={null}
+        setWake={() => {}}
+        busy={IDLE}
+        run={() => {}}
+        tell={() => {}}
+        fail={() => {}}
+        remember={() => {}}
+        onChanged={() => {}}
+      />,
+    );
+    const box = within(rowOf("textSize")).getByRole("combobox", {
+      name: t("textSize"),
+    }) as HTMLSelectElement;
+    expect(box.value).toBe("1");
+    await userEvent.selectOptions(box, "1.25");
+    expect(textSizeNow()).toBe(1.25);
+    expect(box.value).toBe("1.25");
+    sizeText(1);
+  });
+});
+
 describe("important reminders", () => {
   const notices = (settings: Settings, remember = vi.fn()) => {
     render(

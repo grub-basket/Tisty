@@ -9,10 +9,12 @@ import {
   type Waking,
   wakeFor,
 } from "../core";
-import { adopt, spokenTongues, t } from "../locales";
+import { adopt, fill, spokenTongues, t } from "../locales";
 import { saidPlainly } from "../refusal";
+import { SHOWN_SIZE, sizeText, TEXT_SIZES, useTextSize } from "../textSize";
 import { QUIET, switched, tell as tellBeaver } from "./Beaver";
 import type { Run, Which, Word } from "./Card";
+import { shortcut } from "./macKeys";
 import { Note, NoteButton } from "./RowNotes";
 import { Band, Knob, Line, off } from "./Rows";
 import { held, type Working } from "./working";
@@ -101,6 +103,8 @@ export default function Window({
             </select>
           </Line>
         )}
+
+        <TextSize tell={tell} />
 
         {kept && (
           <Line row="beaver" why={t("beaverPeeksWhy")} which="beaver">
@@ -191,5 +195,35 @@ export default function Window({
       </div>
       {hidden}
     </>
+  );
+}
+
+const percent = (size: number) => `${Math.round(size * 100)} %`;
+
+// Kept by this computer alone, so it needs no saved settings and is shown before they are read.
+function TextSize({ tell }: { readonly tell: (word?: Word) => void }) {
+  const size = useTextSize();
+  return (
+    <Line
+      row="textSize"
+      why={fill("textSizeWhy", `${shortcut("+")} / ${shortcut("-")}`, shortcut("0"))}
+      which="textSize"
+    >
+      <select
+        aria-label={t("textSize")}
+        value={String(size)}
+        onChange={(e) => {
+          sizeText(Number(e.target.value));
+          tell({ card: "textSize", text: t("settingsKept") });
+        }}
+        className={`rounded-[10px] border border-line bg-bg px-2 py-1 text-[12.5px] ${off}`}
+      >
+        {TEXT_SIZES.map((one) => (
+          <option key={one} value={String(one)}>
+            {one === SHOWN_SIZE ? fill("textSizeShipped", percent(one)) : percent(one)}
+          </option>
+        ))}
+      </select>
+    </Line>
   );
 }

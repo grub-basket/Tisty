@@ -100,8 +100,11 @@ describe("dressing a drawn page", () => {
     fitted(drawn, 900, 1.25);
     expect(drawn.documentElement.style.getPropertyValue("--wide")).toBe("900px");
     expect(drawn.documentElement.style.getPropertyValue("zoom")).toBe("1.25");
+    // What spans the window divides viewport units by the zoom it reads here.
+    expect(drawn.documentElement.style.getPropertyValue("--text-zoom")).toBe("1.25");
     fitted(drawn);
     expect(drawn.documentElement.style.getPropertyValue("zoom")).toBe("1");
+    expect(drawn.documentElement.style.getPropertyValue("--text-zoom")).toBe("1");
   });
 
   it("brings a kept picture in, keeps it alive while shown and lets it go after", async () => {

@@ -122,3 +122,4 @@ export {
   wordsIn,
 } from "./side";
 export { bytesAt, charsAt, spanned } from "./spans";
+export { zoomOf } from "./zoomed";

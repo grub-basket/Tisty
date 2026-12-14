@@ -202,9 +202,16 @@ export default function Frame(props: Readonly<Props>) {
   }, [agent]);
 
   useEffect(() => {
-    const page = frame.current?.contentDocument;
-    if (page?.querySelector(".page")) fitted(page, wide, zoom);
-  }, [wide, zoom]);
+    const held = frame.current;
+    const page = held?.contentDocument;
+    const sheet = page?.querySelector<HTMLElement>(".page");
+    if (!held || !page || !sheet) return;
+    fitted(page, wide, zoom);
+    // A new size may leave every length in CSS px as it was, so nothing the page watches hears it:
+    // a frame as tall as its page takes its new height, and what is laid over the page is laid again.
+    if (tall) held.style.height = `${Math.ceil(sheet.getBoundingClientRect().height)}px`;
+    page.defaultView?.dispatchEvent(new Event("resize"));
+  }, [wide, zoom, tall]);
 
   const { design } = props;
   useLayoutEffect(() => {

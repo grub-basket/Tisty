@@ -124,6 +124,22 @@ describe("a drawn page in the viewer", () => {
     expect(page.documentElement.style.getPropertyValue("zoom")).toBe("1.5");
   });
 
+  it("zooms the page to the text size kept on this computer unless it is asked for another", async () => {
+    localStorage.setItem("tisty.textSize", JSON.stringify({ size: 1.25 }));
+    vi.resetModules();
+    const { default: Kept } = await import("../ui/Page");
+    const view = render(<Kept body={BODY} label="Notas" wide={900} onDoc={() => {}} />);
+    const frame = await waitFor(() => {
+      const found = view.container.querySelector("iframe");
+      expect(found).toBeTruthy();
+      return found as HTMLIFrameElement;
+    });
+    const page = await loaded(frame);
+    expect(page.documentElement.style.zoom).toBe("1.25");
+    view.unmount();
+    localStorage.clear();
+  });
+
   it("shows an assistant's signature as the person chooses, and again when the choice changes", async () => {
     ipc.drawn =
       '<h2 data-at="0-23">Notas del asistente</h2><p data-at="24-60"><strong>2026-10-29 12:04</strong> · <span class="signer" data-by="Claude Code">Claude Code</span></p>';

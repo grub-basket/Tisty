@@ -128,6 +128,8 @@ export const docked = (
   const listen = { capture: true, passive: true };
   outer?.addEventListener("scroll", scrolled, listen);
   outer?.addEventListener("resize", place);
+  // A new text size is heard as the page's own resize: the sheet moves while its CSS size may not.
+  view?.addEventListener("resize", place);
   view?.addEventListener("scroll", place, listen);
   const Inner = view?.ResizeObserver;
   const Outer = outer?.ResizeObserver;
@@ -144,6 +146,7 @@ export const docked = (
   const stop = () => {
     outer?.removeEventListener("scroll", scrolled, listen);
     outer?.removeEventListener("resize", place);
+    view?.removeEventListener("resize", place);
     view?.removeEventListener("scroll", place, listen);
     inner?.disconnect();
     around?.disconnect();

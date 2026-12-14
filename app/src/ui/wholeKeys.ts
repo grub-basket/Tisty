@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { platform } from "tisty-platform";
+import { stepText } from "../textSize";
 import { letterOf, modKey } from "./macKeys";
 
 export const WHOLE_ASKED = "tisty:whole";
@@ -56,4 +57,35 @@ export function useWholeKeys(shown: boolean, wholeable: boolean) {
     };
   }, [shown, wholeable]);
   return { wholeAsked, allAsked };
+}
+
+type Sized = Pick<KeyboardEvent, "key" | "code" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
+
+// Shift is let through: on many layouts `+` or `=` is a shifted key, as `=` is Shift+0 in Latin America.
+export const textSizeAsked = (event: Sized): -1 | 0 | 1 | null => {
+  if (!modKey(event) || event.altKey) return null;
+  if (event.code === "NumpadAdd" || event.key === "+" || event.key === "=") return 1;
+  if (event.code === "NumpadSubtract" || event.key === "-" || event.key === "_") return -1;
+  if (event.code === "Numpad0" || event.key === "0") return 0;
+  return null;
+};
+
+// One listener for the window: the page hands its Ctrl keys up to it, so they work while writing too.
+export function useTextSizeKeys() {
+  useEffect(() => {
+    const pressed = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const by = textSizeAsked(event);
+      if (by === null) return;
+      event.preventDefault();
+      stepText(by);
+    };
+    window.addEventListener("keydown", pressed);
+    return () => window.removeEventListener("keydown", pressed);
+  }, []);
+}
+
+export function TextSizeKeys() {
+  useTextSizeKeys();
+  return null;
 }

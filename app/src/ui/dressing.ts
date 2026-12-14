@@ -118,6 +118,8 @@ export const fitted = (page: Document, wide?: number, zoom?: number) => {
   const root = page.documentElement;
   if (wide) root.style.setProperty("--wide", `${wide}px`);
   root.style.setProperty("zoom", String(zoom ?? 1));
+  // A viewport unit is zoomed again under the root's zoom, so what spans the window divides by it.
+  root.style.setProperty("--text-zoom", String(zoom ?? 1));
 };
 
 const STRANGER: Attaching = { more: false };

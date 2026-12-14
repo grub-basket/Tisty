@@ -383,6 +383,13 @@ Queda escrito en el Markdown de Tisty. Un color pasa al rotulador más cercano d
 La página sigue el ancho de la ventana, hasta el ancho del documento.
 Ese ancho lo fijas con **Ancho del texto**, en su menú **⋯**: **Estrecho**, **Normal**, **Ancho** o **Completo**.
 El aspecto de papel queda para Hojas y la impresión.
+
+**El tamaño del texto**
+
+`Ctrl`/`⌘` + `+` agranda el texto, `Ctrl`/`⌘` + `-` lo achica y `Ctrl`/`⌘` + `0` lo devuelve a su tamaño.
+Alcanza a todo lo que se lee en una página: documentos, tareas y ayuda.
+También lo eliges en **Configuración › Aspecto y ventana › Tamaño del texto**, de 80 % a 175 %.
+Se guarda en este equipo y no cambia el documento.
 Cuando la ventana es lo bastante ancha, se abre una columna al lado. Muestra qué es el documento, sus etiquetas, su índice y el camino a su PDF.
 
 ## Tablas

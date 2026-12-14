@@ -114,3 +114,31 @@ describe("following a link to a heading of another document", () => {
     expect(went(plain, false)).toEqual({ kind: "doc", id: "dev_a-0003" });
   });
 });
+
+describe("a glance on a page with a larger text size", () => {
+  it("is placed in the page's own lengths: found zoomed, set divided by the zoom", async () => {
+    const at = page(`<a href="tisty:doc/dev_a-0002">a</a>`);
+    at.documentElement.style.zoom = "1.25";
+    Object.defineProperty(at.documentElement, "clientWidth", { value: 1000, configurable: true });
+    vi.spyOn(at.documentElement, "getBoundingClientRect").mockReturnValue({
+      bottom: 1000,
+    } as DOMRect);
+    const link = at.querySelector("a") as HTMLAnchorElement;
+    vi.spyOn(link, "getBoundingClientRect").mockReturnValue({
+      left: 250,
+      top: 100,
+      bottom: 120,
+    } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
+    glancing(at, () => Promise.resolve(SAID));
+
+    await rest(link);
+
+    const box = at.querySelector(".glance") as HTMLElement;
+    // left 250 zoomed is 200 in the page's px, and the box sits 6 under the link: (120 + 6) / 1.25.
+    expect(box.style.left).toBe("200px");
+    expect(box.style.top).toBe(`${126 / 1.25}px`);
+    vi.restoreAllMocks();
+  });
+});

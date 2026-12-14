@@ -26,6 +26,7 @@ import type { LibraryActs } from "./ui/SideLibrary";
 import Spine from "./ui/Spine";
 import Stage from "./ui/Stage";
 import WindowChrome from "./ui/WindowChrome";
+import { TextSizeKeys } from "./ui/wholeKeys";
 import { useWindow } from "./windowing";
 
 export default function App() {
@@ -160,6 +161,7 @@ export default function App() {
         <FolderDropping folders={papers.folders} />
         <DropUndo />
         <NewDocKey onNew={acts.newDoc} />
+        <TextSizeKeys />
         <Calendars />
         <HelpKey onHelp={(topic) => choose({ named: "help", topic, from: cameFrom(chosen) })} />
         <Palette />

@@ -1,3 +1,4 @@
+import { zoomOf } from "tisty-editor/read";
 import { docGlance, type Glance } from "../citing";
 import { docAimed } from "../markdown";
 
@@ -30,14 +31,18 @@ const drawn = (page: Document, link: Element, said: Glance): HTMLElement => {
   if (said.more) box.dataset.more = "";
   page.body.append(box);
   const view = page.defaultView;
+  // Measured boxes and the window come back zoomed with the page's text, its own lengths do not,
+  // and the glance's px are zoomed again: the place is found zoomed and set unzoomed.
+  const zoom = zoomOf(page);
   const at = link.getBoundingClientRect();
-  const room = page.documentElement.clientWidth - box.offsetWidth - MARGIN;
+  const wide = box.offsetWidth * zoom;
+  const tall = box.offsetHeight * zoom;
+  const room = page.documentElement.clientWidth - wide - MARGIN;
   const below = page.documentElement.getBoundingClientRect().bottom - at.bottom;
   // The frame is only as tall as the page, so a glance with no room below opens above the link.
-  const top =
-    below < box.offsetHeight + 6 ? Math.max(0, at.top - box.offsetHeight - 6) : at.bottom + 6;
-  box.style.left = `${Math.max(MARGIN, Math.min(at.left, room)) + (view?.scrollX ?? 0)}px`;
-  box.style.top = `${top + (view?.scrollY ?? 0)}px`;
+  const top = below < tall + 6 ? Math.max(0, at.top - tall - 6) : at.bottom + 6;
+  box.style.left = `${(Math.max(MARGIN, Math.min(at.left, room)) + (view?.scrollX ?? 0)) / zoom}px`;
+  box.style.top = `${(top + (view?.scrollY ?? 0)) / zoom}px`;
   return box;
 };
 

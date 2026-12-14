@@ -5,6 +5,7 @@ import {
   dragTo,
   fold,
   givesWay,
+  NARROW_WINDOW,
   NARROWEST,
   nudge,
   RAIL,
@@ -218,6 +219,31 @@ describe("the sidebar gives way to the column on the right", () => {
     act(() => fold(false));
     resize(1600);
     expect(width()).toBe("336");
+  });
+
+  it("folds under a narrow window whatever the view asks, and stays open when opened by hand", () => {
+    resize(760);
+    const { rerender } = render(<Roomed need={DOC_ASIDE_FROM} />);
+    expect(width()).toBe(String(RAIL));
+
+    act(() => fold(false));
+    expect(width()).toBe("336");
+
+    rerender(<Roomed need={DOC_ASIDE_FROM} />);
+    expect(width()).toBe("336");
+  });
+
+  it("changes nothing in a wide window that has room for the view", () => {
+    resize(1400);
+    render(<Roomed need={884} />);
+    expect(width()).toBe("336");
+  });
+
+  it("says a window under NARROW_WINDOW gives way even with no need", () => {
+    expect(givesWay(760, 0, null)).toBe(true);
+    expect(givesWay(NARROW_WINDOW - 1, 0, 336)).toBe(true);
+    expect(givesWay(NARROW_WINDOW, 0, null)).toBe(false);
+    expect(givesWay(1400, 0, null)).toBe(false);
   });
 });
 

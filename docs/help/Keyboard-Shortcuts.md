@@ -23,7 +23,8 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `Ctrl`/`⌘` + `Shift` + `P` | Open the [palette](#the-palette) on its actions |
 | `Ctrl`/`⌘` + `N` | Make a new document |
 | `Ctrl`/`⌘` + `K` (outside what you are writing) | Go to the search at the top of the sidebar. If the sidebar is folded, it unfolds it first |
-| `Ctrl`/`⌘` + `B` (outside what you are writing) | Fold the sidebar to its icons, or unfold it. To change its width, drag its edge. If the column on the right does not fit beside it, the sidebar folds to its icons by itself. If you open it by hand, it stays open until you change view or the window's size |
+| `Ctrl`/`⌘` + `B` (outside what you are writing) | Fold the sidebar to its icons, or unfold it. To change its width, drag its edge. If the column on the right does not fit beside it, or the window is less than 880 pixels wide, the sidebar folds to its icons by itself. If you open it by hand, it stays open until you change view or the window's size |
+| `Ctrl`/`⌘` + `+` · `-` · `0` | Make the text of documents and tasks larger · smaller · its own size again. `=` works in place of `+`, and so do the number pad's keys. Tisty remembers it on this computer, and you can also change it in **Settings › Look and window** |
 | `F1` | Open Tisty's help, also without a connection. In the Markdown view, on a table, a link or another mark, it opens that part of the Markdown guide |
 | `Enter` · `Esc` (in a question) | Go on · cancel |
 | `Esc` | Close whatever is open. While writing a document, it chooses the block |

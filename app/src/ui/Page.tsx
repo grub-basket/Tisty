@@ -15,6 +15,7 @@ import {
 import { docDrawn, type Mend, mendsIn } from "../core";
 import { t } from "../locales";
 import { plainly } from "../refusal";
+import { useTextSize } from "../textSize";
 import { datedSteps, type Reaching } from "./dressing";
 import Frame from "./Frame";
 import { type CardsShown, cardDays, drawnFor } from "./liveCards";
@@ -94,7 +95,10 @@ export default function Page(props: Readonly<Props>) {
 
 // One page is kept and its words change in place, so a redraw never blinks, jumps or builds a new document.
 function Drawing(props: Readonly<Props>) {
-  const { body, label, wide, zoom, tall = false, again } = props;
+  const { body, label, wide, tall = false, again } = props;
+  // The reader's text size, kept on this computer, unless the page is asked to show at another.
+  const kept = useTextSize();
+  const zoom = props.zoom ?? kept;
   const reach = useRef(props);
   reach.current = props;
   const [drawing, setDrawing] = useState<Drawn | null>(null);

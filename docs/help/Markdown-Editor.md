@@ -383,6 +383,13 @@ It is written in Tisty Markdown. A colour becomes the nearest pen of the palette
 The page follows the window's width, up to the document's own width.
 You set that width with **Text width**, in its **⋯** menu: **Narrow**, **Normal**, **Wide** or **Full**.
 The paper look is for Sheets and print.
+
+**The text size**
+
+`Ctrl`/`⌘` + `+` makes the text larger, `Ctrl`/`⌘` + `-` smaller, and `Ctrl`/`⌘` + `0` puts it back to its own size.
+It reaches everything read on a page: documents, tasks and help.
+You can also pick it in **Settings › Look and window › Text size**, from 80 % to 175 %.
+It is kept on this computer and does not change the document.
 When the window is wide enough, a column opens beside it. It shows what the document is, its tags, its outline and the way to its PDF.
 
 ## Tables

@@ -16,7 +16,8 @@
     padding: 40px 56px 64px;
   }
   html.lively:not(.tall):not(.sheeted) .page > :is(hr, .sheet-turn) {
-    margin-inline: calc(50% - 50vw);
+    /* Edge to edge of the window: the window's width is zoomed again with the text, so it is divided back. */
+    margin-inline: calc(50% - 50vw / var(--text-zoom, 1));
   }
   html.dark.lively:not(.tall):not(.sheeted) .page {
     color: var(--design-ink, #d4d4da);
@@ -178,7 +179,8 @@
     .page:where(:not(.as-written))
     > :is(:is(h1, h2, h3, p):first-child, .title) {
     margin: 0 -56px 1.4em;
-    padding: 0 56px 48px;
+    /* The date row says how tall it is, so a row that wraps in a narrow window keeps off the rule. */
+    padding: 0 56px calc(max(var(--dateline-tall, 24px), 24px) + 24px);
     border-bottom: 1px solid var(--tisty-line, var(--tisty-hair));
   }
   html.lively.dated:not(.tall):not(.sheeted):not(.untitled)
@@ -212,6 +214,11 @@
     background: none;
     color: var(--tisty-soft);
     font: inherit;
+    /* A button centres its words, and a long date that wraps would end with its year alone in the middle. */
+    text-align: start;
+  }
+  html.lively.dated:not(.tall):not(.sheeted):not(.untitled) .dateline-wrote {
+    white-space: nowrap;
   }
   html.lively.dated:not(.tall):not(.sheeted):not(.untitled) .dateline-when.made {
     color: var(--tisty-faint);

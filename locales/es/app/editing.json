@@ -1,4 +1,8 @@
 {
   "keyNoPlace": "Esa tecla no encontró dónde escribirse en la página, así que no se escribió nada",
-  "keysBelowBlock": "Esta parte no se escribe aquí, así que lo que tecleaste quedó en una línea debajo"
+  "keysBelowBlock": "Esta parte no se escribe aquí, así que lo que tecleaste quedó en una línea debajo",
+  "textSize": "Tamaño del texto",
+  "textSizeWhy": "Qué tan grandes se leen los documentos y las tareas en este equipo. {{name}} agranda o achica el texto, y {{other}} lo devuelve a su tamaño.",
+  "textSizeShipped": "{{name}} (el de siempre)",
+  "textSizeWords": "zoom agrandar achicar letra fuente Ctrl+= Ctrl+- Ctrl+0"
 }

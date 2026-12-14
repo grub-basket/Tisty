@@ -1,3 +1,5 @@
+import { zoomOf } from "../zoomed";
+
 const STILL_PX = 4;
 const HANDLES = ".cm-bar-drag, .cm-bar-fold";
 
@@ -17,8 +19,9 @@ export const movable = (bar: HTMLElement): (() => void) => {
       moving = true;
       bar.dataset[MOVED] = "";
       bar.style.position = "fixed";
-      bar.style.left = `${box.left + dx}px`;
-      bar.style.top = `${box.top + dy}px`;
+      const zoom = zoomOf(page);
+      bar.style.left = `${(box.left + dx) / zoom}px`;
+      bar.style.top = `${(box.top + dy) / zoom}px`;
     };
     const ended = () => {
       page.removeEventListener("mousemove", moved);
@@ -36,5 +39,18 @@ export const movable = (bar: HTMLElement): (() => void) => {
     page.addEventListener("mouseup", ended);
   };
   bar.addEventListener("mousedown", pressed, true);
-  return () => bar.removeEventListener("mousedown", pressed, true);
+  // A bar moved by hand sits at px the new text size would zoom again, so it goes back to its dock.
+  const resized = () => {
+    if (bar.dataset[MOVED] === undefined) return;
+    delete bar.dataset[MOVED];
+    bar.style.removeProperty("position");
+    bar.style.removeProperty("left");
+    bar.style.removeProperty("top");
+  };
+  // Heard before the dock's own placing, so the dock lays the bar it gets back.
+  page.defaultView?.addEventListener("resize", resized, true);
+  return () => {
+    bar.removeEventListener("mousedown", pressed, true);
+    page.defaultView?.removeEventListener("resize", resized, true);
+  };
 };

@@ -40,7 +40,8 @@ export const calloutChipped = (page: Document, asked: (top: Element, at: Anchor)
     chip.hidden = false;
     const box = shown.getBoundingClientRect();
     chip.style.top = `${(box.top + (view?.scrollY ?? 0)) / zoom() + 6}px`;
-    const widest = (view?.innerWidth ?? box.right) - chip.offsetWidth - 4;
+    // The window and the boxes are measured zoomed, the chip's own width is not.
+    const widest = (view?.innerWidth ?? box.right) - chip.offsetWidth * zoom() - 4;
     const left = Math.min(box.right + 6, widest);
     chip.style.left = `${(left + (view?.scrollX ?? 0)) / zoom()}px`;
   };
@@ -77,6 +78,8 @@ export const calloutChipped = (page: Document, asked: (top: Element, at: Anchor)
   page.addEventListener("mousemove", moved);
   page.addEventListener("selectionchange", chose);
   page.addEventListener("scroll", placed, true);
+  // A new text size moves every block under a chip that stays where it was.
+  view?.addEventListener("resize", placed);
   page.documentElement.addEventListener("mouseleave", left);
 
   return {
@@ -84,6 +87,7 @@ export const calloutChipped = (page: Document, asked: (top: Element, at: Anchor)
       page.removeEventListener("mousemove", moved);
       page.removeEventListener("selectionchange", chose);
       page.removeEventListener("scroll", placed, true);
+      view?.removeEventListener("resize", placed);
       page.documentElement.removeEventListener("mouseleave", left);
       chip.remove();
     },

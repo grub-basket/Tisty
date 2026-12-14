@@ -29,6 +29,7 @@ export type Which =
   | "parcel"
   | "tongue"
   | "look"
+  | "textSize"
   | "closing"
   | "calendar"
   | "beaver"
@@ -89,6 +90,7 @@ export const NAMED: Record<Which, Parameters<typeof t>[0]> = {
   greet: "greetAgain",
   site: "helpOnSite",
   tongue: "tongue",
+  textSize: "textSize",
   closing: "closingSetting",
   calendar: "calendarSetting",
   beaver: "beaverPeeks",

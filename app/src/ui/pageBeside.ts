@@ -190,6 +190,8 @@ export const besideOn = (
   };
   page.addEventListener("mousemove", pointed);
   page.addEventListener("scroll", reread, true);
+  // A new text size moves the block under a + that stays where it was.
+  page.defaultView?.addEventListener("resize", placedBeside);
   page.documentElement.addEventListener("mouseleave", left);
   page.addEventListener("keydown", keyed, true);
   page.addEventListener("mousedown", pressed, true);
@@ -325,6 +327,7 @@ export const besideOn = (
       page.defaultView?.cancelAnimationFrame(measuring);
       page.removeEventListener("mousemove", pointed);
       page.removeEventListener("scroll", reread, true);
+      page.defaultView?.removeEventListener("resize", placedBeside);
       page.documentElement.removeEventListener("mouseleave", left);
       page.removeEventListener("keydown", keyed, true);
       page.removeEventListener("mousedown", pressed, true);

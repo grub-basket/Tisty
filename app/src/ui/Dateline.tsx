@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { zoomOf } from "tisty-editor/read";
 import { TITLED } from "tisty-sheet";
 import { valuesIn } from "../front";
 import { fill, locale, t } from "../locales";
@@ -123,21 +124,30 @@ export default function Dateline({ frame, turned, dated }: Props) {
   useEffect(() => {
     const view = page?.defaultView;
     if (!row || !page || !view) return;
+    let laidAt = 0;
     const lay = () => {
       const title = titleOf(page);
       if (!title) {
         row.hidden = true;
         return;
       }
+      // The box comes back zoomed with the text, while the title's own lengths and the row's px are not.
+      const zoom = zoomOf(page);
       const box = title.getBoundingClientRect();
       const style = view.getComputedStyle(title);
       const px = (value: string) => Number.parseFloat(value) || 0;
       const words =
-        box.bottom - px(style.paddingBottom) - px(style.borderBottomWidth) + view.scrollY;
+        (box.bottom + view.scrollY) / zoom - px(style.paddingBottom) - px(style.borderBottomWidth);
       row.hidden = false;
       row.style.top = `${Math.round(words + 4)}px`;
-      row.style.left = `${Math.round(box.left + px(style.paddingLeft) + view.scrollX)}px`;
-      row.style.width = `${Math.round(box.width - px(style.paddingLeft) - px(style.paddingRight))}px`;
+      row.style.left = `${Math.round((box.left + view.scrollX) / zoom + px(style.paddingLeft))}px`;
+      row.style.width = `${Math.round(box.width / zoom - px(style.paddingLeft) - px(style.paddingRight))}px`;
+      // A row that wraps to a second line takes the room under the title with it, so it never lies on the rule.
+      const tall = `${Math.ceil(row.offsetHeight)}px`;
+      const root = page.documentElement;
+      if (root.style.getPropertyValue("--dateline-tall") !== tall)
+        root.style.setProperty("--dateline-tall", tall);
+      laidAt = zoom;
     };
     lay();
     const seeing = view.ResizeObserver ? new view.ResizeObserver(lay) : null;
@@ -145,8 +155,18 @@ export default function Dateline({ frame, turned, dated }: Props) {
     if (sheet) seeing?.observe(sheet);
     const title = titleOf(page);
     if (title) seeing?.observe(title);
+    seeing?.observe(row);
+    // A new text size zooms the root and may leave every size in CSS px as it was, so the zoom is heard itself.
+    const zooming = view.MutationObserver
+      ? new view.MutationObserver(() => {
+          if (zoomOf(page) !== laidAt) lay();
+        })
+      : null;
+    zooming?.observe(page.documentElement, { attributes: true, attributeFilter: ["style"] });
     view.addEventListener("resize", lay);
     return () => {
+      page.documentElement.style.removeProperty("--dateline-tall");
+      zooming?.disconnect();
       seeing?.disconnect();
       view.removeEventListener("resize", lay);
     };

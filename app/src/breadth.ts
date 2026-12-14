@@ -11,6 +11,8 @@ export const NARROWEST = 294;
 export const WIDEST = 480;
 export const FOLDS_UNDER = NARROWEST;
 export const WIDE_WINDOW = 1440;
+// Under this a sidebar left open takes close to half the window, so it folds whatever the view asks.
+export const NARROW_WINDOW = 880;
 const AS_SHIPPED_WIDTH = 336;
 const AS_SHIPPED_WIDE = 350;
 const LIVE = "--tisty-side-live";
@@ -31,6 +33,7 @@ const tell = () => {
 };
 
 export const givesWay = (across: number, need: number, width: number | null): boolean => {
+  if (across < NARROW_WINDOW) return true;
   if (!need) return false;
   const open = width ?? (across >= WIDE_WINDOW ? AS_SHIPPED_WIDE : AS_SHIPPED_WIDTH);
   return across - open - GUTTER < need && across - RAIL - GUTTER >= need;

@@ -22,7 +22,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  max-width: calc(100vw - 16px);
+  max-width: calc(100vw / var(--text-zoom, 1) - 16px);
   box-sizing: border-box;
   padding: 3px;
   border-radius: 8px;
