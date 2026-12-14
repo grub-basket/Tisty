@@ -14,7 +14,7 @@ import {
 } from "../core";
 import { useSigning } from "../crediting";
 import { WROTE } from "../detailing";
-import { type Draft, draftOf, keepDraft, letDraftGo, taskKey } from "../drafts";
+import { type Draft, draftOf, fromDisk, keepDraft, letDraftGo, taskKey } from "../drafts";
 import { stamped } from "../format";
 import { fill, t } from "../locales";
 import { backoff, beat } from "../pacing";
@@ -138,7 +138,7 @@ export default function TaskWords({
 
   useEffect(() => {
     let live = true;
-    Promise.all([taskDocOpen(task.id).then(real), sheetLoaded()])
+    Promise.all([taskDocOpen(task.id).then(real), sheetLoaded(), fromDisk()])
       .then(([found, ready]) => {
         if (!live) return;
         if (found) holding.current?.(found.held);

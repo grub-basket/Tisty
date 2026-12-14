@@ -29,6 +29,7 @@ pub mod clouding;
 pub mod comparing;
 pub mod cursor_copies;
 pub mod diary;
+pub mod drafting;
 pub mod earlier;
 pub mod emptying;
 pub mod folio;

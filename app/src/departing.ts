@@ -1,9 +1,11 @@
 import { noteTrouble, parted, partingStays, partingWaits } from "./core";
+import { onDisk } from "./drafts";
 import { t } from "./locales";
 import { leftUnsaved, unsettled } from "./saving";
 import { sure } from "./sure";
 
 const SHOWN_AFTER_MS = 1000;
+const DRAFTS_WAIT_MS = 2000;
 
 type Place = { element: HTMLElement; ranges: Range[] };
 
@@ -43,6 +45,20 @@ const heldPlace = (): (() => void) => {
   };
 };
 
+// A draft the app is still writing reaches the disk before the window goes, unless the disk hangs.
+const draftsWritten = async (): Promise<void> => {
+  let late: ReturnType<typeof setTimeout> | undefined;
+  const gaveUp = new Promise<void>((done) => {
+    late = setTimeout(done, DRAFTS_WAIT_MS);
+  });
+  await Promise.race([onDisk(), gaveUp]).finally(() => clearTimeout(late));
+};
+
+const partedOnceWritten = async (): Promise<void> => {
+  await draftsWritten();
+  return parted();
+};
+
 const asked = async (): Promise<void> => {
   const asking = leftUnsaved();
   let shown: ReturnType<typeof setTimeout> | undefined;
@@ -51,12 +67,12 @@ const asked = async (): Promise<void> => {
     shown = setTimeout(() => void partingWaits(true).catch(() => {}), SHOWN_AFTER_MS);
   }
   const unsaved = await asking.finally(() => clearTimeout(shown));
-  if (!unsaved) return parted();
+  if (!unsaved) return partedOnceWritten();
   await partingWaits(true).catch(() => {});
   const back = heldPlace();
   if (await sure(t("partingUnsaved"))) {
     await noteTrouble("saveStuck").catch(() => {});
-    return parted();
+    return partedOnceWritten();
   }
   back();
   return partingStays();

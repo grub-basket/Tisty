@@ -129,7 +129,9 @@ describe("a task page whose save failed", () => {
       await blur();
 
       await waitFor(() => expect(written()).toEqual(["mine, more\n"]));
-      await waitFor(() => expect(draftOf(KEY)).toEqual({ words: "mine, more\n", base: "mine\n" }));
+      await waitFor(() =>
+        expect(draftOf(KEY)).toMatchObject({ words: "mine, more\n", base: "mine\n" }),
+      );
       expect(unsettled()).toBe(true);
       expect(await leftUnsaved()).toBe(true);
     },

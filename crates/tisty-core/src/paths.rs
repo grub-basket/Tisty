@@ -61,6 +61,7 @@ impl Paths {
         };
         swept.extend(crate::witness::kept_files(self));
         swept.push(self.private().join("runs.json"));
+        swept.push(self.drafts());
         // The week a folder's machines are taken up unchecked ends with whoever left, as it did in the cache.
         swept.push(self.data.join(crate::vouched::ADOPTING));
         swept
@@ -110,6 +111,11 @@ impl Paths {
 
     pub fn private(&self) -> PathBuf {
         self.config.join("private")
+    }
+
+    /// This computer's unsaved task words: never in `data`, which travels to other computers.
+    pub fn drafts(&self) -> PathBuf {
+        self.private().join("drafts")
     }
 
     pub fn cache(&self) -> &Path {

@@ -52,7 +52,7 @@ describe("keepDraftsOf", () => {
   it("lets go of the drafts of documents no longer listed and keeps the listed ones", () => {
     keepDraftsOf(new Set([LISTED]));
 
-    expect(draftOf(LISTED)).toEqual(draft);
+    expect(draftOf(LISTED)).toMatchObject(draft);
     expect(draftOf(GONE)).toBeUndefined();
     expect(stillKept()).toEqual([LISTED]);
   });
@@ -61,10 +61,10 @@ describe("keepDraftsOf", () => {
     keepDraft("task:one", draft);
     keepDraftsOf(new Set([LISTED]));
 
-    expect(draftOf("task:one")).toEqual(draft);
+    expect(draftOf("task:one")).toMatchObject(draft);
     expect(stillKept().sort()).toEqual([LISTED, "task:one"]);
     keepDraftsOf(new Set());
-    expect(draftOf("task:one")).toEqual(draft);
+    expect(draftOf("task:one")).toMatchObject(draft);
     expect(draftOf(LISTED)).toBeUndefined();
     letDraftGo("task:one");
   });
@@ -81,13 +81,13 @@ describe("the list of documents arriving", () => {
     render(<Docs known={[filed(LISTED)]} onKept={vi.fn()} onError={vi.fn()} />);
 
     expect(draftOf(GONE)).toBeUndefined();
-    expect(draftOf(LISTED)).toEqual(draft);
+    expect(draftOf(LISTED)).toMatchObject(draft);
   });
 
   it("removes nothing while the list is still empty", () => {
     render(<Docs known={[]} onKept={vi.fn()} onError={vi.fn()} />);
 
-    expect(draftOf(GONE)).toEqual(draft);
-    expect(draftOf(LISTED)).toEqual(draft);
+    expect(draftOf(GONE)).toMatchObject(draft);
+    expect(draftOf(LISTED)).toMatchObject(draft);
   });
 });

@@ -50,7 +50,7 @@ describe("the draft a save keeps", () => {
     const said = await attempt(false);
 
     expect(said).toEqual({ code: "documentHeldOpen" });
-    expect(draftOf(ID)).toEqual({ words: MINE, base: BASE });
+    expect(draftOf(ID)).toMatchObject({ words: MINE, base: BASE });
   });
 
   it("stays when the weave is refused as moved", async () => {
@@ -59,7 +59,7 @@ describe("the draft a save keeps", () => {
 
     await attempt(false);
 
-    expect(draftOf(ID)).toEqual({ words: MINE, base: BASE });
+    expect(draftOf(ID)).toMatchObject({ words: MINE, base: BASE });
   });
 
   it("stays when standing by mine is refused", async () => {
@@ -68,7 +68,7 @@ describe("the draft a save keeps", () => {
     await attempt(true);
 
     expect(core.merge).toHaveBeenCalledWith(ID, BASE, MINE, expect.anything(), "mine");
-    expect(draftOf(ID)).toEqual({ words: MINE, base: BASE });
+    expect(draftOf(ID)).toMatchObject({ words: MINE, base: BASE });
   });
 
   it("is stored with an empty base when nothing was read to weave from", async () => {
@@ -78,7 +78,7 @@ describe("the draft a save keeps", () => {
 
     expect(said).toEqual({ code: "documentMoved" });
     expect(core.merge).not.toHaveBeenCalled();
-    expect(draftOf(ID)).toEqual({ words: MINE, base: "" });
+    expect(draftOf(ID)).toMatchObject({ words: MINE, base: "" });
   });
 
   it("stays when the window lost track of what an earlier save wrote", async () => {
@@ -91,7 +91,7 @@ describe("the draft a save keeps", () => {
 
     expect(said).toEqual({ code: "documentMoved" });
     expect(core.merge).not.toHaveBeenCalled();
-    expect(draftOf(ID)).toEqual({ words: MINE, base: BASE });
+    expect(draftOf(ID)).toMatchObject({ words: MINE, base: BASE });
   });
 
   it("goes when a refusal for good clears the words that were never answered", async () => {
@@ -129,14 +129,14 @@ describe("a draft the browser has no room for", () => {
 
     expect(core.trouble).toHaveBeenCalledTimes(1);
     expect(core.trouble).toHaveBeenCalledWith("draftUnkept", ID);
-    expect(draftOf(ID)).toEqual({ words: MINE, base: BASE });
+    expect(draftOf(ID)).toMatchObject({ words: MINE, base: BASE });
   });
 
   it("says nothing when it is kept", () => {
     keepDraft(ID, { words: MINE, base: BASE });
 
     expect(core.trouble).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem("tisty.clashing") ?? "{}")[ID]).toEqual({
+    expect(JSON.parse(localStorage.getItem("tisty.clashing") ?? "{}")[ID]).toMatchObject({
       words: MINE,
       base: BASE,
     });

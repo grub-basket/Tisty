@@ -28,8 +28,7 @@ const intoDescription = () =>
 const leaving = () =>
   run.browser.execute(() => window.__TAURI_INTERNALS__.invoke("plugin:event|emit", { event: "parting", payload: null }));
 
-// The driver hands every session a fresh WebView2 profile and drops it after, so what the app set aside in its storage is
-// carried to the next session by hand, as the profile of an installed Tisty keeps it.
+// What the app set aside in the window's storage; the driver hands every session a fresh WebView2 profile, so it never reaches the next one.
 const storage = () => run.browser.execute(() => ({ ...localStorage }));
 
 let file;
@@ -78,29 +77,23 @@ describe("a task page the disk refuses", { concurrency: false }, () => {
     assert.ok(saved.text.includes(`${FIRST} ${LATER} ${STAYED}`), `the words are not whole in the file:\n${saved.text}`);
   });
 
-  it("brings the words back after a restart when the disk refused them to the end", async () => {
+  it("brings the words back after the app is killed seconds after the disk refused them", async () => {
     await keyed(run.browser, " Y estas tambien");
     await savedMarkdown(run.home, "Y estas tambien");
     chmodSync(file, 0o444);
     await keyed(run.browser, " Las ultimas sin disco");
-    let kept = {};
-    await run.browser.waitUntil(async () => JSON.stringify((kept = await storage())).includes("Las ultimas sin disco"), {
+    await run.browser.waitUntil(async () => JSON.stringify(await storage()).includes("Las ultimas sin disco"), {
       timeout: SLOW,
       timeoutMsg: "the words the disk refused were never set aside",
     });
-    // Left the way a person leaves, answering the question with «Seguir», so the window lets go on its own.
-    await leaving();
-    await seen(run.browser, ASKED);
-    await (await run.browser.$('//button[text()="Seguir"]')).click();
+    // Killed as a crash would, before the window's storage reaches the disk; the next session starts with none of it.
     await run.browser.pause(3000);
+    // Stopped without the evidence, which would copy the page read-only and refuse the copy at the end.
+    await run.app.stop();
     chmodSync(file, 0o666);
-    await run.close();
 
     await run.open();
-    await run.browser.execute((all) => {
-      for (const [key, value] of Object.entries(all)) localStorage.setItem(key, value);
-    }, kept);
-    await run.browser.refresh();
+    assert.ok(!JSON.stringify(await storage()).includes("Las ultimas sin disco"), "the new session still had the window's storage");
     await toTask();
     await inSheet(run.browser, async () => {
       await run.browser.waitUntil(async () => (await shown(run.browser)).includes("Las ultimas sin disco"), {

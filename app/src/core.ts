@@ -303,6 +303,10 @@ export type TaskDoc = { readonly file: string; readonly body: string; readonly h
 export const taskDocOpen = (id: string): Promise<TaskDoc | null> => invoke("task_doc_open", { id });
 export const taskDocMake = (id: string, body?: string): Promise<string> =>
   invoke("task_doc_make", { id, body });
+export type KeptDraft = { key: string; words: string; base: string; at: number };
+export const draftKeep = (draft: KeptDraft): Promise<void> => invoke("draft_keep", draft);
+export const draftDrop = (key: string): Promise<void> => invoke("draft_drop", { key });
+export const draftsKept = (): Promise<KeptDraft[]> => invoke("drafts_kept");
 export const taskDocSettled = (
   id: string,
   before: string,

@@ -757,6 +757,7 @@ pub(crate) fn opened(
         .0
         .store(came_back, std::sync::atomic::Ordering::SeqCst);
     answers::settings::appearance(app, session.config.theme);
+    app.manage(answers::drafting::Drafts::of(&session.paths));
     app.manage(Mutex::new(session));
     app.manage(herald::Speaking::new(
         app,
@@ -1078,6 +1079,9 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         answers::task_docs::task_doc_settled,
         answers::task_docs::task_doc_merge,
         answers::task_docs::task_page_import,
+        answers::drafting::draft_keep,
+        answers::drafting::draft_drop,
+        answers::drafting::drafts_kept,
         answers::tasks::task_step_dates,
         answers::parts::task_of,
         answers::parts::parts_of,
