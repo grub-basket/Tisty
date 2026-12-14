@@ -202,8 +202,9 @@ fn task_tools(items: Items) -> Vec<Value> {
                     "why": { "type": "string", "description": "`discard`: why it will not go on, kept on it" },
                     "text": { "type": "string", "description": "`reword`: the step's new text" },
                     "to": { "type": "string", "description": "`remove`: ID of the open task that takes the steps" },
-                    "to_person": { "type": "boolean", "description": "`remove`: `to_person: true` hands the steps to the person's task, made if none" },
-                    "title": { "type": "string", "description": "With `to_person`: the person's task title, if one is made" },
+                    "to_person": { "type": "boolean", "description": "`remove`: `to_person: true` hands the steps to the person's part of the top task (parts hold no parts), made once and reused after" },
+                    "title": { "type": "string", "description": "With `to_person`: the person's part by this name, made if none" },
+                    "new": { "type": "boolean", "description": "With `to_person`: make another part for the person instead of reusing theirs" },
                     "state": { "type": "string", "description": "Where the task stands, written on its page for the next reader" }
                 }),
                 &["action"],

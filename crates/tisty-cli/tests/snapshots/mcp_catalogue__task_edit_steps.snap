@@ -38,6 +38,10 @@ expression: tool
         "description": "`add`/`move`: the step it goes before",
         "type": "string"
       },
+      "new": {
+        "description": "With `to_person`: make another part for the person instead of reusing theirs",
+        "type": "boolean"
+      },
       "state": {
         "description": "Where the task stands, written on its page for the next reader",
         "type": "string"
@@ -62,7 +66,7 @@ expression: tool
         "type": "string"
       },
       "title": {
-        "description": "With `to_person`: the person's task title, if one is made",
+        "description": "With `to_person`: the person's part by this name, made if none",
         "type": "string"
       },
       "to": {
@@ -70,7 +74,7 @@ expression: tool
         "type": "string"
       },
       "to_person": {
-        "description": "`remove`: `to_person: true` hands the steps to the person's task, made if none",
+        "description": "`remove`: `to_person: true` hands the steps to the person's part of the top task (parts hold no parts), made once and reused after",
         "type": "boolean"
       },
       "why": {

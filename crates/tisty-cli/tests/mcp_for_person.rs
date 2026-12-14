@@ -1446,6 +1446,177 @@ fn the_last_tick_of_a_whole_with_an_open_part_names_the_part_and_not_the_whole_s
     assert!(!why.contains("None left: call `task_resolve`"), "{why}");
 }
 
+fn person_parts_of(served: &Served, mother: &str) -> Vec<tisty_core::model::Task> {
+    let state = served.person().state();
+    let id = served.person().id_of(mother);
+    let mut parts: Vec<_> = state
+        .tasks
+        .values()
+        .filter(|one| one.part_of == Some(id) && one.for_person)
+        .cloned()
+        .collect();
+    parts.sort_by_key(|one| one.order.clone());
+    parts
+}
+
+fn step_words(task: &tisty_core::model::Task) -> Vec<&str> {
+    task.steps.iter().map(|one| one.text.as_str()).collect()
+}
+
+fn mother_with_agent_parts(served: &Served) -> String {
+    served.files(json!({
+        "for": "agent", "title": "ship it",
+        "parts": [
+            { "title": "write it", "for": "agent", "steps": ["a", "b", "c"] },
+            { "title": "document it", "for": "agent", "steps": ["d"] }
+        ]
+    }));
+    served.person().id_of("write it").to_string()
+}
+
+#[test]
+fn from_a_part_beside_agent_parts_a_titled_then_untitled_hand_over_share_one_person_part() {
+    let served = Served::new();
+    let part = mother_with_agent_parts(&served);
+    answered(&served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": part, "step": "b", "to_person": true, "title": "Try it by hand" }),
+    ));
+    let second = served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": part, "step": "c", "to_person": true }),
+    );
+    let kept = answered(&second);
+    assert_eq!(kept["companion_made"], json!(false), "{second}");
+    let theirs = person_parts_of(&served, "ship it");
+    assert_eq!(theirs.len(), 1, "{theirs:?}");
+    assert_eq!(theirs[0].title, "Try it by hand");
+    assert_eq!(step_words(&theirs[0]), vec!["b", "c"]);
+}
+
+#[test]
+fn from_a_part_beside_agent_parts_two_untitled_hand_overs_share_one_person_part() {
+    let served = Served::new();
+    let part = mother_with_agent_parts(&served);
+    answered(&served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": part, "step": "b", "to_person": true }),
+    ));
+    let second = served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": part, "step": "c", "to_person": true }),
+    );
+    assert_eq!(
+        answered(&second)["companion_made"],
+        json!(false),
+        "{second}"
+    );
+    let theirs = person_parts_of(&served, "ship it");
+    assert_eq!(theirs.len(), 1, "{theirs:?}");
+    assert_eq!(step_words(&theirs[0]), vec!["b", "c"]);
+}
+
+#[test]
+fn unplan_to_person_with_several_person_parts_and_no_title_is_refused_naming_each() {
+    let served = Served::new();
+    let whole = served.files(json!({
+        "for": "agent", "title": "ship it", "steps": ["a", "b"],
+        "parts": [
+            { "title": "try one", "for": "person" },
+            { "title": "try two", "for": "person" }
+        ]
+    }));
+    let why = refused(&served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": whole, "step": "b", "to_person": true }),
+    ));
+    assert!(
+        why.contains("\"try one\" [") && why.contains("\"try two\" ["),
+        "{why}"
+    );
+    assert!(why.contains("`to`") && why.contains("`new: true`"), "{why}");
+    let state = served.person().state();
+    let mother = &state.tasks[&served.person().id_of("ship it")];
+    assert_eq!(step_words(mother), vec!["a", "b"]);
+    for title in ["try one", "try two"] {
+        assert!(state.tasks[&served.person().id_of(title)].steps.is_empty());
+    }
+    assert_eq!(state.parts_of(mother.id).count(), 2);
+}
+
+#[test]
+fn unplan_to_person_with_new_makes_another_part_beside_theirs() {
+    let served = Served::new();
+    let whole = served.files(json!({
+        "for": "agent", "title": "ship it", "steps": ["a", "b", "c"]
+    }));
+    let first = answered(&served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": whole, "step": "b", "to_person": true }),
+    ));
+    let second = served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": whole, "step": "c", "to_person": true, "new": true, "title": "Second round" }),
+    );
+    let kept = answered(&second);
+    assert_eq!(kept["companion_made"], json!(true), "{second}");
+    assert_ne!(kept["to"], first["to"], "{second}");
+    let theirs = person_parts_of(&served, "ship it");
+    assert_eq!(theirs.len(), 2, "{theirs:?}");
+    assert_eq!(step_words(&theirs[0]), vec!["b"]);
+    assert_eq!(step_words(&theirs[1]), vec!["c"]);
+}
+
+#[test]
+fn unplan_new_without_to_person_is_refused_and_moves_nothing() {
+    let served = Served::new();
+    let whole = served.files(json!({ "for": "agent", "title": "ship it", "steps": ["a", "b"] }));
+    let before = served.person().state().tasks.len();
+    let why = refused(&served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": whole, "step": "b", "new": true }),
+    ));
+    assert!(why.contains("`new` goes with `to_person`"), "{why}");
+    let state = served.person().state();
+    assert_eq!(state.tasks.len(), before);
+    assert_eq!(
+        step_words(&state.tasks[&served.person().id_of("ship it")]),
+        vec!["a", "b"]
+    );
+}
+
+#[test]
+fn from_a_part_with_several_person_parts_and_no_title_is_refused_naming_each() {
+    let served = Served::new();
+    let mother = served.files(json!({
+        "for": "agent", "title": "ship it",
+        "parts": [
+            { "title": "write it", "for": "agent", "steps": ["a", "b"] },
+            { "title": "try one", "for": "person" },
+            { "title": "try two", "for": "person" }
+        ]
+    }));
+    let part = served.person().id_of("write it").to_string();
+    let why = refused(&served.call(
+        "task_edit_steps",
+        json!({ "action": "remove", "task": part, "step": "b", "to_person": true }),
+    ));
+    assert!(
+        why.contains("\"try one\" [") && why.contains("\"try two\" ["),
+        "{why}"
+    );
+    assert!(why.contains("`to`") && why.contains("`new: true`"), "{why}");
+    let state = served.person().state();
+    assert_eq!(
+        step_words(&state.tasks[&served.person().id_of("write it")]),
+        vec!["a", "b"]
+    );
+    for title in ["try one", "try two"] {
+        assert!(state.tasks[&served.person().id_of(title)].steps.is_empty());
+    }
+    let _ = mother;
+}
+
 #[test]
 fn the_last_tick_names_a_ticked_step_a_failed_pull_request_raised_again() {
     let served = Served::new();

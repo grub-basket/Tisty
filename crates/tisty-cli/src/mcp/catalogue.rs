@@ -223,7 +223,8 @@ A task is an agent's or the person's, never both, or it never ends. A step is so
 do and check yourself: a test case you run is one, and what you saw goes in a `task_note` with \
 `step`. What only the person can do — trying it by hand, a real device, signing, \
 publishing, merging, deciding — goes in their own task: `task_edit_steps` (`action` «remove», `to_person` true) hands planned \
-steps to the task's one companion for them, its part, which never holds yours open. A task you \
+steps to the person's one part of the top task (parts hold no parts), made once and reused after, \
+which never holds yours open. A task you \
 make for them is theirs from `task_create` (`for` «person»); one of yours that is now wholly \
 theirs goes to them with `task_update` (`for` «person», `body` why).
 

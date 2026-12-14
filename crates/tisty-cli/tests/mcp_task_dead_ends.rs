@@ -250,9 +250,10 @@ fn handing_over_with_the_title_of_an_existing_person_part_adds_to_that_part() {
     assert_eq!(steps("Mine two"), 2);
 }
 
-// dev-qa-tl L27: without a title a part's companion is named after that part
+// dev-qa-tl L27: without a title the first hand-over names the companion after the part, and the
+// next one without a title reuses it: the person has one part on the top task
 #[test]
-fn a_part_handing_over_without_title_gets_its_own_your_part_companion() {
+fn a_part_handing_over_without_title_reuses_the_persons_one_part_of_the_top_task() {
     let served = Served::new();
     served.files(json!({
         "for": "agent", "title": "Release", "list": "Work",
@@ -261,24 +262,28 @@ fn a_part_handing_over_without_title_gets_its_own_your_part_companion() {
             { "title": "Part B", "steps": ["b1", "b2"] },
         ]
     }));
-    for (part, step) in [("Part A", "a1"), ("Part B", "b1")] {
+    for (part, step, made) in [("Part A", "a1", true), ("Part B", "b1", false)] {
         let id = served.person().id_of(part).to_string();
         let said = served.call(
             "task_edit_steps",
             json!({ "task": id, "action": "remove", "to_person": true, "step": step }),
         );
-        assert_eq!(answered(&said)["companion_made"], json!(true), "{said}");
+        assert_eq!(answered(&said)["companion_made"], json!(made), "{said}");
     }
     let state = served.person().state();
-    for part in ["Part A: your part", "Part B: your part"] {
-        let one = &state.tasks[&served.person().id_of(part)];
-        assert_eq!(one.steps.len(), 1, "{part}");
-        assert!(one.for_person);
-    }
+    let one = &state.tasks[&served.person().id_of("Part A: your part")];
+    assert_eq!(one.steps.len(), 2);
+    assert!(one.for_person);
+    assert!(
+        state
+            .tasks
+            .values()
+            .all(|task| task.title != "Part B: your part")
+    );
 }
 
 #[test]
-fn the_top_task_handing_over_without_title_never_lands_in_a_parts_companion() {
+fn the_top_task_handing_over_without_title_reuses_the_persons_one_part() {
     let served = Served::new();
     let root = served.files(json!({
         "for": "agent", "title": "Sprint 12", "steps": ["Aprobar la salida"],
@@ -293,12 +298,16 @@ fn the_top_task_handing_over_without_title_never_lands_in_a_parts_companion() {
         "task_edit_steps",
         json!({ "action": "remove", "task": root, "step": "Aprobar la salida", "to_person": true }),
     );
-    assert_eq!(answered(&said)["companion_made"], json!(true), "{said}");
+    assert_eq!(answered(&said)["companion_made"], json!(false), "{said}");
     let state = served.person().state();
     let iphone = &state.tasks[&served.person().id_of("BUG-88 · Prueba manual en iPhone")];
-    assert_eq!(iphone.steps.len(), 1, "{said}");
-    let own = &state.tasks[&served.person().id_of("Sprint 12: your part")];
-    assert_eq!(own.steps[0].text, "Aprobar la salida");
+    assert_eq!(iphone.steps.len(), 2, "{said}");
+    assert!(
+        state
+            .tasks
+            .values()
+            .all(|task| task.title != "Sprint 12: your part")
+    );
 }
 
 fn assert_moves(
