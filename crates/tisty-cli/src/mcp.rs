@@ -43,6 +43,7 @@ mod mending;
 mod mistaken;
 mod moving;
 mod new_lists;
+mod note_files;
 mod open_task;
 mod opening;
 mod outside;

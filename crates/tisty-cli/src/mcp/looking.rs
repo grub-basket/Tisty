@@ -71,6 +71,9 @@ const SIZED: [&str; 2] = ["chars", "cursor"];
 fn sized(args: &Value) -> Result<(), Refused> {
     let full = args.get("full").and_then(Value::as_bool).unwrap_or(false);
     let all = args.get("notes").and_then(Value::as_u64) == Some(0);
+    if args.get("ref").is_some() {
+        return Ok(());
+    }
     if args.get("cursor").is_some() && !all {
         return Err(Refused::Tool(
             "`cursor` on a task carries on a `notes: 0` read in parts; its trail pages with \

@@ -6,7 +6,7 @@ expression: "rules(Some(\"documents\"))"
 
 Ask `workspace_help` (`kind: "rules"`) for the one you need now, by its `topic`:
 - `"documents/readable"` (1,301 characters): Write it to be read — headings, lists and order the next reader can follow.
-- `"documents/reading"` (4,906 characters): Documents — finding, reading by parts, changing before adding, handing one out.
+- `"documents/reading"` (4,969 characters): Documents — finding, reading by parts, changing before adding, handing one out.
 - `"documents/versions"` (742 characters): What a document said before — past versions and going back to one.
 - `"documents/living"` (1,529 characters): One living document per subject — its shape, decisions, history and pages.
 - `"documents/removing"` (1,082 characters): Removing and putting away — marking instead of deleting, archiving.
@@ -14,4 +14,4 @@ Ask `workspace_help` (`kind: "rules"`) for the one you need now, by its `topic`:
 - `"documents/diary"` (658 characters): The diary — the person's diary, and when you may add to it.
 - `"documents/agents"` (1,097 characters): Assistants' files in AGENTS — rule files, skills and hooks, changed only by proposing.
 
-`"documents/whole"` brings all 8 at once: 12,821 characters, about 3,205 tokens.
+`"documents/whole"` brings all 8 at once: 12,884 characters, about 3,221 tokens.

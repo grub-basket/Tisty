@@ -1079,7 +1079,7 @@ impl Reading<'_> {
 
     /// One journal note, whole, however long it is: the index cuts notes, and this is the way
     /// back to one without bringing every later note along.
-    fn note_read(&self, refs: &Refs, note: &LogEntry) -> Told {
+    fn note_read(&self, refs: &Refs, note: &LogEntry, args: &Value) -> Result<Told, Refused> {
         let body = kept_here(&note.body);
         let mut told = Told::new();
         let mut kept = json!({
@@ -1118,10 +1118,17 @@ impl Reading<'_> {
             told.text.push_str(&format!("\n\n{UNPATHED}"));
             kept["unpathed"] = json!(UNPATHED);
         }
+        if let Some(read) = super::note_files::of_note(self.paths, &note.body, args)? {
+            told.text.push_str(&read.text);
+            kept["files"] = read.files;
+            if let Some(next) = read.next {
+                kept["next"] = json!(next);
+            }
+        }
         if let Value::Object(kept) = kept {
             told.whole = kept;
         }
-        told
+        Ok(told)
     }
 }
 
@@ -1175,16 +1182,26 @@ pub(super) fn read(
         }
         Wanted::Full => full::full(reading, &refs, widened, budget(args))?,
         Wanted::Ref(said) => {
-            let mut told = match refs.find(reading.task, said) {
+            let found = refs.find(reading.task, said);
+            if matches!(found, Some(Held::Step(_) | Held::Record(_)))
+                && (args.get("chars").is_some() || args.get("cursor").is_some())
+            {
+                return Err(Refused::Tool(
+                    "`chars` and `cursor` with a `ref` page the text of a note's files; a step or \
+                     a record comes whole. Nothing was read."
+                        .into(),
+                ));
+            }
+            let mut told = match found {
                 Some(Held::Step(step)) => {
                     let mut told = reading.step_detail(&refs, step, widened, true);
                     reading.step_trail(step, &mut told)?;
                     told
                 }
                 Some(Held::Record(record)) => reading.record_read(&refs, record),
-                Some(Held::Note(one)) => reading.note_read(&refs, one),
+                Some(Held::Note(one)) => reading.note_read(&refs, one, args)?,
                 None if let Some(one) = super::layer_refs::note(reading.task, said) => {
-                    reading.note_read(&refs, one)
+                    reading.note_read(&refs, one, args)?
                 }
                 None if let Some(part) = part_holding(reading, said) => {
                     return Err(Refused::Tool(format!(

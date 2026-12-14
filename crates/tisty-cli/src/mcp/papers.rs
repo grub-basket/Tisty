@@ -322,7 +322,15 @@ pub(super) fn not_a_task_s_words(name: &str, args: &Value) -> Result<(), Refused
         })
         .map(str::trim)
         .find(|file| tisty_core::task_docs::task_of_file(file).is_some());
+    let exporting =
+        name == "file_transfer" && args.get("action").and_then(Value::as_str) == Some("export_doc");
+    if exporting && args.get("task").is_some() {
+        return Ok(());
+    }
     match named {
+        Some(file) if exporting => Err(Refused::Tool(format!(
+            "{file} is a task's page: `file_transfer` (`action: \"export_doc\"`) takes its task's id as `task`, and copies the page out with the files on its notes."
+        ))),
         Some(file) => Err(Refused::Tool(format!(
             "{file} is a task's page: write it with `doc_edit` or `doc_edit_table` by its own name. It is no document to put away, mark, file or hang as a page: the task ends with `task_resolve`, moves with `task_update`, and keeps files with `file_transfer` (`action: \"attach\"`) and the task's id."
         ))),

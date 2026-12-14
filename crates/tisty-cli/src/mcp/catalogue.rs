@@ -395,8 +395,8 @@ document back.
 
 To hand a document to another place — Confluence, Jira, Notion, Linear, GitHub — `workspace_read` with \
 `view` «markdown» gives it whole in GitHub Markdown, and `left_out` says what does not travel: tell \
-the person before they publish. Attached files stay here, and `file_transfer` (`action` «export_doc») writes them into a \
-folder for that place's tool to upload; diagrams stay mermaid fences, which Confluence and Jira \
+the person before they publish. Attached files stay here, and `file_transfer` (`action` «export_doc», with the `doc`, or \
+with the `task` for the files on its notes) writes them into a folder for that place's tool to upload; diagrams stay mermaid fences, which Confluence and Jira \
 show as code; links to documents and tasks become plain words; pens, underlines, icons and folds \
 go as HTML tags. Each page is read on its own.
 

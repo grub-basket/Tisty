@@ -6,6 +6,7 @@ mod applying;
 pub mod arriving;
 pub mod assistant_notes;
 pub mod attach;
+pub mod attached_text;
 pub mod backup;
 pub mod beside;
 pub mod brain;

@@ -14,7 +14,7 @@ expression: tool
     "additionalProperties": false,
     "properties": {
       "chars": {
-        "description": "Char budget: a doc part; a task's `full` or `notes: 0`, to 40,000",
+        "description": "Char budget: a doc part; a task's `full`, `notes: 0` or note `ref`, to 40,000",
         "type": "integer"
       },
       "cursor": {
@@ -68,6 +68,7 @@ expression: tool
         "type": "string"
       },
       "ref": {
+        "description": "Opens a step, record or note; a note brings its files' text",
         "type": "string"
       },
       "section": {

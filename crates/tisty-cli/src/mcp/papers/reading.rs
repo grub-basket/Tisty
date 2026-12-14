@@ -27,9 +27,19 @@ pub(in crate::mcp) fn in_sight(
 }
 
 pub(in crate::mcp) fn export_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
+    if let Some(task) = text(args, "task") {
+        if text(args, "doc").is_some() {
+            return Err(Refused::Tool(
+                "exporting takes a `doc` or a `task`, not both: one folder is written for one of them."
+                    .into(),
+            ));
+        }
+        return super::super::note_files::export_task(paths, args, &task);
+    }
     let Some(which) = text(args, "doc") else {
         return Err(Refused::Tool(
-            "exporting needs the `doc` to take out.".into(),
+            "exporting needs the `doc` to take out, or a `task` to take out its page and the files on its notes."
+                .into(),
         ));
     };
     let Some(said) = text(args, "into") else {
@@ -42,76 +52,8 @@ pub(in crate::mcp) fn export_doc(paths: &Paths, args: &Value) -> Result<Value, R
         return Err(Refused::Missing(no_document_called(&state, &which)));
     };
     in_sight(&state, kept, &which)?;
-
-    let asked = std::path::Path::new(&said);
-    let into = reachable_or(paths, &said, asked, "leave files")?;
-    if !into.is_dir() {
-        return Err(Refused::Tool(format!(
-            "{said:?} is not a folder. Name one that exists, and the files are left inside it."
-        )));
-    }
-    if tisty_core::agents::inside_an_assistant(&into) {
-        return Err(Refused::Tool(format!(
-            "{said:?} is inside an assistant's own folder, which only the Agents folder writes. \
-             Name a folder outside it."
-        )));
-    }
-
-    let body = match kept.task_of {
-        Some(_) => tisty_core::docs::read(&paths.docs(), &which).map_err(hitch)?,
-        None => tisty_core::docs::read(&paths.docs(), &which).unwrap_or_default(),
-    };
-    let pages: Vec<String> = state
-        .pages_read(kept.id, &body)
-        .iter()
-        .map(|one| one.file.clone())
-        .collect();
-    let beside = tisty_carrier::place_of(
-        tisty_core::Config::load_or_init(paths)
-            .map_err(hitch)?
-            .sync
-            .as_ref(),
-    );
-    // A task's page goes out with its properties written, under the task's own name.
-    let task = kept.task_of.and_then(|_| {
-        let owner = tisty_core::task_docs::behind(&state).get(&which).copied()?;
-        state.tasks.get(&owner)
-    });
-    let masked = |text: &str| super::super::masking::masked(&state, text);
-    let taken = match task {
-        Some(task) => {
-            let list = task
-                .list
-                .and_then(|at| state.lists.get(&at))
-                .map(|one| one.name.as_str());
-            let dressed = tisty_core::task_front::dressed(&body, task, list);
-            tisty_core::docs::laid_out_from(
-                paths.data(),
-                &which,
-                &dressed,
-                &pages,
-                &into,
-                &tisty_core::docs::TakenOut {
-                    called: Some(&tisty_core::docs::spelled(&task.title)),
-                    also: beside.as_deref(),
-                    shown: &masked,
-                },
-            )
-        }
-        None => tisty_core::docs::laid_out_from(
-            paths.data(),
-            &which,
-            &state.keyed(&which, &body),
-            &pages,
-            &into,
-            &tisty_core::docs::TakenOut {
-                called: None,
-                also: beside.as_deref(),
-                shown: &masked,
-            },
-        ),
-    }
-    .map_err(hitch)?;
+    let into = destination(paths, &said)?;
+    let (taken, pages) = laid_out(paths, &state, &which, kept, &into)?;
 
     Ok(told(
         format!(
@@ -142,6 +84,95 @@ pub(in crate::mcp) fn export_doc(paths: &Paths, args: &Value) -> Result<Value, R
             "pages": pages,
         }),
     ))
+}
+
+pub(in crate::mcp) fn destination(
+    paths: &Paths,
+    said: &str,
+) -> Result<std::path::PathBuf, Refused> {
+    let asked = std::path::Path::new(said);
+    let into = reachable_or(paths, said, asked, "leave files")?;
+    if !into.is_dir() {
+        return Err(Refused::Tool(format!(
+            "{said:?} is not a folder. Name one that exists, and the files are left inside it."
+        )));
+    }
+    if tisty_core::agents::inside_an_assistant(&into) {
+        return Err(Refused::Tool(format!(
+            "{said:?} is inside an assistant's own folder, which only the Agents folder writes. \
+             Name a folder outside it."
+        )));
+    }
+    Ok(into)
+}
+
+pub(in crate::mcp) fn synced_place(paths: &Paths) -> Result<Option<std::path::PathBuf>, Refused> {
+    Ok(tisty_carrier::place_of(
+        tisty_core::Config::load_or_init(paths)
+            .map_err(hitch)?
+            .sync
+            .as_ref(),
+    ))
+}
+
+pub(in crate::mcp) fn laid_out(
+    paths: &Paths,
+    state: &State,
+    which: &str,
+    kept: &tisty_core::model::Kept,
+    into: &std::path::Path,
+) -> Result<(tisty_core::docs::Taken, Vec<String>), Refused> {
+    let body = match kept.task_of {
+        Some(_) => tisty_core::docs::read(&paths.docs(), which).map_err(hitch)?,
+        None => tisty_core::docs::read(&paths.docs(), which).unwrap_or_default(),
+    };
+    let pages: Vec<String> = state
+        .pages_read(kept.id, &body)
+        .iter()
+        .map(|one| one.file.clone())
+        .collect();
+    let beside = synced_place(paths)?;
+    // A task's page goes out with its properties written, under the task's own name.
+    let task = kept.task_of.and_then(|_| {
+        let owner = tisty_core::task_docs::behind(state).get(which).copied()?;
+        state.tasks.get(&owner)
+    });
+    let masked = |text: &str| super::super::masking::masked(state, text);
+    let taken = match task {
+        Some(task) => {
+            let list = task
+                .list
+                .and_then(|at| state.lists.get(&at))
+                .map(|one| one.name.as_str());
+            let dressed = tisty_core::task_front::dressed(&body, task, list);
+            tisty_core::docs::laid_out_from(
+                paths.data(),
+                which,
+                &dressed,
+                &pages,
+                into,
+                &tisty_core::docs::TakenOut {
+                    called: Some(&tisty_core::docs::spelled(&task.title)),
+                    also: beside.as_deref(),
+                    shown: &masked,
+                },
+            )
+        }
+        None => tisty_core::docs::laid_out_from(
+            paths.data(),
+            which,
+            &state.keyed(which, &body),
+            &pages,
+            into,
+            &tisty_core::docs::TakenOut {
+                called: None,
+                also: beside.as_deref(),
+                shown: &masked,
+            },
+        ),
+    }
+    .map_err(hitch)?;
+    Ok((taken, pages))
 }
 
 pub(in crate::mcp) fn walked(

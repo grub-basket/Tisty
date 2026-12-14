@@ -1064,6 +1064,17 @@ pub fn found(reference: &str, root: &Path, also: Option<&Path>) -> Result<PathBu
     }
 }
 
+/// Only a file whose real path, links followed, still lies in a shed of this store.
+pub fn found_within(reference: &str, root: &Path, also: Option<&Path>) -> Option<PathBuf> {
+    let at = found(reference, root, also).ok()?;
+    let real = std::fs::canonicalize(&at).ok()?;
+    let sheds = std::iter::once(root).chain(also);
+    let within = sheds
+        .filter_map(|one| std::fs::canonicalize(one.join(SHED)).ok())
+        .any(|shed| real.starts_with(shed));
+    (within && real.is_file()).then_some(at)
+}
+
 pub fn resolve(reference: &str, root: &Path) -> Result<PathBuf> {
     let flat = canonical(reference);
     let reference = flat.as_deref().unwrap_or(reference);

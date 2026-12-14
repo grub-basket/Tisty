@@ -560,9 +560,6 @@ pub fn laid_out_from(
     out: &TakenOut,
 ) -> Result<Taken> {
     let (called, also) = (out.called, out.also);
-    if into.starts_with(data) || data.starts_with(into) {
-        return Err(Error::OutsideTheStore(into.display().to_string()));
-    }
     let body = (out.shown)(body).unwrap_or_else(|| body.to_string());
 
     let named = match called {
@@ -572,12 +569,7 @@ pub fn laid_out_from(
             spelled(if named.is_empty() { id } else { &named })
         }
     };
-    let folder = into.join(&named);
-    std::fs::create_dir_all(into)?;
-    if folder.exists() {
-        return Err(Error::AlreadyTakenOut(named.clone()));
-    }
-    std::fs::create_dir(&folder)?;
+    let folder = made_folder(data, into, &named)?;
 
     let wide = pages.len().to_string().len().max(2);
     let mut missed = 0;
@@ -624,6 +616,20 @@ pub fn laid_out_from(
     })
 }
 
+/// A new folder for an export, never one inside the store or one already there.
+pub fn made_folder(data: &Path, into: &Path, named: &str) -> Result<PathBuf> {
+    if into.starts_with(data) || data.starts_with(into) {
+        return Err(Error::OutsideTheStore(into.display().to_string()));
+    }
+    let folder = into.join(named);
+    std::fs::create_dir_all(into)?;
+    if folder.exists() {
+        return Err(Error::AlreadyTakenOut(named.to_string()));
+    }
+    std::fs::create_dir(&folder)?;
+    Ok(folder)
+}
+
 fn left_behind(left: &mut Vec<String>, one: String) {
     if !left.contains(&one) {
         left.push(one);
@@ -643,24 +649,45 @@ fn laid_out(
     named: &str,
     also: Option<&Path>,
 ) -> Result<Taken> {
+    let references = crate::refs::extract(body).into_iter().map(|one| one.target);
+    let (taken, copied) = carried(data, references, folder, also)?;
+    write_atomic(&folder.join(named), beside(body, &copied).as_bytes())?;
+    Ok(taken)
+}
+
+/// The files of a task's notes, beside its page in a folder an export already made.
+pub fn files_out(
+    data: &Path,
+    references: &[String],
+    folder: &Path,
+    also: Option<&Path>,
+) -> Result<Taken> {
+    let named = references
+        .iter()
+        .filter_map(|one| crate::attach::canonical(one));
+    carried(data, named, folder, also).map(|(taken, _)| taken)
+}
+
+fn carried(
+    data: &Path,
+    references: impl Iterator<Item = String>,
+    folder: &Path,
+    also: Option<&Path>,
+) -> Result<(Taken, std::collections::BTreeSet<String>)> {
     let held = data.join("attachments");
     let mut taken = Taken::default();
     let mut copied = std::collections::BTreeSet::new();
-    for one in crate::refs::extract(body).into_iter().map(|one| one.target) {
+    for one in references {
         if !one.starts_with("attachments/") {
             continue;
         }
-        let Ok(from) = crate::attach::found(&one, data, also) else {
+        let Some(from) = crate::attach::found_within(&one, data, also) else {
             left_behind(&mut taken.left, one);
             continue;
         };
         let Some(rest) = shelved(&from, &held, also) else {
             continue;
         };
-        if !from.is_file() {
-            left_behind(&mut taken.left, one);
-            continue;
-        }
         let at = folder.join("attachments").join(rest);
         if let Some(under) = at.parent() {
             std::fs::create_dir_all(under)?;
@@ -672,8 +699,7 @@ fn laid_out(
             left_behind(&mut taken.left, one);
         }
     }
-    write_atomic(&folder.join(named), beside(body, &copied).as_bytes())?;
-    Ok(taken)
+    Ok((taken, copied))
 }
 
 // Only a file that was copied is named where it now sits; a link that merely looks like one stays.

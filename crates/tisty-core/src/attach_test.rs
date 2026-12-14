@@ -1809,3 +1809,39 @@ fn a_picture_s_file_name_says_nothing_of_what_it_shows() {
         assert_eq!(shows(nothing, leaf), None, "{nothing:?}");
     }
 }
+
+#[test]
+fn found_within_finds_a_file_in_the_shed_and_not_a_missing_one() {
+    let root = tempfile::tempdir().unwrap();
+    let shed = root.path().join("attachments");
+    std::fs::create_dir_all(&shed).unwrap();
+    std::fs::write(shed.join("notes-3abd7668.md"), "words").unwrap();
+
+    assert!(found_within("notes-3abd7668.md", root.path(), None).is_some());
+    assert!(found_within("gone-3abd7668.md", root.path(), None).is_none());
+}
+
+#[test]
+fn found_within_refuses_references_that_climb_or_point_elsewhere() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join("attachments")).unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let secret = outside.path().join("secret.txt");
+    std::fs::write(&secret, "private").unwrap();
+    std::fs::write(root.path().join("outside.txt"), "x").unwrap();
+    let absolute = secret.to_string_lossy().into_owned();
+
+    for reference in [
+        "../outside.txt",
+        "../../outside.txt",
+        "attachments/../outside.txt",
+        absolute.as_str(),
+        "attachments\\file-3abd7668.txt",
+        "..\\outside.txt",
+    ] {
+        assert!(
+            found_within(reference, root.path(), None).is_none(),
+            "{reference}"
+        );
+    }
+}
