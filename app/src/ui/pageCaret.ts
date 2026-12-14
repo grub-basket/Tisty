@@ -1,5 +1,5 @@
 import { byteFrom, type Reckoned, unitFrom } from "../placing";
-import { blankAt, changeOf, lineEnd, lineStart, type Span } from "./pageEdits";
+import { blankAt, changeOf, lineEnd, lineStart, pastFeeds, type Span } from "./pageEdits";
 import { foldReached } from "./pageFolds";
 import { closing, opening } from "./pageLists";
 import { balanced, wordsFrom } from "./pageMarks";
@@ -36,12 +36,37 @@ export type Caret = ReturnType<typeof caretOn>;
 
 export type Taken = ReturnType<Caret["taken"]>;
 
+const FENCE = /^[ \t]*(?:>[ \t]?)*[ \t]*(`{3,}|~{3,})(.*)$/;
+
+// Inside a fenced block blank lines are the code's own, so the lines before a place tell whether it is fenced.
+const fencedAt = (text: string, at: number) => {
+  let open: string | null = null;
+  for (const line of text.slice(0, lineStart(text, at)).split("\n")) {
+    const [, fence, rest] = FENCE.exec(line.replace(/\r$/, "")) ?? [];
+    if (!fence) continue;
+    if (open === null) open = fence;
+    else if (fence[0] === open[0] && fence.length >= open.length && !rest?.trim()) open = null;
+  }
+  return open !== null;
+};
+
+// Whole lines taken away take the blank line that parted them from the next block too, or from the one before at the end.
+const linesWhole = (text: string, span: Span): Span => {
+  const start = lineStart(text, span.from);
+  const end = lineEnd(text, span.to);
+  if (text.slice(start, span.from).trim() || text.slice(span.to, end).trim()) return span;
+  const next = pastFeeds(text, end, false);
+  if (next < text.length) return { from: start, to: next };
+  const before = pastFeeds(text, start, true);
+  return before > 0 ? { from: before, to: end } : span;
+};
+
 type Spot = [Node, number];
 
 export type Standing = { readonly range: AbstractRange | null; readonly lagging: boolean };
 
 const FENCED = "figure.code[data-at]";
-const FRONT = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+export const FRONT = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
 const FENCE_LINE = /^[ \t]*(?:`{3,}|~{3,})[ \t]*\r?$/;
 const LINE_MARKS =
   /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/;
@@ -214,6 +239,13 @@ export const caretOn = (writer: Writer) => {
     const { mend } = choice;
     const left = mend ? mended(text, { ...span, insert: "" }, mend).insert : "";
     return { ...span, carried: carriedOf(text, span, mend), left };
+  };
+
+  // Words cut away leave no empty line where they stood, unless they were code or reached across blocks.
+  const takenWhole = (one: ReturnType<typeof taken>): ReturnType<typeof taken> => {
+    const text = hands.text();
+    if (!one || one.left || fencedAt(text, one.from)) return one;
+    return { ...one, ...linesWhole(text, one) };
   };
 
   // A menu of the window hands the focus back to the frame, not to the words, so the sheet takes it again.
@@ -521,6 +553,7 @@ export const caretOn = (writer: Writer) => {
     spanChosen,
     chosenNow,
     taken,
+    takenWhole,
     focused,
     caretLaid,
     placeAt,

@@ -137,6 +137,42 @@ export const wholeBehind = (node: Node, offset: number): Element | null => {
 export const unwritable = (node: Node) =>
   Boolean(elementOf(node)?.closest(`.page > [contenteditable="false"], ${WHOLE}`));
 
+// Code written in a line is drawn whole, apart from a code block's own <code>.
+const inlineCode = (node: Node | null | undefined): HTMLElement | null => {
+  const one = node?.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : null;
+  return one?.matches(".page code[data-src]") && !one.closest("pre") ? one : null;
+};
+
+export const codeAt = (target: EventTarget | null) =>
+  inlineCode((target as Element | null)?.closest?.("code") ?? null);
+
+// The code a caret stands right before or after, past the empty letters laid beside a piece.
+export const codeBeside = (node: Node, offset: number): HTMLElement | null => {
+  const sides = (one: Node, at: number): [Node | null, Node | null] =>
+    one.nodeType === Node.TEXT_NODE
+      ? [
+          at === 0 ? one.previousSibling : null,
+          at === (one as Text).length ? one.nextSibling : null,
+        ]
+      : [one.childNodes[at - 1] ?? null, one.childNodes[at] ?? null];
+  let [before, after] = sides(node, offset);
+  let holder: Node | null = node.nodeType === Node.TEXT_NODE ? node : null;
+  // Words drawn in a span of their own stand beside the code through their span.
+  while (holder && !before && !after && holder.parentElement?.matches("span[data-src]")) {
+    const span: Element = holder.parentElement;
+    const first = holder === span.firstChild && offset === 0;
+    const last = holder === span.lastChild && offset === (holder as Text).length;
+    before = first ? span.previousSibling : null;
+    after = last ? span.nextSibling : null;
+    holder = null;
+  }
+  const blank = (one: Node | null) =>
+    one?.nodeType === Node.TEXT_NODE && !shownWords((one as Text).data);
+  while (blank(before)) before = before?.previousSibling ?? null;
+  while (blank(after)) after = after?.nextSibling ?? null;
+  return inlineCode(before) ?? inlineCode(after);
+};
+
 // The browser leaves a caret in an empty code block on its <pre> or figure, outside the <code>.
 export const inCode = (node: Node) => {
   const element = elementOf(node);

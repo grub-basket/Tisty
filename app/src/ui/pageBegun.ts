@@ -6,12 +6,30 @@ import { fieldAsked } from "./pageFields";
 import type { Laying } from "./pageLaying";
 import { closing, joinedAt, opening } from "./pageLists";
 import { closeOf, joinedAcross, openOf } from "./pageMarks";
-import { caretLaidOn, inCode } from "./pageNodes";
+import { caretLaidOn, codeAt, codeBeside, inCode, onSheet, unwritable } from "./pageNodes";
 import { placeOf, TITLE_SLOT } from "./pagePlaces";
 import { GHOST, titledAfterFront } from "./pageSpots";
 import { choiceKept, type Kept, type Writer } from "./pageWriter";
 
 export type Begun = ReturnType<typeof begunOn>;
+
+// The words of inline code as written between its backticks, one space each side dropped when both are there.
+export const codeWords = (written: string): string | null => {
+  const ticks = /^`+/.exec(written)?.[0] ?? "";
+  if (!ticks || !written.endsWith(ticks) || written.length < ticks.length * 2) return null;
+  const inner = written.slice(ticks.length, written.length - ticks.length);
+  const padded = inner.length > 2 && inner.startsWith(" ") && inner.endsWith(" ") && inner.trim();
+  return padded ? inner.slice(1, -1) : inner;
+};
+
+// Inline code takes one backtick more than the longest run inside it, and a space each side where one would be read away.
+export const codeSpanOf = (said: string) => {
+  const longest = Math.max(0, ...(said.match(/`+/g) ?? []).map((run) => run.length));
+  const ticks = "`".repeat(longest + 1);
+  const spaced = said.startsWith(" ") && said.endsWith(" ") && said.trim();
+  const pad = said.startsWith("`") || said.endsWith("`") || spaced ? " " : "";
+  return `${ticks}${pad}${said}${pad}${ticks}`;
+};
 
 export const begunOn = (writer: Writer, caret: Caret, laying: Laying) => {
   const { page, hands } = writer;
@@ -139,6 +157,50 @@ export const begunOn = (writer: Writer, caret: Caret, laying: Laying) => {
     });
   };
 
+  // Code in a line is drawn whole, so its words are mended in a field over it, as written between its backticks.
+  const codeMended = (piece: HTMLElement) => {
+    const at = placeOf(piece, "data-src");
+    if (!at || (piece.parentElement && unwritable(piece.parentElement))) return;
+    const text = hands.text();
+    const from = charsAt(text, at[0]);
+    const to = charsAt(text, at[1]);
+    const written = text.slice(from, to);
+    const value = codeWords(written);
+    if (value === null) return;
+    void fieldAsked(page, piece.getBoundingClientRect(), t("codeSpan"), { value }).then((said) => {
+      const sheet = page.querySelector<HTMLElement>(".page");
+      const stale = hands.text().slice(from, to) !== written;
+      if (said !== null && said !== value.trim() && !stale) {
+        const insert = codeSpanOf(said);
+        return put({ from, to, insert }, from + insert.length);
+      }
+      // A click elsewhere on the page closes the field too, and the caret it laid stays.
+      if (sheet?.contains(page.activeElement)) return;
+      if (stale) return sheet?.focus();
+      caret.placeAt(to);
+    });
+  };
+
+  const codeDoubled = (event: MouseEvent) => {
+    const piece = codeAt(event.target);
+    if (!piece || !onSheet(page, event)) return;
+    event.preventDefault();
+    codeMended(piece);
+  };
+
+  const codeKeyed = (event: KeyboardEvent) => {
+    if (event.key !== "F2" || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+      return;
+    const range = caret.chosen();
+    const piece =
+      range?.collapsed &&
+      onSheet(page, event) &&
+      codeBeside(range.startContainer, range.startOffset);
+    if (!piece) return;
+    event.preventDefault();
+    codeMended(piece);
+  };
+
   const beginAbove = (at: number, seed: string, tail: string, near: Element) =>
     laidGhost(near, false, at, seed, tail, true);
 
@@ -154,5 +216,17 @@ export const begunOn = (writer: Writer, caret: Caret, laying: Laying) => {
     laidGhost(fold, true, at, "\n\n", closing(text, at));
   };
 
-  return { waited, dropBegun, firstKey, typed, begin, beginAbove, intoFold, quoted, hintWords };
+  return {
+    waited,
+    dropBegun,
+    firstKey,
+    typed,
+    begin,
+    beginAbove,
+    intoFold,
+    quoted,
+    hintWords,
+    codeDoubled,
+    codeKeyed,
+  };
 };

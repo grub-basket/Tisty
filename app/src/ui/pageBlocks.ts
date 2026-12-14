@@ -18,6 +18,16 @@ export const blank = (text: string, at: number) => {
   return !text.slice(start, end < 0 ? text.length : end).trim();
 };
 
+const KEPT_BLANK = "&nbsp;";
+
+// A blank line kept on the page holds only `&nbsp;`, so what is asked for on it takes its place, as on a line just begun.
+const keptBlank = (text: string, at: number) => {
+  const start = lineStart(text, at);
+  const end = text.indexOf("\n", start);
+  const line = text.slice(start, end < 0 ? text.length : end).replace(/\r$/, "");
+  return line.trim() === KEPT_BLANK ? { from: start, to: start + line.length } : null;
+};
+
 // A block goes on the line just begun, or after the block the caret stands in, a blank line apart.
 export const blockPlaced = (
   text: string,
@@ -25,7 +35,13 @@ export const blockPlaced = (
   end: number,
   block: string,
   inside: number,
-) => {
+): { readonly edit: Edit; readonly caret: number } => {
+  const kept = keptBlank(text, at);
+  if (kept) {
+    const left = `${text.slice(0, kept.from)}${text.slice(kept.to)}`;
+    const laid = blockPlaced(left, kept.from, kept.from, block, inside);
+    return { edit: { ...laid.edit, to: laid.edit.to + kept.to - kept.from }, caret: laid.caret };
+  }
   if (blank(text, at)) {
     const start = lineStart(text, at);
     const above = text.slice(0, start);
@@ -54,6 +70,11 @@ export const placed = (
   const how = "stuck" in one.put ? { block: ideaOpened(text.slice(0, at)), at: -1 } : one.put;
   if ("wrap" in how) return { wrap: how.wrap, close: how.close ?? how.wrap };
   if ("ask" in how) return { ask: how.ask, block: how.block };
+  const kept = "block" in how ? null : keptBlank(text, at);
+  if (kept && "inline" in how)
+    return { edit: { ...kept, insert: how.inline }, caret: kept.from + how.at };
+  if (kept && "line" in how)
+    return { edit: { ...kept, insert: how.line }, caret: kept.from + how.line.length };
   if ("inline" in how)
     return { edit: { from: at, to: at, insert: how.inline }, caret: at + how.at };
   if ("line" in how) {

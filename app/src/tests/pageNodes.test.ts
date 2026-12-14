@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { TISTY_MARKDOWN } from "../ui/clipboarding";
-import { besideBox, brokenBy, letterAhead, opened } from "../ui/pageNodes";
+import { codeSpanOf, codeWords } from "../ui/pageBegun";
+import { besideBox, brokenBy, codeAt, codeBeside, letterAhead, opened } from "../ui/pageNodes";
 import { writtenOn } from "../ui/pageWriting";
 
 const PAGE =
@@ -497,5 +498,102 @@ describe("the letter ahead of a caret", () => {
     expect(letterAhead(line, 2)).toEqual([line, 2]);
     expect(letterAhead(bold, 1)).toBeNull();
     expect(letterAhead(line, 3)).toBeNull();
+  });
+});
+
+describe("inline code beside a caret", () => {
+  const drawn = () => {
+    document.body.innerHTML =
+      '<article class="page"><p data-at="0-14"><span data-src="0-4">Uno </span><code data-src="4-9" contenteditable="false">dos</code><span data-src="9-14"> tres</span></p><figure class="code"><pre><code data-src="16-20">x</code></pre></figure></article>';
+    return Array.from(document.querySelectorAll("span[data-src]")).map(
+      (one) => one.firstChild as Text,
+    );
+  };
+
+  it("is found from the words right before it and right after it", () => {
+    const [before, after] = drawn();
+    const code = document.querySelector("p code");
+    expect(codeBeside(before, before.length)).toBe(code);
+    expect(codeBeside(after, 0)).toBe(code);
+    expect(codeBeside(document.querySelector("p") as Node, 2)).toBe(code);
+  });
+
+  it("is not found from the middle of the words, nor in a code block", () => {
+    const [before, after] = drawn();
+    expect(codeBeside(before, 2)).toBeNull();
+    expect(codeBeside(after, 1)).toBeNull();
+    const block = document.querySelector("pre code")?.firstChild as Text;
+    expect(codeBeside(block, 0)).toBeNull();
+    expect(codeAt(document.querySelector("pre code"))).toBeNull();
+    expect(codeAt(document.querySelector("p code"))).toBe(document.querySelector("p code"));
+  });
+});
+
+describe("the words of inline code", () => {
+  it.each([
+    ["`dos`", "dos"],
+    ["`` x`y ``", "x`y"],
+    ["`  `", "  "],
+    ["`` `a ``", "`a"],
+  ])("reads %s as %s", (written, words) => {
+    expect(codeWords(written)).toBe(words);
+  });
+
+  it("reads nothing from what is not inline code", () => {
+    expect(codeWords("dos")).toBeNull();
+    expect(codeWords("``dos`")).toBeNull();
+  });
+
+  it.each([
+    ["dos", "`dos`"],
+    ["do`s", "``do`s``"],
+    ["a``b", "```a``b```"],
+    ["`a", "`` `a ``"],
+  ])("writes %s as %s", (words, written) => {
+    expect(codeSpanOf(words)).toBe(written);
+    expect(codeWords(written)).toBe(words);
+  });
+});
+
+describe("inline code beside a caret, more places", () => {
+  it("is found past empty letters laid beside it", () => {
+    document.body.innerHTML =
+      '<article class="page"><p data-at="0-9"><span data-src="0-4">Uno </span><code data-src="4-9" contenteditable="false">dos</code>\u200B</p></article>';
+    const paragraph = document.querySelector("p") as Node;
+    expect(codeBeside(paragraph, 3)).toBe(document.querySelector("code"));
+  });
+
+  it("is not found from a caret on words with no code near", () => {
+    document.body.innerHTML =
+      '<article class="page"><p data-at="0-8"><span data-src="0-8">solo uno</span></p></article>';
+    const words = document.querySelector("span")?.firstChild as Text;
+    expect(codeBeside(words, 0)).toBeNull();
+    expect(codeBeside(words, words.length)).toBeNull();
+  });
+
+  it("takes no target that is not an element, or code outside the page", () => {
+    document.body.innerHTML = '<p><code data-src="0-3">x</code></p>';
+    expect(codeAt(null)).toBeNull();
+    expect(codeAt(document.querySelector("code"))).toBeNull();
+    expect(codeAt(document.querySelector("code")?.firstChild ?? null)).toBeNull();
+  });
+});
+
+describe("the words of inline code, edges", () => {
+  it("reads padded words and keeps only one space each side", () => {
+    expect(codeWords("`  a  `")).toBe(" a ");
+    expect(codeWords("`` ` ``")).toBe("`");
+  });
+
+  it("reads nothing from a pair of ticks with nothing between", () => {
+    expect(codeWords("``")).toBeNull();
+  });
+
+  it("writes words with a space at each end so they read back the same", () => {
+    expect(codeWords(codeSpanOf(" a "))).toBe(" a ");
+  });
+
+  it("writes no words as nothing that is not code", () => {
+    expect(codeWords(codeSpanOf(""))).toBeNull();
   });
 });

@@ -176,6 +176,8 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   page.addEventListener("compositionend", input.ended);
   page.addEventListener("mousedown", keys.moved);
   page.addEventListener("click", begun.quoted);
+  page.addEventListener("dblclick", begun.codeDoubled);
+  page.addEventListener("keydown", begun.codeKeyed);
   page.addEventListener("mousedown", keys.ticking);
   page.addEventListener("keydown", keys.moved);
   page.addEventListener("selectionchange", keys.noted);
@@ -224,7 +226,7 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
     return {
       words: carried || escapedMarks(seen ?? ""),
       shown: shownChosen(),
-      cut: carried ? () => takenAway(() => taken) : null,
+      cut: carried ? () => takenAway(() => caret.takenWhole(taken)) : null,
     };
   };
   // Ctrl+C and Ctrl+X carry the Tisty Markdown of the words chosen, as the right-click does, never the drawn page.
@@ -316,6 +318,8 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
       beside.stop();
       page.removeEventListener("mousedown", keys.moved);
       page.removeEventListener("click", begun.quoted);
+      page.removeEventListener("dblclick", begun.codeDoubled);
+      page.removeEventListener("keydown", begun.codeKeyed);
       page.removeEventListener("mousedown", keys.ticking);
       page.removeEventListener("keydown", keys.moved);
       page.removeEventListener("beforeinput", input.asked);

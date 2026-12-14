@@ -1,7 +1,7 @@
 import { platform } from "tisty-platform";
 import { bytesIn, unitFrom } from "../placing";
 import type { Caret } from "./pageCaret";
-import { applied, type Edit } from "./pageEdits";
+import { applied, type Edit, lineStart } from "./pageEdits";
 import type { Laying } from "./pageLaying";
 import { keyWritten, placeOf } from "./pagePlaces";
 import { recorded, type Writer } from "./pageWriter";
@@ -27,6 +27,7 @@ const KINDS = new Set([
 // Any letter the language reads as a mark, a line's opening or a menu's call goes the slow way, which knows them.
 const MARKED = /[\\*_~=+`[\]#>|!$:<&{}/@\-\r\n\t\u200B]/;
 const NUMBERED = /^\d{1,9}[.)]$/;
+const WORDED = /[\p{L}\p{N}]/u;
 const AROUND = new Set(["STRONG", "EM", "S", "DEL", "U", "MARK", "B", "I"]);
 const LINES =
   "p[data-at], h1[data-at], h2[data-at], h3[data-at], h4[data-at], h5[data-at], h6[data-at], li[data-at]";
@@ -135,6 +136,8 @@ export const nativeOn = (writer: Writer, caret: Caret, laying: Laying, typedAfte
     // The words shown must be the very words written, or the browser's change could not be read back.
     if (evened(now.slice(start, end)) !== evened(text.data)) return false;
     const stood = start + (kind.endsWith("Backward") ? aim.endOffset : aim.startOffset);
+    // A space on a line with no words before it may open a block, as a step's box or a title's mark, which the slow way knows.
+    if (/\s/.test(data) && !WORDED.test(now.slice(lineStart(now, stood), stood))) return false;
     const chosen = caret.chosen();
     if (chosen && keptElsewhere(text, chosen.startOffset, start + chosen.startOffset)) return false;
     // The page draws each space after the first unbreakable, so a no-break space typed here is written as the space it shows.

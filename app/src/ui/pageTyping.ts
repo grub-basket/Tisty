@@ -1,7 +1,7 @@
 import { charsAt } from "tisty-editor/read";
 import type { Begun } from "./pageBegun";
 import { blank } from "./pageBlocks";
-import type { Caret } from "./pageCaret";
+import { type Caret, FRONT } from "./pageCaret";
 import { lineEnd, type Span } from "./pageEdits";
 import { fenceJustOpened, fenceNamed, fenceOpened } from "./pageFences";
 import type { Formats } from "./pageFormats";
@@ -31,6 +31,9 @@ type Composing = {
   readonly was: string;
   readonly mend: Mend | null;
 };
+
+// The title is the first line of words, past the properties.
+const titleAt = (text: string, line: number) => !text.slice(0, line).replace(FRONT, "").trim();
 
 // A blank line kept on the page is a paragraph holding only `&nbsp;`; the first key written in it takes its place.
 const BLANK = "&nbsp;";
@@ -94,6 +97,13 @@ export const typingOn = (
       if (typed === " " && /^\s*(?:>\s?)*\[ ?\]$/.test(opened)) {
         const box = `${opened.replace(/\[ ?\]$/, "")}- [ ] `;
         return put({ from: one.from - opened.length, to: one.from, insert: box });
+      }
+      // A document's title is a heading already, so its mark typed again at its start is taken, not written.
+      const task = page.documentElement.classList.contains("untitled");
+      const marks = typed === " " && !task && /^#{1,6}[ \t]+(#{1,6})$/.exec(opened);
+      if (marks && titleAt(text, one.from - opened.length)) {
+        const from = one.from - (marks[1]?.length ?? 0);
+        return put({ from, to: one.from, insert: "" }, from);
       }
       // On a task's page a heading is a section of its own, so marks typed for one stay words.
       if (typed === " " && /^#{1,6}$/.test(opened) && sectioned(page)) {
