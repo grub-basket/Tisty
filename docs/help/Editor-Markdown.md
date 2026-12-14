@@ -144,7 +144,7 @@ Dentro de una lista, `Supr` al final de la línea de un ítem no toca una tabla,
 
 `Ctrl`/`⌘` + `C` y `Ctrl`/`⌘` + `X` copian y cortan las palabras elegidas, como el clic derecho.
 
-- Otra app las recibe con su formato, o como palabras simples.
+- Otra app las recibe con su formato, o como palabras simples, sin las marcas dentro de la línea, como las comillas invertidas del código; una lista conserva sus guiones y números.
 - Al pegarlas en un documento de Tisty quedan igual, con sus marcas.
 
 **Los espacios y las líneas en blanco quedan como los escribes**

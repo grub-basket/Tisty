@@ -509,6 +509,112 @@ describe("walking a menu with search by keyboard", () => {
     expect(marked()).toEqual(["Beta"]);
   });
 
+  it("marks the row named exactly what was sought before one whose words only begin with it", async () => {
+    const opens = (label: string): Choice["into"] => ({
+      label,
+      choices: [{ key: `${label}-new`, label: `${label} nueva`, onPick: vi.fn() }],
+    });
+    render(
+      <Menu
+        at={{ x: 20, y: 30 }}
+        choices={[
+          {
+            key: "todo",
+            label: "Etapas",
+            words: "casillas checklist tareas etapas",
+            onPick: vi.fn(),
+          },
+          { key: "task", label: "Tarea", words: "tarea nueva", into: opens("Tarea") },
+          {
+            key: "step",
+            label: "Etapa de la tarea",
+            words: "etapa paso tarea",
+            into: opens("Etapa"),
+          },
+        ]}
+        label="Bloques"
+        find="Busca"
+        onClose={vi.fn()}
+      />,
+    );
+
+    await userEvent.type(screen.getByRole("searchbox"), "TAREA");
+
+    expect(screen.getAllByRole("menuitem")).toHaveLength(3);
+    expect(marked()[0]).toContain("Tarea");
+    expect(marked()[0]).not.toContain("Etapa");
+  });
+
+  const rowsNamed = (...labels: string[]): Choice[] =>
+    labels.map((label) => ({ key: label, label, onPick: vi.fn() }));
+
+  const sifted = (rows: Choice[]) =>
+    render(
+      <Menu at={{ x: 20, y: 30 }} choices={rows} label="Bloques" find="Busca" onClose={vi.fn()} />,
+    );
+
+  it("folds accents and case when it matches the sought name to a label", async () => {
+    sifted(rowsNamed("Tareas pendientes", "Tarea"));
+
+    await userEvent.type(screen.getByRole("searchbox"), "tárea");
+    expect(marked()).toEqual(["Tarea"]);
+
+    await userEvent.clear(screen.getByRole("searchbox"));
+    await userEvent.type(screen.getByRole("searchbox"), "TAREA");
+    expect(marked()).toEqual(["Tarea"]);
+  });
+
+  it("marks the row whose label is the sought word over an earlier one that only begins with it", async () => {
+    sifted(rowsNamed("Tareas pendientes", "Tarea"));
+
+    await userEvent.type(screen.getByRole("searchbox"), "tarea");
+
+    expect(screen.getAllByRole("menuitem")).toHaveLength(2);
+    expect(marked()).toEqual(["Tarea"]);
+  });
+
+  it("still marks a row that acts whose word begins with what was sought, when no label is exact", async () => {
+    sifted([
+      {
+        key: "list",
+        label: "Lista",
+        words: "tareas",
+        into: { label: "Lista", choices: rowsNamed("Una") },
+      },
+      { key: "do", label: "Hacer tareas", words: "tareas", onPick: vi.fn() },
+    ]);
+
+    await userEvent.type(screen.getByRole("searchbox"), "tarea");
+
+    expect(marked()).toEqual(["Hacer tareas"]);
+  });
+
+  it("focuses, in a list opened from a searched row, the choice named what was sought", async () => {
+    render(
+      <Menu
+        at={{ x: 20, y: 30 }}
+        choices={[
+          { key: "a", label: "Alfa", onPick: vi.fn() },
+          {
+            key: "move",
+            label: "Mover a",
+            into: {
+              label: "Destinos",
+              choices: rowsNamed("Tareas pendientes", "Tarea"),
+            },
+          },
+        ]}
+        label="Bloques"
+        find="Busca"
+        onClose={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByRole("searchbox"), "tárea{Enter}");
+
+    const list = screen.getByRole("menu", { name: "Destinos" });
+    expect(within(list).getByRole("menuitem", { name: "Tarea" })).toBe(document.activeElement);
+  });
+
   it("hands back what was typed when Escape puts it away", async () => {
     const onClose = show();
 

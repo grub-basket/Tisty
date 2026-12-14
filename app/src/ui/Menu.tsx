@@ -268,13 +268,22 @@ const useHovering = (open: Walking["open"], shut: () => void) => {
   return { hovered, reset };
 };
 
+// A row named exactly what was sought comes first, even one that opens a list: «tarea» is Task, not the checklist that mentions tasks.
+const leadingRow = (rows: readonly Choice[], sought: string): number => {
+  const named = sought ? rows.findIndex((one) => folded(one.label.trim()) === sought) : -1;
+  if (named >= 0) return named;
+  return leadingOf(
+    rows.map((one) => ({ words: wordsOf(one), opens: Boolean(one.into) })),
+    sought,
+  );
+};
+
 // A row found by the words of a row inside it opens on that row, so Enter takes what was sought.
 const soughtIn = (one: Choice | undefined, sought: string): number => {
   const inside = one?.into?.choices.filter((row) => !row.off) ?? [];
-  const hits = inside.flatMap((row, at) => (sought && found(wordsOf(row), sought) ? [at] : []));
+  const hits = inside.filter((row) => sought && found(wordsOf(row), sought));
   if (hits.length === 0) return 0;
-  const words = hits.map((at) => ({ words: wordsOf(inside[at]), opens: Boolean(inside[at].into) }));
-  return hits[leadingOf(words, sought)] ?? 0;
+  return inside.indexOf(hits[leadingRow(hits, sought)]);
 };
 
 type FlyoutProps = Shared & {
@@ -429,10 +438,7 @@ export default function Menu({
   const sifting = Boolean(find);
   const sought = folded(asked.trim());
   const live = choices.filter((one) => !one.off && found(wordsOf(one), sought));
-  const leading = leadingOf(
-    live.map((one) => ({ words: wordsOf(one), opens: Boolean(one.into) })),
-    sought,
-  );
+  const leading = leadingRow(live, sought);
   const [active, setActive] = useState(sifting ? leading : 0);
   // A row marked by the pointer is already in view; scrolling to it would slide the next one under the pointer.
   const byPointer = useRef(false);

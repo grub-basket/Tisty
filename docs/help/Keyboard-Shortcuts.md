@@ -53,7 +53,7 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `Ctrl`/`⌘` + `Z` · `Ctrl`/`⌘` + `Shift` + `Z` or `Ctrl`/`⌘` + `Y` (writing a document) | Undo · redo |
 | `Ctrl`/`⌘` + `D` (writing a document) | Duplicate the block the caret is in |
 | `Ctrl` + `Shift` + `V` (writing a document; `⌘` + `Option` + `Shift` + `V` on a Mac) | Paste as plain text |
-| `Ctrl`/`⌘` + `C` · `X` (writing a document) | Copy · cut the chosen words or blocks as Markdown |
+| `Ctrl`/`⌘` + `C` · `X` (writing a document) | Copy · cut the chosen words or blocks. Pasted into Tisty they keep their marks; another app gets them with their formatting, or as plain words |
 | `Tab` · `Shift` + `Tab` (writing a list) | Put an item under the one above or take it out |
 | `Ctrl`/`⌘` + `E` (in a document) | Switch between Rich text and Markdown |
 | `Alt` + arrow (in a table: ↑ ↓ with a cell open, and all four in the Markdown view) | Move the row or the column the caret is on. On a Mac: `Ctrl` + `Alt` + ↑ ↓ with a cell open, and `Ctrl` + `Alt` + ← → in the Markdown view |

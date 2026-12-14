@@ -53,7 +53,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `Ctrl`/`⌘` + `Z` · `Ctrl`/`⌘` + `Shift` + `Z` o `Ctrl`/`⌘` + `Y` (escribiendo un documento) | Deshacer · rehacer |
 | `Ctrl`/`⌘` + `D` (escribiendo un documento) | Duplicar el bloque donde está el cursor |
 | `Ctrl` + `Shift` + `V` (escribiendo un documento; `⌘` + `Option` + `Shift` + `V` en un Mac) | Pegar sin formato |
-| `Ctrl`/`⌘` + `C` · `X` (escribiendo un documento) | Copiar · cortar como Markdown las palabras o los bloques elegidos |
+| `Ctrl`/`⌘` + `C` · `X` (escribiendo un documento) | Copiar · cortar las palabras o los bloques elegidos. Pegados en Tisty conservan sus marcas; otra app los recibe con su formato, o como palabras simples |
 | `Tab` · `Shift` + `Tab` (escribiendo una lista) | Meter un elemento bajo el de arriba o sacarlo |
 | `Ctrl`/`⌘` + `E` (en un documento) | Cambiar entre Enriquecido y Markdown |
 | `Alt` + flecha (en una tabla: ↑ ↓ con una celda abierta, y las cuatro en la vista Markdown) | Mover la fila o la columna donde está el cursor. En un Mac: `Ctrl` + `Alt` + ↑ ↓ con una celda abierta, y `Ctrl` + `Alt` + ← → en la vista Markdown |
