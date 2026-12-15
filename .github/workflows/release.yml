@@ -1941,23 +1941,61 @@ jobs:
       group: release-winget-${{ github.ref }}
       cancel-in-progress: false
     env:
-      KOMAC: "2.16.0"
-      KOMAC_SHA256: 7d2707fa6210f2789a3702de49fbd150b736dbf426ee0b9bc8e098736f9fd82d
+      KOMAC: "2.17.2"
+      KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # komac update would copy the last version's listing from winget-pkgs; this one comes from .github/winget,
+      # so a change to the installer's scope, architectures or name has to be made there too.
+      - name: Write the manifests from the repository
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          published=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt --jq '.publishedAt[:10]')
+          [[ "$published" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "::error::$TAG is not published yet"; exit 1; }
+          installer="tisty-installer-$VERSION-windows-x86_64.exe"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o SHA256SUMS "$base/SHA256SUMS"
+          curl -fsSL --retry 3 -o "$installer" "$base/$installer"
+          awk -v name="$installer" '$2 == name && $1 ~ /^[0-9a-f]{64}$/' SHA256SUMS > installer.sum
+          [ -s installer.sum ] || { echo "::error::SHA256SUMS has no line for $installer"; exit 1; }
+          sha256sum -c --strict installer.sum
+          cd "$GITHUB_WORKSPACE"
+          node scripts/winget.mjs "$RUNNER_TEMP/winget" "$VERSION" "$(cut -d' ' -f1 "$RUNNER_TEMP/installer.sum")" \
+            "$published"
+
       - name: Open the pull request that adds this version
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
           VERSION: ${{ needs.version.outputs.version }}
-          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           if [ -z "$GITHUB_TOKEN" ]; then
             echo "::error::WINGET_PUBLISH is true but WINGET_TOKEN is empty"
             exit 1
           fi
+          # komac submit does not look for a pull request already there, as komac update did; a rerun must not open a second.
+          asked=$(GH_TOKEN="$GITHUB_TOKEN" gh pr list --repo microsoft/winget-pkgs --state all --limit 20 \
+            --search "rgdevment.Tisty $VERSION in:title" --json title,state,url \
+            --jq '.[] | select(.state != "CLOSED") | "\(.title)\t\(.url)"' \
+            | awk -F '\t' -v want="rgdevment.Tisty version $VERSION" '$1 ~ /^New version: / && substr($1, 14) == want { print $2; exit }')
+          if [ -n "$asked" ]; then
+            echo "::notice::winget-pkgs already has $asked for $VERSION"
+            exit 0
+          fi
+          cd "$RUNNER_TEMP"
           tarball="komac-$KOMAC-x86_64-unknown-linux-gnu.tar.gz"
-          curl -fsSL --retry 3 -o "$tarball"             "https://github.com/russellbanks/Komac/releases/download/v$KOMAC/$tarball"
+          curl -fsSL --retry 3 -o "$tarball" \
+            "https://github.com/russellbanks/Komac/releases/download/v$KOMAC/$tarball"
           echo "$KOMAC_SHA256  $tarball" | sha256sum -c -
           tar xzf "$tarball" komac
           # GitHub sometimes refuses the branch komac makes in the fork ("Ref cannot be created") before any
@@ -1965,10 +2003,9 @@ jobs:
           # opened, ends the loop, so a retry can never open a second pull request.
           for attempt in 1 2 3; do
             status=0
-            ./komac update rgdevment.Tisty --version "$VERSION" --submit             --urls "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/tisty-installer-$VERSION-windows-x86_64.exe" 2>&1 | tee komac.log || status=$?
-            [ "$status" -eq 0 ] && exit 0
-            if grep -q "Successfully created" komac.log; then
-              echo "::warning::komac exited $status after opening the pull request"
+            ./komac submit "$RUNNER_TEMP/winget" --yes 2>&1 | tee komac.log || status=$?
+            if grep -Eq "created [^ ]*winget-pkgs#[0-9]+" komac.log; then
+              [ "$status" -eq 0 ] || echo "::warning::komac exited $status after opening the pull request"
               exit 0
             fi
             if [ "$attempt" -lt 3 ] && grep -q "Ref cannot be created" komac.log; then
@@ -1976,7 +2013,8 @@ jobs:
               sleep $((attempt * 20))
               continue
             fi
-            exit "$status"
+            echo "::error::komac opened no pull request"
+            exit "$((status == 0 ? 1 : status))"
           done
 
   posts:

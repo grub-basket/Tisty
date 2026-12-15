@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+
+PackageIdentifier: rgdevment.Tisty
+PackageVersion: 0.0.0
+PackageLocale: en-US
+Publisher: rgdevment
+PublisherUrl: https://rgdevment.dev/
+PublisherSupportUrl: https://github.com/rgdevment/Tisty/issues
+PrivacyUrl: https://www.tisty.app/privacy/
+Author: Mario Hidalgo G.
+PackageName: Tisty
+PackageUrl: https://www.tisty.app/
+License: AGPL-3.0-only
+LicenseUrl: https://github.com/rgdevment/Tisty/blob/main/LICENSE
+Copyright: Copyright (c) 2026 rgdevment
+CopyrightUrl: https://github.com/rgdevment/Tisty/blob/main/LICENSE
+ShortDescription: 'Shared working memory for you and your AI agent: notes, documents and tasks in local Markdown, with an MCP server for Claude Code, GitHub Copilot, Codex and Cursor.'
+Description: |-
+  Tisty is shared working memory for you and your AI agent: you see the whole, your agent every detail. Notes, documents and tasks stay on your own machine, in plain Markdown files you can read without it.
+  Everything you do is written to an append-only log, so nothing is lost by accident and a change can be walked back; erasing something for good is the one step that cannot.
+  No account, no subscription, no telemetry, no server. Sync, if you want it, goes straight to your own Google Drive, OneDrive or WebDAV server, or through a folder both your machines already reach.
+  Your agent reads and adds to it through a local MCP door that opens and closes with one click.
+  Free and open source under the AGPL. Each release is built on GitHub with checksums and a build attestation you can verify, and Tisty keeps itself up to date.
+Moniker: tisty
+Tags:
+- ai-agent
+- ai-memory
+- documents
+- knowledge-base
+- local-first
+- markdown-editor
+- mcp-server
+- note-taking
+- notes
+- offline
+- open-source
+- privacy
+- productivity
+- second-brain
+- tasks
+- todo-list
+ReleaseNotesUrl: https://github.com/rgdevment/Tisty/releases/tag/v0.0.0
+InstallationNotes: |-
+  Tisty keeps itself up to date, so winget upgrade --all leaves it alone; winget upgrade rgdevment.Tisty still works.
+  Open Tisty once so the tisty command your agents call is on your PATH, then connect them in Settings › Agents.
+Documentations:
+- DocumentLabel: Help
+  DocumentUrl: https://www.tisty.app/docs/
+- DocumentLabel: Installation
+  DocumentUrl: https://www.tisty.app/docs/installation/
+- DocumentLabel: Agents and MCP
+  DocumentUrl: https://www.tisty.app/docs/agents-and-mcp/
+- DocumentLabel: Signatures and distribution
+  DocumentUrl: https://github.com/rgdevment/Tisty/blob/main/docs/DISTRIBUTION.md
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

@@ -748,6 +748,18 @@ the_posts_can_go_out() {
   fi
 }
 
+the_winget_listing_holds() {
+  if ! command -v node > /dev/null; then
+    went_well "node is not here, so the winget listing was not looked at"
+    return
+  fi
+  if node --test scripts/winget.test.mjs > /dev/null; then
+    went_well "the winget listing in .github/winget stamps into manifests winget-pkgs takes"
+  else
+    amiss "the winget listing in .github/winget would not stamp, or breaks a limit of winget-pkgs"
+  fi
+}
+
 the_commit_check_holds() {
   if ! command -v node > /dev/null; then
     went_well "node is not here, so the commit check was not looked at"
@@ -929,6 +941,7 @@ when other both_languages_carry_the_same_documents
 when "rust front" spanish_a_person_reads_is_neutral
 when other few_earlier_releases_are_met
 when other the_posts_can_go_out
+when front the_winget_listing_holds
 only_when commits the_commit_check_holds
 only_when mentions the_mentions_check_holds
 only_when caches the_cache_sweep_holds
