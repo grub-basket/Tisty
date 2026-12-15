@@ -413,17 +413,18 @@ fn an_agent_adds_only_at_the_end_of_today_signed_once_the_diary_is_open() {
     assert!(!written.contains("Algo."));
 }
 
+// Ends at the line break so "Martes 1" is never found inside "Martes 15".
 // The seeded days are the person's, in Spanish; the agent writes in the config's language.
 fn heading(date: jiff::civil::Date) -> String {
     format!(
-        "## {}",
+        "## {}\n",
         tisty_core::diary::day_title(date, &tisty_core::diary::SPANISH)
     )
 }
 
 fn heading_in_english(date: jiff::civil::Date) -> String {
     format!(
-        "## {}",
+        "## {}\n",
         tisty_core::diary::day_title(date, tisty_core::diary::words_for("en"))
     )
 }
