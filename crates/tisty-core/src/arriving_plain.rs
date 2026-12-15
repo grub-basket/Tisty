@@ -16,7 +16,7 @@ pub fn from_plain(text: &str) -> Option<String> {
         return Some(table);
     }
     // Lines of code often hold the same commas, and code is what they are.
-    if coded(&text) {
+    if coded(&text) || laid_out(&text) {
         return Some(fenced(text.trim_matches('\n')));
     }
     super::separated::comma_table(&text)
@@ -230,14 +230,111 @@ fn coded(text: &str) -> bool {
     let strong = lines
         .iter()
         .any(|one| keyed(one.trim()) || braced(one.trim()));
+    let nested = nested(&lines);
     let signs = lines
         .iter()
-        .filter(|one| {
+        .zip(&nested)
+        .filter(|(one, nested)| {
             let flat = one.trim();
-            braced(flat) || keyed(flat) || flat.ends_with([';', ')', ',', '('])
+            **nested || braced(flat) || keyed(flat) || flat.ends_with([';', ')', ',', '('])
         })
         .count();
     strong && signs * 5 >= lines.len() * 3
+}
+
+// Python counts a tab up to the next stop of eight, so `\t\t` sits deeper than eight spaces.
+const TAB: usize = 8;
+
+fn width(line: &str) -> usize {
+    line.chars()
+        .take_while(|one| matches!(one, ' ' | '\t'))
+        .fold(0, |at, one| match one {
+            '\t' => (at / TAB + 1) * TAB,
+            _ => at + 1,
+        })
+}
+
+// A line that opens a block, `:` or `{` with the next line set deeper, and every line set deeper than such an opener.
+fn nested(lines: &[&str]) -> Vec<bool> {
+    let widths: Vec<usize> = lines.iter().map(|one| width(one)).collect();
+    let mut floor: Option<usize> = None;
+    let mut out = Vec::with_capacity(lines.len());
+    for (at, line) in lines.iter().enumerate() {
+        // A sentence set in under a label is a letter's paragraph, not a block's body.
+        let opens = line.trim_end().ends_with([':', '{'])
+            && lines
+                .get(at + 1)
+                .is_some_and(|next| width(next) > widths[at] && !sentence(next.trim()));
+        let held = floor.is_some_and(|floor| widths[at] > floor) && !sentence(line.trim());
+        if opens {
+            floor = Some(floor.map_or(widths[at], |was| was.min(widths[at])));
+        } else if floor.is_some_and(|floor| widths[at] <= floor) {
+            floor = None;
+        }
+        out.push(opens || held);
+    }
+    out
+}
+
+// YAML and Makefiles carry no keyword, yet their indent is their meaning: a block opened on `:` or `{` keeps it.
+fn laid_out(text: &str) -> bool {
+    let lines: Vec<&str> = text.lines().filter(|one| !one.trim().is_empty()).collect();
+    let indented: Vec<&str> = lines.iter().copied().filter(|one| width(one) > 0).collect();
+    if indented.len() < 2 || !nested(&lines).iter().any(|one| *one) {
+        return false;
+    }
+    // A letter or a story sets its paragraphs in; a sentence ends on its stop, which code and settings rarely do.
+    if indented
+        .iter()
+        .any(|one| sentence(one.trim()) && !keyed_value(one.trim()))
+    {
+        return false;
+    }
+    // Markdown at the margin is Markdown; a list set in under a key is YAML only beside settings written `key: value`.
+    // A set-in line holds its place, so a `# comment` over the next key is not read as a heading.
+    let top: Vec<&str> = text
+        .lines()
+        .map(|one| match one.trim().is_empty() || width(one) == 0 {
+            true => one,
+            false => "x",
+        })
+        .collect();
+    if super::pasted::markdowned(&top.join("\n"), true) {
+        return false;
+    }
+    // A fence, a quote or a table set in under a label is Markdown that a fence around it would show as text.
+    if lines.iter().any(|one| {
+        let flat = one.trim();
+        flat.starts_with("```")
+            || flat.starts_with("~~~")
+            || flat.starts_with("> ")
+            || (flat.len() > 2 && flat.starts_with('|') && flat.ends_with('|'))
+    }) {
+        return false;
+    }
+    let listed = indented.iter().any(|one| super::pasted::itemed(one));
+    let settings = lines
+        .iter()
+        .filter(|one| !super::pasted::itemed(one) && keyed_value(one.trim()))
+        .count();
+    !listed || settings >= 2
+}
+
+// A comment is written in words too, yet it sits inside the code it explains.
+fn sentence(flat: &str) -> bool {
+    !flat.starts_with(['#', '/', '-'])
+        && flat.split_whitespace().count() >= 6
+        && flat.ends_with(['.', '!', '?'])
+}
+
+fn keyed_value(flat: &str) -> bool {
+    flat.split_once(": ").is_some_and(|(key, value)| {
+        !key.is_empty()
+            && key
+                .chars()
+                .all(|one| one.is_ascii_alphanumeric() || matches!(one, '_' | '-' | '.'))
+            && !value.trim().is_empty()
+    })
 }
 
 // The fence outgrows any run of backticks inside, so code that quotes a fence never closes its own.
