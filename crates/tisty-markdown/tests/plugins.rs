@@ -431,7 +431,7 @@ fn a_details_block_reads_every_way_of_writing_open_and_its_summary() {
     assert_eq!(doc.blocks()[0].inner.len(), 1);
 }
 
-#[cfg(feature = "outline")]
+#[cfg(all(feature = "outline", feature = "math"))]
 #[test]
 fn a_heading_keeps_its_formula_and_one_inside_a_quote_reads_clean() {
     let doc = read("# Energy $E=mc^2$\n\n> Title\n> ===");

@@ -15,7 +15,7 @@ import { openLink } from "../core";
 import type { Signing } from "../crediting";
 import type { DayAt } from "../diary";
 import { askAgain, serve, showing } from "../inUse";
-import { locale, t } from "../locales";
+import { locale, t, told } from "../locales";
 import type { Held, PiecePlace } from "../pieceWindow";
 import { pictured } from "../previews";
 import { plainly } from "../refusal";
@@ -133,7 +133,11 @@ export const pictures = (
   const held: (() => void)[] = [];
   for (const img of page.querySelectorAll<HTMLImageElement>(".page img[src]")) {
     const at = img.getAttribute("src") ?? "";
-    if (!at || /^(https?|data|asset|blob|file|tauri):/i.test(at)) continue;
+    if (/^https?:/i.test(at)) {
+      remote(img, at, live);
+      continue;
+    }
+    if (!at || /^(data|asset|blob|file|tauri):/i.test(at)) continue;
     if (!pictured(at)) {
       attachedAs(page, img, at, live, held, attaching);
       continue;
@@ -144,6 +148,45 @@ export const pictures = (
     fetched(img, at, live);
   }
   return held;
+};
+
+const watched = new WeakSet<HTMLImageElement>();
+
+const hostOf = (at: string) => {
+  try {
+    return new URL(at).host || at;
+  } catch {
+    return at;
+  }
+};
+
+// A picture from the web that does not come names the site it was asked from, instead of a mute box.
+const remote = (img: HTMLImageElement, at: string, live: () => boolean) => {
+  if (watched.has(img)) return;
+  watched.add(img);
+  let note: HTMLElement | null = null;
+  const failed = () => {
+    if (!live() || note?.isConnected) return;
+    const page = img.ownerDocument;
+    const away = page.createElement("span");
+    away.className = "picture-away";
+    const again = pressed(page, "media-again", t("tryAgain"), () => {
+      img.loading = "eager";
+      img.removeAttribute("src");
+      img.setAttribute("src", at);
+    });
+    away.append(page.createTextNode(told("pictureUnreached", { name: hostOf(at) })), again);
+    img.hidden = true;
+    img.after(away);
+    note = away;
+  };
+  img.addEventListener("error", failed);
+  img.addEventListener("load", () => {
+    note?.remove();
+    note = null;
+    img.hidden = false;
+  });
+  if (img.ownerDocument.defaultView && img.complete && img.naturalWidth === 0) failed();
 };
 
 // A picture that cannot be brought says why where it would be, instead of leaving a hole.

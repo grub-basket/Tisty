@@ -6,6 +6,10 @@ figure.diagram {
 figure.diagram:has(> .diagram-bar) {
   padding-top: 32px;
 }
+/* The window's own drawings keep a wide margin of their own, room enough for the bar. */
+figure.diagram:has(> .diagram-sheet > svg[data-margined]) {
+  padding-top: 0;
+}
 .diagram-bar {
   position: absolute;
   top: 2px;
@@ -73,6 +77,10 @@ figure.diagram .diagram-sheet {
 figure.diagram .diagram-sheet > svg {
   width: var(--diagram-wide, 100%);
   max-width: none;
+}
+/* A Gantt is read across its whole span, so it fits a narrower column instead of hiding its end and its title. */
+figure.diagram .diagram-sheet > svg[aria-roledescription="gantt"] {
+  max-width: 100%;
 }
 @media print {
   figure.diagram .diagram-sheet {

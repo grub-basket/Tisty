@@ -1433,6 +1433,30 @@ fn spaces_typed_in_a_row_are_drawn_each_one_after_the_first_unbreakable() {
 }
 
 #[test]
+fn a_dash_after_a_space_never_starts_a_line_and_the_file_keeps_its_space() {
+    let said = "la primera vez — si todavía se puede y luego –otra–, *bien —dijo*";
+    let page = read(said);
+    let drawn = html(&page);
+    assert!(drawn.contains("vez\u{a0}— si"), "{drawn:?}");
+    assert!(drawn.contains("luego\u{a0}–otra–,"), "{drawn:?}");
+    assert!(drawn.contains("bien\u{a0}—dijo"), "{drawn:?}");
+    assert!(!drawn.contains("—\u{a0}"), "{drawn:?}");
+    let run = html(&read("dos  — tres"));
+    assert!(run.contains("dos\u{a0}\u{a0}— tres"), "{run:?}");
+    assert_eq!(page.write().trim_end(), said);
+    assert!(!page.write().contains('\u{a0}'));
+}
+
+#[test]
+fn a_dialogue_dash_that_begins_a_line_is_drawn_as_written() {
+    let drawn = html(&read("— Hola —dijo ella.\n— Adiós"));
+    assert!(drawn.contains(">— Hola\u{a0}—dijo ella."), "{drawn:?}");
+    assert!(drawn.contains("— Adiós"), "{drawn:?}");
+    let code = html(&read("x `a — b` y"));
+    assert!(code.contains("<code>a — b</code>"), "{code:?}");
+}
+
+#[test]
 fn spaces_in_a_row_keep_their_run_in_the_placed_page_and_in_inline_code() {
     let placed_page = html_placed(&read("uno   dos **a  b**"));
     assert!(

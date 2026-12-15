@@ -294,15 +294,6 @@ formula ¦ ```math⏎a^2⏎```⏎ ¦ 0 ¦ a^2⏎ ¦ b^2 ¦ ```math⏎b^2⏎```�
 formula ¦ > ```math⏎> a⏎> ```⏎ ¦ 0 ¦ a⏎ ¦ b⏎c ¦ > ```math⏎> b⏎> c⏎> ```⏎
 formula ¦ ```math⏎c⏎```⏎ ¦ 0 ¦ a⏎ ¦ b ¦ moved
 formula ¦ ```math⏎a⏎```⏎ ¦ 0 ¦ a⏎ ¦ a⏎```⏎b ¦ unread
-inlineFormula ¦ Sea $x^2$ y $y$.⏎ ¦ 1 ¦ y ¦ z+1 ¦ Sea $x^2$ y $z+1$.⏎
-inlineFormula ¦ $x$ y $x$⏎ ¦ 1 ¦ x ¦ w ¦ $x$ y $w$⏎
-inlineFormula ¦ Ver $$a$$ aquí⏎ ¦ 0 ¦ a ¦ b⏎ ¦ Ver $$b$$ aquí⏎
-inlineFormula ¦ | a |⏎|---|⏎| $x$ |⏎ ¦ 0 ¦ x ¦ y ¦ | a |⏎|---|⏎| $y$ |⏎
-inlineFormula ¦ > - uno $x$⏎ ¦ 0 ¦ x ¦ y ¦ > - uno $y$⏎
-inlineFormula ¦ a $x$␍⏎b⏎ ¦ 0 ¦ x ¦ y ¦ a $y$␍⏎b⏎
-inlineFormula ¦ Sea $x$.⏎ ¦ 0 ¦ x ¦ a$b ¦ unread
-inlineFormula ¦ Sea $x$.⏎ ¦ 0 ¦ x ¦ a⏎⏎b ¦ unread
-inlineFormula ¦ Sea $x$.⏎ ¦ 0 ¦ z ¦ y ¦ moved
 table ¦ | a | b |⏎|---|---|⏎| 1 | 2 |⏎ ¦ 0 ¦ | a | b |⏎|---|---|⏎| 1 | 2 |⏎ ¦ | a | b |⏎|---|---|⏎| 3 | 4 |⏎| 5 | 6 | ¦ | a | b |⏎|---|---|⏎| 3 | 4 |⏎| 5 | 6 |⏎
 table ¦ intro⏎⏎| a |⏎|---|⏎⏎fin⏎ ¦ 0 ¦ | a |⏎|---|⏎ ¦ | b |⏎|---|⏎ ¦ intro⏎⏎| b |⏎|---|⏎⏎fin⏎
 table ¦ > | a |⏎> |---|⏎> | 1 |⏎ ¦ 0 ¦ | a |⏎|---|⏎| 1 |⏎ ¦ | a |⏎|---|⏎| 2 |⏎ ¦ > | a |⏎> |---|⏎> | 2 |⏎
@@ -313,10 +304,28 @@ front ¦ ---␍⏎title: Plan␍⏎---␍⏎ ¦ 0 ¦ title: Plan⏎ ¦ title: Ot
 front ¦ ---⏎title: Plan⏎---⏎ ¦ 0 ¦ title: Plan⏎ ¦ ⏎title: Plan ¦ unread
 ";
 
+// Without `math`, `$…$` is plain text, so an inline formula is held only where formulas are read.
+#[cfg(feature = "math")]
+const HELD_MATH: &str = "
+inlineFormula ¦ Sea $x^2$ y $y$.⏎ ¦ 1 ¦ y ¦ z+1 ¦ Sea $x^2$ y $z+1$.⏎
+inlineFormula ¦ $x$ y $x$⏎ ¦ 1 ¦ x ¦ w ¦ $x$ y $w$⏎
+inlineFormula ¦ Ver $$a$$ aquí⏎ ¦ 0 ¦ a ¦ b⏎ ¦ Ver $$b$$ aquí⏎
+inlineFormula ¦ | a |⏎|---|⏎| $x$ |⏎ ¦ 0 ¦ x ¦ y ¦ | a |⏎|---|⏎| $y$ |⏎
+inlineFormula ¦ > - uno $x$⏎ ¦ 0 ¦ x ¦ y ¦ > - uno $y$⏎
+inlineFormula ¦ a $x$␍⏎b⏎ ¦ 0 ¦ x ¦ y ¦ a $y$␍⏎b⏎
+inlineFormula ¦ Sea $x$.⏎ ¦ 0 ¦ x ¦ a$b ¦ unread
+inlineFormula ¦ Sea $x$.⏎ ¦ 0 ¦ x ¦ a⏎⏎b ¦ unread
+inlineFormula ¦ Sea $x$.⏎ ¦ 0 ¦ z ¦ y ¦ moved
+";
+
 #[test]
 fn each_piece_a_window_holds_is_written_back_only_while_it_reads_as_the_same_piece() {
     use super::{Held, Unwritten, held_in, redrawn_in};
-    for case in HELD.lines().filter(|line| !line.trim().is_empty()) {
+    #[cfg(feature = "math")]
+    let held = format!("{HELD}{HELD_MATH}");
+    #[cfg(not(feature = "math"))]
+    let held = HELD.to_string();
+    for case in held.lines().filter(|line| !line.trim().is_empty()) {
         let cells: Vec<&str> = case.split(" ¦ ").collect();
         let [held, body, nth, was, now, after] = cells[..] else {
             panic!("a case has six cells: {case}");

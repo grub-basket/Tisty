@@ -14,5 +14,6 @@
   "pastedShaped": "What you pasted became headings, lists or quotes",
   "pastedShapedKeys": "To paste only the text, use {{name}}",
   "pastedAsText": "Paste as text",
-  "pastedShapedClose": "Close this notice"
+  "pastedShapedClose": "Close this notice",
+  "pictureUnreached": "The picture from {{name}} did not load"
 }

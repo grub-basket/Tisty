@@ -96,6 +96,11 @@ const darkPie = {
   pieOuterStrokeColor: "#232326",
 };
 
+// Mermaid sizes a Gantt to the whole window; this fills the page's 740px column at sixteen units for an em of 15px.
+export const GANTT_WIDE = 784;
+
+const gantt = { useWidth: GANTT_WIDE, fontSize: 13, sectionFontSize: 13, axisFormat: "%m-%d" };
+
 const settings = (dark: boolean): MermaidConfig => ({
   startOnLoad: false,
   securityLevel: "strict",
@@ -107,6 +112,7 @@ const settings = (dark: boolean): MermaidConfig => ({
   htmlLabels: false,
   fontFamily: fontNow(),
   flowchart: { htmlLabels: false },
+  gantt,
 });
 
 const mermaidNow = (): Promise<Mermaid> => {
@@ -141,10 +147,8 @@ export const drawing = (
       .then(({ PALETTES, pictureOf, svgOf }) => {
         const picture = pictureOf(source);
         if (!picture) return undefined;
-        return readable(
-          svgOf(picture, PALETTES[dark ? "dark" : "light"], null, fontNow(), `${named}-`),
-          OWN_WORDS,
-        );
+        const svg = svgOf(picture, PALETTES[dark ? "dark" : "light"], null, fontNow(), `${named}-`);
+        return readable(svg.replace(/^<svg\b/, '<svg data-margined=""'), OWN_WORDS);
       })
       .catch(() => undefined);
     if (own !== undefined) {

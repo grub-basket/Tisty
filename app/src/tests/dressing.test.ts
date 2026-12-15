@@ -221,6 +221,39 @@ describe("dressing a drawn page", () => {
     await vi.waitFor(() => expect(box?.dataset.state).toBeUndefined());
   });
 
+  it("names the site of a web picture that does not come, and asks it again when told", () => {
+    const drawn = page('<p><img src="https://pics.example.com/a/b.png?k=secret" alt="B"></p>');
+    pictures(drawn, () => true);
+    const img = drawn.querySelector<HTMLImageElement>('img[alt="B"]') as HTMLImageElement;
+    img.dispatchEvent(new Event("error"));
+    const note = drawn.querySelector(".picture-away");
+    expect(note?.textContent).toContain("pics.example.com");
+    expect(note?.textContent).not.toContain("secret");
+    expect(img.hidden).toBe(true);
+    let asked = 0;
+    const set = img.setAttribute.bind(img);
+    img.setAttribute = (name: string, value: string) => {
+      if (name === "src") asked += 1;
+      set(name, value);
+    };
+    note?.querySelector<HTMLButtonElement>(".media-again")?.click();
+    expect(asked).toBe(1);
+    expect(img.getAttribute("src")).toBe("https://pics.example.com/a/b.png?k=secret");
+    img.dispatchEvent(new Event("error"));
+    expect(drawn.querySelectorAll(".picture-away")).toHaveLength(1);
+    img.dispatchEvent(new Event("load"));
+    expect(drawn.querySelector(".picture-away")).toBeNull();
+    expect(img.hidden).toBe(false);
+  });
+
+  it("leaves a web picture that comes without any note", () => {
+    const drawn = page('<p><img src="https://pics.example.com/c.png" alt="C"></p>');
+    pictures(drawn, () => true);
+    drawn.querySelector('img[alt="C"]')?.dispatchEvent(new Event("load"));
+    expect(drawn.querySelector(".picture-away")).toBeNull();
+    expect(drawn.querySelector<HTMLImageElement>('img[alt="C"]')?.hidden).toBe(false);
+  });
+
   it("shows an attached page as a file like any other, whatever it asks and wherever it comes from", () => {
     const drawn = page(
       '<p><img src="walks-0006bf09.html" alt="Walks"></p><p><img src="walks-0006bf09.html" alt="Walks" data-as="file"></p>',

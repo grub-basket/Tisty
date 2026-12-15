@@ -14,5 +14,6 @@
   "pastedShaped": "Ce que tu as collé est devenu des titres, des listes ou des citations",
   "pastedShapedKeys": "Pour coller seulement le texte, utilise {{name}}",
   "pastedAsText": "Coller comme texte",
-  "pastedShapedClose": "Fermer cet avis"
+  "pastedShapedClose": "Fermer cet avis",
+  "pictureUnreached": "L'image de {{name}} n'a pas pu se charger"
 }

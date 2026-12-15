@@ -718,6 +718,10 @@ img {
   border-radius: 12px;
   box-sizing: border-box;
 }
+/* A picture that did not come gives its place to the note that says why. */
+img[hidden] {
+  display: none;
+}
 hr {
   margin: 16px 0;
   border: 0;
@@ -1253,13 +1257,15 @@ html.lively:not(.sheeted) .page {
 .page[contenteditable="true"] {
   outline: none;
 }
+/* The grip and the + share the sheet's left margin, so each keeps to its own end of it. */
 .page-plus {
   position: absolute;
   z-index: 15;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  margin-left: 2px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 1px solid var(--tisty-line);
   border-radius: 6px;
@@ -1308,7 +1314,8 @@ html.lively:not(.sheeted) .page {
 .page-grip {
   position: absolute;
   z-index: 15;
-  width: 14px;
+  margin-left: -1px;
+  width: 12px;
   height: 22px;
   padding: 0;
   border: none;

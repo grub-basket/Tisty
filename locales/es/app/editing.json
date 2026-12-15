@@ -14,5 +14,6 @@
   "pastedShaped": "Lo que pegaste se volvió títulos, listas o citas",
   "pastedShapedKeys": "Para pegar solo el texto, usa {{name}}",
   "pastedAsText": "Pegar como texto",
-  "pastedShapedClose": "Cerrar este aviso"
+  "pastedShapedClose": "Cerrar este aviso",
+  "pictureUnreached": "La imagen de {{name}} no se pudo cargar"
 }

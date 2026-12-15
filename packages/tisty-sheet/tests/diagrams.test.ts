@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DARK_PIE, diagramShot, diagrams, drawing, readable } from "../src/diagrams";
+import { DARK_PIE, diagramShot, diagrams, drawing, GANTT_WIDE, readable } from "../src/diagrams";
 import { source } from "./source";
 
 const drawn = vi.hoisted(() => ({
   themes: [] as string[],
   variables: [] as (Record<string, string> | undefined)[],
+  gantts: [] as (Record<string, unknown> | undefined)[],
   sources: [] as string[],
   busy: false,
   overlapped: false,
@@ -12,8 +13,13 @@ const drawn = vi.hoisted(() => ({
 
 vi.mock("mermaid", () => ({
   default: {
-    initialize: (config: { theme: string; themeVariables?: Record<string, string> }) => {
+    initialize: (config: {
+      theme: string;
+      themeVariables?: Record<string, string>;
+      gantt?: Record<string, unknown>;
+    }) => {
       drawn.themes.push(config.theme);
+      drawn.gantts.push(config.gantt);
       drawn.variables.push(config.themeVariables);
     },
     render: async (_: string, source: string) => {
@@ -141,6 +147,7 @@ describe("a diagram on a page", () => {
     expect(svg).toContain(">Nube<");
     expect(svg).toMatch(/^<svg style="--diagram-wide:[\d.]+em" /);
     expect(svg?.match(/^<svg\b[^>]*>/)?.[0] ?? "").not.toContain("max-width");
+    expect(svg?.match(/^<svg\b[^>]*>/)?.[0]).toContain('data-margined=""');
     expect(drawn.sources).toEqual([]);
   });
 
@@ -258,6 +265,22 @@ describe("a drawing that is never shrunk to its room", () => {
   });
 });
 
+describe("a Gantt chart", () => {
+  it("is drawn for the page's column, not for the whole window", async () => {
+    await drawing("gantt\n  title Mudanza\n  Embalar :a1, 2026-12-14, 3d", false);
+
+    const gantt = drawn.gantts[drawn.gantts.length - 1];
+    expect(gantt?.useWidth).toBe(GANTT_WIDE);
+    expect((GANTT_WIDE / 16) * 15).toBeLessThanOrEqual(820 - 2 * 40);
+  });
+
+  it("names its days briefly enough that they never run into each other", async () => {
+    await drawing("gantt\n  Ordenar :a1, 2026-12-14, 3d", true);
+
+    expect(drawn.gantts[drawn.gantts.length - 1]?.axisFormat).toBe("%m-%d");
+  });
+});
+
 describe("the sheet's style for a diagram", () => {
   const css = source("diagrams.css");
   const rule = (selector: string, from = css) => {
@@ -275,6 +298,19 @@ describe("the sheet's style for a diagram", () => {
     );
     expect(rule("figure.diagram .diagram-sheet > svg", plain)).toMatch(/max-width:\s*none/);
     expect(rule("figure.diagram .diagram-sheet", plain)).toMatch(/overflow-x:\s*auto/);
+  });
+
+  it("fits a Gantt to a narrower column, while any other drawing keeps its width", () => {
+    expect(
+      rule('figure.diagram .diagram-sheet > svg[aria-roledescription="gantt"]', plain),
+    ).toMatch(/max-width:\s*100%/);
+  });
+
+  it("gives the bar a strip of its own only over a drawing without a margin", () => {
+    expect(rule("figure.diagram:has(> .diagram-bar)", plain)).toMatch(/padding-top:\s*32px/);
+    expect(rule("figure.diagram:has(> .diagram-sheet > svg[data-margined])", plain)).toMatch(
+      /padding-top:\s*0/,
+    );
   });
 
   it("fits a drawing to the paper when printed", () => {
