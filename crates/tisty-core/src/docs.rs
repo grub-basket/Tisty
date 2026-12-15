@@ -25,7 +25,7 @@ pub use carried::{
 pub use highlighted::{Entry, Highlight, Marked, PageMarks, highlighted, page_marks};
 pub use prints::{Prints, Seen};
 pub use relabel::{another_name, book_to_relabel, relabel_page, relabeled};
-pub(crate) use speaking::{commented, kept, markup, strays};
+pub(crate) use speaking::{kept, markup, strays};
 pub use speaking::{speaks, unknown_icons, widgets_hold};
 use text::{Fencing, unspanned, wordless};
 pub use text::{

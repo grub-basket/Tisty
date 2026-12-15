@@ -2,7 +2,9 @@
 
 use std::ops::Range;
 
-use tisty_markdown::{Block, Kind, Mark};
+use tisty_markdown::{Block, Kind, Mark, Span};
+
+use super::tags::{Shape, Tag, only, tags};
 
 type Edits = Vec<(Range<usize>, String)>;
 
@@ -15,7 +17,8 @@ pub(super) fn converted(body: &str, said: &mut Vec<&'static str>) -> String {
     let mut edits = Edits::new();
     gathered(doc.blocks(), body, &mut edits);
     for (at, one) in &edits {
-        let plain = flat(one) == flat(&words(&body[at.clone()]));
+        let raw = &body[at.clone()];
+        let plain = flat(one) == flat(&words(raw)) || one.trim() == coded(raw).trim();
         let what = if plain { UNSAID } else { SAID };
         if !said.contains(&what) {
             said.push(what);
@@ -93,23 +96,38 @@ pub(super) fn apart<'a>(
 fn edited(text: &str, mut edits: Edits) -> String {
     edits.sort_by_key(|(at, _)| std::cmp::Reverse(at.start));
     let mut out = text.to_string();
+    let mut wall = text.len();
     for (at, said) in edits {
+        if at.end > wall {
+            continue;
+        }
+        wall = at.start;
         out.replace_range(at, &said);
     }
     out
 }
 
 fn gathered(blocks: &[Block], text: &str, edits: &mut Edits) {
+    let linked = linked(blocks, text);
     let mut at = 0;
     while at < blocks.len() {
         let block = &blocks[at];
         match &block.kind {
             Kind::Html => {
-                let (whole, took) = joined(blocks, at, text);
-                if let Some(said) = said_in_markdown(text, whole.clone()) {
-                    edits.push((whole, said));
+                let last = at + linked.took[at] - 1;
+                let whole = block.at.start..blocks[last].at.end;
+                match said_in_markdown(text, whole.clone()) {
+                    Some(said) if !said.is_empty() => edits.push((whole, said)),
+                    Some(_) if linked.paired[at] || !alone(&text[whole.clone()]) => {
+                        edits.push(gone(blocks, at..=last, text, linked.shut[last]));
+                    }
+                    Some(_) => {
+                        let said = coded(&text[whole.clone()]);
+                        edits.push((whole, said));
+                    }
+                    None => {}
                 }
-                at += took;
+                at = last + 1;
                 continue;
             }
             Kind::Code { .. } | Kind::Front => {}
@@ -123,47 +141,537 @@ fn gathered(blocks: &[Block], text: &str, edits: &mut Edits) {
     }
 }
 
-// A blank line ends a block of HTML before its element shuts; the blocks up to its closing tag are one.
-fn joined(blocks: &[Block], at: usize, text: &str) -> (Range<usize>, usize) {
-    let first = blocks[at].at.clone();
-    let lone = (first.clone(), 1);
-    let raw = &text[first.clone()];
-    let Some(open) = raw.find('<') else {
-        return lone;
-    };
-    let Some(shut) = raw[open..].find('>').map(|one| open + one + 1) else {
-        return lone;
-    };
-    let tag = &raw[open..shut];
-    let name: String = tag[1..]
-        .chars()
-        .take_while(char::is_ascii_alphanumeric)
-        .collect::<String>()
-        .to_ascii_lowercase();
-    if tag.starts_with("</")
-        || tag.starts_with("<!")
-        || tag.ends_with("/>")
-        || EMPTY.contains(&name.as_str())
-        || super::html::closing(tag, &raw[shut..]).is_some()
-    {
-        return lone;
-    }
-    let from = first.start + shut;
-    for (far, next) in blocks.iter().enumerate().skip(at + 1) {
-        if next.kind != Kind::Html {
-            break;
-        }
-        if super::html::closing(tag, &text[from..next.at.end]).is_some() {
-            return (first.start..next.at.end, far - at + 1);
-        }
-    }
-    lone
+// Sibling blocks of HTML whose elements open in one and shut in another: side by side they are one, apart they wrap what is between.
+struct Linked {
+    took: Vec<usize>,
+    paired: Vec<bool>,
+    shut: Vec<bool>,
 }
 
-const EMPTY: [&str; 13] = [
-    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track",
-    "wbr",
+fn linked(blocks: &[Block], text: &str) -> Linked {
+    let many = blocks.len();
+    let mut reach: Vec<usize> = (0..many).collect();
+    let mut wraps = Vec::new();
+    let mut open: Vec<(String, usize)> = Vec::new();
+    for (at, block) in blocks.iter().enumerate() {
+        if block.kind != Kind::Html {
+            continue;
+        }
+        for tag in tags(&text[block.at.clone()]) {
+            if tag.opens() {
+                open.push((tag.name, at));
+            } else if tag.shape == Shape::Close
+                && let Some(found) = open.iter().rposition(|(name, _)| *name == tag.name)
+            {
+                let from = open[found].1;
+                open.truncate(found);
+                match blocks[from..=at].iter().all(|one| one.kind == Kind::Html) {
+                    true => reach[from] = reach[from].max(at),
+                    false if super::html::element(&tag.name) => wraps.push((from, at)),
+                    false => {}
+                }
+            }
+        }
+    }
+    let mut took = vec![1; many];
+    let mut paired = vec![false; many];
+    let mut shut = vec![false; many];
+    let mut at = 0;
+    while at < many {
+        let mut last = reach[at];
+        let mut next = at;
+        while next <= last {
+            last = last.max(reach[next]);
+            next += 1;
+        }
+        took[at] = last - at + 1;
+        if last > at {
+            (paired[at], paired[last], shut[last]) = (true, true, true);
+        }
+        at = last + 1;
+    }
+    // An opening kept as written keeps its closing too, or the closing alone would be told as code.
+    for (from, to) in wraps {
+        if took[from] > 1 || said_in_markdown(text, blocks[from].at.clone()).is_some() {
+            (paired[from], paired[to], shut[to]) = (true, true, true);
+        }
+    }
+    Linked { took, paired, shut }
+}
+
+pub(super) fn unwrapped(body: &str) -> Vec<(Range<usize>, Range<usize>)> {
+    let doc = tisty_markdown::read_with_maths(body);
+    let blocks = doc.blocks();
+    let linked = linked(blocks, body);
+    blocks
+        .iter()
+        .enumerate()
+        .filter(|(at, block)| {
+            linked.paired[*at]
+                && said_in_markdown(body, block.at.clone()).is_some_and(|said| said.is_empty())
+        })
+        .scan(0, |taken, (at, block)| {
+            let mut gone = gone(blocks, at..=at, body, linked.shut[at]).0;
+            gone.start = gone.start.max(*taken);
+            *taken = gone.end;
+            Some((block.at.clone(), gone))
+        })
+        .collect()
+}
+
+// A block that says nothing goes with the room between it and a sibling: the one after it, or for a closing tag the one before.
+fn gone(
+    blocks: &[Block],
+    these: std::ops::RangeInclusive<usize>,
+    text: &str,
+    shuts: bool,
+) -> (Range<usize>, String) {
+    let whole = blocks[*these.start()].at.start..blocks[*these.end()].at.end;
+    let before = these.start().checked_sub(1).map(|one| {
+        let end = text[..blocks[one].at.end].trim_end().len();
+        end + text[end..].find('\n').map_or(0, |one| one + 1)
+    });
+    let after = blocks.get(these.end() + 1).map(|one| one.at.start);
+    let apart = before.is_none_or(|end| text[end..whole.start].contains('\n'));
+    match (before, after) {
+        (Some(end), _) if shuts || !apart => (end..whole.end, String::new()),
+        (_, Some(start)) => (whole.start..start, String::new()),
+        (Some(end), None) => (end..whole.end, String::new()),
+        (None, None) => {
+            let line = text[..whole.start].rfind('\n').map_or(0, |one| one + 1);
+            let led = !text[line..whole.start].trim().is_empty();
+            let kept = match led && text[whole.clone()].ends_with('\n') {
+                true => "\n",
+                false => "",
+            };
+            (whole, kept.to_string())
+        }
+    }
+}
+
+fn coded(raw: &str) -> String {
+    let ends = match raw.ends_with('\n') {
+        true => "\n",
+        false => "",
+    };
+    format!("{}{ends}", code(raw.trim()))
+}
+
+/// Words said as code: one line, fenced wider than any run of backticks inside.
+pub(super) fn code(words: &str) -> String {
+    let words = words.replace("\r\n", " ").replace('\n', " ");
+    let longest = words
+        .split(|one| one != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or_default();
+    let fence = "`".repeat(longest + 1);
+    let padded = words.starts_with('`')
+        || words.ends_with('`')
+        || (words.starts_with(' ') && words.ends_with(' ') && !words.trim().is_empty());
+    let pad = if padded { " " } else { "" };
+    format!("{fence}{pad}{words}{pad}{fence}")
+}
+
+fn alone(raw: &str) -> bool {
+    let found = tags(raw);
+    let [one] = found.as_slice() else {
+        return false;
+    };
+    let rest = format!("{}{}", &raw[..one.at.start], &raw[one.at.end..]);
+    (one.opens() || one.shape == Shape::Close) && rest.trim().is_empty()
+}
+
+const TAGS: [(&str, &str); 7] = [
+    ("b", "**"),
+    ("strong", "**"),
+    ("i", "*"),
+    ("em", "*"),
+    ("s", "~~"),
+    ("del", "~~"),
+    ("strike", "~~"),
 ];
+
+const BROKEN: &str = "line breaks written as tags";
+const PAINTED: &str = "a colour turned into the nearest pen";
+const HOLE: &str = "\u{e000}";
+
+enum Piece {
+    Said(Range<usize>, String),
+    Code(Range<usize>, String),
+}
+
+impl Piece {
+    fn at(&self) -> &Range<usize> {
+        match self {
+            Piece::Said(at, _) | Piece::Code(at, _) => at,
+        }
+    }
+}
+
+/// Each tag written among the words, paired by name as the reader found it: in Markdown where the language has a word for it, as code where it has none.
+pub(super) fn tags_said(body: &str, said: &mut Vec<&'static str>) -> String {
+    let doc = tisty_markdown::read_with_maths(body);
+    let mut edits = Edits::new();
+    among(doc.blocks(), body, &mut edits, said);
+    edited(body, edits)
+}
+
+fn among(blocks: &[Block], text: &str, edits: &mut Edits, said: &mut Vec<&'static str>) {
+    for (at, block) in blocks.iter().enumerate() {
+        let mut noted = Vec::new();
+        let lead = carried(text, block.at.start);
+        match &block.kind {
+            Kind::Code { .. } | Kind::Front => continue,
+            Kind::Html => {
+                let raw = &text[block.at.clone()];
+                if crate::docs::speaks(raw).is_err() {
+                    let found: Vec<Tag> = tags(raw)
+                        .into_iter()
+                        .map(|one| moved(one, block.at.start))
+                        .collect();
+                    let pieces = pieced(&found, text, &lead, None, &mut noted);
+                    edits.extend(rendered(pieces, &[], text));
+                }
+            }
+            _ => {
+                let found: Vec<Tag> = block
+                    .spans
+                    .iter()
+                    .filter(|one| one.mark == Mark::Html)
+                    .filter_map(|one| {
+                        only(&unled_at(text, one.at.clone(), &lead)).map(|tag| Tag {
+                            at: one.at.clone(),
+                            ..tag
+                        })
+                    })
+                    .collect();
+                let pieces = pieced(&found, text, &lead, Some(&block.spans), &mut noted);
+                let made = rendered(pieces, &block.spans, text);
+                // A paragraph of tags that say nothing goes whole, with the room it stood in, as a block of HTML does.
+                match block.kind == Kind::Paragraph && !made.is_empty() && blank(block, &made, text)
+                {
+                    true => edits.push(gone(blocks, at..=at, text, false)),
+                    false => edits.extend(made),
+                }
+                among(&block.inner, text, edits, said);
+            }
+        }
+        for what in [BROKEN, SAID, PAINTED, UNSAID] {
+            if noted.contains(&what) && !said.contains(&what) {
+                said.push(what);
+            }
+        }
+    }
+}
+
+fn blank(block: &Block, made: &Edits, text: &str) -> bool {
+    let from = block.at.start;
+    let within = made
+        .iter()
+        .map(|(at, said)| (at.start - from..at.end - from, said.clone()))
+        .collect();
+    edited(&text[block.at.clone()], within).trim().is_empty()
+}
+
+fn moved(mut tag: Tag, by: usize) -> Tag {
+    tag.at = tag.at.start + by..tag.at.end + by;
+    tag
+}
+
+fn pieced(
+    found: &[Tag],
+    text: &str,
+    lead: &str,
+    spans: Option<&[Span]>,
+    noted: &mut Vec<&'static str>,
+) -> Vec<Piece> {
+    let mut partner: Vec<Option<usize>> = vec![None; found.len()];
+    let mut open: Vec<usize> = Vec::new();
+    for (at, tag) in found.iter().enumerate() {
+        if tag.opens() {
+            open.push(at);
+        } else if tag.shape == Shape::Close
+            && let Some(was) = open.iter().rposition(|one| found[*one].name == tag.name)
+        {
+            (partner[open[was]], partner[at]) = (Some(at), Some(open[was]));
+            open.truncate(was);
+        }
+    }
+    let mut out = Vec::new();
+    let mut covered = 0;
+    for (at, tag) in found.iter().enumerate() {
+        if tag.shape == Shape::Other || tag.at.start < covered {
+            continue;
+        }
+        match partner[at] {
+            Some(far) if far < at => {}
+            Some(far) => {
+                let (said, whole) = pair(tag, &found[far], text, lead, spans, noted);
+                if whole {
+                    covered = found[far].at.end;
+                }
+                // A link said right after a `!` would be read as a picture, unless that `!` is already escaped.
+                let linked =
+                    matches!(said.first(), Some(Piece::Said(_, one)) if one.starts_with('['));
+                let bang = text[..tag.at.start]
+                    .strip_suffix('!')
+                    .is_some_and(|before| {
+                        before.chars().rev().take_while(|one| *one == '\\').count() % 2 == 0
+                    });
+                if linked && bang {
+                    out.push(Piece::Said(
+                        tag.at.start - 1..tag.at.start,
+                        "\\!".to_string(),
+                    ));
+                }
+                out.extend(said);
+            }
+            None => out.extend(lone(tag, text, lead, spans, noted)),
+        }
+    }
+    out
+}
+
+// What a pair says, and whether it took the words between its tags with it.
+fn pair(
+    open: &Tag,
+    shut: &Tag,
+    text: &str,
+    lead: &str,
+    spans: Option<&[Span]>,
+    noted: &mut Vec<&'static str>,
+) -> (Vec<Piece>, bool) {
+    let whole = open.at.start..shut.at.end;
+    let inside = open.at.end..shut.at.start;
+    let said_at = |at: &Range<usize>| unled_at(text, at.clone(), lead);
+    let both = |one: String, two: String| {
+        vec![
+            Piece::Said(open.at.clone(), one),
+            Piece::Said(shut.at.clone(), two),
+        ]
+    };
+    if crate::docs::kept(open.inner(text)) {
+        return (Vec::new(), false);
+    }
+    if !super::html::element(&open.name) {
+        noted.push(UNSAID);
+        let ends = [open, shut].map(|one| Piece::Code(one.at.clone(), said_at(&one.at)));
+        return (ends.into(), false);
+    }
+    if let Some((_, mark)) = TAGS.iter().find(|(name, _)| *name == open.name) {
+        // Marks around nothing would be a rule or a fence on a line of their own.
+        let mark = match text[inside.clone()].trim().is_empty() {
+            true => "",
+            false => mark,
+        };
+        noted.push(if mark.is_empty() { UNSAID } else { SAID });
+        return (both(mark.to_string(), mark.to_string()), false);
+    }
+    let painted = matches!(open.name.as_str(), "span" | "font");
+    let worded = spans.is_some_and(|spans| {
+        let first = spans.partition_point(|one| one.at.start < inside.start);
+        spans[first..]
+            .iter()
+            .take_while(|one| one.at.start <= inside.end)
+            .filter(|one| one.at.end <= inside.end)
+            .all(|one| one.mark == Mark::Text)
+    });
+    if let Some(said) = worded
+        .then(|| whole_said(&said_at(&whole), &said_at(&inside)))
+        .flatten()
+    {
+        noted.push(if painted {
+            PAINTED
+        } else if flat(&said) == flat(&text[inside]) {
+            UNSAID
+        } else {
+            SAID
+        });
+        let piece = match unfenced_whole(&said) {
+            Some(words) => Piece::Code(whole, words),
+            None => Piece::Said(whole, said),
+        };
+        return (vec![piece], true);
+    }
+    // Code keeps what is written inside it as it stands, Markdown and all.
+    if open.name == "code" {
+        noted.push(SAID);
+        return (vec![Piece::Code(whole, said_at(&inside))], true);
+    }
+    let (before, after) = match spans {
+        Some(_) => wrapped(&said_at(&open.at), &said_at(&shut.at), &open.name).unwrap_or_default(),
+        None => Default::default(),
+    };
+    noted.push(match (painted, before.is_empty() && after.is_empty()) {
+        (true, _) => PAINTED,
+        (false, false) => SAID,
+        (false, true) => UNSAID,
+    });
+    (both(before, after), false)
+}
+
+// A pair with only words between its tags is said whole, as a paste of it would be, while that keeps to one line and escapes nothing.
+fn whole_said(whole: &str, inside: &str) -> Option<String> {
+    let said = super::html::from_html(whole);
+    let said = said.trim_matches('\n');
+    let escaped = said.matches('\\').count() > whole.matches('\\').count();
+    let lost = said.trim().is_empty() && !inside.trim().is_empty();
+    let led = said.starts_with(['#', '>', '|', '-', '*', '+', '='])
+        || said.split_once(['.', ')']).is_some_and(|(head, _)| {
+            !head.is_empty() && head.chars().all(|one| one.is_ascii_digit())
+        });
+    (!said.contains('\n') && !escaped && !lost && !led).then(|| said.to_string())
+}
+
+// Only a link and a pen keep what they say around words written in Markdown; any other pair leaves just its words.
+fn wrapped(open: &str, shut: &str, name: &str) -> Option<(String, String)> {
+    if !matches!(name, "a" | "span" | "font" | "ins") {
+        return None;
+    }
+    let said = super::html::from_html(&format!("{open}{HOLE}{shut}"));
+    let (before, after) = said.trim_matches('\n').split_once(HOLE)?;
+    let plain = |one: &str| !one.contains(['\n', '`', '$', '#']) && !one.contains(HOLE);
+    (plain(before) && plain(after)).then(|| (before.to_string(), after.to_string()))
+}
+
+fn lone(
+    tag: &Tag,
+    text: &str,
+    lead: &str,
+    spans: Option<&[Span]>,
+    noted: &mut Vec<&'static str>,
+) -> Vec<Piece> {
+    if crate::docs::kept(tag.inner(text)) {
+        return Vec::new();
+    }
+    if tag.name == "br" {
+        noted.push(BROKEN);
+        return vec![Piece::Said(tag.at.clone(), String::new())];
+    }
+    if tag.name == "img" {
+        let said = super::html::from_html(&unled_at(text, tag.at.clone(), lead));
+        let said = said.trim();
+        if !said.is_empty() && !said.contains('\n') {
+            noted.push(SAID);
+            return vec![Piece::Said(tag.at.clone(), said.to_string())];
+        }
+    }
+    noted.push(UNSAID);
+    let from = match (tag.shape, spans) {
+        (Shape::Close, _) | (_, None) => tag.at.start,
+        (_, Some(spans)) => word_before(tag.at.start, spans, text),
+    };
+    vec![Piece::Code(
+        from..tag.at.end,
+        unled_at(text, from..tag.at.end, lead),
+    )]
+}
+
+// What is written over lines without the quote marks or the item's room that open each line after the first.
+fn unled_at(text: &str, at: Range<usize>, lead: &str) -> String {
+    text[at]
+        .split_inclusive('\n')
+        .enumerate()
+        .map(|(n, one)| if n == 0 { one } else { unled(one, lead) })
+        .collect()
+}
+
+// A tag that opens nothing takes the word it is written against with it into code, as `Vec<T>` is.
+fn word_before(at: usize, spans: &[Span], text: &str) -> usize {
+    let mut from = at;
+    while let Some(words) = spans
+        .iter()
+        .find(|one| one.mark == Mark::Text && one.at.end == from && one.at.start < from)
+    {
+        let said = &text[words.at.start..from];
+        if let Some((cut, one)) = said
+            .char_indices()
+            .rev()
+            .find(|(_, one)| one.is_whitespace())
+        {
+            return words.at.start + cut + one.len_utf8();
+        }
+        from = words.at.start;
+    }
+    from
+}
+
+// Code side by side, and code already written beside it, is one run, said by `code` alone.
+fn rendered(mut pieces: Vec<Piece>, spans: &[Span], text: &str) -> Edits {
+    let written: Vec<&Span> = spans
+        .iter()
+        .filter(|one| matches!(one.mark, Mark::Code { .. }))
+        .collect();
+    // Walked out from each run of code, so a long line of them is read once.
+    let by_end: std::collections::HashMap<usize, &Span> =
+        written.iter().map(|one| (one.at.end, *one)).collect();
+    let by_start: std::collections::HashMap<usize, &Span> =
+        written.iter().map(|one| (one.at.start, *one)).collect();
+    let mut joined: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    let mut waiting: Vec<Range<usize>> = pieces
+        .iter()
+        .filter(|one| matches!(one, Piece::Code(..)))
+        .map(|one| one.at().clone())
+        .collect();
+    while let Some(at) = waiting.pop() {
+        for span in [by_end.get(&at.start), by_start.get(&at.end)]
+            .into_iter()
+            .flatten()
+        {
+            if joined.insert(span.at.start) {
+                waiting.push(span.at.clone());
+                pieces.push(Piece::Code(
+                    span.at.clone(),
+                    unfenced(&text[span.at.clone()]).to_string(),
+                ));
+            }
+        }
+    }
+    pieces.sort_by_key(|one| one.at().start);
+    let mut out = Edits::new();
+    let mut run: Option<(Range<usize>, String)> = None;
+    for piece in pieces {
+        match piece {
+            Piece::Code(at, words) => match &mut run {
+                Some((held, said)) if held.end == at.start => {
+                    held.end = at.end;
+                    said.push_str(&words);
+                }
+                _ => {
+                    out.extend(run.take().map(|(at, words)| (at, code(&words))));
+                    run = Some((at, words));
+                }
+            },
+            Piece::Said(at, said) => {
+                out.extend(run.take().map(|(at, words)| (at, code(&words))));
+                out.push((at, said));
+            }
+        }
+    }
+    out.extend(run.map(|(at, words)| (at, code(&words))));
+    out
+}
+
+fn unfenced(said: &str) -> &str {
+    let run = said.len() - said.trim_start_matches('`').len();
+    let inner = &said[run..said.len().saturating_sub(run).max(run)];
+    match inner.len() >= 2
+        && inner.starts_with(' ')
+        && inner.ends_with(' ')
+        && !inner.trim().is_empty()
+    {
+        true => &inner[1..inner.len() - 1],
+        false => inner,
+    }
+}
+
+fn unfenced_whole(said: &str) -> Option<String> {
+    match super::spans(said).as_slice() {
+        [(true, whole)] if *whole == said => Some(unfenced(said).to_string()),
+        _ => None,
+    }
+}
 
 // What opens the block's first line, a quote's `>` or a list item's room, opens every line after it.
 fn carried(text: &str, at: usize) -> String {

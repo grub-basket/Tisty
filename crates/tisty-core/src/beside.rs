@@ -121,7 +121,7 @@ pub fn retargeted(
             continue;
         }
         let inner = &body[at + 2..walk - 1];
-        let (target, title) = split_target(inner);
+        let (target, said_title) = split_target(inner);
         let label = &body[open + 1..at];
         let pictured = open > 0 && bytes[open - 1] == b'!';
         let cut = match pictured {
@@ -129,11 +129,14 @@ pub fn retargeted(
             false => open,
         };
         out.push_str(&body[from..cut]);
-        match with(label, &target, &title) {
+        match with(label, &target, &said_title) {
             Some((now, title)) => {
-                let shown = match title.is_empty() {
-                    true => format!("<{now}>"),
-                    false => format!("<{now}> {title}"),
+                // A destination that comes back as it went, and already reads as one, keeps the form it was written in.
+                let same = now == target && title == said_title && !needs_brackets(&now);
+                let shown = match (same, title.is_empty()) {
+                    (true, _) => inner.trim().to_string(),
+                    (false, true) => format!("<{now}>"),
+                    (false, false) => format!("<{now}> {title}"),
                 };
                 let mark = if pictured { "!" } else { "" };
                 out.push_str(&format!("{mark}[{label}]({shown})"));
@@ -145,6 +148,11 @@ pub fn retargeted(
     }
     out.push_str(&body[from..]);
     out
+}
+
+// A bare destination with room or brackets in it would not be read as one, so it is written between `<` and `>`.
+fn needs_brackets(target: &str) -> bool {
+    target.contains(|one: char| one.is_whitespace() || one == '<' || one == '>')
 }
 
 fn split_target(inner: &str) -> (String, String) {

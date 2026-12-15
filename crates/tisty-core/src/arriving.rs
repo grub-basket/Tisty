@@ -20,6 +20,8 @@ mod separated;
 mod spaces;
 #[path = "arriving_tables.rs"]
 mod tables;
+#[path = "arriving_tags.rs"]
+mod tags;
 #[path = "arriving_word.rs"]
 mod word;
 #[path = "arriving_written.rs"]
@@ -78,17 +80,6 @@ pub struct Tidied {
     pub changed: Vec<&'static str>,
 }
 
-const TAGS: [(&str, &str, &str); 8] = [
-    ("b", "**", "**"),
-    ("strong", "**", "**"),
-    ("i", "*", "*"),
-    ("em", "*", "*"),
-    ("code", "`", "`"),
-    ("s", "~~", "~~"),
-    ("del", "~~", "~~"),
-    ("strike", "~~", "~~"),
-];
-
 /// What arrives from elsewhere in Tisty's words; a document already here is mended by `tidied` alone.
 pub fn arrived_among(body: &str, titles: &Titles) -> Tidied {
     let even = spaces::spaced_back(body);
@@ -108,6 +99,10 @@ pub fn arrived_among(body: &str, titles: &Titles) -> Tidied {
             .push("links that would run a script, as their words alone");
     }
     made
+}
+
+pub(crate) fn unwrapped(body: &str) -> Vec<(std::ops::Range<usize>, std::ops::Range<usize>)> {
+    written::unwrapped(body)
 }
 
 pub fn arrived(body: &str) -> Tidied {
@@ -143,7 +138,7 @@ pub fn tidied_among(body: &str, titles: &Titles) -> Tidied {
     let body = plain.as_str();
     let whole_again = body;
     let mut said: Vec<&'static str> = opened;
-    let mut note = |what: &'static str, changed: &mut Vec<&'static str>| {
+    let note = |what: &'static str, changed: &mut Vec<&'static str>| {
         if !changed.contains(&what) {
             changed.push(what);
         }
@@ -188,38 +183,7 @@ pub fn tidied_among(body: &str, titles: &Titles) -> Tidied {
 
     let whole = out.join("\n");
 
-    let mut walked = String::with_capacity(whole.len());
-    let mut fenced: Option<String> = None;
-    let mut aside = false;
-    let maths = written::maths_of(&whole);
-    let mut from = 0;
-    for line in whole.split_inclusive('\n') {
-        let bare = line.trim_end_matches('\n');
-        let at = from;
-        from += line.len();
-        if let Some(open) = &fenced {
-            if bare.trim_start().starts_with(open.as_str()) {
-                fenced = None;
-            }
-            walked.push_str(line);
-            continue;
-        }
-        if let Some(open) = opens(bare) {
-            fenced = Some(open);
-            walked.push_str(line);
-            continue;
-        }
-        for (kept, part) in crate::docs::commented(bare, &mut aside) {
-            let start = at + (part.as_ptr() as usize - bare.as_ptr() as usize);
-            match kept {
-                true => walked.push_str(part),
-                false => walked.push_str(&plainer(part, start, &maths, &mut said, &mut note)),
-            }
-        }
-        if line.ends_with('\n') {
-            walked.push('\n');
-        }
-    }
+    let walked = shut_open_runs(&written::tags_said(&whole, &mut said), &mut said);
 
     match said.is_empty() {
         true => Tidied {
@@ -231,22 +195,6 @@ pub fn tidied_among(body: &str, titles: &Titles) -> Tidied {
             changed: said,
         },
     }
-}
-
-fn plainer(
-    line: &str,
-    from: usize,
-    maths: &[std::ops::Range<usize>],
-    said: &mut Vec<&'static str>,
-    note: &mut impl FnMut(&'static str, &mut Vec<&'static str>),
-) -> String {
-    written::apart(line, from, maths)
-        .into_iter()
-        .map(|(coded, part)| match coded {
-            true => part.to_string(),
-            false => bared(part, said, note),
-        })
-        .collect()
 }
 
 // Outside code, a stray pen colour or icon becomes what the language can say instead.
@@ -315,83 +263,42 @@ pub fn spans(line: &str) -> Vec<(bool, &str)> {
     out
 }
 
-fn bared(
-    line: &str,
-    said: &mut Vec<&'static str>,
-    note: &mut impl FnMut(&'static str, &mut Vec<&'static str>),
-) -> String {
-    let mut out = line.to_string();
-    if out.contains("<br") {
-        out = drop_of(&out, "<br");
-        note("line breaks written as tags", said);
-    }
-    for (tag, open, close) in TAGS {
-        let (found, changed) = paired(&out, tag, open, close);
-        if changed {
-            note("HTML that markdown can say", said);
+// A run of code left open would read the tag after it as HTML, so it is shut where its line ends.
+fn shut_open_runs(body: &str, said: &mut Vec<&'static str>) -> String {
+    let maths = written::maths_of(body);
+    let mut out = String::with_capacity(body.len());
+    let mut fence: Option<String> = None;
+    let mut from = 0;
+    for line in body.split_inclusive('\n') {
+        let bare = line.trim_end_matches('\n');
+        let at = from;
+        from += line.len();
+        if let Some(open) = &fence {
+            if bare.trim_start().starts_with(open.as_str()) {
+                fence = None;
+            }
+            out.push_str(line);
+            continue;
         }
-        out = found;
-    }
-    let (painted, changed) = unpainted(&out);
-    if changed {
-        out = painted;
-        note("a colour turned into the nearest pen", said);
-    }
-    if tagged(&out) {
-        out = tagless(&out);
-        note("HTML with nothing markdown can say", said);
-    }
-    if tagged(&out) && out.matches('`').count() % 2 == 1 {
-        out.push('`');
-        note("a run of code left open", said);
+        if let Some(open) = opens(bare) {
+            fence = Some(open);
+            out.push_str(line);
+            continue;
+        }
+        for (coded, part) in written::apart(bare, at, &maths) {
+            out.push_str(part);
+            if !coded && crate::docs::markup(part).is_some() && part.matches('`').count() % 2 == 1 {
+                out.push('`');
+                if !said.contains(&"a run of code left open") {
+                    said.push("a run of code left open");
+                }
+            }
+        }
+        if line.ends_with('\n') {
+            out.push('\n');
+        }
     }
     out
-}
-
-// A `<span>` or `<font>` is taken off whole, both ends of it, so neither half is left behind alone.
-fn unpainted(line: &str) -> (String, bool) {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    let mut changed = false;
-    while let Some((at, tag)) = ["<span", "<font"]
-        .iter()
-        .filter_map(|tag| rest.find(tag).map(|at| (at, &tag[1..])))
-        .min_by_key(|(at, _)| *at)
-    {
-        let after = &rest[at + 1 + tag.len()..];
-        let shut = format!("</{tag}>");
-        let (Some(head), true) = (after.find('>'), after.starts_with([' ', '>'])) else {
-            out.push_str(&rest[..at + 1]);
-            rest = &rest[at + 1..];
-            continue;
-        };
-        let inside = &after[..head];
-        let Some(end) = after[head + 1..].find(&shut) else {
-            out.push_str(&rest[..at + 1]);
-            rest = &rest[at + 1..];
-            continue;
-        };
-        if crate::docs::kept(&format!("{tag}{inside}")) {
-            out.push_str(&rest[..at + 1]);
-            rest = &rest[at + 1..];
-            continue;
-        }
-        let words = &after[head + 1..head + 1 + end];
-        let quoted = |name: &str| {
-            let from = inside.find(&format!("{name}=\""))? + name.len() + 2;
-            inside[from..].find('"').map(|to| &inside[from..from + to])
-        };
-        out.push_str(&rest[..at]);
-        match html::written_hue(quoted("style").unwrap_or_default(), quoted("color")) {
-            Some(hue) if hue == "yellow" => out.push_str(&format!("=={words}==")),
-            Some(hue) => out.push_str(&format!("=={words}=={{{hue}}}")),
-            None => out.push_str(words),
-        }
-        rest = &after[head + 1 + end + shut.len()..];
-        changed = true;
-    }
-    out.push_str(rest);
-    (out, changed)
 }
 
 fn opens(line: &str) -> Option<String> {
@@ -403,133 +310,6 @@ fn opens(line: &str) -> Option<String> {
         }
     }
     None
-}
-
-fn drop_of(line: &str, opens: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(found) = rest.find(opens) {
-        out.push_str(&rest[..found]);
-        match rest[found..].find('>') {
-            Some(shut) => rest = &rest[found + shut + 1..],
-            None => return out,
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-fn paired(line: &str, tag: &str, open: &str, close: &str) -> (String, bool) {
-    let shut = format!("</{tag}>");
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    let mut changed = false;
-    loop {
-        let Some(found) = opened(rest, tag) else {
-            out.push_str(rest);
-            return (out, changed);
-        };
-        let Some(ends) = rest[found.1..].find(&shut) else {
-            out.push_str(rest);
-            return (out, changed);
-        };
-        out.push_str(&rest[..found.0]);
-        out.push_str(open);
-        out.push_str(&rest[found.1..found.1 + ends]);
-        out.push_str(close);
-        rest = &rest[found.1 + ends + shut.len()..];
-        changed = true;
-    }
-}
-
-fn opened(line: &str, tag: &str) -> Option<(usize, usize)> {
-    let mut at = 0;
-    while let Some(found) = line[at..].find('<').map(|one| at + one) {
-        let rest = &line[found + 1..];
-        let shut = rest.find('>')?;
-        let inner = &rest[..shut];
-        let name = inner.split_whitespace().next().unwrap_or(inner);
-        if name.eq_ignore_ascii_case(tag) {
-            return Some((found, found + 1 + shut + 1));
-        }
-        at = match inner.rfind('<') {
-            Some(last) => found + 1 + last,
-            None => found + 1 + shut + 1,
-        };
-    }
-    None
-}
-
-fn tagged(line: &str) -> bool {
-    crate::docs::markup(line).is_some()
-}
-
-fn tagless(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(found) = rest.find('<') {
-        let after = &rest[found + 1..];
-        let Some(shut) = after.find('>') else {
-            out.push_str(rest);
-            return out;
-        };
-        let inner = &after[..shut];
-        let name = inner
-            .trim_start_matches('/')
-            .split(|one: char| one.is_whitespace() || one == '/' || one == '>')
-            .next()
-            .unwrap_or_default();
-        let escaped = rest[..found]
-            .chars()
-            .rev()
-            .take_while(|one| *one == '\\')
-            .count()
-            % 2
-            == 1;
-        let letters = !escaped
-            && !name.is_empty()
-            && name
-                .chars()
-                .next()
-                .is_some_and(|one| one.is_ascii_alphabetic())
-            && name.chars().all(|one| one.is_ascii_alphanumeric())
-            && crate::docs::markup(&format!("<{inner}>")).is_some();
-        let ends = found + 1 + shut + 1;
-        let closer = inner.starts_with('/');
-        let paired = match closer {
-            false => rest[ends..].contains(&format!("</{name}>")),
-            true => opened_before(&line[..line.len() - rest.len() + found], name),
-        };
-        if letters && !crate::docs::kept(inner) && paired {
-            out.push_str(&rest[..found]);
-            rest = &rest[ends..];
-        } else if letters && !crate::docs::kept(inner) && closer {
-            out.push_str(&rest[..found]);
-            out.push_str(&format!("`{}`", &rest[found..ends]));
-            rest = &rest[ends..];
-        } else if letters && !crate::docs::kept(inner) {
-            let word = rest[..found]
-                .char_indices()
-                .rev()
-                .find(|(_, one)| one.is_whitespace())
-                .map_or(0, |(at, one)| at + one.len_utf8());
-            out.push_str(&rest[..word]);
-            out.push_str(&format!("`{}`", &rest[word..found + 1 + shut + 1]));
-            rest = &rest[found + 1 + shut + 1..];
-        } else {
-            out.push_str(&rest[..found + 1 + shut + 1]);
-            rest = &rest[found + 1 + shut + 1..];
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-fn opened_before(line: &str, name: &str) -> bool {
-    let open = format!("<{name}");
-    line.match_indices(&open).any(|(at, _)| {
-        line[at + open.len()..].starts_with(|one: char| one == '>' || one.is_whitespace())
-    })
 }
 
 fn spaced(body: &str) -> String {

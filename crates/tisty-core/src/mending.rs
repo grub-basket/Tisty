@@ -27,10 +27,21 @@ pub fn mends(body: &str) -> Vec<Mend> {
         return Vec::new();
     }
     let doc = tisty_markdown::read(body);
+    // A tag that wraps Markdown further down goes with its pair, which a block read alone cannot see.
+    let unwrapped = crate::arriving::unwrapped(body);
     doc.blocks()
         .iter()
         .filter(|block| !matches!(block.kind, Kind::Front | Kind::Code { .. }))
         .filter_map(|block| {
+            if let Some((_, gone)) = unwrapped.iter().find(|(at, _)| *at == block.at) {
+                let said = body.get(gone.clone())?;
+                return Some(Mend {
+                    from: gone.start,
+                    to: gone.end,
+                    pieces: pieces(said, ""),
+                    fixed: String::new(),
+                });
+            }
             let said = body.get(block.at.clone())?.trim_end();
             let windows = said.contains("\r\n");
             let even = said.replace("\r\n", "\n");

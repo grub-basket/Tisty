@@ -43,7 +43,7 @@ fn a_file_named_beside_a_note_comes_in_and_one_that_is_not_there_is_named() {
         out.contains(" otra "),
         "the words that named it stay: {out}"
     );
-    assert!(out.contains("[web](<https://x.y>)"), "{out}");
+    assert!(out.contains("[web](https://x.y)"), "{out}");
 }
 
 #[test]
@@ -78,9 +78,9 @@ fn a_link_with_a_scheme_of_its_own_is_left_as_it_was_and_a_colon_in_a_name_is_st
 
     let (out, done) = carried(&paths, &note, body, true);
 
-    assert!(out.contains("(<tel:+5691234>)"), "{out}");
-    assert!(out.contains("(<obsidian://open?vault=x>)"), "{out}");
-    assert!(out.contains("(<ftp://x.y/a>)"), "{out}");
+    assert!(out.contains("(tel:+5691234)"), "{out}");
+    assert!(out.contains("(obsidian://open?vault=x)"), "{out}");
+    assert!(out.contains("(ftp://x.y/a)"), "{out}");
     assert_eq!(
         done.missed.len(),
         1,
@@ -135,19 +135,19 @@ fn a_link_whose_parenthesis_never_closes_is_left_as_written() {
 
 #[test]
 fn a_target_carrying_its_own_parentheses_is_read_whole() {
-    assert_eq!(kept("[x](a(b)c)"), "[x](<a(b)c>)");
+    assert_eq!(kept("[x](a(b)c)"), "[x](a(b)c)");
 }
 
 #[test]
 fn a_picture_keeps_its_mark_and_a_refused_link_keeps_only_its_words() {
-    assert_eq!(kept("mira ![foto](a.png)"), "mira ![foto](<a.png>)");
+    assert_eq!(kept("mira ![foto](a.png)"), "mira ![foto](a.png)");
     assert_eq!(retargeted("mira [doc](x)", &mut |_, _, _| None), "mira doc");
     assert_eq!(
         retargeted("mira ![foto](a.png)", &mut |_, _, _| None),
         "mira foto",
         "el signo de la imagen se quedo sin nada que marcar"
     );
-    assert_eq!(kept("a[!x](y)"), "a[!x](<y>)");
+    assert_eq!(kept("a[!x](y)"), "a[!x](y)");
 }
 
 #[test]
@@ -162,4 +162,32 @@ fn an_escape_is_read_only_where_two_digits_follow_it() {
     assert_eq!(unescaped("a%41"), "aA");
     assert_eq!(unescaped("a%4"), "a%4");
     assert_eq!(unescaped("a%zz"), "a%zz");
+}
+
+#[test]
+fn an_imported_link_written_in_html_lands_as_a_paste_of_it_does() {
+    let tmp = tempfile::tempdir().unwrap();
+    let paths = Paths::new(tmp.path().join("data"), tmp.path().join("config"));
+    let note = tmp.path().join("etiquetas.md");
+    let written = "Ver <a href=\"https://e.com\">sitio</a> y [web](https://x.y \"Web\") aqui\n";
+    std::fs::write(&note, written).unwrap();
+    let arrived = tisty_core::arriving::arrived(written).body;
+    let (landed, _) = carried(&paths, &note, &arrived, false);
+    let pasted = tisty_core::arriving::from_pasted_html(
+        "<p>Ver <a href=\"https://e.com\">sitio</a> y <a href=\"https://x.y\" title=\"Web\">web</a> aqui</p>",
+    );
+    assert_eq!(
+        landed,
+        "Ver [sitio](https://e.com) y [web](https://x.y \"Web\") aqui\n"
+    );
+    assert_eq!(
+        landed.trim_end(),
+        tisty_core::arriving::arrived(&pasted).body.trim()
+    );
+}
+
+#[test]
+fn a_destination_that_would_not_read_bare_is_still_bracketed() {
+    assert_eq!(kept("[x](a b)"), "[x](<a b>)");
+    assert_eq!(kept("[x](<a b.png>)"), "[x](<a b.png>)");
 }
