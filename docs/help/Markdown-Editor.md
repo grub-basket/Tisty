@@ -361,6 +361,7 @@ It is written in Tisty Markdown. A colour becomes the nearest pen of the palette
 - A table a terminal drew with box lines (`┌ │ ├`) becomes a table.
 - Lines that read like code, from a code editor or a terminal, come in as a code block.
 - That last one does not happen when the caret is already inside a code block.
+- A line that starts with `#`, `-`, `1.` or `>` becomes a heading, a list or a quote, and a notice offers **Paste as text** to keep it as it was.
 
 | Shortcut | What it does |
 | :-- | :-- |

@@ -4,5 +4,15 @@
   "textSize": "Taille du texte",
   "textSizeWhy": "La taille à laquelle se lisent les documents et les tâches sur cet ordinateur. {{name}} agrandit ou réduit le texte, et {{other}} le remet à sa taille.",
   "textSizeShipped": "{{name}} (d'origine)",
-  "textSizeWords": "zoom agrandir réduire police Ctrl+= Ctrl+- Ctrl+0"
+  "textSizeWords": "zoom agrandir réduire police Ctrl+= Ctrl+- Ctrl+0",
+  "seekPage": "Rechercher dans cette page",
+  "seekNone": "Aucun résultat",
+  "seekCount": "{{name}} sur {{other}}",
+  "seekBack": "Résultat précédent",
+  "seekNext": "Résultat suivant",
+  "seekClose": "Fermer la recherche",
+  "pastedShaped": "Ce que tu as collé est devenu des titres, des listes ou des citations",
+  "pastedShapedKeys": "Pour coller seulement le texte, utilise {{name}}",
+  "pastedAsText": "Coller comme texte",
+  "pastedShapedClose": "Fermer cet avis"
 }

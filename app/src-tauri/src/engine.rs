@@ -11,9 +11,14 @@ fn args() -> String {
     ENGINE_ARGS.to_string()
 }
 
+// The engine's own keys would open its find bar over the window's buttons, reload the page or print it: Tisty answers Ctrl+F itself.
+// Only Windows reads this; editing keys stay the engine's, and a dev build keeps F12 for its tools.
+const BROWSER_KEYS: bool = cfg!(debug_assertions);
+
 pub fn cut_off(config: &mut tauri::Config) {
     for window in &mut config.app.windows {
         window.additional_browser_args = Some(args());
+        window.browser_accelerator_keys = BROWSER_KEYS;
     }
 }
 
@@ -24,6 +29,7 @@ pub fn window<'a, M: tauri::Manager<tauri::Wry>>(
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, M> {
     tauri::WebviewWindowBuilder::new(manager, label, page)
         .additional_browser_args(&args())
+        .browser_accelerator_keys(BROWSER_KEYS)
         .theme(chosen(manager))
 }
 

@@ -61,6 +61,9 @@ export function useWholeKeys(shown: boolean, wholeable: boolean) {
 
 type Sized = Pick<KeyboardEvent, "key" | "code" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
 
+export const findAsked = (event: Sized): boolean =>
+  modKey(event) && !event.shiftKey && !event.altKey && letterOf(event) === "f";
+
 // Shift is let through: on many layouts `+` or `=` is a shifted key, as `=` is Shift+0 in Latin America.
 export const textSizeAsked = (event: Sized): -1 | 0 | 1 | null => {
   if (!modKey(event) || event.altKey) return null;

@@ -63,6 +63,8 @@ import Menu, { type Choice } from "./Menu";
 import { PASTE_PLAIN } from "./macKeys";
 import { mended as mendedText } from "./mending";
 import Page from "./Page";
+import { usePageFinder } from "./PageFinder";
+import PastedNotice from "./PastedNotice";
 import { calloutIn } from "./pageCallouts";
 import { rebasedOver } from "./pageHistory";
 import { seatedNow } from "./pageLate";
@@ -891,6 +893,11 @@ export default function Sheet(props: Readonly<Props>) {
   const dropping = useRef(dropped);
   dropping.current = dropped;
 
+  const finder = usePageFinder(
+    room,
+    () => shown.current,
+    () => (markdown ? open.current?.view : null) ?? null,
+  );
   const lost = (notice: string) => (said.current.asking?.lost ?? said.current.onFail)?.(notice);
 
   const lateLanded = (next: (now: string) => string | null) => {
@@ -1338,6 +1345,7 @@ export default function Sheet(props: Readonly<Props>) {
         ...(lively && framed() ? { overflow: "hidden" } : {}),
       }}
     >
+      {finder}
       {above}
       <div
         ref={kept.ref}
@@ -1448,6 +1456,7 @@ export default function Sheet(props: Readonly<Props>) {
       )}
       {pictures.viewer}
       {tables.menu}
+      <PastedNotice room={room} />
       {more && (
         <Menu
           at={{ x: more.x, y: more.y }}

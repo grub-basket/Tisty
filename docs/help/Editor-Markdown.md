@@ -361,6 +361,7 @@ Queda escrito en el Markdown de Tisty. Un color pasa al rotulador más cercano d
 - Una tabla que una terminal dibujó con líneas (`┌ │ ├`) pasa a ser una tabla.
 - Las líneas que se leen como código, copiadas de un editor de código o de una terminal, entran como bloque de código.
 - Esto último no pasa si el cursor ya está dentro de un bloque de código.
+- Una línea que empieza con `#`, `-`, `1.` o `>` pasa a ser título, lista o cita, y un aviso ofrece **Pegar como texto** para dejarla tal cual.
 
 | Atajo | Qué hace |
 | :-- | :-- |
