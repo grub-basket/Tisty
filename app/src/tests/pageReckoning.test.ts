@@ -104,24 +104,25 @@ describe("the core told each key alone, whatever the page goes through", () => {
     await told(3);
     page.rewrite(text.replace("Hola", "Hola 😁"));
     await told(4);
-    document.documentElement.classList.add("untitled");
+    // A key the page cannot lay as its blocks is drawn whole.
+    patching.refused = 1;
     typed("c");
+    await told(5);
     await vi.waitFor(() => expect(core.drawn).toBe(1));
-    document.documentElement.classList.remove("untitled");
     page.drawn();
     page.rewrite(`${text}fin\n`);
-    await told(5);
-    page.rewrite(text.replace("primero", "primer"));
     await told(6);
+    page.rewrite(text.replace("primero", "primer"));
+    await told(7);
     patching.refused = 1;
     page.rewrite(text.replace("Uno", "Unos"));
-    await told(7);
+    await told(8);
     await vi.waitFor(() => expect(core.drawn).toBe(2));
     page.drawn();
     page.rewrite(text.replace("Unos", "Uno"));
-    await told(8);
+    await told(9);
 
-    expect(core.told).toEqual(Array(8).fill("key"));
+    expect(core.told).toEqual(Array(9).fill("key"));
     expect(new TextDecoder().decode(core.bytes)).toBe(text);
   });
 });

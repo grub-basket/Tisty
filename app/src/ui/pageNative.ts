@@ -1,9 +1,10 @@
+import { spanned } from "tisty-editor/read";
 import { platform } from "tisty-platform";
 import { bytesIn, unitFrom } from "../placing";
 import type { Caret } from "./pageCaret";
 import { applied, type Edit, lineStart } from "./pageEdits";
 import type { Laying } from "./pageLaying";
-import { keyWritten, placeOf } from "./pagePlaces";
+import { keyWritten, type Place, placeOf } from "./pagePlaces";
 import { recorded, type Writer } from "./pageWriter";
 
 const SWITCH = "tisty.nativeTyping";
@@ -51,9 +52,11 @@ type Held = {
 };
 
 // Only a span drawn for plain words, among nothing but emphasis inside a line, is written in by the browser.
+// A task's section names are filled under, not written in, so a line the page holds shut is the slow way's.
 const plainSpan = (node: Node): { span: Element; top: Element } | null => {
   const span = node.parentElement;
   if (span?.tagName !== "SPAN" || span.attributes.length !== 1) return null;
+  if (span.closest('[contenteditable="false"]')) return null;
   if (!placeOf(span, "data-src") || span.childNodes.length !== 1) return null;
   let at = span.parentElement;
   while (at && !at.matches("[data-at]")) {
@@ -61,9 +64,24 @@ const plainSpan = (node: Node): { span: Element; top: Element } | null => {
     at = at.parentElement;
   }
   if (!at?.matches(LINES)) return null;
+  // A section's name being reshaped carries a button whose place reaches past it, which only the slow way moves.
+  if (at.querySelector(":scope > .drop-section")) return null;
   let top: Element = at;
   while (top.parentElement && !top.parentElement.matches(".page")) top = top.parentElement;
   return top.parentElement ? { span, top } : null;
+};
+
+// A task's buttons name the block they follow by its place, which grows with words typed in it and moves with words typed before it.
+const followersMoved = (top: Element, was: Place | null, to: number, by: number) => {
+  const sheet = top.parentElement;
+  if (!sheet || by === 0 || !top.ownerDocument.documentElement.classList.contains("untitled"))
+    return;
+  for (const one of sheet.querySelectorAll<HTMLElement>(":scope > [data-after]")) {
+    const at = spanned(one.dataset.after ?? null);
+    if (!at) continue;
+    if (was && at[0] === was[0] && at[1] === was[1]) one.dataset.after = `${at[0]}-${at[1] + by}`;
+    else if (at[0] >= to) one.dataset.after = `${at[0] + by}-${at[1] + by}`;
+  }
 };
 
 export type Native = ReturnType<typeof nativeOn>;
@@ -98,8 +116,7 @@ export const nativeOn = (writer: Writer, caret: Caret, laying: Laying, typedAfte
     !writer.composing &&
     writer.pending === null &&
     writer.carried === null &&
-    writer.kept?.lead === undefined &&
-    !page.documentElement.classList.contains("untitled");
+    writer.kept?.lead === undefined;
 
   const allowed = (kind: string, data: string, node: Text, from: number, to: number) => {
     if (!KINDS.has(kind)) return false;
@@ -172,9 +189,7 @@ export const nativeOn = (writer: Writer, caret: Caret, laying: Laying, typedAfte
   // Whatever the browser did that cannot be read back as words in their span is drawn again from what is written.
   const redrawn = (at: number) => {
     writer.kept = { node: page.body, offset: -1, at };
-    writer.reckoned = null;
-    writer.whole = true;
-    hands.redraw(hands.text());
+    laying.drawnWhole();
   };
 
   // Only the input of the key taken is read back; any other, as a composition's, is not this key's.
@@ -213,7 +228,9 @@ export const nativeOn = (writer: Writer, caret: Caret, laying: Laying, typedAfte
     const from = one.from + bytesIn(one.text, one.start, edit.from);
     const removed = bytesIn(one.text, edit.from, edit.to);
     const added = bytesIn(edit.insert);
+    const was = placeOf(one.top);
     keyWritten(one.top, span, from + removed, added - removed);
+    followersMoved(one.top, was, from + removed, added - removed);
     writer.kept = { node, offset: after - one.start, at: after };
     writer.leftChosen = null;
     hands.write(next);

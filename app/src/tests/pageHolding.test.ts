@@ -162,7 +162,17 @@ describe("a page drawn whole again while it is written", () => {
     const longer = PAGE.replace("Arriba", "Arriba del todo");
     writing?.rewrite(longer);
     await vi.waitFor(() => expect(redrawn).toBe(longer));
-    await drawnAnew(longer.replace("dos ", ""), [[DIAGRAM + 9, 100]]);
+    const shorter = longer.replace("dos ", "");
+    writing?.rewrite(shorter);
+    // One whole drawing is on its way at a time: the later words are drawn once it lands.
+    expect(redrawn).toBe(longer);
+    tall.set(DIAGRAM + 9, 100);
+    (document.querySelector(".page") as HTMLElement).innerHTML = drawnOf(longer);
+    writing?.drawn();
+    expect(topOn("Uno dos tres")).toBe(0);
+    await vi.waitFor(() => expect(redrawn).toBe(shorter));
+    (document.querySelector(".page") as HTMLElement).innerHTML = drawnOf(shorter);
+    writing?.drawn();
     expect(topOn("Uno tres")).toBe(0);
   });
 

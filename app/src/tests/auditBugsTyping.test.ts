@@ -91,7 +91,7 @@ describe("keys typed while the core has not answered", () => {
 });
 
 describe("a page written on while every key asks for a whole drawing", () => {
-  it.fails("asks for no more than one whole drawing at a time while keys keep coming", async () => {
+  it("asks for no more than one whole drawing at a time while keys keep coming", async () => {
     let requests = 0;
     const text = { value: "Hola\n" };
     document.body.innerHTML =

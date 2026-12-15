@@ -1,0 +1,298 @@
+{
+  "t0": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+  "html0": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-207\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-192\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"175-191\">Demo del tablero</span></li><li class=\"task\" data-at=\"192-207\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"198-205\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"207-216\"><span data-src=\"210-215\">Notas</span></h2><div data-at=\"216-269\"></div>",
+  "edits": [
+    {
+      "name": "enter",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [ ] \n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 168,
+      "removed": 0,
+      "added": 7,
+      "near": {
+        "count": 9,
+        "from": 5,
+        "heads": [
+          3843136275,
+          3909137280
+        ],
+        "html": "<h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-214\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-176\"><span class=\"check\" data-done=\"false\"></span></li><li class=\"task\" data-at=\"176-199\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"182-198\">Demo del tablero</span></li><li class=\"task\" data-at=\"199-214\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"205-212\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"214-223\"><span data-src=\"217-222\">Notas</span></h2>",
+        "sum": [
+          2653403120,
+          629427037
+        ],
+        "to": 8,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-214\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-176\"><span class=\"check\" data-done=\"false\"></span></li><li class=\"task\" data-at=\"176-199\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"182-198\">Demo del tablero</span></li><li class=\"task\" data-at=\"199-214\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"205-212\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"214-223\"><span data-src=\"217-222\">Notas</span></h2><div data-at=\"223-276\"></div>"
+    },
+    {
+      "name": "dash",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n\n-\n",
+      "from": 268,
+      "removed": 0,
+      "added": 3,
+      "near": {
+        "count": 10,
+        "from": 7,
+        "heads": [
+          1403200156,
+          3004510221
+        ],
+        "html": "<h2 id=\"notas\" data-at=\"207-216\"><span data-src=\"210-215\">Notas</span></h2><div data-at=\"216-269\"></div><ul data-at=\"270-272\"><li data-at=\"270-272\"></li></ul>",
+        "sum": [
+          3655912773,
+          2007207456
+        ],
+        "to": 10,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-207\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-192\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"175-191\">Demo del tablero</span></li><li class=\"task\" data-at=\"192-207\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"198-205\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"207-216\"><span data-src=\"210-215\">Notas</span></h2><div data-at=\"216-269\"></div><ul data-at=\"270-272\"><li data-at=\"270-272\"></li></ul>"
+    },
+    {
+      "name": "colon",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar:\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 205,
+      "removed": 0,
+      "added": 1,
+      "near": {
+        "count": 9,
+        "from": 5,
+        "heads": [
+          3843136275,
+          3909137280
+        ],
+        "html": "<h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-208\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-192\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"175-191\">Demo del tablero</span></li><li class=\"task\" data-at=\"192-208\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"198-206\">Ensayar:</span></li></ul><h2 id=\"notas\" data-at=\"208-217\"><span data-src=\"211-216\">Notas</span></h2>",
+        "sum": [
+          941998128,
+          3484276627
+        ],
+        "to": 8,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-208\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-192\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"175-191\">Demo del tablero</span></li><li class=\"task\" data-at=\"192-208\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"198-206\">Ensayar:</span></li></ul><h2 id=\"notas\" data-at=\"208-217\"><span data-src=\"211-216\">Notas</span></h2><div data-at=\"217-270\"></div>"
+    },
+    {
+      "name": "joined",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tableroEnsayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 191,
+      "removed": 7,
+      "added": 0,
+      "near": {
+        "count": 9,
+        "from": 5,
+        "heads": [
+          3843136275,
+          3909137280
+        ],
+        "html": "<h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-200\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-200\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"175-198\">Demo del tableroEnsayar</span></li></ul><h2 id=\"notas\" data-at=\"200-209\"><span data-src=\"203-208\">Notas</span></h2>",
+        "sum": [
+          269407104,
+          3370166747
+        ],
+        "to": 8,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-200\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-200\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"175-198\">Demo del tableroEnsayar</span></li></ul><h2 id=\"notas\" data-at=\"200-209\"><span data-src=\"203-208\">Notas</span></h2><div data-at=\"209-262\"></div>"
+    }
+  ],
+  "shaping": [
+    {
+      "name": "shaping enter in a name",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar\n lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 79,
+      "removed": 0,
+      "added": 1,
+      "near": {
+        "count": 10,
+        "from": 2,
+        "heads": [
+          1157157108,
+          737836091
+        ],
+        "html": "<p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar\" data-at=\"66-80\"><span data-src=\"69-79\">Para estar</span></h2><p data-at=\"81-87\"><span data-src=\"81-86\">lista</span></p>",
+        "sum": [
+          2354331208,
+          2323572200
+        ],
+        "to": 5,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar\" data-at=\"66-80\"><span data-src=\"69-79\">Para estar</span></h2><p data-at=\"81-87\"><span data-src=\"81-86\">lista</span></p><div data-at=\"87-131\"></div><h2 id=\"pasos\" data-at=\"132-141\"><span data-src=\"135-140\">Pasos</span></h2><ul data-at=\"141-208\"><li class=\"task\" data-at=\"141-170\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"147-169\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"170-193\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"176-192\">Demo del tablero</span></li><li class=\"task\" data-at=\"193-208\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"199-206\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"208-217\"><span data-src=\"211-216\">Notas</span></h2><div data-at=\"217-270\"></div>"
+    },
+    {
+      "name": "shaping dash in a name",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos-\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 139,
+      "removed": 0,
+      "added": 1,
+      "near": {
+        "count": 9,
+        "from": 4,
+        "heads": [
+          184680043,
+          1619285673
+        ],
+        "html": "<div data-at=\"86-130\"></div><h2 id=\"pasos-\" data-at=\"131-141\"><span data-src=\"134-140\">Pasos-</span></h2><ul data-at=\"141-208\"><li class=\"task\" data-at=\"141-170\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"147-169\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"170-193\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"176-192\">Demo del tablero</span></li><li class=\"task\" data-at=\"193-208\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"199-206\">Ensayar</span></li></ul>",
+        "sum": [
+          570371435,
+          1185991945
+        ],
+        "to": 7,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos-\" data-at=\"131-141\"><span data-src=\"134-140\">Pasos-</span></h2><ul data-at=\"141-208\"><li class=\"task\" data-at=\"141-170\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"147-169\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"170-193\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"176-192\">Demo del tablero</span></li><li class=\"task\" data-at=\"193-208\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"199-206\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"208-217\"><span data-src=\"211-216\">Notas</span></h2><div data-at=\"217-270\"></div>"
+    },
+    {
+      "name": "shaping colon in a name",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas:\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 215,
+      "removed": 0,
+      "added": 1,
+      "near": {
+        "count": 9,
+        "from": 6,
+        "heads": [
+          1403200156,
+          3004510221
+        ],
+        "html": "<ul data-at=\"140-207\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-192\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"175-191\">Demo del tablero</span></li><li class=\"task\" data-at=\"192-207\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"198-205\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"207-217\"><span data-src=\"210-216\">Notas:</span></h2><div data-at=\"217-270\"></div>",
+        "sum": [
+          919771220,
+          2810347481
+        ],
+        "to": 9,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos\" data-at=\"131-140\"><span data-src=\"134-139\">Pasos</span></h2><ul data-at=\"140-207\"><li class=\"task\" data-at=\"140-169\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"146-168\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"169-192\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"175-191\">Demo del tablero</span></li><li class=\"task\" data-at=\"192-207\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"198-205\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"207-217\"><span data-src=\"210-216\">Notas:</span></h2><div data-at=\"217-270\"></div>"
+    },
+    {
+      "name": "shaping join inside a section",
+      "t1": "## Descripción<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 15,
+      "removed": 1,
+      "added": 0,
+      "near": {
+        "count": 8,
+        "from": 0,
+        "heads": [
+          1515016058,
+          434603298
+        ],
+        "html": "<h2 id=\"descripción\" data-at=\"0-38\"><span data-src=\"3-15\">Descripción</span><span data-src=\"15-37\" contenteditable=\"false\"></span></h2><p data-at=\"39-64\"><span data-src=\"39-63\">Ver la nota del tablero.</span></p>",
+        "sum": [
+          826341235,
+          2395180129
+        ],
+        "to": 2,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-38\"><span data-src=\"3-15\">Descripción</span><span data-src=\"15-37\" contenteditable=\"false\"></span></h2><p data-at=\"39-64\"><span data-src=\"39-63\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"65-85\"><span data-src=\"68-84\">Para estar lista</span></h2><div data-at=\"85-129\"></div><h2 id=\"pasos\" data-at=\"130-139\"><span data-src=\"133-138\">Pasos</span></h2><ul data-at=\"139-206\"><li class=\"task\" data-at=\"139-168\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"145-167\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"168-191\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"174-190\">Demo del tablero</span></li><li class=\"task\" data-at=\"191-206\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"197-204\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"206-215\"><span data-src=\"209-214\">Notas</span></h2><div data-at=\"215-268\"></div>"
+    },
+    {
+      "name": "shaping join across two sections",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 64,
+      "removed": 2,
+      "added": 0,
+      "near": {
+        "count": 8,
+        "from": 1,
+        "heads": [
+          1157157108,
+          737836091
+        ],
+        "html": "<div data-at=\"16-39\"></div><p data-at=\"40-84\"><span data-src=\"40-83\">Ver la nota del tablero.## Para estar lista</span></p><div data-at=\"84-128\"></div>",
+        "sum": [
+          262367763,
+          2466291283
+        ],
+        "to": 4,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-84\"><span data-src=\"40-83\">Ver la nota del tablero.## Para estar lista</span></p><div data-at=\"84-128\"></div><h2 id=\"pasos\" data-at=\"129-138\"><span data-src=\"132-137\">Pasos</span></h2><ul data-at=\"138-205\"><li class=\"task\" data-at=\"138-167\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"144-166\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"167-190\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"173-189\">Demo del tablero</span></li><li class=\"task\" data-at=\"190-205\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"196-203\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"205-214\"><span data-src=\"208-213\">Notas</span></h2><div data-at=\"214-267\"></div>"
+    },
+    {
+      "name": "shaping enter between two sections",
+      "t1": "## Descripción\n<!-- Para qué es. -->\n\nVer la nota del tablero.\n\n## Para estar lista\n<!-- Cómo vas a saber que está hecha. -->\n\n\n## Pasos\n- [ ] Armar las diapositivas\n- [x] Demo del tablero\n- [ ] Ensayar\n\n## Notas\n<!-- Lo que vayas averiguando mientras la haces. -->\n",
+      "from": 130,
+      "removed": 0,
+      "added": 1,
+      "near": {
+        "count": 9,
+        "from": 3,
+        "heads": [
+          1512316659,
+          3557060100
+        ],
+        "html": "<h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos\" data-at=\"132-141\"><span data-src=\"135-140\">Pasos</span></h2>",
+        "sum": [
+          2533068338,
+          550622888
+        ],
+        "to": 6,
+        "whole": false
+      },
+      "html1": "<h2 id=\"descripción\" data-at=\"0-16\"><span data-src=\"3-15\">Descripción</span></h2><div data-at=\"16-39\"></div><p data-at=\"40-65\"><span data-src=\"40-64\">Ver la nota del tablero.</span></p><h2 id=\"para-estar-lista\" data-at=\"66-86\"><span data-src=\"69-85\">Para estar lista</span></h2><div data-at=\"86-130\"></div><h2 id=\"pasos\" data-at=\"132-141\"><span data-src=\"135-140\">Pasos</span></h2><ul data-at=\"141-208\"><li class=\"task\" data-at=\"141-170\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"147-169\">Armar las diapositivas</span></li><li class=\"task\" data-at=\"170-193\"><span class=\"check\" data-done=\"true\"></span><span data-src=\"176-192\">Demo del tablero</span></li><li class=\"task\" data-at=\"193-208\"><span class=\"check\" data-done=\"false\"></span><span data-src=\"199-206\">Ensayar</span></li></ul><h2 id=\"notas\" data-at=\"208-217\"><span data-src=\"211-216\">Notas</span></h2><div data-at=\"217-270\"></div>"
+    }
+  ],
+  "join": {
+    "doc": {
+      "t0": "Uno dos tres.\n\nCuatro cinco.\n",
+      "html0": "<p data-at=\"0-14\"><span data-src=\"0-13\">Uno dos tres.</span></p><p data-at=\"15-29\"><span data-src=\"15-28\">Cuatro cinco.</span></p>",
+      "edits": [
+        {
+          "name": "join",
+          "t1": "Uno dos tres.Cuatro cinco.\n",
+          "from": 13,
+          "removed": 2,
+          "added": 0,
+          "near": {
+            "count": 1,
+            "from": 0,
+            "heads": [
+              2166136261,
+              2538058380
+            ],
+            "html": "<p data-at=\"0-27\"><span data-src=\"0-26\">Uno dos tres.Cuatro cinco.</span></p>",
+            "sum": [
+              2166136261,
+              2538058380
+            ],
+            "to": 1,
+            "whole": false
+          },
+          "html1": "<p data-at=\"0-27\"><span data-src=\"0-26\">Uno dos tres.Cuatro cinco.</span></p>"
+        }
+      ]
+    },
+    "task": {
+      "t0": "## Notas\n<!-- Lo que vayas averiguando. -->\n\nUno dos tres.\n\nCuatro cinco.\n",
+      "html0": "<h2 id=\"notas\" data-at=\"0-9\"><span data-src=\"3-8\">Notas</span></h2><div data-at=\"9-44\"></div><p data-at=\"45-59\"><span data-src=\"45-58\">Uno dos tres.</span></p><p data-at=\"60-74\"><span data-src=\"60-73\">Cuatro cinco.</span></p>",
+      "edits": [
+        {
+          "name": "join",
+          "t1": "## Notas\n<!-- Lo que vayas averiguando. -->\n\nUno dos tres.Cuatro cinco.\n",
+          "from": 58,
+          "removed": 2,
+          "added": 0,
+          "near": {
+            "count": 3,
+            "from": 1,
+            "heads": [
+              1593933369,
+              3432976746
+            ],
+            "html": "<div data-at=\"9-44\"></div><p data-at=\"45-72\"><span data-src=\"45-71\">Uno dos tres.Cuatro cinco.</span></p>",
+            "sum": [
+              141986210,
+              4208564465
+            ],
+            "to": 3,
+            "whole": false
+          },
+          "html1": "<h2 id=\"notas\" data-at=\"0-9\"><span data-src=\"3-8\">Notas</span></h2><div data-at=\"9-44\"></div><p data-at=\"45-72\"><span data-src=\"45-71\">Uno dos tres.Cuatro cinco.</span></p>"
+        }
+      ]
+    }
+  }
+}

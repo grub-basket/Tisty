@@ -15,12 +15,14 @@ import { joinedApart } from "./pageLists";
 import { opened } from "./pageNodes";
 import { matched, patched } from "./pagePatching";
 import { placesSettled } from "./pagePlaces";
-import { recorded, type Writer } from "./pageWriter";
+import { recorded, type Writer, wordsLeft } from "./pageWriter";
 
 // What the rest of the window reads of the page catches up once the keys rest, not on each one.
 const RESTED_MS = 250;
 const NEAR_PATIENCE_MS = 3000;
 const COMPOSING_PATIENCE_MS = 10_000;
+// A whole drawing that never lands, as one dropped on the way, stops holding the next one back.
+const LANDING_PATIENCE_MS = 2000;
 
 const answered = <T>(asked: Promise<T>, within: number): Promise<T | null> =>
   new Promise((done) => {
@@ -59,7 +61,38 @@ export const layingOn = (
   let catching: ReturnType<typeof setTimeout> | undefined;
   let drawing = 0;
   let asked: string | null = null;
+  // When the whole drawing on its way was asked; keys meanwhile wait for it and are drawn after it, once.
+  let wholeAt: number | null = null;
+  let patching = false;
   const holding = holdingOn(page);
+
+  // A task's hints and buttons are laid again across its page with each block, so the page opens them all again.
+  const tasked = () => page.documentElement.classList.contains("untitled");
+  const openedWith = (laid: readonly Element[]) => {
+    if (!tasked()) return opened(page, laid);
+    const buttons = page.querySelectorAll(
+      ".page > :is(.add-step, .add-section), .page > * > .drop-section",
+    );
+    opened(page, [...laid, ...buttons]);
+  };
+
+  const wholeOnItsWay = () => wholeAt !== null && performance.now() - wholeAt < LANDING_PATIENCE_MS;
+
+  const wholeAsked = (forced = false) => {
+    if (!forced && wholeOnItsWay()) return;
+    wholeAt = performance.now();
+    asked = hands.text();
+    hands.redraw(asked);
+  };
+
+  const drawnLaid = (laid: readonly Element[]) => {
+    patching = true;
+    try {
+      drawn(laid);
+    } finally {
+      patching = false;
+    }
+  };
 
   const reckonedOf = (text: string, unit: number): Reckoned => {
     if (writer.reckoned?.text === text) return writer.reckoned;
@@ -67,12 +100,20 @@ export const layingOn = (
     return { text, check: checkOf(text, byte + bytesIn(text, unit)), unit, byte };
   };
 
+  // The page that lands shows the words asked for then, so what changed meanwhile is held across when drawn after it.
   const redrawn = (change: Change) => {
     writer.reckoned = null;
     writer.whole = true;
+    if (wholeOnItsWay()) return;
     holding.before(change);
-    asked = hands.text();
-    return hands.redraw(asked);
+    wholeAsked();
+  };
+
+  /** Whatever the page shows that cannot be read back is drawn whole, never while another whole drawing is on its way. */
+  const drawnWhole = () => {
+    writer.reckoned = null;
+    writer.whole = true;
+    wholeAsked();
   };
 
   const told = () => {
@@ -84,6 +125,7 @@ export const layingOn = (
   // The same page shows the next document, so a drawing still queued by this writer must never land on it.
   const stop = () => {
     over = true;
+    wordsLeft(writer);
     clearTimeout(catching);
     holding.stop();
     told();
@@ -139,9 +181,9 @@ export const layingOn = (
     if (!sheet || !laid) return redrawn({ from, removed, by });
     writer.laidFrom = hands.text() === now ? null : now;
     hands.dressed(sheet, laid);
-    opened(page, laid);
+    openedWith(laid);
     rested(now);
-    if (hands.text() === now) drawn(laid);
+    if (hands.text() === now) drawnLaid(laid);
   };
 
   // The page already shows what the browser wrote: a block the core draws alike only takes its places.
@@ -172,15 +214,17 @@ export const layingOn = (
       writer.kept = { node: page.body, offset: -1, at: caret.caretSpan()?.from ?? held.unit };
       return redrawn({ from, removed, by: added - removed });
     }
-    if (taken.length) {
-      if (stood) {
-        const chosenFrom = stood.from === stood.to ? undefined : stood.from;
-        writer.kept = { node: page.body, offset: -1, at: stood.to, chosenFrom };
-      }
-      hands.dressed(sheet, taken);
-      opened(page, taken);
-      drawn(taken);
+    // A line begun from a button keeps what it opens with, which only its first key writes.
+    if (taken.length && stood && writer.kept?.lead === undefined) {
+      const chosenFrom = stood.from === stood.to ? undefined : stood.from;
+      writer.kept = { node: page.body, offset: -1, at: stood.to, chosenFrom };
     }
+    // A task's steps may be dated or offered as parts by their words, which the browser just wrote.
+    if (taken.length || tasked()) {
+      hands.dressed(sheet, taken);
+      openedWith(taken);
+    }
+    if (taken.length) drawnLaid(taken);
     rested(now);
   };
 
@@ -228,8 +272,7 @@ export const layingOn = (
     writer.reckoned = null;
     writer.whole = true;
     try {
-      asked = hands.text();
-      hands.redraw(asked);
+      wholeAsked(true);
     } catch (again) {
       reported(again);
     }
@@ -237,8 +280,6 @@ export const layingOn = (
 
   // Each change is laid in turn: the core draws again the blocks around it and only those change on the page.
   const laidOut = (was: string, now: string, asked: Edit) => {
-    // A task's page is small and dressed with its hints and buttons, which only a whole drawing lays again.
-    if (page.documentElement.classList.contains("untitled")) writer.whole = true;
     // A page left with nothing written waits at its title, which only a whole drawing lays.
     if (!now.trim()) writer.whole = true;
     writer.laidFrom ??= was;
@@ -295,9 +336,22 @@ export const layingOn = (
   const late = lateOn(writer, put, () => over);
 
   const landed: typeof holding.landed = (layCaret, caretInSight) => {
-    writer.laidFrom = asked !== null && asked !== hands.text() ? asked : null;
+    // Blocks laid while a whole drawing is on its way leave it and the words it was asked for as they are.
+    if (patching && asked !== null) return holding.landed(layCaret, caretInSight);
+    const shown = asked;
+    writer.laidFrom = shown !== null && shown !== hands.text() ? shown : null;
     asked = null;
+    wholeAt = null;
     holding.landed(layCaret, caretInSight);
+    // Keys that came while it was on its way are drawn now, all in one drawing.
+    if (patching || shown === null || shown === hands.text() || over) return;
+    writer.reckoned = null;
+    writer.whole = true;
+    queueMicrotask(() => {
+      if (over || wholeAt !== null || asked !== null) return;
+      heldAcross(shown, hands.text());
+      wholeAsked();
+    });
   };
 
   return {
@@ -310,5 +364,6 @@ export const layingOn = (
     typedNatively,
     caughtUp,
     idle,
+    drawnWhole,
   };
 };

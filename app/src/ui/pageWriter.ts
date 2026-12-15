@@ -151,7 +151,26 @@ export type Writer = {
   laidFrom: string | null;
 };
 
-export const writerOf = (page: Document, hands: Hands): Writer => ({
+// Whoever writes on a page knows the words it shows, newer than the drawing its frame holds while keys are laid as blocks.
+const writing = new WeakMap<Document, Writer>();
+
+/** What dressing reads its sources from: the words the page shows, behind the words written while a change waits to be laid. */
+export const wordsOn = (page: Document): string | null => {
+  const one = writing.get(page);
+  return one ? (one.laidFrom ?? one.hands.text()) : null;
+};
+
+export const wordsLeft = (writer: Writer) => {
+  if (writing.get(writer.page) === writer) writing.delete(writer.page);
+};
+
+export const writerOf = (page: Document, hands: Hands): Writer => {
+  const writer = writerFor(page, hands);
+  writing.set(page, writer);
+  return writer;
+};
+
+const writerFor = (page: Document, hands: Hands): Writer => ({
   page,
   hands,
   turns: hands.turns ?? turnsAnew(),

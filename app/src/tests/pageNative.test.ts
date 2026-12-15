@@ -51,6 +51,7 @@ let redraws: string[] = [];
 let shownAt: string[] = [];
 let wrote: string[] = [];
 let asked: Sent[] = [];
+let dressings = 0;
 let core: Core = (sent) => Promise.resolve(blockwise(sent));
 
 beforeEach(() => {
@@ -61,7 +62,7 @@ afterEach(() => {
   writing?.stop();
   writing = null;
   document.body.innerHTML = "";
-  document.documentElement.classList.remove("untitled");
+  document.documentElement.classList.remove("untitled", "shaping");
   localStorage.removeItem(SWITCH);
   vi.useRealTimers();
 });
@@ -73,6 +74,7 @@ const opened = (html = PLACED, body = BODY, said: string | null = "on") => {
   shownAt = [];
   wrote = [];
   asked = [];
+  dressings = 0;
   core = (sent) => Promise.resolve(blockwise(sent));
   if (said === null) localStorage.removeItem(SWITCH);
   else localStorage.setItem(SWITCH, said);
@@ -89,7 +91,9 @@ const opened = (html = PLACED, body = BODY, said: string | null = "on") => {
       asked.push(sent);
       return core(sent, from, to);
     },
-    dressed: () => {},
+    dressed: () => {
+      dressings += 1;
+    },
     translator: { fromHtml: async () => "", fromText: async () => null },
     ask: () => {},
     blocks: () => {},
@@ -514,13 +518,6 @@ describe("a key the browser does not write", () => {
     expect(composed.taken).toBe(true);
     expect(text).toBe(BODY);
     page().dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
-    caretAt(words, 3);
-    expect(asking("insertText", "x").taken).toBe(false);
-  });
-
-  it("keeps every key on a task page", () => {
-    const words = withWords();
-    document.documentElement.classList.add("untitled");
     caretAt(words, 3);
     expect(asking("insertText", "x").taken).toBe(false);
   });
@@ -1311,5 +1308,155 @@ describe("a space on a line with no words before it", () => {
   it("is left to the slow way at the start of an empty-looking line", () => {
     opened('<p data-at="0-1"><span data-src="0-1">-</span></p>', "-\n");
     expect(asking("insertText", " ").taken).toBe(false);
+  });
+});
+
+describe("a task's page", () => {
+  const tasked = (html = PLACED) => {
+    document.documentElement.classList.add("untitled");
+    opened(html);
+  };
+  const LABELLED =
+    '<h2 data-at="0-5" contenteditable="false"><span data-src="3-5">Ab</span></h2>' +
+    '<p data-at="7-12"><span data-src="7-12">Notas</span></p>';
+
+  it("lets the browser write a letter in a line's words, as a document does", () => {
+    tasked();
+    const words = wordsOf(paragraphs()[0]);
+    expect(typedNatively(words, 4, "s")).toBe(true);
+    expect(text).toBe(BODY.replace("Uno ñandú", "Uno sñandú"));
+    expect(redraws).toEqual([]);
+  });
+
+  it("leaves a section's name, which the page holds shut, to the slow way", () => {
+    tasked(LABELLED);
+    text = "## Ab\n\nNotas\n";
+    const name = document.querySelector('[data-src="3-5"]')?.firstChild as Text;
+    expect(typedNatively(name, 1, "x")).toBe(false);
+  });
+
+  it("tells the core of the letters once the keys rest and dresses the page again, never drawing it whole", async () => {
+    tasked();
+    const words = wordsOf(paragraphs()[0]);
+    typedNatively(words, 3, "a");
+    typedNatively(words, 4, "b");
+    typedNatively(words, 5, "c");
+    await rest();
+    await vi.waitFor(() => expect(dressings).toBe(1));
+    expect(asked).toHaveLength(1);
+    expect(asked[0].body).toBe(BODY.replace("Uno ", "Unoabc "));
+    expect(redraws).toEqual([]);
+  });
+
+  it("lays a slow key after letters as its blocks, never whole", async () => {
+    tasked();
+    const words = wordsOf(paragraphs()[0]);
+    typedNatively(words, 3, "a");
+    typedNatively(words, 4, "b");
+    expect(asking("insertText", "*").taken).toBe(false);
+    await rest(0);
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThanOrEqual(2));
+    await rest();
+    expect(redraws).toEqual([]);
+    expect(text.replace(/\*/g, "")).toBe(BODY.replace("Uno ", "Unoab "));
+  });
+
+  it("moves the place its buttons name: the block they follow grows, and those after it move", () => {
+    const [first, second] = spansOf(PARAGRAPHS);
+    tasked(
+      `${drawnP(PARAGRAPHS[0], first)}<button class="add-step" data-after="${first[0]}-${first[1]}"></button>` +
+        `${drawnP(PARAGRAPHS[1], second)}<button class="add-section" data-after="${second[0]}-${second[1]}"></button>`,
+    );
+    typedNatively(wordsOf(paragraphs()[0]), 3, "ñ");
+    const named = (one: string) => (document.querySelector(one) as HTMLElement).dataset.after;
+    expect(named(".add-step")).toBe(`${first[0]}-${first[1] + 2}`);
+    expect(named(".add-section")).toBe(`${second[0] + 2}-${second[1] + 2}`);
+  });
+
+  it("dresses nothing while a composition opened after the letters is still open", async () => {
+    tasked();
+    typedNatively(wordsOf(paragraphs()[0]), 3, "a");
+    page().dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    await rest(1000);
+    expect(dressings).toBe(0);
+    page().dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "" }));
+    await rest(0);
+    expect(redraws).toEqual([]);
+  });
+
+  it("keeps what a line begun from a button opens with once the letters before it are told", async () => {
+    tasked();
+    typedNatively(wordsOf(paragraphs()[0]), 3, "a");
+    const end = text.length;
+    writing?.begin(end, "- [ ] ", paragraphs()[1]);
+    await rest(1000);
+    asking("insertText", "x");
+    await rest(0);
+    expect(text.slice(end)).toContain("- [ ] x");
+  });
+
+  it("leaves a section's name being reshaped, with its button to drop it, to the slow way", () => {
+    document.documentElement.classList.add("shaping");
+    tasked(
+      '<h2 data-at="0-5"><span data-src="3-5">Ab</span><button class="drop-section" data-at="0-12"></button></h2>' +
+        '<p data-at="7-12"><span data-src="7-12">Notas</span></p>',
+    );
+    text = "## Ab\n\nNotas\n";
+    const name = document.querySelector('[data-src="3-5"]')?.firstChild as Text;
+    expect(typedNatively(name, 1, "x")).toBe(false);
+  });
+
+  it("leaves the buttons of a block before the one written in where they were", () => {
+    const [first, second] = spansOf(PARAGRAPHS);
+    tasked(
+      `${drawnP(PARAGRAPHS[0], first)}<button class="add-step" data-after="${first[0]}-${first[1]}"></button>` +
+        drawnP(PARAGRAPHS[1], second),
+    );
+    typedNatively(wordsOf(paragraphs()[1]), 2, "x");
+    expect((document.querySelector(".add-step") as HTMLElement).dataset.after).toBe(
+      `${first[0]}-${first[1]}`,
+    );
+  });
+});
+
+describe("whole drawings asked while one is on its way", () => {
+  it("are one, drawn again once it lands with the words typed meanwhile", async () => {
+    opened(PLACED, BODY, "off");
+    core = () => Promise.resolve(null as never);
+    for (const one of ["a", "b", "c"]) {
+      caretAt(wordsOf(paragraphs()[1]), 0);
+      asking("insertText", one);
+      await rest(0);
+    }
+    expect(redraws).toHaveLength(1);
+    writing?.drawn();
+    await rest(0);
+    expect(redraws).toHaveLength(2);
+    expect(redraws[1]).toBe(text);
+  });
+
+  it("are not drawn again when the one that landed already shows the words", async () => {
+    opened();
+    core = () => Promise.resolve(null as never);
+    caretAt(wordsOf(paragraphs()[1]), 0);
+    asking("insertText", "*");
+    await rest(0);
+    expect(redraws).toEqual([text]);
+    writing?.drawn();
+    await rest(0);
+    expect(redraws).toHaveLength(1);
+  });
+
+  it("ask again once the one on its way is overdue", async () => {
+    opened();
+    core = () => Promise.resolve(null as never);
+    caretAt(wordsOf(paragraphs()[1]), 0);
+    asking("insertText", "*");
+    await rest(0);
+    await rest(2000);
+    caretAt(wordsOf(paragraphs()[1]), 0);
+    asking("insertText", "*");
+    await rest(0);
+    expect(redraws).toHaveLength(2);
   });
 });

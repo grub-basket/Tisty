@@ -180,7 +180,7 @@ export const widgets = (page: Document, reach?: Reaching): Lending[] =>
   });
 
 // A comment alone under its heading is the template's word on what goes there, shown until something does.
-const hinted = (page: Document, body: string) => {
+export const hinted = (page: Document, body: string) => {
   const heading = (one: Element | null) =>
     !one || /^H[1-6]$/.test(one.tagName) || one.matches(".front");
   const bytes = new TextEncoder().encode(body);
