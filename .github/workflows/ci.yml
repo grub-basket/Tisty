@@ -286,6 +286,8 @@ jobs:
         run: node app/scripts/engines-fuzz.mjs
       - if: matrix.part == 'paced'
         run: node app/scripts/engines-colons.mjs
+      - if: matrix.part == 'paced'
+        run: node app/scripts/engines-memory.mjs
 
   engines-mac:
     name: the page in WebKit and Chromium / macos native
@@ -413,6 +415,11 @@ jobs:
           $setup = Get-ChildItem -Path "$env:CARGO_TARGET_DIR/release/bundle/nsis" -Filter '*-setup.exe' | Select-Object -First 1
           if (-not $setup) { throw 'the bundler left no installer' }
           ./scripts/installer-smoke.ps1 -Setup $setup.FullName
+      - name: The installer stays within 5 % of its baseline size
+        shell: bash
+        run: |
+          node --test scripts/installer-size.test.mjs
+          node scripts/installer-size.mjs "$CARGO_TARGET_DIR"/release/bundle/nsis/*-setup.exe
 
   # The debug build opened by tauri-driver and driven through WebDriver, on a store that is thrown away.
   desktop:

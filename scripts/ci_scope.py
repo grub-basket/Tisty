@@ -359,7 +359,12 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
 
     if path.startswith("scripts/"):
         _mark(scope, "workflows")
-        if path in ("scripts/installer-smoke.ps1", "scripts/sidecar.sh"):
+        if path in (
+            "scripts/installer-smoke.ps1",
+            "scripts/installer-size.mjs",
+            "scripts/installer-size.test.mjs",
+            "scripts/sidecar.sh",
+        ):
             _mark(scope, "installer", "rust_os")
         elif path == "scripts/third-party.mjs" or path.startswith("scripts/licences/"):
             _mark(scope, "notices")

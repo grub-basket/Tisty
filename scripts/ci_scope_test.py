@@ -21,6 +21,13 @@ class ClassifyTest(unittest.TestCase):
             if flag != "markdown":
                 self.assertFalse(scope[flag], f"unexpected {flag}=True for pure markdown")
 
+    def test_installer_size_check_runs_the_installer_job(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            ["scripts/installer-size.mjs", "scripts/installer-size.test.mjs"], "pull_request"
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["installer"])
+
     def test_guide_markdown_runs_markdown_and_guide_static_only(self) -> None:
         scope, unclassified = ci_scope.classify(
             ["app/src-tauri/resources/guide/en/guide.md"], "pull_request"
