@@ -6,10 +6,20 @@ type Edits = Vec<(Range<usize>, String)>;
 
 /// Line breaks other editors write as `<br>`: alone on a line they keep that many blank lines, among words they break the line.
 pub fn unbroken(text: &str) -> String {
-    let doc = tisty_markdown::read(text);
+    said_without_breaks(text, true)
+}
+
+/// Only the breaks among words: a document already here keeps a `<br>` alone on its line as it was.
+pub(super) fn unbroken_among_words(text: &str) -> String {
+    said_without_breaks(text, false)
+}
+
+fn said_without_breaks(text: &str, alone_too: bool) -> String {
+    // A break inside a formula is the formula's, wherever this build draws maths or not.
+    let doc = tisty_markdown::read_with_maths(text);
     let mut edits = Edits::new();
     for block in doc.blocks() {
-        gather(block, text, &mut edits);
+        gather(block, text, alone_too, &mut edits);
     }
     edits.sort_by_key(|(at, _)| std::cmp::Reverse(at.start));
     let mut out = text.to_string();
@@ -19,10 +29,13 @@ pub fn unbroken(text: &str) -> String {
     out
 }
 
-fn gather(block: &Block, text: &str, edits: &mut Edits) {
+fn gather(block: &Block, text: &str, alone_too: bool, edits: &mut Edits) {
     let alone = breaks(text[block.at.clone()].trim()).is_some();
     match &block.kind {
-        Kind::Html | Kind::Paragraph if alone => return blank_lines(block, text, edits),
+        Kind::Html | Kind::Paragraph if alone && alone_too => {
+            return blank_lines(block, text, edits);
+        }
+        Kind::Html | Kind::Paragraph if alone => return,
         Kind::Html => return,
         Kind::Table { .. } => return celled(block, text, edits),
         // Code and properties say what they say.
@@ -35,7 +48,7 @@ fn gather(block: &Block, text: &str, edits: &mut Edits) {
         }
     }
     for inner in &block.inner {
-        gather(inner, text, edits);
+        gather(inner, text, alone_too, edits);
     }
 }
 

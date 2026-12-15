@@ -1,4 +1,4 @@
-use std::cell::LazyCell;
+use std::cell::{Cell, LazyCell};
 use std::ops::Range;
 
 use pulldown_cmark::{
@@ -11,6 +11,22 @@ use crate::ranges::Nearby;
 use crate::{Block, Callout, Column, Doc, Kind, Lean, Mark, Span};
 
 pub fn read(text: &str) -> Doc {
+    reading(text, PASSES)
+}
+
+thread_local! {
+    static MATHS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The text read as `read` reads it, with its maths found even where this build does not draw them.
+pub fn read_with_maths(text: &str) -> Doc {
+    struct Restored(bool);
+    impl Drop for Restored {
+        fn drop(&mut self) {
+            MATHS.with(|one| one.set(self.0));
+        }
+    }
+    let _restored = Restored(MATHS.with(|one| one.replace(true)));
     reading(text, PASSES)
 }
 
@@ -294,7 +310,7 @@ fn options() -> Options {
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_GFM
         | Options::ENABLE_FOOTNOTES;
-    if cfg!(feature = "math") {
+    if cfg!(feature = "math") || MATHS.with(Cell::get) {
         options |= Options::ENABLE_MATH;
     }
     options

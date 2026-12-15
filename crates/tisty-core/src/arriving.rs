@@ -22,6 +22,8 @@ mod spaces;
 mod tables;
 #[path = "arriving_word.rs"]
 mod word;
+#[path = "arriving_written.rs"]
+mod written;
 
 pub use html::{from_html, from_pasted_html};
 pub use plain::from_plain;
@@ -35,7 +37,7 @@ pub fn from_text(text: &str) -> Option<String> {
         (said != even).then_some(said)
     });
     let base = said.clone().unwrap_or_else(|| plain::even(text));
-    let landed = breaks::unbroken(&spaces::spaced_back(&base));
+    let landed = written::unscripted(&breaks::unbroken(&spaces::spaced_back(&base)));
     (said.is_some() || landed != base).then_some(landed)
 }
 
@@ -91,7 +93,8 @@ const TAGS: [(&str, &str, &str); 8] = [
 pub fn arrived_among(body: &str, titles: &Titles) -> Tidied {
     let even = spaces::spaced_back(body);
     let broken = breaks::unbroken(&even);
-    let mut made = tidied_among(&broken, titles);
+    let safe = written::unscripted(&broken);
+    let mut made = tidied_among(&safe, titles);
     if even != body {
         made.changed
             .push("spaces written as &nbsp;, as plain spaces now");
@@ -99,6 +102,10 @@ pub fn arrived_among(body: &str, titles: &Titles) -> Tidied {
     if broken != even {
         made.changed
             .push("line breaks written as <br>, in Tisty's own words now");
+    }
+    if safe != broken {
+        made.changed
+            .push("links that would run a script, as their words alone");
     }
     made
 }
@@ -144,11 +151,22 @@ pub fn tidied_among(body: &str, titles: &Titles) -> Tidied {
 
     let body = body.trim_start_matches('\u{feff}');
     let (head, body) = body.split_at(tisty_markdown::front::span(body).map_or(0, |at| at.end));
+    let blocked = written::converted(body, &mut said);
+    let worded = breaks::unbroken_among_words(&blocked);
+    if worded != blocked {
+        note("line breaks written as tags", &mut said);
+    }
+    let body = worded.as_str();
 
     let mut out: Vec<String> = Vec::new();
     let mut fence: Option<String> = None;
+    let maths = written::maths_of(body);
+    let mut from = 0;
 
-    for line in body.lines() {
+    for whole_line in body.split_inclusive('\n') {
+        let line = whole_line.trim_end_matches('\n');
+        let at = from;
+        from += whole_line.len();
         if let Some(open) = &fence {
             if line.trim_start().starts_with(open.as_str()) {
                 fence = None;
@@ -161,7 +179,7 @@ pub fn tidied_among(body: &str, titles: &Titles) -> Tidied {
             out.push(line.to_string());
             continue;
         }
-        let named = mended(line);
+        let named = mended(line, at, &maths);
         if named.is_some() {
             note("a colour or an icon Tisty does not have", &mut said);
         }
@@ -173,8 +191,12 @@ pub fn tidied_among(body: &str, titles: &Titles) -> Tidied {
     let mut walked = String::with_capacity(whole.len());
     let mut fenced: Option<String> = None;
     let mut aside = false;
+    let maths = written::maths_of(&whole);
+    let mut from = 0;
     for line in whole.split_inclusive('\n') {
         let bare = line.trim_end_matches('\n');
+        let at = from;
+        from += line.len();
         if let Some(open) = &fenced {
             if bare.trim_start().starts_with(open.as_str()) {
                 fenced = None;
@@ -188,9 +210,10 @@ pub fn tidied_among(body: &str, titles: &Titles) -> Tidied {
             continue;
         }
         for (kept, part) in crate::docs::commented(bare, &mut aside) {
+            let start = at + (part.as_ptr() as usize - bare.as_ptr() as usize);
             match kept {
                 true => walked.push_str(part),
-                false => walked.push_str(&plainer(part, &mut said, &mut note)),
+                false => walked.push_str(&plainer(part, start, &maths, &mut said, &mut note)),
             }
         }
         if line.ends_with('\n') {
@@ -212,10 +235,12 @@ pub fn tidied_among(body: &str, titles: &Titles) -> Tidied {
 
 fn plainer(
     line: &str,
+    from: usize,
+    maths: &[std::ops::Range<usize>],
     said: &mut Vec<&'static str>,
     note: &mut impl FnMut(&'static str, &mut Vec<&'static str>),
 ) -> String {
-    spans(line)
+    written::apart(line, from, maths)
         .into_iter()
         .map(|(coded, part)| match coded {
             true => part.to_string(),
@@ -225,9 +250,9 @@ fn plainer(
 }
 
 // Outside code, a stray pen colour or icon becomes what the language can say instead.
-fn mended(line: &str) -> Option<String> {
+fn mended(line: &str, from: usize, maths: &[std::ops::Range<usize>]) -> Option<String> {
     let mut changed = false;
-    let said: String = spans(line)
+    let said: String = written::apart(line, from, maths)
         .into_iter()
         .map(|(coded, part)| {
             if coded {
@@ -469,10 +494,19 @@ fn tagless(line: &str) -> String {
                 .is_some_and(|one| one.is_ascii_alphabetic())
             && name.chars().all(|one| one.is_ascii_alphanumeric())
             && crate::docs::markup(&format!("<{inner}>")).is_some();
-        let shut_too = line.contains(&format!("</{name}>"));
-        if letters && !crate::docs::kept(inner) && shut_too {
+        let ends = found + 1 + shut + 1;
+        let closer = inner.starts_with('/');
+        let paired = match closer {
+            false => rest[ends..].contains(&format!("</{name}>")),
+            true => opened_before(&line[..line.len() - rest.len() + found], name),
+        };
+        if letters && !crate::docs::kept(inner) && paired {
             out.push_str(&rest[..found]);
-            rest = &rest[found + 1 + shut + 1..];
+            rest = &rest[ends..];
+        } else if letters && !crate::docs::kept(inner) && closer {
+            out.push_str(&rest[..found]);
+            out.push_str(&format!("`{}`", &rest[found..ends]));
+            rest = &rest[ends..];
         } else if letters && !crate::docs::kept(inner) {
             let word = rest[..found]
                 .char_indices()
@@ -489,6 +523,13 @@ fn tagless(line: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+fn opened_before(line: &str, name: &str) -> bool {
+    let open = format!("<{name}");
+    line.match_indices(&open).any(|(at, _)| {
+        line[at + open.len()..].starts_with(|one: char| one == '>' || one.is_whitespace())
+    })
 }
 
 fn spaced(body: &str) -> String {

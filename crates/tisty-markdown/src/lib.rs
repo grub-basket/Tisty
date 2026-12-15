@@ -61,9 +61,9 @@ pub use page::{
 };
 pub use printed::printed;
 pub use prose::prose;
-pub use reading::read;
 #[doc(hidden)]
 pub use reading::read_old;
+pub use reading::{read, read_with_maths};
 pub use rereading::{reread, reread_edit};
 pub use signed::{assistant_notes, signer};
 pub use standard::{Toward, to_standard};

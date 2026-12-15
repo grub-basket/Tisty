@@ -113,7 +113,11 @@ pub(crate) fn strays(line: &str) -> Vec<(std::ops::Range<usize>, String, &'stati
             continue;
         }
         let whole = at..at + 4 + end;
-        if !tisty_markdown::vocab::icon(name) {
+        let known = tisty_markdown::vocab::icon(name);
+        if !known && !hue.is_empty() {
+            continue;
+        }
+        if !known {
             found.push((whole, name.to_string(), UNKNOWN_ICON));
         } else if !hue.is_empty() && !tisty_markdown::vocab::hue(hue) {
             found.push((whole, format!("::{name}::"), UNKNOWN_COLOUR));
