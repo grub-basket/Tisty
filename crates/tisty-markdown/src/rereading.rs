@@ -226,7 +226,11 @@ fn shift(block: &mut Block, old_end: usize, new_end: usize) {
     };
     moved(&mut block.at);
     if let Kind::Table { columns } = &mut block.kind {
-        for one in columns.iter_mut().filter_map(|one| one.typed.as_mut()) {
+        for one in columns
+            .iter_mut()
+            .flat_map(|one| [one.typed.as_mut(), one.unread.as_mut()])
+            .flatten()
+        {
             moved(one);
         }
     }

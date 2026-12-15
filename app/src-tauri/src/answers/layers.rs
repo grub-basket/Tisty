@@ -336,6 +336,11 @@ pub fn task_layers(session: tauri::State<'_, Mutex<Session>>, id: String) -> Ans
     let mut session = held(&session);
     session.reload()?;
     let mut layers = layers_of(&session.state, id).ok_or_else(|| Refusal::of("notATaskId"))?;
+    // What the task's pages link to, «Notes» among them, is on disk, so it is read here.
+    if let Some(task) = session.state.tasks.get(&id) {
+        let docs = session.paths.docs();
+        layers.linked = tisty_core::record_link::linked_prs_in_pages(&session.state, &docs, task);
+    }
     if session
         .state
         .tasks

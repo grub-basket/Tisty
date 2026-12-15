@@ -449,7 +449,7 @@ fn the_edge_page_pastes_the_same_as_before_the_noise_hooks() {
 
     assert_eq!(
         said.trim(),
-        "# Título principal\n\n## Sección número 2\n\nUn párrafo con **negrita**, *cursiva*, un [enlace](https://ejemplo.cl/ruta), `código_inline()` y ==texto rojo=={red}. Año 2026, canción, niño, 42 unidades.\n\n- Primero\n  - Anidado uno\n- Segundo\n- Tercero\n\n1. Paso uno\n2. Paso dos\n\n| Nombre | Edad |\n| ------ | ---- |\n| Ana    | 31   |\n| José   | 45   |\n\n```\nfn main() {\n    println!(\"hola, mundo\");\n}\n```"
+        "# Título principal\n\n## Sección número 2\n\nUn párrafo con **negrita**, *cursiva*, un [enlace](https://ejemplo.cl/ruta), `código_inline()` y ==texto rojo=={red}. Año 2026, canción, niño, 42 unidades.\n\n- Primero\n  - Anidado uno\n- Segundo\n- Tercero\n\n1. Paso uno\n2. Paso dos\n\n| Nombre | Edad {number} |\n| ------ | ------------- |\n| Ana    | 31            |\n| José   | 45            |\n\n```\nfn main() {\n    println!(\"hola, mundo\");\n}\n```"
     );
 }
 

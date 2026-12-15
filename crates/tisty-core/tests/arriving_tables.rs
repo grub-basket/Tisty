@@ -27,18 +27,18 @@ fn a_web_page_copied_from_chrome_keeps_its_table() {
     let out = html(CHROME_PAGE);
     assert!(
         out.contains(
-            "| Nombre | Edad |
-| ------ | ---- |"
+            "| Nombre | Edad {number} |
+| ------ | ------------- |"
         ),
         "{out:?}"
     );
-    assert!(out.contains("| Ana    | 30   |"), "{out:?}");
+    assert!(out.contains("| Ana    | 30            |"), "{out:?}");
 }
 
 #[test]
 fn edge_page_html_keeps_its_table() {
     let body = landed(EDGE_PAGE_HTML);
-    assert!(body.contains("| Nombre | Edad |"), "{body}");
+    assert!(body.contains("| Nombre | Edad {number} |"), "{body}");
     assert!(
         body.lines()
             .any(|l| l.starts_with('|') && l.contains("---") && !l.contains(char::is_alphanumeric)),
@@ -125,10 +125,10 @@ fn row(items: &[&str]) -> Vec<String> {
 fn excel_cells_without_th_arrive_as_a_table_with_the_first_row_as_header() {
     let out = html(EXCEL_TABLE);
     for piece in [
-        "| Producto | Cantidad | Precio |\n| -------- | -------- | ------ |",
-        "| Manzana  | 3        | 1200   |",
-        "| Pera     | 5        | 900    |",
-        "| Uva      | 12       | 2500   |",
+        "| Producto | Cantidad {number} | Precio {number} |\n| -------- | ----------------- | --------------- |",
+        "| Manzana  | 3                 | 1200            |",
+        "| Pera     | 5                 | 900             |",
+        "| Uva      | 12                | 2500            |",
     ] {
         assert!(out.contains(piece), "{piece:?} missing from {out:?}");
     }
@@ -153,9 +153,9 @@ fn from_html_gives_the_excel_table_the_paste_path_gives() {
 fn sheets_cells_without_th_arrive_as_a_table_and_a_br_parts_words_in_its_cell() {
     let out = html(SHEETS_TABLE);
     for piece in [
-        "| Ciudad   | Habitantes | Nota              |\n| -------- | ---------- | ----------------- |",
-        "| Santiago | 7000000    | capital linea dos |",
-        "| Valdivia | 170000     | sur               |",
+        "| Ciudad   | Habitantes {number} | Nota              |\n| -------- | ------------------- | ----------------- |",
+        "| Santiago | 7000000             | capital linea dos |",
+        "| Valdivia | 170000              | sur               |",
     ] {
         assert!(out.contains(piece), "{piece:?} missing from {out:?}");
     }
@@ -197,7 +197,7 @@ fn word_double_header_merges_per_column_and_spans_keep_their_columns() {
     let header = lines[0];
     assert_eq!(
         cells(header),
-        row(&["Región", "Ventas · 2025", "Ventas · 2026"]),
+        row(&["Región", "Ventas · 2025", "Ventas · 2026 {number}"]),
         "{out}"
     );
     assert!(!header.contains("**"), "{header}");
@@ -257,7 +257,7 @@ fn a_body_rowspan_in_the_middle_column_moves_no_cell() {
     assert_eq!(
         grid(&out),
         vec![
-            row(&["A", "B", "C"]),
+            row(&["A {number}", "B", "C {number}"]),
             row(&["1", "x", "3"]),
             row(&["4", "", "6"])
         ],
@@ -350,7 +350,7 @@ fn guard_tabbed_text_already_becomes_a_pipe_table() {
     assert_eq!(
         grid(&out),
         vec![
-            row(&["Producto", "Cantidad"]),
+            row(&["Producto", "Cantidad {number}"]),
             row(&["Manzana", "3"]),
             row(&["Pera", "5"])
         ],
@@ -407,7 +407,11 @@ fn a_header_rowspan_stays_in_its_section() {
     );
     assert_eq!(
         grid(&out),
-        vec![row(&["A", "B"]), row(&["1", "2"]), row(&["3", "4"])],
+        vec![
+            row(&["A {number}", "B {number}"]),
+            row(&["1", "2"]),
+            row(&["3", "4"])
+        ],
         "{out}"
     );
 }
@@ -506,4 +510,61 @@ fn a_thless_single_row_is_not_a_table_but_a_th_row_is() {
 
     let out = html("<table><tr><th>a</th><th>b</th></tr></table>");
     assert!(out.contains("| a | b |"), "{out:?}");
+}
+
+#[test]
+fn an_html_table_whose_columns_read_as_one_type_gets_them() {
+    let out = html(
+        "<table><tr><th>Tema</th><th>Avance</th><th>Dia</th><th>Sitio</th><th>Mail</th></tr>\
+         <tr><td>a</td><td>18%</td><td>2026-01-02</td><td>https://a.cl</td><td>a@x.cl</td></tr>\
+         <tr><td>b</td><td>5 %</td><td>2026-03-04</td><td>http://b.cl</td><td>b@x.cl</td></tr>\
+         <tr><td>c</td><td></td><td></td><td></td><td></td></tr></table>",
+    );
+    assert_eq!(
+        grid(&out),
+        vec![
+            row(&[
+                "Tema",
+                "Avance {percent}",
+                "Dia {date}",
+                "Sitio {url}",
+                "Mail {email}"
+            ]),
+            row(&["a", "18", "2026-01-02", "https://a.cl", "a@x.cl"]),
+            row(&["b", "5", "2026-03-04", "http://b.cl", "b@x.cl"]),
+            row(&["c", "", "", "", ""]),
+        ],
+        "{out}"
+    );
+}
+
+#[test]
+fn an_imported_html_table_is_typed_like_a_pasted_one() {
+    let said = "<table><tr><th>pais</th><th>visitantes</th></tr>\
+         <tr><td>Chile</td><td>1488</td></tr><tr><td>Perú</td><td>149</td></tr></table>";
+    let imported = spoken(&tidied(&tisty_core::arriving::from_html(said)).body);
+    assert_eq!(
+        grid(&imported),
+        vec![
+            row(&["pais", "visitantes {number}"]),
+            row(&["Chile", "1488"]),
+            row(&["Perú", "149"])
+        ],
+        "{imported}"
+    );
+    assert_eq!(pipe_lines(&html(said)), pipe_lines(&imported));
+}
+
+#[test]
+fn an_html_column_that_could_be_words_stays_text() {
+    let out = html(
+        "<table><tr><th>mix</th><th>miles</th><th>uno</th><th>marca {x}</th></tr>\
+         <tr><td>1</td><td>1.488</td><td>5</td><td>1</td></tr>\
+         <tr><td>dos</td><td>149</td><td></td><td>2</td></tr></table>",
+    );
+    assert_eq!(
+        grid(&out)[0],
+        row(&["mix", "miles", "uno", "marca {x}"]),
+        "{out}"
+    );
 }

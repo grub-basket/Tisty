@@ -36,7 +36,11 @@ fn gathered(blocks: &[Block], text: &str, typed: &[Range<usize>], said: &mut Str
             }
         }
         let typed: Vec<Range<usize>> = match &block.kind {
-            Kind::Table { columns } => columns.iter().filter_map(|one| one.typed.clone()).collect(),
+            Kind::Table { columns } => columns
+                .iter()
+                .flat_map(|one| [one.typed.clone(), one.unread.clone()])
+                .flatten()
+                .collect(),
             _ => typed.to_vec(),
         };
         gathered(&block.inner, text, &typed, said);

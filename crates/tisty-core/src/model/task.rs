@@ -550,11 +550,17 @@ impl Task {
     }
 
     pub fn references(&self) -> Vec<crate::refs::Ref> {
+        self.references_with(&[])
+    }
+
+    /// What the task's own words link to, its page and its steps' pages among them.
+    pub fn references_with(&self, pages: &[String]) -> Vec<crate::refs::Ref> {
         let bodies = self
             .description
             .as_deref()
             .into_iter()
-            .chain(self.log.iter().map(|entry| entry.body.as_str()));
+            .chain(self.log.iter().map(|entry| entry.body.as_str()))
+            .chain(pages.iter().map(String::as_str));
 
         let mut all: Vec<crate::refs::Ref> = Vec::new();
         for one in bodies.flat_map(crate::refs::extract) {

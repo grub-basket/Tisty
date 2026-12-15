@@ -292,8 +292,111 @@ fn converted(html: &str, pasted: bool) -> String {
     }
     match super::pasted::arrived(&tree.root()) {
         Arrived::Laid(said) | Arrived::Written(said) => said,
-        Arrived::Formatted => evened(&converter.convert(&tree).unwrap_or_default()),
+        Arrived::Formatted => formulas(&evened(&converter.convert(&tree).unwrap_or_default())),
     }
+}
+
+// The converter escapes every `$`; a pair the reader takes for a formula, `$v = d/t$`, comes back as written.
+fn formulas(said: &str) -> String {
+    let mut fence: Option<&str> = None;
+    let mut out: Vec<String> = Vec::new();
+    for line in said.split('\n') {
+        let flat = line.trim_start();
+        let mark = ["```", "~~~"].into_iter().find(|one| flat.starts_with(one));
+        match (fence, mark) {
+            (Some(open), Some(mark)) if mark == open => fence = None,
+            (None, Some(mark)) => fence = Some(mark),
+            _ => {}
+        }
+        if fence.is_some() || mark.is_some() || !line.contains("\\$") {
+            out.push(line.to_string());
+            continue;
+        }
+        let kept: String = super::spans(line)
+            .into_iter()
+            .map(|(coded, part)| match coded {
+                true => part.to_string(),
+                false => formulaed(part),
+            })
+            .collect();
+        out.push(kept);
+    }
+    out.join("\n")
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Letter {
+    Escaped(char),
+    Plain(char),
+}
+
+impl Letter {
+    fn said(self) -> char {
+        match self {
+            Self::Escaped(one) | Self::Plain(one) => one,
+        }
+    }
+}
+
+fn formulaed(part: &str) -> String {
+    let mut letters: Vec<Letter> = Vec::new();
+    let mut chars = part.chars().peekable();
+    while let Some(one) = chars.next() {
+        match chars.peek() {
+            Some(&next) if one == '\\' && next.is_ascii_punctuation() => {
+                chars.next();
+                letters.push(Letter::Escaped(next));
+            }
+            _ => letters.push(Letter::Plain(one)),
+        }
+    }
+    let dollar = Letter::Escaped('$');
+    let run = |at: usize| {
+        letters[at..]
+            .iter()
+            .take_while(|one| **one == dollar)
+            .count()
+    };
+    let mut out = String::with_capacity(part.len());
+    let mut at = 0;
+    while at < letters.len() {
+        let wide = run(at).min(2);
+        let shut = (wide > 0)
+            .then(|| (at + wide..letters.len()).find(|&one| letters[one] == dollar))
+            .flatten()
+            .filter(|&shut| run(shut) >= wide);
+        let inside: String = shut.map_or_else(String::new, |shut| {
+            letters[at + wide..shut]
+                .iter()
+                .map(|one| one.said())
+                .collect()
+        });
+        let after = shut
+            .and_then(|shut| letters.get(shut + wide))
+            .map(|one| one.said());
+        let formula = !inside.is_empty()
+            && !inside.starts_with(char::is_whitespace)
+            && !inside.ends_with(char::is_whitespace)
+            && !after.is_some_and(|one| one.is_ascii_digit());
+        match shut {
+            Some(shut) if formula => {
+                let fence = "$".repeat(wide);
+                out.push_str(&format!("{fence}{inside}{fence}"));
+                at = shut + wide;
+            }
+            _ => {
+                match letters[at] {
+                    Letter::Escaped(one) => {
+                        out.push('\\');
+                        out.push(one);
+                    }
+                    Letter::Plain(one) => out.push(one),
+                }
+                at += 1;
+            }
+        }
+    }
+    out
 }
 
 // Only the line a Tisty export writes: `p.dateline` with a calendar day, right under the page's title.

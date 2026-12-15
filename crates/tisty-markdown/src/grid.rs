@@ -436,6 +436,7 @@ fn titled<'a>(cell: &'a str, column: &Column, text: &'a str) -> (&'a str, Option
     let braces = column
         .typed
         .as_ref()
+        .or(column.unread.as_ref())
         .and_then(|at| text.get(at.clone()))
         .map(str::trim);
     match braces.and_then(|one| said.strip_suffix(one)) {
@@ -539,6 +540,19 @@ impl Lines {
                 let (title, _) = titled(cell, &columns[*column], text);
                 let braces = (!words.is_empty()).then(|| format!("{{{words}}}"));
                 self.head.cells[*column] = put(cell, &headed(title, braces.as_deref()));
+                // The cells already there are rewritten the way the new type writes them, `18%` as `18`, `x` as `[x]`.
+                for (row, line) in self.body.iter_mut().enumerate() {
+                    let read = block
+                        .inner
+                        .get(row + 1)
+                        .and_then(|one| one.inner.get(*column));
+                    let (Some(cell), Some(read)) = (line.cells.get_mut(*column), read) else {
+                        continue;
+                    };
+                    if let Some(fixed) = values::retyped(&words, read, text) {
+                        *cell = put(cell, &fixed);
+                    }
+                }
             }
             Edit::RowAdd { at } => {
                 if *at > rows {

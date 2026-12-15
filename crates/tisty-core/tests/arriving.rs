@@ -617,7 +617,7 @@ const SEPARATED: &str = "Servicio\tPrecio\tActiva
 Spotify\t6490\tsí
 Netflix | 4K\t9990\tno
 =>
-| Servicio | Precio | Activa |
+| Servicio | Precio {number} | Activa |
 | --- | --- | --- |
 | Spotify | 6490 | sí |
 | Netflix \\| 4K | 9990 | no |
@@ -626,7 +626,7 @@ nombre,ciudad,monto
 Ana,\"Santiago, Chile\",100
 \"Luis \"\"Lucho\"\"\",Lima,200
 =>
-| nombre | ciudad | monto |
+| nombre | ciudad | monto {number} |
 | --- | --- | --- |
 | Ana | Santiago, Chile | 100 |
 | Luis \"Lucho\" | Lima | 200 |
@@ -667,7 +667,7 @@ Nombre,Monto (USD),Fecha
 Ana,100,2026-11-14
 Luis,200,2026-11-20
 =>
-| Nombre | Monto (USD) | Fecha |
+| Nombre | Monto (USD) {number} | Fecha {date} |
 | --- | --- | --- |
 | Ana | 100 | 2026-11-14 |
 | Luis | 200 | 2026-11-20 |
@@ -682,7 +682,7 @@ nombre,enlace,clave
 Ana,https://x.com/?id=4,abc==
 Luis,https://x.com/?id=5,def=
 =>
-| nombre | enlace | clave |
+| nombre | enlace {url} | clave |
 | --- | --- | --- |
 | Ana | https://x.com/?id=4 | abc== |
 | Luis | https://x.com/?id=5 | def= |
@@ -697,7 +697,7 @@ let c = [7, 8, 9];
 Ventas\t10\t20
 Gastos\t5\t7
 =>
-|  | Ene | Feb |
+|  | Ene {number} | Feb {number} |
 | --- | --- | --- |
 | Ventas | 10 | 20 |
 | Gastos | 5 | 7 |";

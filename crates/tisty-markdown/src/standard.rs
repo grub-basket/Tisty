@@ -328,6 +328,9 @@ fn headed(said: &str, start: usize, edits: &mut Edits) {
 
 // Outside Tisty a column's type is words nobody reads, so it goes, and its values read as Tisty shows them.
 fn typed_out(block: &Block, columns: &[Column], said: &str, text: &str, edits: &mut Edits) {
+    for at in columns.iter().filter_map(|one| one.unread.clone()) {
+        edits.push((at, String::new()));
+    }
     if columns.iter().all(|one| one.typed.is_none()) {
         return;
     }

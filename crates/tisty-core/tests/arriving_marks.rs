@@ -433,3 +433,46 @@ fn a_key_in_lines_typed_as_markdown_keeps_its_key() {
     let body = landed("<div>- pulsa <kbd>Ctrl</kbd></div><div>- fin</div>");
     assert!(body.contains("`Ctrl`"), "{body}");
 }
+
+#[test]
+fn a_formula_pasted_in_the_formatted_route_comes_back_as_written() {
+    let said = landed(
+        "<h1>Física</h1><p>La velocidad es $v = d/t$ y cuesta $5 o $10.</p><ul><li>Metano: $\\mathrm{CH_4}$</li></ul>",
+    );
+    assert!(said.contains("La velocidad es $v = d/t$ y"), "{said}");
+    assert!(said.contains("\\$5 o \\$10"), "{said}");
+    assert!(said.contains("Metano: $\\mathrm{CH_4}$"), "{said}");
+    assert!(!said.contains("\\$v"), "{said}");
+}
+
+#[test]
+fn a_display_formula_on_one_line_comes_back_as_written() {
+    let said = landed("<h1>T</h1><p>Antes $$E = mc^2$$ después</p>");
+    assert!(said.contains("$$E = mc^2$$"), "{said}");
+}
+
+#[test]
+fn prices_and_digit_after_a_dollar_stay_escaped() {
+    let said = landed("<h1>T</h1><p>Pagó $3$4 hoy</p>");
+    assert!(said.contains("\\$3\\$4"), "{said}");
+    let said = landed("<h1>T</h1><p>vale $ x $ aquí</p>");
+    assert!(
+        !said.contains("$ x $") || said.contains("\\$ x \\$"),
+        "{said}"
+    );
+}
+
+#[test]
+fn dollars_in_code_stay_untouched_and_a_literal_escape_stays_escaped() {
+    let said = landed("<h1>T</h1><p>usa <code>$a$</code> y $b$</p>");
+    assert!(said.contains("`$a$`"), "{said}");
+    assert!(said.contains("y $b$"), "{said}");
+    let said = landed("<h1>T</h1><p>un \\$ suelto y $c$</p>");
+    assert!(said.contains("\\\\\\$"), "{said}");
+    assert!(said.contains("$c$"), "{said}");
+    let said = landed("<h1>T</h1><pre><code>precio $a$ y $b$</code></pre>");
+    assert!(
+        said.contains("$a$ y $b$") && !said.contains("\\$"),
+        "{said}"
+    );
+}

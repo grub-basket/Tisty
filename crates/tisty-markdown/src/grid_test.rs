@@ -511,3 +511,142 @@ fn every_cell_written_again_as_it_was_leaves_the_table_as_it_was() {
         assert_eq!(cells_written_again(table), table, "{table}");
     }
 }
+
+// The body cells of the first column, trimmed, after it is given `words` as its type.
+fn column_after_retype(table: &str, words: &str) -> Vec<String> {
+    let made = edited(
+        table,
+        &Edit::Retype {
+            column: 0,
+            words: words.to_string(),
+        },
+    )
+    .expect("retyped");
+    made.lines()
+        .skip(2)
+        .map(|line| {
+            let line = line.trim().trim_start_matches('|');
+            line.split('|')
+                .next()
+                .unwrap_or_default()
+                .trim()
+                .to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn a_new_type_rewrites_the_cells_it_can_read_its_way() {
+    let cases = [
+        (
+            "percent",
+            "| a |\n| --- |\n| 18% |\n| 5 |\n",
+            vec!["18", "5"],
+        ),
+        (
+            "check",
+            "| a |\n| --- |\n| x |\n| sí |\n| no |\n",
+            vec!["[x]", "[x]", "[ ]"],
+        ),
+        ("money", "| a |\n| --- |\n| \\$1200 |\n", vec!["1200"]),
+        ("number", "| a |\n| --- |\n| 1,5 |\n", vec!["1.5"]),
+    ];
+    for (words, table, expected) in cases {
+        assert_eq!(column_after_retype(table, words), expected, "{words}");
+    }
+}
+
+#[test]
+fn a_new_type_leaves_marked_odd_empty_and_valid_cells_as_they_are() {
+    let table = "| a |\n| --- |\n| **18%** |\n| hola |\n|  |\n| 7 |\n| `18%` |\n";
+    assert_eq!(
+        column_after_retype(table, "percent"),
+        vec!["**18%**", "hola", "", "7", "`18%`"]
+    );
+    let valid = "| a |\n| --- |\n| 7 |\n| 12.5 |\n";
+    let made = edited(
+        valid,
+        &Edit::Retype {
+            column: 0,
+            words: "number".to_string(),
+        },
+    )
+    .expect("retyped");
+    assert!(made.contains("| 7"), "{made}");
+    assert!(made.contains("| 12.5"), "{made}");
+}
+
+#[test]
+fn turning_a_type_off_changes_no_body_cell() {
+    let table = "| a {percent} |\n| --- |\n| 18% |\n| hola |\n";
+    let off = edited(
+        table,
+        &Edit::Retype {
+            column: 0,
+            words: String::new(),
+        },
+    )
+    .expect("retyped");
+    assert_eq!(column_after_retype(&off, ""), vec!["18%", "hola"]);
+    let text = edited(
+        table,
+        &Edit::Recast {
+            column: 0,
+            word: "text".to_string(),
+        },
+    )
+    .expect("recast");
+    assert!(text.contains("18%") && text.contains("hola"), "{text}");
+}
+
+#[test]
+fn a_recast_rewrites_the_cells_like_a_retype_and_a_short_row_does_not_panic() {
+    let table = "| a | b |\n| --- | --- |\n| 18% | y |\n| 5 |\n";
+    let made = edited(
+        table,
+        &Edit::Recast {
+            column: 1,
+            word: "percent".to_string(),
+        },
+    )
+    .expect("recast");
+    assert!(made.contains("| 18%"), "{made}");
+    let made = edited(
+        table,
+        &Edit::Retype {
+            column: 1,
+            words: "check".to_string(),
+        },
+    )
+    .expect("retyped");
+    assert!(made.contains("| [x]") && made.contains("| 5 |\n"), "{made}");
+    let again = edited(
+        table,
+        &Edit::Recast {
+            column: 0,
+            word: "percent".to_string(),
+        },
+    )
+    .expect("recast");
+    assert!(again.contains("| 18 ") && !again.contains("18%"), "{again}");
+}
+
+#[test]
+fn renaming_a_column_of_a_table_too_long_to_be_typed_keeps_its_hidden_braces() {
+    let mut text = String::from("| Precio {money CLP} | Nota |\n| --- | --- |\n");
+    for _ in 0..2001 {
+        text.push_str("| 1 | x |\n");
+    }
+    let said = edited(
+        &text,
+        &Edit::Rename {
+            column: 0,
+            said: "Costo".into(),
+        },
+    )
+    .unwrap();
+    assert!(
+        said.contains("Costo {money CLP}") && !said.contains("Precio"),
+        "{said}"
+    );
+}

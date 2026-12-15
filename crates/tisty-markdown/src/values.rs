@@ -64,6 +64,21 @@ pub fn spread(cell: &Block) -> Option<Range<usize>> {
     Some(start..end)
 }
 
+/// A plain cell that its column's new type cannot read, as that type writes it: `18%` as `18`, `x` as `[x]`.
+#[cfg(feature = "tables")]
+pub(crate) fn retyped(words: &str, cell: &Block, text: &str) -> Option<String> {
+    if cell.spans.iter().any(|one| one.mark != Mark::Text) {
+        return None;
+    }
+    let holds = crate::typed::understood(words)?.0;
+    let said = visible(cell, text);
+    if !seen(&holds, &said).amiss {
+        return None;
+    }
+    let made = crate::canon::canonical(words, &said);
+    (made != said).then_some(made)
+}
+
 /// A cell's words as a reader sees them, marks aside.
 #[cfg(feature = "tables")]
 pub fn visible(cell: &Block, text: &str) -> String {

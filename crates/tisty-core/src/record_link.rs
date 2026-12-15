@@ -382,6 +382,10 @@ pub struct LinkedPr {
 
 // Notes written before records existed only link their pull requests; they read apart, with no stage.
 pub fn linked_prs(task: &Task) -> Vec<LinkedPr> {
+    linked_prs_among(task, &[])
+}
+
+fn linked_prs_among(task: &Task, pages: &[String]) -> Vec<LinkedPr> {
     let recorded: Vec<RecordId> = task
         .records
         .iter()
@@ -395,7 +399,7 @@ pub fn linked_prs(task: &Task) -> Vec<LinkedPr> {
         .collect();
     let mut seen: Vec<RecordId> = Vec::new();
     let mut all: Vec<LinkedPr> = task
-        .references()
+        .references_with(pages)
         .into_iter()
         .filter_map(|one| {
             let url = without_someone(&one.target);
@@ -429,13 +433,31 @@ pub fn linked_prs(task: &Task) -> Vec<LinkedPr> {
 
 // A part's own record of the same pull request already tells it, under the part.
 pub fn linked_prs_beside_parts(state: &crate::state::State, task: &Task) -> Vec<LinkedPr> {
+    beside_parts(state, task, linked_prs(task))
+}
+
+/// As `linked_prs_beside_parts`, with what the task's page and its steps' pages link to, its «Notes» among them.
+pub fn linked_prs_in_pages(
+    state: &crate::state::State,
+    docs: &std::path::Path,
+    task: &Task,
+) -> Vec<LinkedPr> {
+    let pages: Vec<String> = crate::task_docs::of(state, task.id)
+        .into_iter()
+        .chain(crate::task_docs::step_pages_of(state, task.id))
+        .filter_map(|kept| crate::docs::read(docs, &kept.file).ok())
+        .collect();
+    beside_parts(state, task, linked_prs_among(task, &pages))
+}
+
+fn beside_parts(state: &crate::state::State, task: &Task, linked: Vec<LinkedPr>) -> Vec<LinkedPr> {
     let held: Vec<(String, u64)> = state
         .parts_of(task.id)
         .flat_map(|part| part.records.iter())
         .filter_map(|one| read(one.url.as_deref()?))
         .filter_map(|link| Some((link.repo?, link.number?)))
         .collect();
-    linked_prs(task)
+    linked
         .into_iter()
         .filter(|one| !held.contains(&(one.repo.clone(), one.number)))
         .collect()

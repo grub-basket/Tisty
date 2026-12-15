@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::ops::Range;
 
-use crate::Block;
 use crate::inline::escaped;
 use crate::ranges::{Nearby, outside};
+use crate::{Block, Kind, Mark};
 
 pub struct Words {
     pub kind_doc: &'static str,
@@ -252,7 +252,7 @@ fn link(
 
 // Only the marks the page reads as marks leave: a bold, a pen or a strike drops its walls, so a cut never splits one.
 fn shown(line: &str) -> String {
-    let doc = crate::read(line);
+    let doc = crate::read_with_maths(line);
     let text = doc.text();
     let mut marks = Vec::new();
     walled(doc.blocks(), text, &mut marks);
@@ -285,6 +285,14 @@ fn walled(blocks: &[Block], text: &str, marks: &mut Vec<Range<usize>>) {
             marks.extend(outside(span.at.clone(), held.near(&span.at)));
         }
         marks.extend(crate::inline::walls(&block.spans, text));
+        for span in block.spans.iter().filter(|one| one.mark == Mark::Math) {
+            let said = &text[span.at.clone()];
+            let fence = said.len() - said.trim_start_matches('$').len();
+            if fence > 0 && said.len() >= fence * 2 {
+                marks.push(span.at.start..span.at.start + fence);
+                marks.push(span.at.end - fence..span.at.end);
+            }
+        }
         walled(&block.inner, text, marks);
     }
 }
@@ -296,17 +304,35 @@ pub fn blurb(body: &str) -> String {
     if crate::front::carded(&body[..past]) {
         past += crate::front::span(&body[past..]).map_or(0, |at| at.end);
     }
-    let lines = body[past..]
+    let rest = &body[past..];
+    let read = &rest[..floor(rest, BLURB_READ)];
+    let found = unworded(read);
+    let within = |ranges: &[Range<usize>], at: usize| ranges.iter().any(|one| one.contains(&at));
+    let mut at = 0;
+    let lines = read
         .split('\n')
-        .skip_while(|line| line.trim().is_empty())
-        .skip(usize::from(!titled));
+        .map(|line| {
+            let start = at;
+            at += line.len() + 1;
+            (start, line)
+        })
+        .skip_while(|(_, line)| line.trim().is_empty())
+        .skip(usize::from(!titled))
+        .filter(|(start, _)| !within(&found.silent, *start));
     let mut said: Vec<String> = Vec::new();
     let mut gathered = 0;
-    for line in lines {
+    for (start, line) in lines {
         if gathered > BLURB_UNITS {
             break;
         }
-        let flat = spanless(&shown(&unlinked(line)))
+        let line = if within(&found.tabled, start) {
+            celled(line)
+        } else if within(&found.called, start) {
+            uncalled(line).to_string()
+        } else {
+            line.to_string()
+        };
+        let flat = spanless(&shown(&unlinked(&line)))
             .trim_start_matches(|c: char| "#>*+-".contains(c) || c.is_whitespace())
             .trim()
             .to_string();
@@ -325,6 +351,99 @@ pub fn blurb(body: &str) -> String {
             units <= BLURB_UNITS
         })
         .collect()
+}
+
+// Enough of a page to fill a blurb, read as blocks so a fence, a formula or a table never shows its marks.
+const BLURB_READ: usize = 8 * 1024;
+
+// A line is never cut, so a long one reads as it did whole.
+fn floor(said: &str, most: usize) -> usize {
+    let from = most.min(said.len());
+    said.as_bytes()[from..]
+        .iter()
+        .position(|one| *one == b'\n')
+        .map_or(said.len(), |end| from + end)
+}
+
+#[derive(Default)]
+struct Unworded {
+    silent: Vec<Range<usize>>,
+    tabled: Vec<Range<usize>>,
+    called: Vec<Range<usize>>,
+}
+
+// Where blocks that are no words sit, and where tables and callouts do.
+fn unworded(said: &str) -> Unworded {
+    fn walk(blocks: &[Block], said: &str, found: &mut Unworded) {
+        for block in blocks {
+            if matches!(block.kind, Kind::Callout(_)) {
+                found.called.push(block.at.clone());
+            }
+            match block.kind {
+                Kind::Code { .. }
+                | Kind::Html
+                | Kind::Front
+                | Kind::Rule
+                | Kind::Definition { .. } => {
+                    found.silent.push(block.at.clone());
+                }
+                Kind::Table { .. } => found.tabled.push(block.at.clone()),
+                _ => {
+                    found.silent.extend(
+                        block
+                            .spans
+                            .iter()
+                            .filter(|one| one.mark == Mark::Math && one.at.len() > 1)
+                            .filter(|one| said[one.at.clone()].contains('\n'))
+                            .map(|one| one.at.clone()),
+                    );
+                    walk(&block.inner, said, found);
+                }
+            }
+        }
+    }
+    let doc = crate::read_with_maths(said);
+    let mut found = Unworded::default();
+    walk(doc.blocks(), doc.text(), &mut found);
+    found
+}
+
+fn celled(line: &str) -> String {
+    let line = line.trim_start_matches(|one: char| one == '>' || one.is_whitespace());
+    if line.chars().all(|one| "|-: ".contains(one)) {
+        return String::new();
+    }
+    let mut cells = vec![String::new()];
+    for one in line.chars() {
+        let last = cells.last_mut().expect("a cell");
+        match last.strip_suffix('\\') {
+            Some(kept) if one == '|' => *last = format!("{kept}|"),
+            _ if one == '|' => cells.push(String::new()),
+            _ => last.push(one),
+        }
+    }
+    cells
+        .iter()
+        .map(|one| one.trim())
+        .filter(|one| !one.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+// A callout's kind, `> [!TIP]`, is drawn as its badge and never as words.
+fn uncalled(line: &str) -> &str {
+    let bare = line.trim_start_matches(|one: char| one == '>' || one.is_whitespace());
+    let Some(rest) = bare.strip_prefix("[!") else {
+        return line;
+    };
+    match rest.split_once(']') {
+        Some((kind, after))
+            if !kind.is_empty() && kind.chars().all(|one| one.is_ascii_alphabetic()) =>
+        {
+            after.trim_start_matches(['-', '+'])
+        }
+        _ => line,
+    }
 }
 
 pub fn doc_card(card: &DocCard, words: &Words) -> String {

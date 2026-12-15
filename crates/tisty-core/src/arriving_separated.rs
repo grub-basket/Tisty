@@ -142,10 +142,16 @@ fn drawn(rows: &[Vec<String>]) -> String {
             .join(" ")
             .replace('|', "\\|")
     };
+    let mut said: Vec<Vec<String>> = rows
+        .iter()
+        .map(|row| row.iter().map(|one| cell(one)).collect())
+        .collect();
+    if let Some((head, body)) = said.split_first_mut() {
+        tisty_markdown::typed_pasted(head, body);
+    }
     let mut out = Vec::new();
-    for (at, row) in rows.iter().enumerate() {
-        let said: Vec<String> = row.iter().map(|one| cell(one)).collect();
-        out.push(format!("| {} |", said.join(" | ")));
+    for (at, row) in said.iter().enumerate() {
+        out.push(format!("| {} |", row.join(" | ")));
         if at == 0 {
             out.push(format!("|{}", " --- |".repeat(row.len())));
         }

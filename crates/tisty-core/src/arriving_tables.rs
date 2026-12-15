@@ -112,7 +112,8 @@ fn tabled(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
         all if all == grid.slots.len() && all > 1 => 1,
         some => some,
     };
-    let (head, body) = said(&grid, headed);
+    let (mut head, mut body) = said(&grid, headed);
+    tisty_markdown::typed_pasted(&mut head, &mut body);
     let mut out = String::from("\n\n");
     for one in above {
         out.push_str(&one);

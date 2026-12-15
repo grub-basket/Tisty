@@ -158,7 +158,10 @@ fn lists_with_commas_are_not_mistaken_for_a_table() {
 #[test]
 fn a_real_csv_still_becomes_a_table() {
     let out = from_plain("nombre,edad,ciudad\nAna,30,Lima\nLuis,25,Quito").expect("a table");
-    assert!(out.contains("| nombre | edad | ciudad |"), "{out:?}");
+    assert!(
+        out.contains("| nombre | edad {number} | ciudad |"),
+        "{out:?}"
+    );
     assert!(out.contains("| Ana | 30 | Lima |"), "{out:?}");
 }
 
@@ -368,4 +371,84 @@ fn a_link_scheme_pasted_without_formatting_is_not_linked() {
     let html = rendered(r"ver https\://x.y");
     assert!(!html.contains("<a "), "rendered: {html}");
     assert_eq!(visible_text(&html), "ver https://x.y");
+}
+
+fn head_and_cells(table: &str) -> Vec<Vec<String>> {
+    table
+        .lines()
+        .filter(|line| line.starts_with('|') && !line.contains("---"))
+        .map(|line| {
+            line.trim_matches('|')
+                .split('|')
+                .map(|one| one.trim().to_string())
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn a_pasted_csv_whose_column_reads_as_numbers_gets_the_number_type() {
+    let out =
+        from_plain("pais,zona,visitantes\nChile,sur,1488\nPerú,norte,149\nBolivia,norte,1507")
+            .expect("a table");
+    assert!(
+        out.starts_with("| pais | zona | visitantes {number} |"),
+        "{out:?}"
+    );
+    assert!(out.contains("| Bolivia | norte | 1507 |"), "{out:?}");
+}
+
+#[test]
+fn a_pasted_tsv_of_two_columns_reads_its_numbers_too() {
+    let out =
+        from_plain("pais\tvisitantes\nChile\t1488\nPerú\t149\nBolivia\t1507").expect("a table");
+    assert!(out.starts_with("| pais | visitantes {number} |"), "{out:?}");
+}
+
+#[test]
+fn a_pasted_percent_column_is_typed_and_loses_its_sign() {
+    let out = from_text("tema\tavance\r\na\t18%\r\nb\t5 %\r\nc\t\r\n").expect("a table");
+    let rows = head_and_cells(&out);
+    assert_eq!(rows[0], ["tema", "avance {percent}"], "{out}");
+    assert_eq!(rows[1][1], "18", "{out}");
+    assert_eq!(rows[2][1], "5", "{out}");
+    assert_eq!(rows[3][1], "", "{out}");
+}
+
+#[test]
+fn a_pasted_date_column_is_typed_date() {
+    let out =
+        from_plain("tarea,dia,dueño\nuna,2026-01-02,ana\notra,2026-03-04,luis").expect("a table");
+    assert!(out.starts_with("| tarea | dia {date} | dueño |"), "{out:?}");
+}
+
+#[test]
+fn a_pasted_column_mixing_a_number_and_a_word_stays_text() {
+    let out = from_plain("a,b,c\nx,1,p\ny,dos,q\nz,3,r").expect("a table");
+    assert!(out.starts_with("| a | b | c |"), "{out:?}");
+    assert!(!out.contains('{'), "{out:?}");
+}
+
+#[test]
+fn a_pasted_column_with_a_dotted_thousands_mark_stays_text() {
+    let out =
+        from_plain("pais,zona,visitantes\nChile,sur,1.488\nPerú,norte,149\nBolivia,norte,1507")
+            .expect("a table");
+    assert!(out.starts_with("| pais | zona | visitantes |"), "{out:?}");
+    assert!(!out.contains('{'), "{out:?}");
+}
+
+#[test]
+fn a_pasted_column_with_one_value_stays_text() {
+    let out = from_plain("pais,zona,visitantes\nChile,sur,1488\nPerú,norte,\nBolivia,norte,")
+        .expect("a table");
+    assert!(out.starts_with("| pais | zona | visitantes |"), "{out:?}");
+    assert!(!out.contains('{'), "{out:?}");
+}
+
+#[test]
+fn a_pasted_head_that_already_has_braces_is_not_typed_twice() {
+    let out = from_plain("pais\tvisitantes {number}\nChile\t1488\nPerú\t149").expect("a table");
+    assert!(out.starts_with("| pais | visitantes {number} |"), "{out:?}");
+    assert_eq!(out.matches('{').count(), 1, "{out:?}");
 }

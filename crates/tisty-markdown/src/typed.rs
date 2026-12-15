@@ -11,9 +11,7 @@ pub fn typed(block: &mut Block, text: &str) {
     let Kind::Table { columns } = &mut block.kind else {
         return;
     };
-    if block.inner.len() > MOST_ROWS + 1 || block.at.len() > MOST_BYTES {
-        return;
-    }
+    let over = block.inner.len() > MOST_ROWS + 1 || block.at.len() > MOST_BYTES;
     let Some(head) = block.inner.first_mut() else {
         return;
     };
@@ -25,6 +23,10 @@ pub fn typed(block: &mut Block, text: &str) {
             span.at.end = span.at.end.min(said.start);
             span.at.start < span.at.end
         });
+        if over {
+            column.unread = Some(said);
+            continue;
+        }
         column.holds = holds;
         column.total = total;
         column.typed = Some(said);
@@ -51,6 +53,72 @@ fn braced(cell: &Block, text: &str) -> Option<(Range<usize>, Holds, Option<Total
     }
     let (holds, total) = understood(&written[open + 1..written.len() - 1])?;
     Some((cell.at.start + kept.len()..end, holds, total))
+}
+
+/// A pasted or brought-in table's columns, each typed when every cell that says something already reads as one type.
+pub fn guessed(head: &mut [String], body: &mut [Vec<String>]) {
+    if body.len() > MOST_ROWS {
+        return;
+    }
+    for (at, title) in head.iter_mut().enumerate() {
+        if title.contains(['{', '}']) {
+            continue;
+        }
+        let cells: Vec<&str> = body
+            .iter()
+            .map(|row| row.get(at).map_or("", |one| one.trim()))
+            .collect();
+        let Some((word, made)) = fitted(&cells) else {
+            continue;
+        };
+        for (row, one) in body.iter_mut().zip(made) {
+            if let Some(cell) = row.get_mut(at) {
+                *cell = one;
+            }
+        }
+        *title = match title.trim() {
+            "" => format!("{{{word}}}"),
+            said => format!("{said} {{{word}}}"),
+        };
+    }
+}
+
+// Only types whose cells cannot be mistaken for words, from two values up; a dotted thousands mark, `1.488`, could be either.
+fn fitted(cells: &[&str]) -> Option<(&'static str, Vec<String>)> {
+    if cells.iter().filter(|one| !one.is_empty()).count() < 2
+        || cells.iter().any(|one| grouped(one))
+    {
+        return None;
+    }
+    ["date", "number", "percent", "url", "email"]
+        .into_iter()
+        .find_map(|word| {
+            let holds = Holds::from_word(word)?;
+            let made = cells
+                .iter()
+                .map(|said| {
+                    let one = match holds {
+                        Holds::Percent => said.strip_suffix('%').map_or(*said, str::trim_end),
+                        _ => said,
+                    };
+                    let fits = !one.is_empty() && !crate::values::seen(&holds, one).amiss;
+                    (said.is_empty() || fits).then(|| one.to_string())
+                })
+                .collect::<Option<Vec<_>>>()?;
+            Some((word, made))
+        })
+}
+
+fn grouped(said: &str) -> bool {
+    let said = said.trim_start_matches('-').trim_end_matches('%');
+    let mut parts = said.split('.');
+    let first = parts.next().unwrap_or_default();
+    let digits = |one: &str| one.bytes().all(|byte| byte.is_ascii_digit());
+    let rest: Vec<&str> = parts.collect();
+    !rest.is_empty()
+        && (1..=3).contains(&first.len())
+        && digits(first)
+        && rest.iter().all(|one| one.len() == 3 && digits(one))
 }
 
 pub(crate) fn understood(words: &str) -> Option<(Holds, Option<Total>)> {

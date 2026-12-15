@@ -589,3 +589,155 @@ fn pulls_named_names_nothing_for_a_bare_number_or_a_longer_word() {
         assert!(pulls_named(text).is_empty(), "{text}");
     }
 }
+
+struct Pages {
+    dir: tempfile::TempDir,
+    state: crate::state::State,
+    task: Task,
+}
+
+fn paged(description: &str) -> Pages {
+    let mut task = noted(description);
+    let step = crate::model::Step {
+        id: ulid::Ulid::generate(),
+        text: "do it".into(),
+        order: "a0".into(),
+        ..Default::default()
+    };
+    task.steps.push(step);
+    let mut state = crate::state::State::default();
+    state.tasks.insert(task.id, task.clone());
+    Pages {
+        dir: tempfile::tempdir().unwrap(),
+        state,
+        task,
+    }
+}
+
+impl Pages {
+    // Writes a page on disk and keeps it as the task's «Notas» or as a step's page.
+    fn page(&mut self, file: &str, body: Option<&str>, step: bool) {
+        use crate::event::{DeviceId, DocAdd, Event, Op};
+        let id = ulid::Ulid::generate();
+        let d = DocAdd {
+            step_of: None,
+            wrote: None,
+            guest: false,
+            sown: false,
+            made: None,
+            by: None,
+            said: None,
+            file: file.into(),
+            order: "a0".into(),
+            folder: None,
+            page_of: None,
+            task_of: None,
+            edited: None,
+        };
+        let add = Event::new(
+            DeviceId("dev_a".into()),
+            jiff::Timestamp::from_second(1).unwrap(),
+            Op::DocAdd { id, d },
+        );
+        self.state.apply(&add);
+        let kept = self.state.docs.get_mut(&id).unwrap();
+        match step {
+            true => kept.step_of = Some(self.task.steps[0].id),
+            false => kept.task_of = Some(self.task.id),
+        }
+        if let Some(body) = body {
+            std::fs::write(self.dir.path().join(format!("{file}.md")), body).unwrap();
+        }
+    }
+
+    fn numbers(&self) -> Vec<u64> {
+        linked_prs_in_pages(&self.state, self.dir.path(), &self.task)
+            .into_iter()
+            .map(|one| one.number)
+            .collect()
+    }
+}
+
+#[test]
+fn a_pull_request_only_in_the_task_page_is_linked() {
+    let mut all = paged("nothing here");
+    all.page(
+        "dev_a-0001",
+        Some("# Notas\n\nhttps://github.com/o/r/pull/21"),
+        false,
+    );
+    assert_eq!(all.numbers(), [21]);
+    assert!(linked_prs(&all.task).is_empty());
+}
+
+#[test]
+fn a_pull_request_only_in_a_step_page_is_linked() {
+    let mut all = paged("nothing here");
+    all.page(
+        "dev_a-0002",
+        Some("see [it](https://github.com/o/r/pull/22)"),
+        true,
+    );
+    assert_eq!(all.numbers(), [22]);
+}
+
+#[test]
+fn a_pull_request_in_the_description_and_in_a_page_is_linked_once() {
+    let mut all = paged("https://github.com/o/r/pull/23");
+    all.page("dev_a-0001", Some("https://github.com/O/R/pull/23"), false);
+    all.page("dev_a-0002", Some("https://github.com/o/r/pull/23"), true);
+    assert_eq!(all.numbers(), [23]);
+}
+
+#[test]
+fn a_pull_request_the_task_already_recorded_is_not_linked_again_from_a_page() {
+    let mut all = paged("nothing");
+    all.task.records.push(recorded(
+        crate::model::RecordKind::Pr,
+        Some("https://github.com/o/r/pull/24"),
+    ));
+    all.state.tasks.insert(all.task.id, all.task.clone());
+    all.page(
+        "dev_a-0001",
+        Some("https://github.com/o/r/pull/24 https://github.com/o/r/pull/25"),
+        false,
+    );
+    assert_eq!(all.numbers(), [25]);
+}
+
+#[test]
+fn a_pull_request_a_part_recorded_is_not_linked_again_from_a_page() {
+    let mut all = paged("nothing");
+    let mut part = Task::new(TaskId::from_parts(2, 2), "part", "a");
+    part.part_of = Some(all.task.id);
+    part.records.push(recorded(
+        crate::model::RecordKind::Pr,
+        Some("https://github.com/o/r/pull/26"),
+    ));
+    all.state.tasks.insert(part.id, part);
+    all.page(
+        "dev_a-0001",
+        Some("https://github.com/o/r/pull/26 https://github.com/o/r/pull/27"),
+        false,
+    );
+    assert_eq!(all.numbers(), [27]);
+}
+
+#[test]
+fn a_page_missing_from_disk_is_skipped() {
+    let mut all = paged("https://github.com/o/r/pull/28");
+    all.page("dev_a-0001", None, false);
+    all.page("dev_a-0002", Some("https://github.com/o/r/pull/29"), true);
+    assert_eq!(all.numbers(), [28, 29]);
+}
+
+#[test]
+fn linked_prs_beside_parts_reads_no_pages() {
+    let mut all = paged("https://github.com/o/r/pull/30");
+    all.page("dev_a-0001", Some("https://github.com/o/r/pull/31"), false);
+    let left: Vec<u64> = linked_prs_beside_parts(&all.state, &all.task)
+        .into_iter()
+        .map(|one| one.number)
+        .collect();
+    assert_eq!(left, [30]);
+}

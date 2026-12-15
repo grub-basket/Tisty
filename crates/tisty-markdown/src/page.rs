@@ -631,6 +631,10 @@ fn leaned(column: Option<&Column>) -> &'static str {
 // The head says what its column holds, so the window can sort, add up and edit it as such.
 fn headed(column: Option<&Column>, out: &mut String) {
     out.push_str("<th scope=\"col\"");
+    // Too long to be typed: the window says so instead of drawing the type.
+    if column.is_some_and(|one| one.unread.is_some()) {
+        out.push_str(" data-untyped");
+    }
     if let Some(column) = column.filter(|one| one.typed.is_some()) {
         let _ = write!(out, " data-type=\"{}\"", column.holds.word());
         if let Holds::Money {
