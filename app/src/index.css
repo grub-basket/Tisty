@@ -333,7 +333,7 @@ label[for] {
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-.prose li.task:has(> .check[data-done="true"]) {
+.prose li.task:has(> .check[data-done="true"]) > :not(ul, ol, .check) {
   color: var(--tisty-faint);
 }
 .prose blockquote.callout {

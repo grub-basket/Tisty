@@ -502,6 +502,8 @@ const views = [
   ),
 ];
 
+const TICKED_OVER_OPEN = "# Plan\n\n- [x] padre\n  - [ ] hijo\n  - [x] hecho\n    - [ ] nieto\n";
+
 const boxes = [
   {
     name: "e07TickingABoxChangesOnlyItsLine",
@@ -520,6 +522,55 @@ const boxes = [
       await hands.command("z");
     },
     want: ACTA,
+  },
+  {
+    name: "t19_27ATickedStepStrikesAndDimsNoOpenStepUnderIt",
+    doc: TICKED_OVER_OPEN,
+    run: async ({ frame }) => {
+      await settled(frame);
+      const seen = await frame.evaluate((words) => {
+        const page = document.querySelector(".page");
+        const ink = getComputedStyle(page).color;
+        const lookOf = (said) => {
+          const walk = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+          for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+            if (node.data.trim() !== said) continue;
+            let struck = false;
+            for (let one = node.parentElement; one && one !== page; one = one.parentElement) {
+              if (getComputedStyle(one).textDecorationLine.includes("line-through")) struck = true;
+            }
+            return { struck, dim: getComputedStyle(node.parentElement).color !== ink };
+          }
+          return null;
+        };
+        return Object.fromEntries(words.map((said) => [said, lookOf(said)]));
+      }, ["padre", "hijo", "hecho", "nieto"]);
+      const want = {
+        padre: { struck: true, dim: true },
+        hijo: { struck: false, dim: false },
+        hecho: { struck: true, dim: true },
+        nieto: { struck: false, dim: false },
+      };
+      if (JSON.stringify(seen) !== JSON.stringify(want)) {
+        throw new Error(`the steps look ${JSON.stringify(seen)}, not ${JSON.stringify(want)}`);
+      }
+    },
+    want: TICKED_OVER_OPEN,
+  },
+  {
+    name: "t19_27UpFromUnderATickedStepWalksEveryLine",
+    doc: TICKED_OVER_OPEN,
+    run: async ({ clickAt, press, typed, frame, onMac }) => {
+      await clickAt("nieto");
+      for (let time = 0; time < 3; time++) {
+        await settled(frame);
+        await press("ArrowUp");
+      }
+      await settled(frame);
+      await press((await onMac()) ? "Meta+ArrowRight" : "End");
+      await typed("X");
+    },
+    want: TICKED_OVER_OPEN.replace("padre", "padreX"),
   },
   {
     name: "e08TickingAThirdLevelBoxChangesOnlyIt",

@@ -378,8 +378,8 @@ fn a_step_ticked_is_told_as_the_box_it_was_and_the_box_it_is() {
 
     assert_eq!(
         said.html,
-        "<ul><li class=\"task\" data-change=\"gone\"><span class=\"check\" data-done=\"false\"></span>dos</li>\
-         <li class=\"task\" data-change=\"came\"><span class=\"check\" data-done=\"true\"></span>dos</li>\
+        "<ul><li class=\"task\" data-change=\"gone\"><span class=\"check\" data-done=\"false\"></span><span>dos</span></li>\
+         <li class=\"task\" data-change=\"came\"><span class=\"check\" data-done=\"true\"></span><span>dos</span></li>\
          <li>tres</li></ul>"
     );
 }

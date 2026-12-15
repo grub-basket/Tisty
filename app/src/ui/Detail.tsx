@@ -791,29 +791,45 @@ function Settled({
   );
 }
 
-function Title({ task, onRename }: { task: Task; onRename: (title: string) => void }) {
+export function Title({ task, onRename }: { task: Task; onRename: (title: string) => void }) {
   const [text, setText] = useState(task.title);
   const dropped = useRef(false);
+  const typed = useRef(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const shownId = useRef(task.id);
 
-  useEffect(() => setText(task.title), [task.id, task.title]);
+  useEffect(() => {
+    const another = shownId.current !== task.id;
+    shownId.current = task.id;
+    if (another) typed.current = false;
+    const page = field.current?.ownerDocument;
+    const typing = field.current === page?.activeElement && page?.hasFocus();
+    if (another || !typing) setText(task.title);
+  }, [task.id, task.title]);
 
   const settle = () => {
+    const edited = typed.current;
+    typed.current = false;
     if (dropped.current) {
       dropped.current = false;
       setText(task.title);
       return;
     }
     const kept = text.trim();
-    if (kept && kept !== task.title) onRename(kept);
+    if (edited && kept && kept !== task.title) onRename(kept);
     else setText(task.title);
   };
 
   return (
     <textarea
+      ref={field}
       rows={1}
       value={text}
       aria-label={t("fieldTitle")}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => {
+        typed.current = true;
+        setText(e.target.value.replace(/\s*[\r\n]+\s*/g, " "));
+      }}
       onBlur={settle}
       onKeyDown={(e) => {
         if (e.key === "Enter") {

@@ -452,7 +452,15 @@ pub(crate) fn item_open(
             let _ = write!(out, "<li {at}>");
         }
     }
+    // A ticked step strikes its own words, never the list under it: unplaced words have no element of their own.
+    let wrapped = done.is_some() && !drawing.placed && !block.spans.is_empty();
+    if wrapped {
+        out.push_str("<span>");
+    }
     sourced(&block.spans, text, drawing.placed, drawing.told, out);
+    if wrapped {
+        out.push_str("</span>");
+    }
 }
 
 fn code(
