@@ -37,4 +37,19 @@ describe("a table on the page", () => {
       /div\.table\.wide :is\(th, td\) \{\s*hyphens:\s*auto;\s*overflow-wrap:\s*anywhere/,
     );
   });
+
+  it("keeps a quiet scrollbar of its own instead of the transparent one the page sets", () => {
+    expect(ruleFor(css(), "div.table")).toMatch(/scrollbar-color:\s*var\(--tisty-line\)/);
+  });
+
+  it("on paper, drops the fade at its edges", () => {
+    const print = css().slice(css().indexOf("@media print"));
+    expect(print).toMatch(/div\.table \{[^}]*mask-image:\s*none;[^}]*animation:\s*none/);
+  });
+
+  it("on paper, wraps a long line of code instead of cutting it", () => {
+    const page = source("page.css");
+    const print = page.slice(page.indexOf("@media print"));
+    expect(print).toMatch(/pre \{\s*overflow:\s*visible;\s*white-space:\s*pre-wrap/);
+  });
 });

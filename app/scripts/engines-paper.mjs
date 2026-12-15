@@ -4,6 +4,17 @@ import { served } from "./engines/served.mjs";
 
 const GUIDE = readFileSync(new URL("../src-tauri/resources/guide/es/guia.md", import.meta.url), "utf8");
 
+// A line of code far wider than the paper, with a stretch of it that has no space to break at.
+const LONG_CODE = [
+  "# Código largo",
+  "",
+  "```js",
+  `const answer = await fetch("https://api.example.com/v1/${"documents/".repeat(12)}?page=1", { method: "GET" });`,
+  `const unbroken = "${"x".repeat(240)}";`,
+  "```",
+  "",
+].join("\n");
+
 const ENGINES = [
   { name: "WebKit", type: webkit },
   { name: "Chromium", type: chromium },
@@ -43,6 +54,17 @@ const contrast = (ink, paper) => {
 const near = (seen, wanted, by = 0.5) => Math.abs(seen - wanted) <= by;
 const inside = ({ page }) => page.box[1] - Number.parseFloat(page["padding-left"]) - Number.parseFloat(page["padding-right"]);
 const ratioOf = (one, root) => `${one.color} on ${root["background-color"]}, ${contrast(one.color, root["background-color"]).toFixed(2)}:1`;
+
+// Paper does not scroll, so what the screen keeps behind a bar has to fit on it.
+const PRINTED = [
+  {
+    name: "wraps a line of code wider than the paper instead of cutting it off",
+    asked: { mode: "pdf", width: 643 },
+    body: LONG_CODE,
+    holds: ({ code }) =>
+      code.past <= 1 && code.out <= 1 ? null : `the code runs ${code.past}px past its block and ${code.out}px past the page`,
+  },
+];
 
 const READS = [
   // The window holds the card to the document's measure; the page fills whatever card it gets.
@@ -148,11 +170,11 @@ const ranIn = async (engine, url) => {
     await page.goto(url);
     await page.waitForFunction(() => window.paperReady === true, null, { timeout: 120_000 });
     const laid = new Map();
-    const lay = async (asked, media = "screen") => {
-      const key = JSON.stringify([asked, media]);
+    const lay = async (asked, media = "screen", body = GUIDE) => {
+      const key = JSON.stringify([asked, media, body === GUIDE ? "" : body]);
       if (!laid.has(key)) {
         await page.emulateMedia({ media });
-        laid.set(key, await page.evaluate(([body, one]) => window.paper.lay(body, one), [GUIDE, asked]));
+        laid.set(key, await page.evaluate(([text, one]) => window.paper.lay(text, one), [body, asked]));
       }
       return laid.get(key);
     };
@@ -174,6 +196,11 @@ const ranIn = async (engine, url) => {
       const bare = await lay({ ...one.asked, bare: true });
       const why = differs(worn, bare);
       console.log(`${why ? "✗" : "✓"} ${engine.name}: ${one.name}${why ? `\n    ${why}` : ""}`);
+      if (why) failed.push(one.name);
+    }
+    for (const one of PRINTED) {
+      const why = one.holds(await lay(one.asked, "print", one.body));
+      console.log(`${why ? "✗" : "✓"} ${engine.name}: the PDF ${one.name}${why ? `\n    ${why}` : ""}`);
       if (why) failed.push(one.name);
     }
     for (const one of READS) {

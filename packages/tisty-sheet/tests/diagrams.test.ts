@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DARK_PIE, diagramShot, diagrams, drawing, GANTT_WIDE, readable } from "../src/diagrams";
+import {
+  DARK_PIE,
+  diagramShot,
+  diagrams,
+  drawing,
+  GANTT_WIDE,
+  LIGHT_PIE,
+  readable,
+} from "../src/diagrams";
 import { source } from "./source";
 
 const drawn = vi.hoisted(() => ({
@@ -74,10 +82,37 @@ describe("a pie on a dark sheet", () => {
     }
   });
 
-  it("keeps Mermaid's own colours on a light sheet", async () => {
-    await drawing('pie\n  "C" : 1', false);
+  it("carries the same palette to a bar chart", async () => {
+    await drawing("xychart-beta\n  bar [1, 2]", true);
 
-    expect(drawn.variables[drawn.variables.length - 1]).toBeUndefined();
+    const said = drawn.variables[drawn.variables.length - 1] as Record<string, unknown>;
+    expect((said.xyChart as { plotColorPalette: string }).plotColorPalette).toBe(
+      DARK_PIE.join(","),
+    );
+  });
+});
+
+describe("a pie on a light sheet", () => {
+  it("gets slices that stand out from the paper and from its white words", async () => {
+    await drawing('pie\n  "C" : 1\n  "D" : 2', false);
+
+    const said = drawn.variables[drawn.variables.length - 1];
+    expect(LIGHT_PIE.map((_, at) => said?.[`pie${at + 1}`])).toEqual(LIGHT_PIE);
+    expect(said?.pieSectionTextColor).toBe("#ffffff");
+    expect(said?.pieOpacity).toBe("1");
+    for (const slice of LIGHT_PIE) {
+      expect(contrast(slice, said?.pieSectionTextColor ?? "#000000")).toBeGreaterThan(4.5);
+      expect(contrast(slice, "#ffffff")).toBeGreaterThan(3);
+    }
+  });
+
+  it("carries the same palette to a bar chart", async () => {
+    await drawing("xychart-beta\n  bar [1, 2]", false);
+
+    const said = drawn.variables[drawn.variables.length - 1] as Record<string, unknown>;
+    expect((said.xyChart as { plotColorPalette: string }).plotColorPalette).toBe(
+      LIGHT_PIE.join(","),
+    );
   });
 });
 

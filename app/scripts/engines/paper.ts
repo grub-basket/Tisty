@@ -86,11 +86,22 @@ const onTop = (page: Document, one: Element | null) => {
   return box ? page.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === one : null;
 };
 
+// How far the widest line of code runs past its block, and past the page's words.
+const spilled = (page: Document, sheet: Element) => {
+  const end = sheet.getBoundingClientRect().right - Number.parseFloat(styled(sheet)["padding-right"]);
+  const codes = Array.from(page.querySelectorAll("pre"));
+  return {
+    past: rounded(Math.max(0, ...codes.map((one) => one.scrollWidth - one.clientWidth))),
+    out: rounded(Math.max(0, ...codes.map((one) => one.getBoundingClientRect().right - end))),
+  };
+};
+
 const laid = (page: Document) => {
   const sheet = page.querySelector(".page");
   if (!sheet) throw new Error("the frame drew no page");
   const blocks = Array.from(sheet.children);
   return {
+    code: spilled(page, sheet),
     printed: page.defaultView?.matchMedia("print").matches ?? false,
     classes: page.documentElement.className,
     root: styled(page.documentElement),

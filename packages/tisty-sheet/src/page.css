@@ -342,6 +342,14 @@ pre code {
   background: none;
   font-size: 1em;
 }
+/* Paper does not scroll: a long line of code wraps, keeping its spaces, instead of running off the page's edge. */
+@media print {
+  pre {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
 figure.diagram,
 figure.widget {
   text-align: center;

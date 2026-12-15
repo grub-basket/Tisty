@@ -89,11 +89,37 @@ export const DARK_PIE = [
   "#e09cf0",
 ];
 
-const darkPie = {
-  ...Object.fromEntries(DARK_PIE.map((color, at) => [`pie${at + 1}`, color])),
-  pieSectionTextColor: "#141416",
-  pieStrokeColor: "#232326",
-  pieOuterStrokeColor: "#232326",
+// Mermaid's light pie and bars start from near-white pastels, so on white paper they fade into the sheet.
+export const LIGHT_PIE = [
+  "#2f6fd6",
+  "#c25410",
+  "#1d8556",
+  "#c93558",
+  "#7052d1",
+  "#a06600",
+  "#11798c",
+  "#b23f88",
+  "#4f7f14",
+  "#99593a",
+  "#4859cc",
+  "#9441b3",
+];
+
+const painted = (palette: readonly string[], words: string, ground: string) => ({
+  ...Object.fromEntries(palette.map((color, at) => [`pie${at + 1}`, color])),
+  pieSectionTextColor: words,
+  pieStrokeColor: ground,
+  pieOuterStrokeColor: ground,
+  xyChart: { plotColorPalette: palette.join(","), dataLabelColor: words },
+});
+
+const darkPie = painted(DARK_PIE, "#141416", "#232326");
+// Mermaid lays slices at 70 % over the sheet; on white that would wash out the colour its white words are measured against.
+// The ring around the pie goes, so a page with a coloured ground does not frame it in white.
+const lightPie = {
+  ...painted(LIGHT_PIE, "#ffffff", "#ffffff"),
+  pieOpacity: "1",
+  pieOuterStrokeWidth: "0",
 };
 
 // Mermaid sizes a Gantt to the whole window; this fills the page's 740px column at sixteen units for an em of 15px.
@@ -108,7 +134,7 @@ const settings = (dark: boolean): MermaidConfig => ({
   maxTextSize: AT_MOST,
   theme: dark ? "dark" : "default",
   darkMode: dark,
-  themeVariables: dark ? darkPie : undefined,
+  themeVariables: dark ? darkPie : lightPie,
   htmlLabels: false,
   fontFamily: fontNow(),
   flowchart: { htmlLabels: false },
