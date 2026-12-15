@@ -1371,6 +1371,7 @@ export default function Sheet(props: Readonly<Props>) {
           design={props.design}
           body={drawn}
           label={label}
+          folds={file}
           tall={!lively}
           untitled={props.inline}
           shaping={props.shaping}

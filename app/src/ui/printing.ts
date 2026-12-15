@@ -109,7 +109,7 @@ export const seenIn = (
   across = Number.POSITIVE_INFINITY,
 ): Seen => ({
   turns: placed(blocksOf(page, ".sheet-turn").map((one) => one.nextElementSibling)),
-  opened: placed(blocksOf(page, "details[open]")),
+  opened: placed(page?.querySelectorAll("details[open]") ?? []),
   wide: onPaper(page, () =>
     placed(
       blocksOf(page, ".table").filter((one) => {

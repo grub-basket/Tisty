@@ -121,9 +121,10 @@ const asSeen = (drawn: string, { turns = [], opened = [], wide = [] }: PaperShee
   for (const one of held.children) {
     const at = placeSaid(one) ?? "";
     if (turns.includes(at)) one.classList.add("turned");
-    if (one.tagName === "DETAILS" && opened.includes(at)) one.setAttribute("open", "");
     if (wide.includes(at)) one.classList.add("wide");
   }
+  for (const fold of held.querySelectorAll("details"))
+    if (opened.includes(placeSaid(fold) ?? "")) fold.setAttribute("open", "");
   return held.innerHTML;
 };
 

@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { MEASURES, measureFor, measureOf, SHOWN_MEASURE, useMeasure } from "../breadth";
+import {
+  MEASURES,
+  type Measure,
+  measureFor,
+  measureOf,
+  SHOWN_MEASURE,
+  useMeasure,
+} from "../breadth";
 import type { Filed } from "../core";
 import { t } from "../locales";
 import { MEASURE_WORDS, measureChoice, widens } from "../measureMenu";
@@ -24,15 +31,40 @@ const now = (id: string) => {
 };
 
 beforeEach(() => {
-  for (const id of ["d1", "d2", "d3"]) measureFor(id, "normal");
+  for (const id of ["d1", "d2", "d3"]) measureFor(id, "narrow");
   localStorage.clear();
 });
 
 describe("the width of a document's text", () => {
-  it("is normal until someone chooses", () => {
-    expect(SHOWN_MEASURE).toBe("normal");
+  it("is narrow until someone chooses", () => {
+    expect(SHOWN_MEASURE).toBe("narrow");
+    expect(now("d1")).toBe("narrow");
+    expect(measureOf("d1", {})).toBe("narrow");
+  });
+
+  it("keeps a document that chose normal on normal, not on the new default", () => {
+    measureFor("d1", "normal");
+    expect(saved()).toEqual({ d1: "normal" });
     expect(now("d1")).toBe("normal");
-    expect(measureOf("d1", {})).toBe("normal");
+    expect(measureOf("d1", saved())).toBe("normal");
+  });
+
+  it("keeps every width a document had chosen before the default moved", () => {
+    const before: Record<string, Measure> = { a: "narrow", b: "wide", c: "full" };
+    localStorage.setItem(KEY, JSON.stringify(before));
+    render(<Shown id="a" />);
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
+    });
+    for (const [id, one] of Object.entries(before)) expect(measureOf(id, before)).toBe(one);
+    expect(now("a")).toBe("narrow");
+    expect(now("b")).toBe("wide");
+    expect(now("c")).toBe("full");
+    expect(now("other")).toBe("narrow");
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
+    });
   });
 
   it("keeps what is chosen and reads it back", () => {
@@ -42,9 +74,9 @@ describe("the width of a document's text", () => {
     expect(measureOf("d1", saved())).toBe("wide");
   });
 
-  it("forgets the entry when normal is chosen again", () => {
+  it("forgets the entry when the default is chosen again", () => {
     measureFor("d1", "full");
-    measureFor("d1", "normal");
+    measureFor("d1", "narrow");
     expect(saved()).toEqual({});
   });
 
@@ -58,22 +90,24 @@ describe("the width of a document's text", () => {
     };
     readAgain(JSON.stringify({ d1: "wide", d2: "huge", d3: 7 }));
     expect(now("d1")).toBe("wide");
-    expect(now("d2")).toBe("normal");
-    expect(now("d3")).toBe("normal");
+    expect(now("d2")).toBe("narrow");
+    expect(now("d3")).toBe("narrow");
     readAgain("{not json");
-    expect(now("d1")).toBe("normal");
+    expect(now("d1")).toBe("narrow");
     readAgain("[1,2]");
-    expect(now("d1")).toBe("normal");
+    expect(now("d1")).toBe("narrow");
   });
 
   it("keeps each document's own", () => {
-    measureFor("d1", "narrow");
+    measureFor("d1", "wide");
     measureFor("d2", "full");
-    expect(saved()).toEqual({ d1: "narrow", d2: "full" });
-    expect(now("d1")).toBe("narrow");
+    expect(saved()).toEqual({ d1: "wide", d2: "full" });
+    expect(now("d1")).toBe("wide");
     expect(now("d2")).toBe("full");
-    expect(now("d3")).toBe("normal");
+    expect(now("d3")).toBe("narrow");
     measureFor("d1", "normal");
+    expect(saved()).toEqual({ d1: "normal", d2: "full" });
+    measureFor("d1", "narrow");
     expect(saved()).toEqual({ d2: "full" });
   });
 });
@@ -85,27 +119,27 @@ function Shown({ id }: { id?: string }) {
 describe("useMeasure", () => {
   it("draws again when the preference changes", () => {
     render(<Shown id="d1" />);
-    expect(screen.getByRole("status").textContent).toBe("normal");
+    expect(screen.getByRole("status").textContent).toBe("narrow");
     act(() => measureFor("d1", "wide"));
     expect(screen.getByRole("status").textContent).toBe("wide");
   });
 
-  it("answers normal with no document", () => {
+  it("answers narrow with no document", () => {
     measureFor("d1", "wide");
     render(<Shown id={undefined} />);
-    expect(screen.getByRole("status").textContent).toBe("normal");
+    expect(screen.getByRole("status").textContent).toBe("narrow");
   });
 
   it("follows the document when the id changes, including to none", () => {
-    measureFor("d1", "narrow");
+    measureFor("d1", "full");
     const { rerender } = render(<Shown id="d1" />);
-    expect(screen.getByRole("status").textContent).toBe("narrow");
+    expect(screen.getByRole("status").textContent).toBe("full");
     rerender(<Shown id="d2" />);
-    expect(screen.getByRole("status").textContent).toBe("normal");
-    rerender(<Shown id={undefined} />);
-    expect(screen.getByRole("status").textContent).toBe("normal");
-    rerender(<Shown id="d1" />);
     expect(screen.getByRole("status").textContent).toBe("narrow");
+    rerender(<Shown id={undefined} />);
+    expect(screen.getByRole("status").textContent).toBe("narrow");
+    rerender(<Shown id="d1" />);
+    expect(screen.getByRole("status").textContent).toBe("full");
   });
 });
 
@@ -158,11 +192,12 @@ describe("what the window's stylesheets say about the measure", () => {
     return from < 0 ? "" : css.slice(from, css.indexOf("}", from));
   };
 
-  it("sets the three widths and leaves normal to the default", () => {
+  it("sets the four widths and falls back to the narrow one", () => {
     expect(rule(index, '[data-measure="narrow"]')).toMatch(/--measure-across:\s*672px/);
+    expect(rule(index, '[data-measure="normal"]')).toMatch(/--measure-across:\s*872px/);
     expect(rule(index, '[data-measure="wide"]')).toMatch(/--measure-across:\s*1112px/);
     expect(rule(index, '[data-measure="full"]')).toMatch(/--measure-across:\s*none/);
-    expect(index).toMatch(/max-width:\s*var\(--measure-across,\s*872px\)/);
+    expect(index).toMatch(/max-width:\s*var\(--measure-across,\s*672px\)/);
   });
 
   it("casts no shadow from the page on screen", () => {
@@ -174,7 +209,7 @@ describe("what the window's stylesheets say about the measure", () => {
 
   it("holds what hangs below the page to the same measure as the page", () => {
     expect(index).toMatch(
-      /\.lively-room > :is\([^)]*\.tisty-sheet[^)]*\.lively-below[^)]*\)\s*\{[^}]*max-width:\s*var\(--measure-across,\s*872px\)/,
+      /\.lively-room > :is\([^)]*\.tisty-sheet[^)]*\.lively-below[^)]*\)\s*\{[^}]*max-width:\s*var\(--measure-across,\s*672px\)/,
     );
   });
 

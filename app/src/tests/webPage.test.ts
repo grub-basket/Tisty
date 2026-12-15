@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-const drawn = vi.hoisted(() => ({ asked: [] as string[], refused: false }));
+const drawn = vi.hoisted(() => ({ asked: [] as string[], refused: false, html: "" }));
 
 vi.mock("../core", async (original) => ({
   ...(await original<typeof import("../core")>()),
   docDrawn: (body: string) =>
     Promise.resolve(
-      `<h1 data-at="0-6">${body}</h1><p data-at="7-40">ver <a class="card" data-doc="x.md">Otro</a> y <a href="tisty:doc/y.md">aquel</a></p><p><img src="foto-0006bf09.png" alt="foto"><img src="acta-0006bf10.pdf" alt="acta"></p><p data-at="41-90"><a class="card" data-task="01JC4M7Q3B8YH2A9K6TN5VXZRD">Cambiar los neumáticos</a></p>`,
+      drawn.html ||
+        `<h1 data-at="0-6">${body}</h1><p data-at="7-40">ver <a class="card" data-doc="x.md">Otro</a> y <a href="tisty:doc/y.md">aquel</a></p><p><img src="foto-0006bf09.png" alt="foto"><img src="acta-0006bf10.pdf" alt="acta"></p><p data-at="41-90"><a class="card" data-task="01JC4M7Q3B8YH2A9K6TN5VXZRD">Cambiar los neumáticos</a></p>`,
     ),
   attached: (reference: string) => {
     drawn.asked.push(reference);
@@ -87,6 +88,26 @@ describe("a document as a page on paper", () => {
     expect(turned).toHaveLength(1);
     expect(turned?.[0].textContent).toContain("ver");
     expect(made).toContain(".page>.turned{break-before:page");
+  });
+
+  it("opens a fold left open on screen however deep it sits", async () => {
+    drawn.html =
+      '<details data-at="0-60"><summary>a</summary><details data-at="10-30"><summary>b</summary>x</details><blockquote data-at="31-59"><details data-at="35-50"><summary>c</summary>y</details></blockquote></details><details data-at="61-80"><summary>d</summary>z</details>';
+    try {
+      const made = await webPage(["Plan"], "Plan", {
+        leaf: "a4",
+        opened: ["0-60", "10-30", "35-50"],
+      });
+      const folds = new DOMParser().parseFromString(made, "text/html").querySelectorAll("details");
+      expect(Array.from(folds, (one) => one.hasAttribute("open"))).toEqual([
+        true,
+        true,
+        true,
+        false,
+      ]);
+    } finally {
+      drawn.html = "";
+    }
   });
 
   it("marks a table too wide for the paper, only in the first body, so it alone breaks its words", async () => {

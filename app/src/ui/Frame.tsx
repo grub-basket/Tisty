@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { type Design, diagrams, fontWorn, type Sheet, sheeting } from "tisty-editor/read";
 import { platform } from "tisty-platform";
 import { caught } from "../broke";
+import { foldsRestored, foldsWatched } from "../foldsKept";
 import { unnavigated } from "../unnavigated";
 import { fitted, type Reaching, type Worn, wired, worn } from "./dressing";
 import { dressedAsWindow, framed } from "./framed";
@@ -10,6 +11,7 @@ import { followTheme } from "./theming";
 
 type Props = {
   readonly html: string;
+  readonly folds?: string;
   readonly turn: number;
   readonly label: string;
   readonly tall: boolean;
@@ -133,6 +135,8 @@ export default function Frame(props: Readonly<Props>) {
       stopSheeting = () => {};
       laid.current = () => {};
       if (said.current.html !== first) freshen(sheet, said.current.html);
+      steady(() => foldsRestored(sheet, said.current.folds));
+      steady(() => foldsWatched(page, () => said.current.folds));
       sheet.removeAttribute("inert");
       page.documentElement.classList.toggle("tall", tall);
       page.documentElement.classList.toggle("untitled", untitled);
@@ -171,6 +175,7 @@ export default function Frame(props: Readonly<Props>) {
       page.documentElement.lang = document.documentElement.lang;
       steady(() => dressedAsWindow(page, said.current.design));
       freshen(sheet, next);
+      steady(() => foldsRestored(sheet, said.current.folds));
       steady(() => dress(page));
       steady(() => laid.current());
       steady(() => said.current.onReady(held));

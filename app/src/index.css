@@ -520,6 +520,9 @@ label[for] {
 [data-measure="narrow"] {
   --measure-across: 672px;
 }
+[data-measure="normal"] {
+  --measure-across: 872px;
+}
 [data-measure="wide"] {
   --measure-across: 1112px;
 }
@@ -538,7 +541,7 @@ label[for] {
 /* A whole pixel wide, or the frame inside rounds down and leaves a sliver of the holder at its edge. */
 .lively-room > :is(.tisty-sheet, .ribbon, .leaves, .onward, .lively-below) {
   width: round(down, 100%, 1px);
-  max-width: var(--measure-across, 872px);
+  max-width: var(--measure-across, 672px);
 }
 /* Paper shows only in the print view: on screen the page lies flat on the desk. */
 @media screen {

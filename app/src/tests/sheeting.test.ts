@@ -96,6 +96,13 @@ describe("the page as it is seen, handed to the PDF", () => {
     expect(seenIn(null)).toEqual({ turns: [], opened: [], wide: [] });
   });
 
+  it("names a fold left open inside another fold or a quote", () => {
+    document.body.innerHTML =
+      '<article class="page"><details open data-at="0-60"><summary>a</summary><details open data-at="10-30"><summary>b</summary>x</details><blockquote data-at="31-59"><details open data-at="35-50"><summary>c</summary>y</details></blockquote></details></article>';
+
+    expect(seenIn(document).opened).toEqual(["0-60", "10-30", "35-50"]);
+  });
+
   it("names the tables that, with every word whole, outgrow the paper's text", () => {
     document.body.innerHTML =
       '<article class="page"><div class="table" data-at="0-9"><table data-needs="900"></table></div><div class="table" data-at="10-19"><table data-needs="300"></table></div></article>';

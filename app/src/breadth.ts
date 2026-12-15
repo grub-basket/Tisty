@@ -133,8 +133,8 @@ export type Measure = "narrow" | "normal" | "wide" | "full";
 
 export const MEASURES: readonly Measure[] = ["narrow", "normal", "wide", "full"];
 
-// The default fills the window up to a line that still reads in one sweep of the eye.
-export const SHOWN_MEASURE: Measure = "normal";
+// The default is the line that reads in one sweep of the eye, some 60 to 80 letters; who chose another keeps it.
+export const SHOWN_MEASURE: Measure = "narrow";
 
 const isMeasure = (said: unknown): said is Measure =>
   typeof said === "string" && (MEASURES as readonly string[]).includes(said);

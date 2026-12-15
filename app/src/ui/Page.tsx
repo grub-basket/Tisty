@@ -25,6 +25,7 @@ import { signers } from "./signers";
 
 type Props = Reaching & {
   readonly label: string;
+  readonly folds?: string;
   readonly tall?: boolean;
   readonly untitled?: boolean;
   readonly viewing?: boolean;
@@ -230,6 +231,7 @@ function Drawing(props: Readonly<Props>) {
       {drawing && (
         <Frame
           html={drawing.html}
+          folds={props.folds}
           turn={drawing.turn}
           label={label}
           tall={tall}
