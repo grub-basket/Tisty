@@ -1,4 +1,4 @@
-import { letDraftGo, ofTask } from "./drafts";
+import { draftSetAside, letDraftGo, ofTask } from "./drafts";
 import { setAside } from "./keptAside";
 
 export const PATIENCE = 30_000;
@@ -101,7 +101,8 @@ export const kept = <T>(
         if (SET_ASIDE.has(codeOf(problem) ?? "")) setAside(id, words);
         if (refusedForGood(problem)) {
           unanswered.delete(id);
-          letDraftGo(id);
+          // These words are set aside; words typed since are not, and keep their draft.
+          draftSetAside(id, words);
         } else if (codeOf(problem) !== "saveLate")
           unanswered.set(id, { n: turn.n, words, stuck: stuck(problem) });
         throw problem;

@@ -198,7 +198,7 @@ describe("the draft a clash keeps", () => {
     await clash();
     await screen.findByText(perCount("clashTorn", 1));
 
-    expect(draftStored()).toEqual({ words: MINE, base: OPENED });
+    expect(draftStored()).toMatchObject({ words: MINE, base: OPENED, at: expect.any(Number) });
   });
 
   it("goes once a save lands", async () => {
@@ -243,7 +243,7 @@ describe("the draft a clash keeps", () => {
 
     expect(store.writes.every((one) => one.since === "")).toBe(true);
     expect(store.disk).toBe(`${OPENED}\n\nagente`);
-    expect(draftStored()).toEqual({ words: MINE, base: OPENED });
+    expect(draftStored()).toMatchObject({ words: MINE, base: OPENED, at: expect.any(Number) });
   });
 });
 

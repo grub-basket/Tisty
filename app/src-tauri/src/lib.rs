@@ -1080,6 +1080,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         answers::task_docs::task_doc_merge,
         answers::task_docs::task_page_import,
         answers::drafting::draft_keep,
+        answers::drafting::draft_edits,
         answers::drafting::draft_drop,
         answers::drafting::drafts_kept,
         answers::tasks::task_step_dates,

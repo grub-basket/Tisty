@@ -53,14 +53,20 @@ describe("a task draft on its way to the disk", () => {
     expect(typeof keeps[0].args.at).toBe("number");
   });
 
-  it("is never written for a document", async () => {
-    const { keepDraft, letDraftGo } = await fresh();
+  it("is written for a document too, and dropped once it is let go", async () => {
+    const { keepDraft, letDraftGo, onDisk } = await fresh();
 
-    keepDraft("some-doc", { words: "a", base: "b" });
-    letDraftGo("some-doc");
+    keepDraft("hevp3wf9-0001", { words: "a", base: "b" });
+    letDraftGo("hevp3wf9-0001");
+    await onDisk();
 
-    expect(sent("draft_keep")).toHaveLength(0);
-    expect(sent("draft_drop")).toHaveLength(0);
+    expect(sent("draft_keep")[0].args).toMatchObject({
+      key: "hevp3wf9-0001",
+      words: "a",
+      base: "b",
+    });
+    expect(typeof sent("draft_keep")[0].args.at).toBe("number");
+    expect(sent("draft_drop")[0].args).toEqual({ key: "hevp3wf9-0001" });
   });
 
   it("is dropped only after a slow write of it has answered", async () => {
@@ -84,8 +90,17 @@ describe("a task draft on its way to the disk", () => {
     expect(ipc.calls.map((one) => one.cmd)).toEqual(["draft_keep", "draft_drop"]);
   });
 
-  it("sends nothing when a draft never kept and not on the disk is let go", async () => {
+  it("is still dropped on the disk when let go before the disk was read, which may hold one from an earlier run", async () => {
     const { letDraftGo } = await fresh();
+
+    letDraftGo(KEY);
+
+    await vi.waitFor(() => expect(sent("draft_drop")).toHaveLength(1));
+  });
+
+  it("sends nothing when a draft never kept and not on the disk is let go once the disk was read", async () => {
+    const { fromDisk, letDraftGo } = await fresh();
+    await fromDisk();
 
     letDraftGo(KEY);
     await new Promise((done) => setTimeout(done, 20));
@@ -221,13 +236,13 @@ describe("drafts the disk kept", () => {
     expect(draftOf(KEY)?.words).toBe("typed now");
   });
 
-  it("ignore a draft of a document or one that is not well formed", async () => {
-    ipc.kept = [disk({ key: "some-doc" }), { key: KEY, words: 3 }, null];
+  it("bring back a draft of a document, and ignore one that is not well formed", async () => {
+    ipc.kept = [disk({ key: "hevp3wf9-0001" }), { key: KEY, words: 3 }, null];
     const { fromDisk, draftOf } = await fresh();
 
     await fromDisk();
 
-    expect(draftOf("some-doc")).toBeUndefined();
+    expect(draftOf("hevp3wf9-0001")).toEqual({ words: "from disk", base: "disk base", at: 1000 });
     expect(draftOf(KEY)).toBeUndefined();
   });
 });

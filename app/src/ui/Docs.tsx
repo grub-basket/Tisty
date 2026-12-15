@@ -44,7 +44,7 @@ import {
   viewDoc,
 } from "../core";
 import type { Today } from "../diary";
-import { keepDraftsOf } from "../drafts";
+import { draftTyped, keepDraftsOf } from "../drafts";
 import { viewDiagram } from "../drawing";
 import {
   brainstormIn,
@@ -504,6 +504,8 @@ export default function Docs({
       if (held.current?.id === open.file) drop();
       return;
     }
+    // The save waits for a pause; the draft does not, so a crash before the save still keeps the key.
+    draftTyped(open.file, text, lastRead.current.get(open.file)?.text ?? "");
     hold({ id: open.file, body: text });
   };
 

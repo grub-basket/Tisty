@@ -292,7 +292,7 @@ describe("the draft across the ways a save can end", () => {
     await clashFirst();
 
     await waitFor(() => expect(called("doc_merge")).not.toHaveLength(0));
-    expect(draftStored(A)).toEqual({ words: MINE, base: OPENED });
+    expect(draftStored(A)).toMatchObject({ words: MINE, base: OPENED, at: expect.any(Number) });
   });
 
   it("is kept when the merge is refused as moved", async () => {
@@ -301,7 +301,7 @@ describe("the draft across the ways a save can end", () => {
     await clashFirst();
 
     await waitFor(() => expect(called("doc_merge")).not.toHaveLength(0));
-    expect(draftStored(A)).toEqual({ words: MINE, base: OPENED });
+    expect(draftStored(A)).toMatchObject({ words: MINE, base: OPENED, at: expect.any(Number) });
   });
 
   it("is dropped when the words are refused for good", async () => {

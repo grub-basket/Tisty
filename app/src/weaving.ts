@@ -1,5 +1,5 @@
 import { type Clashing, docMerge, docOpened, docWrite, type Opened, type Woven } from "./core";
-import { draftOf, keepDraft, letDraftGo } from "./drafts";
+import { draftLanded, draftOf, draftSent, fromDisk, keepDraft, letDraftGo } from "./drafts";
 import { kept, landedWords, lostTrack, readAgain, turned, unansweredWords } from "./saving";
 
 const REMEMBERS = 12;
@@ -18,22 +18,44 @@ export const remembered = (held: Map<string, Read>, file: string, read: Read) =>
 
 export type Left = Opened & { left?: boolean; base?: string };
 
-// Words still unsaved come back first; after a restart a clash's draft does, with the body it was typed over.
-export const opening = (file: string): Promise<Left> => {
+const tailless = (said: string): string => said.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+
+// Words still unsaved come back first; after a restart a draft does, with the body it was typed over.
+export const opening = async (file: string): Promise<Left> => {
   const left = unansweredWords(file);
-  if (left !== undefined) return Promise.resolve({ body: left, print: "", left: true });
+  if (left !== undefined) return { body: left, print: "", left: true };
   readAgain(file);
+  // A crash leaves the draft only on the disk: the window's storage may never have been written.
+  await fromDisk();
   const draft = draftOf(file);
   // Opened all the same, so this window holds the file's turn even when the core outlived a reload.
-  if (draft)
-    return docOpened(file, turned()).then(() => ({
-      body: draft.words,
-      print: "",
-      left: true,
-      base: draft.base,
-    }));
-  return docOpened(file, turned());
+  const opened = await docOpened(file, turned());
+  if (!draft) return opened;
+  // The save landed and the app went before its draft did: nothing is left to weave.
+  if (tailless(opened.body) === tailless(draft.words)) {
+    letDraftGo(file);
+    return opened;
+  }
+  // The disk still holds the body they were typed on, or the last save of them landed: the save writes them as any
+  // other, and nothing was stirred.
+  const now = tailless(opened.body);
+  if (now === tailless(draft.base) || draft.sent?.some((one) => now === tailless(one)))
+    return { body: draft.words, print: opened.print, left: true, base: opened.body };
+  // No print, so the save weaves the words over the body they were typed on instead of writing over the disk.
+  return { body: draft.words, print: "", left: true, base: draft.base };
 };
+
+const MARK_WAITS_MS = 200;
+
+// The draft's mark goes first, unless the disk is too slow to say so: the save never waits long on it.
+const marked = (mark: Promise<void>): Promise<void> =>
+  new Promise<void>((done) => {
+    const late = setTimeout(done, MARK_WAITS_MS);
+    void mark.finally(() => {
+      clearTimeout(late);
+      done();
+    });
+  });
 
 const wove = (merged: Woven | Clashing | null): merged is Woven =>
   merged !== null && "body" in merged;
@@ -48,10 +70,14 @@ export const savedOnce = (
   text: string,
   mineStands: boolean | undefined,
   read: () => Read | undefined,
-) =>
-  kept(id, text, async (turn): Promise<Saved> => {
+) => {
+  // Marked as the save is asked for, while the draft still holds these very words: a save waiting behind another
+  // would find more typed by the time it goes.
+  const mark = draftSent(id, text);
+  return kept(id, text, async (turn): Promise<Saved> => {
+    await marked(mark);
     const landed = (saved: Saved) => {
-      letDraftGo(id);
+      draftLanded(id, text);
       return saved;
     };
     // Words a clash leaves unsaved stay on this computer with the body they were typed over.
@@ -86,3 +112,4 @@ export const savedOnce = (
       throw { ...refused, torn: merged?.torn, front: merged?.front };
     }
   });
+};
