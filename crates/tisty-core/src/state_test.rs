@@ -5445,3 +5445,41 @@ fn a_blank_title_an_older_version_wrote_is_read_back_as_none() {
         assert_eq!(state.docs[&id].title.as_deref(), Some(want), "{said:?}");
     }
 }
+
+#[test]
+fn cjk_task_titles_are_found_by_korean_japanese_chinese_and_mixed_words() {
+    let mut state = State::default();
+    let titles = [
+        "TISTY 회의 준비",
+        "会議の資料を送る",
+        "准备 API 文档",
+        "Plain Latin task",
+    ];
+    let ids: Vec<TaskId> = titles
+        .iter()
+        .enumerate()
+        .map(|(n, title)| {
+            let id = ulid::Ulid::generate();
+            state.apply(&ev(n as i64, "a", add(id, title)));
+            id
+        })
+        .collect();
+
+    for (asked, at) in [
+        ("회의", 0),
+        ("tisty 회의", 0),
+        ("Tisty 준비", 0),
+        ("会議", 1),
+        ("資料", 1),
+        ("文档", 2),
+        ("api 准备", 2),
+        ("API", 2),
+    ] {
+        let found: Vec<TaskId> = state
+            .search(asked, crate::view::Scope::Either)
+            .iter()
+            .map(|one| one.id)
+            .collect();
+        assert_eq!(found, vec![ids[at]], "{asked}");
+    }
+}

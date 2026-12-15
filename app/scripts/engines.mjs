@@ -1,6 +1,7 @@
 import { chromium, webkit } from "playwright";
 import { PAGE_BATTERY, SHEET_BATTERY } from "./engines/battery.mjs";
 import { CASES as PAGE_CASES, PIECES } from "./engines/cases.mjs";
+import { COMPOSING } from "./engines/composing.mjs";
 import { changeOf, handsOn, launched, macIn, opened, sheetOf } from "./engines/hands.mjs";
 import { served } from "./engines/served.mjs";
 
@@ -18,6 +19,7 @@ const native = process.argv.includes("--native");
 const battery = process.argv.includes("--battery");
 const onlyAt = process.argv.indexOf("--only");
 const only = onlyAt > 0 ? process.argv[onlyAt + 1] : null;
+const named = (name) => (only.endsWith("*") ? name.startsWith(only.slice(0, -1)) : name === only);
 const asked = process.argv
   .slice(2)
   .filter((one, at, all) => !["--native", "--battery", "--only"].includes(one) && all[at - 1] !== "--only");
@@ -30,6 +32,7 @@ const chosen = (asked.length > 0 ? asked : ["webkit", "chromium"]).map((one) => 
 
 const CASES = [
   ...(battery ? [] : PAGE_CASES),
+  ...(battery ? [] : COMPOSING),
   ...PAGE_BATTERY,
   ...SHEET_BATTERY.map((one) => ({ ...one, entry: "sheet.tsx" })),
 ];
@@ -60,7 +63,7 @@ const ranIn = async (engine, entry, url) => {
     const results = new Map();
     for (const one of CASES) {
       if ((one.entry ?? "page.ts") !== entry) continue;
-      if ((one.macOnly && !mac) || (one.slowOnly && native) || (only && one.name !== only)) continue;
+      if ((one.macOnly && !mac) || (one.slowOnly && native) || (only && !named(one.name))) continue;
       let threw = null;
       try {
         const frame = await sheetOf(page, one.doc, one.inline);
@@ -77,10 +80,12 @@ const ranIn = async (engine, entry, url) => {
         continue;
       }
       const text = await page.evaluate(() => window.engines.text());
+      const shown = await page.evaluate(() => window.engines.shown?.() ?? "");
+      const told = await page.evaluate(() => window.engines.told?.() ?? []);
       const errors = (await page.evaluate(() => window.engines.errors())).filter((said) => !NOISE.test(said));
       const fits = await page.evaluate(() => window.engines.consistent());
       const heard = await page.evaluate(() => window.engines.heard());
-      results.set(one.name, { ...changeOf(one.doc, text), text, errors, fits, heard, threw });
+      results.set(one.name, { ...changeOf(one.doc, text), text, shown, told, errors, fits, heard, threw });
     }
     return { engine, mac, agent, results };
   } finally {
@@ -104,7 +109,11 @@ const faultsOf = (one, name, result, agent) => {
     written.push(`${name} runs as ${agent}`);
     for (const said of heardSaid(result.heard)) written.push(`${name} heard ${said}`);
   }
-  if (result.fits !== "ok") broken.push(`${name}: ${result.fits}`);
+  for (const said of result.told) written.push(`${name} ${said}`);
+  const seen = result.shown.split("\n").filter((line) => line.trim()).join("\n");
+  const unseen = one.shows instanceof RegExp ? !one.shows.test(seen) : seen !== one.shows;
+  if (one.shows !== undefined && unseen) written.push(`${name} shows ${JSON.stringify(seen)}, not ${one.shows instanceof RegExp ? one.shows : JSON.stringify(one.shows)}`);
+  if (result.fits !== "ok") (one.staleToo ? written : broken).push(`${name}: ${result.fits}`);
   for (const error of result.errors) broken.push(`${name} met an error: ${error.slice(0, 300)}`);
   return { written, broken };
 };
@@ -160,7 +169,7 @@ const judged = (runs, stopped) => {
 const ranApart = async (engine) => {
   const runs = [];
   for (const entry of ENTRIES) {
-    if (!CASES.some((one) => (!only || one.name === only) && (one.entry ?? "page.ts") === entry)) continue;
+    if (!CASES.some((one) => (!only || named(one.name)) && (one.entry ?? "page.ts") === entry)) continue;
     const server = await served(entry);
     try {
       runs.push(await ranIn(engine, entry, server.url));

@@ -23,6 +23,7 @@ const { values: asked } = parseArgs({
     engine: { type: "string" },
     replay: { type: "string" },
     native: { type: "boolean" },
+    ime: { type: "boolean" },
   },
 });
 
@@ -34,7 +35,7 @@ const counted = (name, fallback) => {
 
 const startOf = (seed) => STARTS[seed % STARTS.length];
 
-const walkOf = (seed) => ({ seed, steps: stepsFor(seed, startOf(seed), counted("steps", STEPS)) });
+const walkOf = (seed) => ({ seed, steps: stepsFor(seed, startOf(seed), counted("steps", STEPS), asked.ime) });
 
 const walksAsked = () => {
   if (asked.replay !== undefined && asked.seed === undefined) throw new Error("--replay needs the --seed it was found with");
@@ -73,7 +74,7 @@ const shrunk = async (replayed, steps, fault, until) => {
 };
 
 const againOf = (name, { seed, steps, replayed }) =>
-  `     again: node app/scripts/engines-fuzz.mjs --engine ${name.toLowerCase()}${asked.native ? " --native" : ""} --seed ${seed} ${
+  `     again: node app/scripts/engines-fuzz.mjs --engine ${name.toLowerCase()}${asked.native ? " --native" : ""}${asked.ime ? " --ime" : ""} --seed ${seed} ${
     replayed ? `--replay '${JSON.stringify(steps)}'` : `--steps ${steps.length}`
   }`;
 

@@ -4120,3 +4120,123 @@ fn an_unknown_icon_in_code_is_not_listed() {
     assert!(unknown_icons("```\n::dgo::\n```\n").is_empty());
     assert!(unknown_icons("<!-- ::dgo:: -->").is_empty());
 }
+
+fn cjk_papers() -> tempfile::TempDir {
+    let room = root();
+    for (id, body) in [
+        (
+            "mac0-0101",
+            "# 회의록\n\nTISTY 서버 설정은 다음 주에 정리합니다.\n",
+        ),
+        (
+            "mac0-0102",
+            "# 買い物リスト\n\n牛乳とパンを買う。API キーも更新。\n",
+        ),
+        (
+            "mac0-0103",
+            "# 项目计划\n\n下周完成数据库迁移和 Tisty 测试。\n",
+        ),
+        ("mac0-0104", "# Notes\n\nハンバーガーの店は駅の前。\n"),
+    ] {
+        write(room.path(), id, body).unwrap();
+    }
+    room
+}
+
+fn cjk_ids(room: &tempfile::TempDir, asked: &str) -> Vec<String> {
+    let mut ids: Vec<String> = Corpus::default()
+        .searching(room.path(), asked, 40, |_| true)
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
+    ids.sort();
+    ids
+}
+
+#[test]
+fn cjk_documents_are_found_by_korean_japanese_and_chinese_words_in_title_and_body() {
+    let room = cjk_papers();
+
+    for (asked, id) in [
+        ("회의록", "mac0-0101"),
+        ("서버", "mac0-0101"),
+        ("買い物", "mac0-0102"),
+        ("牛乳", "mac0-0102"),
+        ("项目", "mac0-0103"),
+        ("数据库", "mac0-0103"),
+        ("ハンバーガー", "mac0-0104"),
+    ] {
+        assert_eq!(cjk_ids(&room, asked), vec![id.to_string()], "{asked}");
+    }
+}
+
+#[test]
+fn cjk_mixed_with_latin_capitals_is_found_whichever_case_was_typed() {
+    let room = cjk_papers();
+
+    for asked in ["tisty 서버", "TISTY 설정", "Tisty 정리"] {
+        assert_eq!(
+            cjk_ids(&room, asked),
+            vec!["mac0-0101".to_string()],
+            "{asked}"
+        );
+    }
+    assert_eq!(cjk_ids(&room, "api キー"), vec!["mac0-0102".to_string()]);
+    assert_eq!(
+        cjk_ids(&room, "tisty"),
+        vec!["mac0-0101".to_string(), "mac0-0103".to_string()]
+    );
+}
+
+#[test]
+fn cjk_quoted_phrase_keeps_its_order() {
+    let room = cjk_papers();
+
+    assert_eq!(
+        cjk_ids(&room, "\"서버 설정\""),
+        vec!["mac0-0101".to_string()]
+    );
+    assert!(cjk_ids(&room, "\"설정 서버\"").is_empty());
+}
+
+#[test]
+fn cjk_kana_with_dakuten_is_told_from_the_plain_one() {
+    let room = cjk_papers();
+
+    assert_eq!(cjk_ids(&room, "パン"), vec!["mac0-0102".to_string()]);
+    assert_eq!(cjk_ids(&room, "ハン"), vec!["mac0-0104".to_string()]);
+}
+
+#[test]
+fn cjk_line_shown_is_the_body_line_that_holds_the_words() {
+    let room = cjk_papers();
+
+    let found = Corpus::default().searching(room.path(), "TISTY 설정", 40, |_| true);
+
+    assert_eq!(found[0].line, "TISTY 서버 설정은 다음 주에 정리합니다.");
+}
+
+#[test]
+fn cjk_long_line_is_cut_around_the_word_and_never_splits_a_syllable() {
+    let room = root();
+    let before = "가나다라 ".repeat(80);
+    let after = " 마바사".repeat(80);
+    write(
+        room.path(),
+        "mac0-0105",
+        &format!("# 긴 줄\n\n{before}바늘을 찾았다{after}\n"),
+    )
+    .unwrap();
+
+    let found = Corpus::default().searching(room.path(), "바늘", 40, |_| true);
+
+    assert_eq!(found.len(), 1);
+    let line = cut_around(
+        found[0].line.clone(),
+        &crate::text::terms("바늘"),
+        SAID_AT_MOST,
+    );
+    assert!(line.contains("바늘을 찾았다"), "{line}");
+    assert!(line.starts_with('…') && line.ends_with('…'), "{line}");
+    assert_eq!(line.chars().count(), SAID_AT_MOST);
+}

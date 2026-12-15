@@ -1,3 +1,5 @@
+import { hangulSteps } from "./ime.mjs";
+
 export const randomOf = (seed) => {
   let state = seed >>> 0;
   return () => {
@@ -25,6 +27,9 @@ const UNDO = ["press", "Meta+z"];
 const REDO = ["press", "Meta+Shift+z"];
 const timesOf = (random, most, step) => Array.from({ length: 1 + Math.floor(random() * most) }, () => step);
 const one = (made) => (random) => [made(random)];
+
+const KOREAN = ["안녕하세요", "한글", "가나다", "하나", "사랑해요"];
+const DEAD = [["´", "é"], ["´", "á"], ["`", "è"], ["¨", "ü"], ["^", "ê"], ["~", "ñ"]];
 
 const KINDS = [
   [30, one((random) => ["type", pick(random, LETTERS)])],
@@ -59,21 +64,28 @@ const KINDS = [
   [2, one((random) => ["beside", Number(random().toFixed(3))])],
 ];
 
-const WEIGHT = KINDS.reduce((sum, [weight]) => sum + weight, 0);
+// Composing is held apart from the walks that CI runs until the input method's open findings are fixed.
+const COMPOSED_KINDS = [
+  [6, one((random) => ["compose", pick(random, KOREAN)])],
+  [3, one((random) => ["dead", ...pick(random, DEAD)])],
+];
 
-const stepsOf = (random) => {
-  let left = random() * WEIGHT;
-  for (const [weight, made] of KINDS) {
+const weightOf = (kinds) => kinds.reduce((sum, [weight]) => sum + weight, 0);
+
+const stepsOf = (random, kinds) => {
+  let left = random() * weightOf(kinds);
+  for (const [weight, made] of kinds) {
     left -= weight;
     if (left < 0) return made(random);
   }
-  return KINDS[0][1](random);
+  return kinds[0][1](random);
 };
 
-export const stepsFor = (seed, start, count) => {
+export const stepsFor = (seed, start, count, composing = false) => {
   const random = randomOf(seed);
+  const kinds = composing ? [...KINDS, ...COMPOSED_KINDS] : KINDS;
   const steps = start.doc ? [clickOf(random)] : [];
-  while (steps.length < count) steps.push(...stepsOf(random));
+  while (steps.length < count) steps.push(...stepsOf(random, kinds));
   return steps.slice(0, count);
 };
 
@@ -150,6 +162,17 @@ const TAKEN = {
   },
   click: ({ page, frame }, [across, along]) => clickedAt(page, frame, [across, along, false]),
   beside: ({ page, frame }, [across]) => clickedAt(page, frame, [across, 0, true]),
+  compose: async (hands, [word]) => {
+    await hands.hangul(word);
+    await (await hands.ime()).commit(hangulSteps(word).at(-1).set);
+  },
+  dead: async (hands, [mark, letter]) => {
+    const ime = await hands.ime();
+    await ime.key("Dead");
+    await ime.set(mark);
+    await ime.key(letter);
+    await ime.commit(letter);
+  },
 };
 
 export const taken = (hands, [kind, ...rest]) => TAKEN[kind](hands, rest);

@@ -1,3 +1,5 @@
+import { hangulSteps, imeOn } from "./ime.mjs";
+
 export const KEY_MS = 80;
 const BUSY_MS = 250;
 const HELD_PATIENCE_MS = 10_000;
@@ -136,6 +138,9 @@ export const handsOn = (page, frame) => {
   };
   const cut = () => clipped("cut");
   const copied = () => clipped("copy");
+  let method;
+  const ime = async () => (method ??= await imeOn(page, frame));
+  const hangul = async (word, after) => (await ime()).run(hangulSteps(word), after);
   const wordBack = async () => press((await onMac()) ? "Alt+Backspace" : "Control+Backspace");
   const wordForward = async () => press((await onMac()) ? "Alt+Delete" : "Control+Delete");
   return {
@@ -152,6 +157,8 @@ export const handsOn = (page, frame) => {
     wordBack,
     wordForward,
     onMac,
+    ime,
+    hangul,
     page,
     frame,
   };

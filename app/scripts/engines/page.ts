@@ -54,6 +54,7 @@ let text = "";
 let writer: ReturnType<typeof writtenOn> | null = null;
 let frame: HTMLIFrameElement | null = null;
 const heard: unknown[] = [];
+const told: string[] = [];
 let listening = false;
 
 const named = (node: Node | null) => {
@@ -100,6 +101,8 @@ const drawing = <T>(asked: Promise<T>): Promise<T> => {
 };
 
 let answersHeld: (() => void)[] | null = null;
+// Whether what the page draws whole waits with the drawings near a key, as it does when a tab is slow to paint.
+let redrawsHeld = false;
 const heldBack = <T>(answer: Promise<T>): Promise<T> => {
   const waiting = answersHeld;
   if (!waiting) return answer;
@@ -111,6 +114,7 @@ const heldBack = <T>(answer: Promise<T>): Promise<T> => {
 const answersLet = () => {
   const waiting = answersHeld ?? [];
   answersHeld = null;
+  redrawsHeld = false;
   for (const one of waiting) one();
 };
 
@@ -143,7 +147,7 @@ const writtenIn = (page: Document) => {
       redrawn += 1;
       const turn = redrawn;
       void drawing(
-        docPlaced(now).then((drawn) => {
+        (redrawsHeld ? heldBack(docPlaced(now)) : docPlaced(now)).then((drawn) => {
           // The app's page drops a drawing that a newer one took the place of, and so does this one.
           if (turn !== redrawn) return;
           const sheet = page.querySelector(".page");
@@ -174,6 +178,7 @@ const open = async (body: string) => {
   frame?.remove();
   errors.length = 0;
   heard.length = 0;
+  told.length = 0;
   text = body;
   const held = document.createElement("iframe");
   held.style.cssText = "display:block;width:900px;height:760px;border:0";
@@ -241,13 +246,19 @@ Object.assign(window, {
     colonsDrawn,
     drawn: () => awaited === 0,
     text: () => text,
+    shown: () => frame?.contentDocument?.querySelector<HTMLElement>(".page")?.innerText ?? "",
     errors: () => [...errors],
     heard: () => [...heard],
+    tell: (said: string) => {
+      told.push(said);
+    },
+    told: () => [...told],
     hear: () => {
       listening = true;
     },
-    hold: () => {
+    hold: (redraws = false) => {
       answersHeld ??= [];
+      redrawsHeld = redraws;
     },
     letOne: () => answersHeld?.shift()?.(),
     letGo: answersLet,
