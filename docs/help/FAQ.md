@@ -212,8 +212,9 @@ Yes, on the computer where it changed.
 2. **What changed** shows in red and green what differs from now.
 3. **Go back to this version** brings one back.
 
-Tisty keeps a version in two cases:
-- When someone writes after 30 minutes without changes.
+Tisty keeps a version in three cases:
+- Every 10 minutes while someone writes.
+- Before a save that takes away more than 30% of the document or more than 2,000 characters.
 - When the one writing changes, you or an agent. So what your agent replaced always stays apart.
 
 Versions are kept 30 days by default and are not synced. **Empty the history** deletes them from that computer.

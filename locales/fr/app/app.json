@@ -1335,7 +1335,7 @@
   "earlierSee": "Voir l'historique",
   "earlierOfPage": "Versions de cette page",
   "earlierList": "Versions antérieures",
-  "earlierNone": "Pas encore de versions antérieures. Tisty en garde une quand 30 minutes passent sans changement, ou quand celui qui écrit change : toi ou un agent.",
+  "earlierNone": "Pas encore de versions antérieures. Tisty en garde une toutes les 10 minutes pendant qu'on écrit, avant un gros changement et quand celui qui écrit change : toi ou un agent.",
   "earlierNoneHere": "Aucune de ces versions n'est sur cet ordinateur, ici elles ne peuvent donc être ni lues ni rétablies.",
   "earlierByYou": "toi",
   "earlierAway": "Pas sur cet ordinateur",

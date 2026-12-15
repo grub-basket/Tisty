@@ -118,6 +118,57 @@ fn the_cut_replayed_over_the_notes_a_write_leaves_names_the_versions_on_disk() {
 }
 
 #[test]
+fn a_ten_minute_cut_and_a_big_shrink_cut_name_the_versions_on_disk() {
+    let (room, docs) = desk();
+    let data = room.path();
+    let id = DocId::generate();
+    let long = |c: char, n: usize| format!("{}\n", c.to_string().repeat(n - 1));
+    let told: Vec<(i64, String)> = vec![
+        (0, long('a', 100)),
+        (4, long('b', 110)),
+        (10, long('c', 120)),
+        (11, long('d', 1_000)),
+        (12, long('e', 100)),
+        (21, long('f', 110)),
+        (22, long('g', 120)),
+    ];
+    let mut events = Vec::new();
+    for (n, (minutes, body)) in told.iter().enumerate() {
+        written(&docs, data, *minutes, None, body);
+        events.push(match n {
+            0 => made(id, HERE, *minutes, None, body),
+            _ => noted(id, HERE, *minutes, None, body),
+        });
+    }
+
+    let cut: Vec<String> = logged(&events, id)
+        .into_iter()
+        .filter(|one| one.cut)
+        .map(|one| one.print)
+        .collect();
+    assert_eq!(
+        cut,
+        vec![
+            print(&long('b', 110)),
+            print(&long('d', 1_000)),
+            print(&long('f', 110)),
+        ]
+    );
+
+    let listed = shown(data, &events, id, 30);
+    let mut on_disk: Vec<String> = crate::history::versions(data, DOC)
+        .into_iter()
+        .filter(|one| !one.spare)
+        .map(|one| one.print)
+        .collect();
+    on_disk.sort();
+    let mut said = prints(&listed);
+    said.sort();
+    assert_eq!(said, on_disk);
+    assert_eq!(on_disk.len(), 3);
+}
+
+#[test]
 fn the_first_body_comes_in_the_note_that_made_the_document() {
     let id = DocId::generate();
     let events = vec![
@@ -300,7 +351,7 @@ fn a_body_written_again_without_a_cut_is_told_by_the_writing_before_it_was_set_a
     let (room, docs) = desk();
     let data = room.path();
     let id = DocId::generate();
-    let told: [(i64, &str); 4] = [(0, "# A\n"), (40, "# B\n"), (80, "# A\n"), (90, "# C\n")];
+    let told: [(i64, &str); 4] = [(0, "# A\n"), (40, "# B\n"), (80, "# A\n"), (85, "# C\n")];
     let mut events = Vec::new();
     for (n, (minutes, body)) in told.iter().enumerate() {
         written(&docs, data, *minutes, None, body);

@@ -4,7 +4,7 @@ use std::path::Path;
 use crate::event::{DeviceId, Event, Op};
 use crate::model::DocId;
 
-use super::{Version, cuts, versions};
+use super::{Version, Wrote, cuts, versions};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Logged {
@@ -24,6 +24,7 @@ pub struct Logged {
 /// A note that reads the same body again is nobody writing it, so it neither replaces nor cuts.
 pub fn logged(events: &[Event], id: DocId) -> Vec<Logged> {
     let mut all: Vec<Logged> = Vec::new();
+    let mut since_kept = None;
     for event in events {
         let said = match &event.op {
             Op::DocAdd { id: one, d } if *one == id => d.said.as_ref(),
@@ -39,11 +40,21 @@ pub fn logged(events: &[Event], id: DocId) -> Vec<Logged> {
             }
             last.replaced = Some(event.timestamp);
             last.replaced_by = Some(event.device.clone());
+            let wrote = Wrote {
+                at: last.wrote,
+                via: last.via.as_deref(),
+                since_kept: since_kept.unwrap_or(last.wrote),
+                bytes: last.bytes,
+            };
             last.cut = cuts(
-                Some((last.wrote, last.via.as_deref())),
+                Some(wrote),
                 event.timestamp,
                 event.via.as_deref(),
+                said.bytes,
             );
+        }
+        if all.last().is_none_or(|one| one.cut) {
+            since_kept = Some(event.timestamp);
         }
         all.push(Logged {
             print,

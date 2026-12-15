@@ -212,8 +212,9 @@ Sí, en el equipo donde se cambió.
 2. **Qué cambió** te muestra en rojo y verde lo que es distinto de lo de ahora.
 3. **Volver a esta versión** la recupera.
 
-Tisty guarda una versión en dos casos:
-- Cuando alguien escribe después de 30 minutos sin cambios.
+Tisty guarda una versión en tres casos:
+- Cada 10 minutos mientras alguien escribe.
+- Antes de un guardado que quita más del 30 % del documento o más de 2.000 caracteres.
 - Cuando cambia quien escribe, tú o un agente. Así, lo que reemplazó tu agente siempre queda aparte.
 
 Las versiones se guardan 30 días por defecto y no se sincronizan. **Vaciar el historial** las borra de ese equipo.

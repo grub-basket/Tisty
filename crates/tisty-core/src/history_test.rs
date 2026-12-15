@@ -51,24 +51,24 @@ fn sorted(mut prints: Vec<String>) -> Vec<String> {
 }
 
 #[test]
-fn a_body_left_alone_for_half_an_hour_becomes_a_version_when_it_is_written_over() {
+fn a_body_written_over_ten_minutes_after_the_last_kept_one_becomes_a_version() {
     let (room, docs) = desk();
     let data = room.path();
     crate::docs::create_named_by(&docs, &person(data, 0), DOC, UNO).unwrap();
 
-    crate::docs::write_by(&docs, &person(data, 29), DOC, DOS).unwrap();
+    crate::docs::write_by(&docs, &person(data, 9), DOC, DOS).unwrap();
     assert!(
         versions(data, DOC).is_empty(),
-        "a change inside the half hour was kept"
+        "a change inside the ten minutes was kept"
     );
 
-    crate::docs::write_by(&docs, &person(data, 59), DOC, TRES).unwrap();
+    crate::docs::write_by(&docs, &person(data, 10), DOC, TRES).unwrap();
 
     assert_eq!(cut_kept(data), vec![print(DOS)]);
     assert_eq!(read(data, DOC, &print(DOS)).as_deref(), Some(DOS));
     assert_eq!(
         versions(data, DOC)[0].replaced,
-        at(59),
+        at(10),
         "a version says when it was replaced"
     );
 }
@@ -452,19 +452,49 @@ fn a_history_emptied_by_hand_holds_nothing_and_still_knows_who_wrote_last() {
     );
 }
 
+fn bulk(c: char, n: usize) -> String {
+    format!("{}\n", c.to_string().repeat(n - 1))
+}
+
+fn grown(n: usize) -> String {
+    format!("# Acta\n\n{}", "x ".repeat(n + 1))
+}
+
+fn replayed(said: &[(i64, Option<&str>, String)]) -> Vec<String> {
+    let mut told = Vec::new();
+    let mut since = said[0].0;
+    for pair in said.windows(2) {
+        let (was, now) = (&pair[0], &pair[1]);
+        let wrote = Wrote {
+            at: at(was.0),
+            via: was.1,
+            since_kept: at(since),
+            bytes: Some(was.2.len() as u64),
+        };
+        if cuts(Some(wrote), at(now.0), now.1, Some(now.2.len() as u64)) {
+            told.push(print(&was.2));
+            since = now.0;
+        }
+    }
+    told
+}
+
 #[test]
 fn the_rule_replayed_over_what_the_log_says_names_the_versions_on_disk() {
     let (room, docs) = desk();
     let data = room.path();
     let claude = Some("Claude Code");
-    let said: [(i64, Option<&str>, &str); 7] = [
-        (0, None, "# A\n"),
-        (5, None, "# B\n"),
-        (10, claude, "# C\n"),
-        (12, claude, "# D\n"),
-        (50, claude, "# E\n"),
-        (55, None, "# F\n"),
-        (56, None, "# G\n"),
+    let said: Vec<(i64, Option<&str>, String)> = vec![
+        (0, None, "# A\n".into()),
+        (5, None, "# B\n".into()),
+        (10, claude, "# C\n".into()),
+        (12, claude, "# D\n".into()),
+        (21, claude, bulk('e', 1000)),
+        (22, claude, bulk('f', 100)),
+        (23, claude, bulk('g', 110)),
+        (32, claude, bulk('h', 120)),
+        (50, None, "# I\n".into()),
+        (51, None, "# J\n".into()),
     ];
 
     for (n, (minutes, via, body)) in said.iter().enumerate() {
@@ -476,13 +506,236 @@ fn the_rule_replayed_over_what_the_log_says_names_the_versions_on_disk() {
         .unwrap();
     }
 
-    let told: Vec<String> = said
-        .windows(2)
-        .filter(|pair| cuts(Some((at(pair[0].0), pair[0].1)), at(pair[1].0), pair[1].1))
-        .map(|pair| print(pair[0].2))
-        .collect();
-    assert_eq!(told, vec![print("# B\n"), print("# D\n"), print("# E\n")]);
+    let told = replayed(&said);
+    assert_eq!(
+        told,
+        vec![
+            print("# B\n"),
+            print("# D\n"),
+            print(&bulk('e', 1000)),
+            print(&bulk('g', 110)),
+            print(&bulk('h', 120)),
+        ]
+    );
     assert_eq!(cut_kept(data), told);
+}
+
+#[test]
+fn a_save_removing_more_than_two_thousand_bytes_keeps_the_body_before_it() {
+    let (room, docs) = desk();
+    let data = room.path();
+    let long = bulk('a', 10_000);
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &long).unwrap();
+
+    crate::docs::write_by(&docs, &person(data, 1), DOC, &bulk('b', 8_000)).unwrap();
+    assert!(
+        versions(data, DOC).is_empty(),
+        "exactly two thousand and under a third was kept"
+    );
+
+    crate::docs::write_by(&docs, &person(data, 2), DOC, &bulk('c', 5_999)).unwrap();
+    assert_eq!(cut_kept(data), vec![print(&bulk('b', 8_000))]);
+}
+
+#[test]
+fn two_thousand_and_one_bytes_gone_keep_the_body_though_under_a_third() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &bulk('a', 10_000)).unwrap();
+
+    crate::docs::write_by(&docs, &person(data, 1), DOC, &bulk('b', 7_999)).unwrap();
+
+    assert_eq!(cut_kept(data), vec![print(&bulk('a', 10_000))]);
+}
+
+#[test]
+fn a_save_removing_over_thirty_percent_and_two_hundred_bytes_keeps_the_body() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &bulk('a', 1_000)).unwrap();
+
+    crate::docs::write_by(&docs, &person(data, 1), DOC, &bulk('b', 699)).unwrap();
+
+    assert_eq!(cut_kept(data), vec![print(&bulk('a', 1_000))]);
+}
+
+#[test]
+fn removing_exactly_thirty_percent_keeps_nothing() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &bulk('a', 1_000)).unwrap();
+
+    crate::docs::write_by(&docs, &person(data, 1), DOC, &bulk('b', 700)).unwrap();
+
+    assert!(versions(data, DOC).is_empty());
+}
+
+#[test]
+fn a_body_without_its_last_newline_is_weighed_as_the_file_it_becomes() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &bulk('a', 1_000)).unwrap();
+    let open = bulk('b', 700);
+
+    crate::docs::write_by(&docs, &person(data, 1), DOC, open.trim_end_matches('\n')).unwrap();
+
+    assert!(versions(data, DOC).is_empty());
+}
+
+#[test]
+fn a_short_note_losing_most_of_its_text_keeps_nothing() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &bulk('a', 300)).unwrap();
+
+    crate::docs::write_by(&docs, &person(data, 1), DOC, &bulk('b', 111)).unwrap();
+
+    assert!(
+        versions(data, DOC).is_empty(),
+        "one hundred and eighty-nine bytes is under two hundred"
+    );
+}
+
+#[test]
+fn a_save_that_grows_the_body_never_keeps_it_by_size() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &bulk('a', 100)).unwrap();
+
+    crate::docs::write_by(&docs, &person(data, 1), DOC, &bulk('b', 5_000)).unwrap();
+    crate::docs::write_by(&docs, &person(data, 2), DOC, &bulk('c', 50_000)).unwrap();
+
+    assert!(versions(data, DOC).is_empty());
+}
+
+#[test]
+fn the_size_rule_weighs_two_hundred_bytes_and_unknown_sizes() {
+    assert!(takes_much(Some(600), Some(400)));
+    assert!(!takes_much(Some(600), Some(401)));
+    assert!(!takes_much(None, Some(0)));
+    assert!(!takes_much(Some(100_000), None));
+    assert!(!takes_much(Some(10), Some(100)));
+}
+
+#[test]
+fn writing_every_minute_for_twenty_five_minutes_keeps_a_version_each_ten() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &grown(0)).unwrap();
+
+    for minute in 1..=25 {
+        crate::docs::write_by(&docs, &person(data, minute), DOC, &grown(minute as usize)).unwrap();
+    }
+
+    assert_eq!(
+        sorted(cut_kept(data)),
+        sorted(vec![print(&grown(9)), print(&grown(19))])
+    );
+}
+
+#[test]
+fn typing_for_nine_minutes_keeps_nothing_and_the_tenth_keeps_the_last() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &grown(0)).unwrap();
+
+    for minute in 1..=9 {
+        crate::docs::write_by(&docs, &person(data, minute), DOC, &grown(minute as usize)).unwrap();
+    }
+    assert!(versions(data, DOC).is_empty());
+
+    crate::docs::write_by(&docs, &person(data, 10), DOC, &grown(10)).unwrap();
+    assert_eq!(cut_kept(data), vec![print(&grown(9))]);
+}
+
+#[test]
+fn the_ten_minutes_count_again_after_a_big_shrink_keeps_a_body() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &bulk('a', 1_000)).unwrap();
+    crate::docs::write_by(&docs, &person(data, 5), DOC, &bulk('b', 400)).unwrap();
+    assert_eq!(cut_kept(data), vec![print(&bulk('a', 1_000))]);
+
+    crate::docs::write_by(&docs, &person(data, 10), DOC, &bulk('b', 410)).unwrap();
+    crate::docs::write_by(&docs, &person(data, 14), DOC, &bulk('b', 420)).unwrap();
+    assert_eq!(
+        cut_kept(data),
+        vec![print(&bulk('a', 1_000))],
+        "the clock kept running from the start"
+    );
+
+    crate::docs::write_by(&docs, &person(data, 15), DOC, &bulk('b', 430)).unwrap();
+    assert_eq!(
+        cut_kept(data),
+        vec![print(&bulk('a', 1_000)), print(&bulk('b', 420))]
+    );
+}
+
+#[test]
+fn the_ten_minutes_count_again_after_the_writer_changes() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &grown(0)).unwrap();
+    crate::docs::write_by(&docs, &assistant(data, 5), DOC, &grown(1)).unwrap();
+    crate::docs::write_by(&docs, &assistant(data, 12), DOC, &grown(2)).unwrap();
+    assert_eq!(cut_kept(data), vec![print(&grown(0))]);
+
+    crate::docs::write_by(&docs, &assistant(data, 15), DOC, &grown(3)).unwrap();
+    assert_eq!(cut_kept(data), vec![print(&grown(0)), print(&grown(2))]);
+}
+
+#[test]
+fn a_note_of_the_last_writer_without_since_kept_falls_back_to_its_time() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &grown(0)).unwrap();
+    crate::docs::write_by(&docs, &person(data, 5), DOC, &grown(1)).unwrap();
+
+    let shelf = shelf(data, DOC).unwrap();
+    let mut note: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(shelf.join(LAST)).unwrap()).unwrap();
+    assert!(note.as_object_mut().unwrap().remove("since_kept").is_some());
+    std::fs::write(shelf.join(LAST), serde_json::to_vec(&note).unwrap()).unwrap();
+
+    let old = Last::read(&shelf).unwrap();
+    assert_eq!(old.since_kept(), at(5));
+
+    crate::docs::write_by(&docs, &person(data, 14), DOC, &grown(2)).unwrap();
+    assert!(versions(data, DOC).is_empty(), "nine minutes from the note");
+    crate::docs::write_by(&docs, &person(data, 15), DOC, &grown(3)).unwrap();
+    assert_eq!(cut_kept(data), vec![print(&grown(2))]);
+}
+
+#[test]
+fn versions_the_new_rule_kept_go_past_the_limit_but_the_last_cut_and_the_step_back_stay() {
+    let (room, docs) = desk();
+    let data = room.path();
+    let (zero, one, two) = (bulk('a', 1_000), bulk('b', 100), bulk('c', 110));
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, &zero).unwrap();
+    crate::docs::write_by(&docs, &person(data, 1), DOC, &one).unwrap();
+    crate::docs::write_by(&docs, &person(data, 11), DOC, &two).unwrap();
+    crate::docs::rewrite(&docs, &person(data, 12), DOC, &bulk('d', 120), &print(&two)).unwrap();
+    let a_day = 24 * 60;
+
+    assert_eq!(
+        on_disk(data),
+        sorted(vec![print(&zero), print(&one), print(&two)])
+    );
+    assert_eq!(pruned(data, 30, at(400 * a_day)), 1);
+
+    assert_eq!(on_disk(data), sorted(vec![print(&one), print(&two)]));
+}
+
+#[test]
+fn saving_back_a_body_equal_to_a_version_adds_no_second_version() {
+    let (room, docs) = desk();
+    let data = room.path();
+    crate::docs::create_named_by(&docs, &person(data, 0), DOC, UNO).unwrap();
+    crate::docs::write_by(&docs, &person(data, 40), DOC, DOS).unwrap();
+    crate::docs::write_by(&docs, &person(data, 80), DOC, UNO).unwrap();
+    crate::docs::write_by(&docs, &person(data, 120), DOC, DOS).unwrap();
+
+    assert_eq!(on_disk(data), sorted(vec![print(UNO), print(DOS)]));
 }
 
 #[test]

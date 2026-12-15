@@ -1335,7 +1335,7 @@
   "earlierSee": "See the history",
   "earlierOfPage": "Versions of this page",
   "earlierList": "Earlier versions",
-  "earlierNone": "No earlier versions yet. Tisty keeps one when 30 minutes go by without changes, or when the one writing changes: you or an agent.",
+  "earlierNone": "No earlier versions yet. Tisty keeps one every 10 minutes while someone writes, before a big change, and when the one writing changes: you or an agent.",
   "earlierNoneHere": "None of these versions is on this computer, so here they can be neither read nor gone back to.",
   "earlierByYou": "you",
   "earlierAway": "Not on this computer",

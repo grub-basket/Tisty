@@ -20,20 +20,49 @@ const LAST: &str = "last.json";
 const EXTENSION: &str = "md";
 const PRUNED: &str = ".pruned";
 
-pub const QUIET: jiff::SignedDuration = jiff::SignedDuration::from_mins(30);
+pub const EVERY: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
+/// Bytes, as the log counts them, so a machine listing another's versions weighs a save the same.
+pub const TAKES_AT_MOST: u64 = 2_000;
+pub const SHARE_TENTHS: u64 = 3;
+pub const SHARE_ONLY_FROM: u64 = 200;
 pub const DAYS: [u32; 4] = [1, 5, 15, 30];
 pub const DAYS_BY_DEFAULT: u32 = 30;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wrote<'a> {
+    pub at: jiff::Timestamp,
+    pub via: Option<&'a str>,
+    pub since_kept: jiff::Timestamp,
+    pub bytes: Option<u64>,
+}
+
 /// The one rule, for the disk and for whoever lists versions from the log; `via` is none for the person.
 pub fn cuts(
-    before: Option<(jiff::Timestamp, Option<&str>)>,
+    before: Option<Wrote<'_>>,
     at: jiff::Timestamp,
     via: Option<&str>,
+    bytes: Option<u64>,
 ) -> bool {
-    let Some((was_at, was_via)) = before else {
+    let Some(was) = before else {
         return true;
     };
-    was_via != via || at.duration_since(was_at).abs() >= QUIET
+    was.via != via
+        || at.duration_since(was.since_kept).abs() >= EVERY
+        || takes_much(was.bytes, bytes)
+}
+
+/// The file gains the last newline `docs::settled` adds, and the log counts that file.
+fn weighs_as_written(body: &[u8]) -> u64 {
+    let ends_open = !body.is_empty() && !body.ends_with(b"\n");
+    body.len() as u64 + u64::from(ends_open)
+}
+
+pub fn takes_much(was: Option<u64>, left: Option<u64>) -> bool {
+    let (Some(was), Some(left)) = (was, left) else {
+        return false;
+    };
+    let gone = was.saturating_sub(left);
+    gone > TAKES_AT_MOST || (gone >= SHARE_ONLY_FROM && gone * 10 > was * SHARE_TENTHS)
 }
 
 pub fn days_kept(asked: Option<u32>) -> u32 {
@@ -94,23 +123,33 @@ impl<'a> Writer<'a> {
             return Ok(());
         }
         let before = Last::read(&shelf).filter(|one| one.print == print);
-        let weighed = before.as_ref().map(|one| (one.at, one.via.as_deref()));
-        let cut = !self.answered || cuts(weighed, self.at, self.via.as_deref());
+        let weighed = before.as_ref().map(|one| Wrote {
+            at: one.at,
+            via: one.via.as_deref(),
+            since_kept: one.since_kept(),
+            bytes: Some(was.len() as u64),
+        });
+        let left_bytes = Some(weighs_as_written(left.as_ref()));
+        let cut = !self.answered || cuts(weighed, self.at, self.via.as_deref(), left_bytes);
         // A save that cuts nothing and moves no step back pays no synced write beyond the body's own.
         if cut || step != Step::Stays {
             self.kept_and_told(&shelf, &print, &leaves, was, step, cut)?;
         }
-        self.notes(&shelf, id, leaves);
+        let since_kept = match (cut, &before) {
+            (false, Some(one)) => one.since_kept(),
+            _ => self.at,
+        };
+        self.notes(&shelf, id, leaves, since_kept);
         Ok(())
     }
 
     // A writer that cannot be noted, or a body nobody answers for, only makes the next write cut.
-    fn notes(&self, shelf: &Path, id: &str, print: String) {
+    fn notes(&self, shelf: &Path, id: &str, print: String, since_kept: jiff::Timestamp) {
         if !self.answered {
             let _ = std::fs::remove_file(shelf.join(LAST));
             return;
         }
-        if let Err(e) = self.last(print).say(shelf) {
+        if let Err(e) = self.last(print, since_kept).say(shelf) {
             let _ = std::fs::remove_file(shelf.join(LAST));
             witness::warn(
                 channel::STORE,
@@ -174,11 +213,12 @@ impl<'a> Writer<'a> {
         }
     }
 
-    fn last(&self, print: String) -> Last {
+    fn last(&self, print: String, since_kept: jiff::Timestamp) -> Last {
         Last {
             at: self.at,
             via: self.via.clone(),
             print,
+            since_kept: Some(since_kept),
         }
     }
 
@@ -199,7 +239,12 @@ impl<'a> Writer<'a> {
     /// A new body replaces nothing: it only says who wrote it and when, for the next write to weigh.
     pub fn begins(&self, id: &str, body: impl AsRef<[u8]>) {
         if let Ok(shelf) = shelf(self.data, id) {
-            self.notes(&shelf, id, crate::docs::print_of_bytes(body.as_ref()));
+            self.notes(
+                &shelf,
+                id,
+                crate::docs::print_of_bytes(body.as_ref()),
+                self.at,
+            );
         }
     }
 }
@@ -211,9 +256,15 @@ struct Last {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     via: Option<String>,
     print: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    since_kept: Option<jiff::Timestamp>,
 }
 
 impl Last {
+    fn since_kept(&self) -> jiff::Timestamp {
+        self.since_kept.unwrap_or(self.at)
+    }
+
     fn read(shelf: &Path) -> Option<Self> {
         serde_json::from_slice(&std::fs::read(shelf.join(LAST)).ok()?).ok()
     }

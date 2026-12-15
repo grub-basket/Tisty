@@ -699,7 +699,7 @@ En la página de una tarea vuelven las palabras, no el estado de la tarea:
 - ningún paso se quita ni cambia su casilla,
 - un paso que esa versión nombra y la tarea ya no tiene vuelve como paso nuevo.
 
-Si todavía no hay ninguna, la lista lo dice. Tisty guarda una cuando pasan 30 minutos sin cambios o cuando cambia quien escribe.
+Si todavía no hay ninguna, la lista lo dice. Tisty guarda una cada 10 minutos mientras se escribe, antes de un cambio grande y cuando cambia quien escribe.
 
 ### Ver qué cambió
 
@@ -744,15 +744,17 @@ Claude Code reescribió el párrafo de horarios de «Paseos de Rina» y no sabes
 
 No en cada tecla ni en cada guardado. Lo que había queda como versión cuando alguien escribe en el documento:
 
-- **después de 30 minutos sin cambios**, o
+- **cada 10 minutos**: si la última versión tiene 10 minutos o más;
+- **antes de un cambio grande**: un guardado que quita más del 30 % del documento o más de 2.000 caracteres;
 - **siendo otro que quien escribió la última vez**: tú después de un agente, un agente después de ti, o dos agentes distintos.
 
 **Un ejemplo**
 
 1. A las 9:00, Mario abre el acta de la reunión de ayer y la corrige durante veinte minutos, sin pausas largas.
-2. Queda una sola versión, la de ayer. Los guardados de esos veinte minutos son una misma escritura.
+2. Quedan dos versiones: la de ayer y la de las 9:10. Los demás guardados de esos veinte minutos no dejan otra.
 3. A las 11:00 vuelve a corregirla. Lo que decía a las 9:20 queda como versión.
 4. A las 11:05, Claude Code agrega un resumen. Lo que Mario había dejado queda como otra versión, porque cambió quien escribe.
+5. A las 11:07, Mario borra por error la mitad del acta. Antes de guardarse, lo que decía queda como versión.
 
 **Dónde se guarda**
 

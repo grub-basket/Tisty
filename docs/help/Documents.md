@@ -699,7 +699,7 @@ On a task's page the words come back, not the task's state:
 - no step is removed and no box changes,
 - a step that version names and the task no longer has comes back as a new step.
 
-If there are none yet, the list says so. Tisty keeps one when 30 minutes go by without changes or when the one writing changes.
+If there are none yet, the list says so. Tisty keeps one every 10 minutes while someone writes, before a big change, and when the one writing changes.
 
 ### Seeing what changed
 
@@ -744,15 +744,17 @@ Claude Code rewrote the times paragraph of «Rina's walks» and you do not know 
 
 Not at every key or every save. What was there becomes a version when someone writes in the document:
 
-- **after 30 minutes without changes**, or
+- **every 10 minutes**: when the last version is 10 minutes old or more;
+- **before a big change**: a save that takes away more than 30% of the document or more than 2,000 characters;
 - **being someone other than whoever wrote last**: you after an agent, an agent after you, or two different agents.
 
 **An example**
 
 1. At 9:00, Mario opens yesterday's meeting minutes and corrects them for twenty minutes, with no long pauses.
-2. A single version is kept, yesterday's. The saves of those twenty minutes are one write.
+2. Two versions are kept: yesterday's and the one from 9:10. The other saves of those twenty minutes leave none.
 3. At 11:00 he corrects them again. What they said at 9:20 becomes a version.
 4. At 11:05, Claude Code adds a summary. What Mario had left becomes another version, because the one writing changed.
+5. At 11:07, Mario deletes half the minutes by mistake. Before that is saved, what they said becomes a version.
 
 **Where it is kept**
 
