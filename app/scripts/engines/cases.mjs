@@ -39,6 +39,8 @@ export const LONG = `# Largo\n\n${Array.from({ length: 120 }, (_, n) => `Párraf
 
 const NO_LINE_DELETE_ON_WINDOWS = "Windows has no key that deletes back to the start of a line";
 const HELD_DRAWINGS = "keys written by the browser never wait on a drawing of the core";
+// Longer than the hands wait between keys, so each key comes before the drawing of the one before it.
+const SLOW_CORE_MS = 150;
 
 const MISSING_PICTURE = PIECES.replace("](mini.png)", "](missing.png)");
 
@@ -1709,6 +1711,38 @@ export const CASES = [
     },
     was: "rcero",
     now: "",
+  },
+  {
+    name: "keysAheadOfASlowCoreTurnAParagraphIntoAHeading",
+    doc: "# T\n\nFin\n",
+    run: async ({ clickAt, typed, coreSlowed }) => {
+      await clickAt("Fin", true);
+      await coreSlowed(SLOW_CORE_MS, () => typed("## "));
+    },
+    want: "# T\n\n## Fin\n",
+  },
+  {
+    name: "keysAheadOfASlowCoreWriteATitleAgain",
+    doc: "",
+    run: async ({ typed, press, coreSlowed }) => {
+      await typed("Hola");
+      await press("Backspace", 3);
+      await coreSlowed(SLOW_CORE_MS, async () => {
+        await press("Backspace");
+        await typed("Otra");
+      });
+    },
+    was: "",
+    now: "# Otra",
+  },
+  {
+    name: "keysAheadOfASlowCoreWriteATagAndGoOn",
+    doc: "# Rápido\n\nAntes\n",
+    run: async ({ clickAt, typed, coreSlowed }) => {
+      await clickAt("Antes");
+      await coreSlowed(SLOW_CORE_MS, () => typed(" uno #dos tres"));
+    },
+    want: "# Rápido\n\nAntes uno #dos tres\n",
   },
   {
     name: "keysAheadOfTheDrawingAtAParagraphEndLeaveATableBelowWhole",

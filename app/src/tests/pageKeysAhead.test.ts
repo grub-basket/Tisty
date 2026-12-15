@@ -517,3 +517,74 @@ describe("a right-click on a line just begun", () => {
     expect(text()).toBe("# a1x\n\n");
   });
 });
+
+describe("a key ahead of a drawing that left the browser unable to write", () => {
+  const tagged = {
+    body: "# T\n\nAntes #Fin\n",
+    placed: `${TITLE}<p data-at="5-16"><span data-src="5-11">Antes </span><span class="tag" data-src="11-15" contenteditable="false">#Fin</span></p>`,
+  };
+
+  const typedAhead = () => {
+    const text = opened(tagged);
+    caretAt(wordsEnd("Antes"));
+    asked("insertText", undefined, "a");
+    expect(text()).toBe("# T\n\nAntesa #Fin\n");
+    return text;
+  };
+
+  const pressedOn = (target: Element | null, key: string) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    target?.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("writes the key once where the words wait for it, though the caret fell in a tag", () => {
+    const text = typedAhead();
+    caretAt([words("#Fin"), 1]);
+    expect(pressed("b")).toBe(true);
+    expect(text()).toBe("# T\n\nAntesab #Fin\n");
+  });
+
+  it("writes the key once though the sheet lost the focus", () => {
+    const text = typedAhead();
+    expect(pressedOn(document.body, " ")).toBe(true);
+    expect(text()).toBe("# T\n\nAntesa  #Fin\n");
+  });
+
+  it("leaves a key the browser can write to its own beforeinput, so none is written twice", () => {
+    const text = typedAhead();
+    caretAt(wordsEnd("Antes"));
+    expect(pressed("b")).toBe(false);
+    expect(text()).toBe("# T\n\nAntesa #Fin\n");
+  });
+
+  it("leaves named keys and shortcuts alone", () => {
+    const text = typedAhead();
+    caretAt([words("#Fin"), 1]);
+    expect(pressed("Enter")).toBe(false);
+    const shortcut = new KeyboardEvent("keydown", {
+      key: "q",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.querySelector(".page")?.dispatchEvent(shortcut);
+    expect(shortcut.defaultPrevented).toBe(false);
+    const accelerator = new KeyboardEvent("keydown", {
+      key: "f",
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.querySelector(".page")?.dispatchEvent(accelerator);
+    expect(accelerator.defaultPrevented).toBe(false);
+    expect(text()).toBe("# T\n\nAntesa #Fin\n");
+  });
+
+  it("leaves a key alone once the page shows the words", () => {
+    const text = opened(tagged);
+    caretAt([words("#Fin"), 1]);
+    expect(pressed("b")).toBe(false);
+    expect(text()).toBe(tagged.body);
+  });
+});

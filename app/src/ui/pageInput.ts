@@ -305,6 +305,22 @@ export const inputOn = (
     }
   };
 
+  // A key ahead of a drawing that left the browser unable to write sends no beforeinput, so it is written here.
+  const printedHeld = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || composingKey(event) || [...event.key].length !== 1) return;
+    const held = event.ctrlKey || event.metaKey || event.altKey;
+    if (held && !event.getModifierState("AltGraph")) return;
+    if (!writer.kept || writer.kept.offset >= 0) return;
+    // A sheet written anew loses the focus to the body, where no key is ever written.
+    const target = event.target as Element | null;
+    const focusLost = target === page.body || target === page.documentElement;
+    if (!focusLost && (!onSheet(page, event) || target?.closest("button") || !caret.astray()))
+      return;
+    event.preventDefault();
+    caret.writable();
+    keyTaken("insertText", undefined, event.key, null);
+  };
+
   const lineBroken = (event: KeyboardEvent) => {
     const bare = !event.ctrlKey && !event.metaKey && !event.altKey && !composingKey(event);
     if (event.key !== "Enter" || !event.shiftKey || !bare || event.defaultPrevented) return;
@@ -321,6 +337,7 @@ export const inputOn = (
     plainAsked: pasting.plainAsked,
     plainNext: pasting.plainNext,
     markHeld,
+    printedHeld,
     lineBroken,
     caughtUp: behind.caughtUp,
     behindLeft: behind.left,

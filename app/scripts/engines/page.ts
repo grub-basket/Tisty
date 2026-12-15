@@ -7,6 +7,8 @@ window.addEventListener("error", noted("window"));
 window.addEventListener("unhandledrejection", noted("window"));
 
 const DRAWN = new Set(["doc_placed", "doc_drawn"]);
+// How much later than it could the core answers, as on a busy machine, so keys come before their drawings.
+let lateBy = 0;
 const PICTURE =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAAMklEQVR42u3OQQ0AAAgEoOsfwBCGMJstnA82ApDqeSVCQkJCQkJCQkJCQkJCQkJCQpcWu0j0ppZpK1kAAAAASUVORK5CYII=";
 
@@ -20,6 +22,7 @@ Object.assign(window, {
       }
       const answer = await fetch("/bridge", { method: "POST", body: JSON.stringify({ cmd, args }) });
       const said = await answer.json();
+      if (lateBy > 0) await new Promise((done) => setTimeout(done, lateBy));
       if (said && typeof said === "object" && "refused" in said)
         throw new Error(`the core refused ${cmd}: ${said.refused}`);
       return DRAWN.has(cmd) ? new TextEncoder().encode(said).buffer : said;
@@ -250,6 +253,9 @@ Object.assign(window, {
     letGo: answersLet,
     holding: () => answersHeld?.length ?? 0,
     answered: () => answered,
+    late: (ms: number) => {
+      lateBy = ms;
+    },
   },
   enginesReady: true,
 });

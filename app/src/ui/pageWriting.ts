@@ -134,6 +134,8 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
     writer.whole = false;
     if (!laid) opened(page);
     laying.landed(caret.caretLaid, caretInSight);
+    // A whole drawing older than the words lays no caret, and writing the sheet anew took its focus.
+    if (writer.laidFrom !== null) caret.writable();
     offerLists();
     beside.rest();
     beside.besideLine();
@@ -243,6 +245,7 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   page.addEventListener("keydown", keys.keyed);
   page.addEventListener("keydown", input.plainAsked, true);
   page.addEventListener("keydown", input.markHeld);
+  page.addEventListener("keydown", input.printedHeld);
   page.addEventListener("keydown", input.lineBroken);
   page.addEventListener("mousedown", unchosen);
   page.addEventListener("paste", input.pastedFiles);
@@ -305,6 +308,7 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
       page.removeEventListener("keydown", keys.keyed);
       page.removeEventListener("keydown", input.plainAsked, true);
       page.removeEventListener("keydown", input.markHeld);
+      page.removeEventListener("keydown", input.printedHeld);
       page.removeEventListener("keydown", input.lineBroken);
       page.removeEventListener("keydown", chooser);
       page.removeEventListener("mousedown", unchosen);

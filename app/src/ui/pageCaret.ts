@@ -505,6 +505,22 @@ export const caretOn = (writer: Writer) => {
     caretLaidOn(page, holder, offset);
   };
 
+  // With its caret where nothing may be written, the browser sends no beforeinput for a key.
+  const astray = () => {
+    const node = page.getSelection()?.anchorNode;
+    if (!node || !page.querySelector(".page")?.contains(node)) return true;
+    const said = elementOf(node)?.closest("[contenteditable]");
+    return !said || said.getAttribute("contenteditable") === "false";
+  };
+
+  // Only a focus fallen to the body comes back: a field the page opened keeps its own.
+  const writable = () => {
+    const holder = page.activeElement;
+    if (!holder || holder === page.body || holder === page.documentElement) focused();
+    const range = chosen();
+    if (range?.collapsed) outOfSolid(range);
+  };
+
   const wordsOf = (atom: Element, node: Node, offset: number, before: boolean) => {
     const part = page.createRange();
     part.selectNodeContents(atom);
@@ -565,6 +581,8 @@ export const caretOn = (writer: Writer) => {
     blockOfCaret,
     blockStart,
     outOfSolid,
+    astray,
+    writable,
     solidsLeft,
     inSight,
   };

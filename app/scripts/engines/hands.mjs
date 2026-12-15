@@ -96,6 +96,16 @@ export const handsOn = (page, frame) => {
     }
     await page.waitForFunction(() => window.engines.drawn());
   };
+  // Each answer of the core comes `ms` late, so the keys typed meanwhile outrun the drawings they wait on.
+  const coreSlowed = async (ms, run) => {
+    await page.evaluate((late) => window.engines.late(late), ms);
+    try {
+      await run();
+    } finally {
+      await page.evaluate(() => window.engines.late(0));
+    }
+    await page.waitForFunction(() => window.engines.drawn());
+  };
   const oneDrawingLet = async () => {
     const before = await page.evaluate(() => {
       if (window.engines.holding() === 0) return null;
@@ -134,6 +144,7 @@ export const handsOn = (page, frame) => {
     press,
     busyTyped,
     drawingsHeld,
+    coreSlowed,
     oneDrawingLet,
     command,
     cut,
