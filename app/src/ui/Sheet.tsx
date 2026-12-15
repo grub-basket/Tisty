@@ -586,6 +586,9 @@ export default function Sheet(props: Readonly<Props>) {
     const sheet = page?.document.querySelector(".page");
     if (!page || !sheet) return;
     page.focus();
+    // A page being written takes the same steps as its own Ctrl+A: its line first, then the page.
+    const writer = pageWriter.current;
+    if (writer?.page === page.document && writer.hands.choseAll()) return;
     const range = page.document.createRange();
     range.selectNodeContents(sheet);
     const chosen = page.getSelection();

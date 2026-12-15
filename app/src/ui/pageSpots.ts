@@ -167,6 +167,8 @@ const innermost = (page: Document, byte: number): Element | null => {
   let size = Number.POSITIVE_INFINITY;
   for (const top of sheet ? topsAt(sheet, byte) : []) {
     for (const one of [top, ...top.querySelectorAll(BLOCK)]) {
+      // A section's remove button shares its name's place but holds no words to write in.
+      if (one.matches("button")) continue;
       const at = placeOf(one);
       if (at && at[0] <= byte && byte <= at[1] && at[1] - at[0] <= size) {
         found = one;

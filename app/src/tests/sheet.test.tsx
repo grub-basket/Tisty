@@ -294,6 +294,45 @@ describe("the sheet in the main window", () => {
     expect(ipc.opened).toHaveLength(0);
   });
 
+  describe("select-all handed to a page being written", () => {
+    const WRITTEN =
+      '<h1 data-at="0-10"><span data-src="2-9">Compras</span></h1>' +
+      '<p data-at="11-17"><span data-src="11-16">leche</span></p>' +
+      '<p data-at="18-22"><span data-src="18-21">pan</span></p>';
+
+    const writtenPage = async (n: number) => {
+      ipc.drawn = WRITTEN;
+      const sheet = (asked: number) => (
+        <Sheet value={BODY} label="Compras" onWrite={() => {}} wholeable allAsked={asked} />
+      );
+      const view = render(sheet(n));
+      const page = await loaded(await shown(view.container));
+      await waitFor(() =>
+        expect(page.querySelector(".page")?.getAttribute("contenteditable")).toBe("true"),
+      );
+      const leche = page.querySelector('[data-src="11-16"]')?.firstChild as Text;
+      page.getSelection()?.collapse(leche, 2);
+      return { view, page, sheet };
+    };
+
+    it("chooses the paragraph the caret is in first, and the whole page the next time", async () => {
+      const { view, page, sheet } = await writtenPage(0);
+      view.rerender(sheet(1));
+      expect(page.getSelection()?.toString()).toBe("leche");
+      view.rerender(sheet(2));
+      expect(page.getSelection()?.toString()).toContain("Compras");
+      expect(page.getSelection()?.toString()).toContain("pan");
+    });
+
+    it("chooses nothing in a task's sections being shaped while no caret stands in a name", async () => {
+      const { view, page, sheet } = await writtenPage(0);
+      page.documentElement.classList.add("untitled", "shaping");
+      page.getSelection()?.collapse(page.querySelector(".page"), 0);
+      view.rerender(sheet(1));
+      expect(page.getSelection()?.toString()).toBe("");
+    });
+  });
+
   it("takes words written from outside into the Markdown view without leaving it", async () => {
     const sheet = (value: string) => (
       <Sheet value={value} label="Compras" onWrite={() => {}} wholeable wholeAsked={1} />

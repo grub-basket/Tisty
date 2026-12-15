@@ -1406,6 +1406,24 @@ describe("a task's page", () => {
     expect(typedNatively(name, 1, "x")).toBe(false);
   });
 
+  it("keeps the caret in a section's name, not in the button that drops it, letter after letter", async () => {
+    document.documentElement.classList.add("shaping");
+    core = () => Promise.resolve(null as never);
+    tasked(
+      '<h2 data-at="0-5"><span data-src="3-5">Ab</span><button class="drop-section" data-at="0-5"></button></h2>',
+    );
+    text = "## Ab\n";
+    caretAt(document.querySelector('[data-src="3-5"]')?.firstChild as Text, 2);
+    asking("insertText", "c");
+    await rest(1000);
+    asking("insertText", "d");
+    await rest(1000);
+    expect(text).toBe("## Abcd\n");
+    const held = document.getSelection()?.anchorNode ?? null;
+    expect(document.querySelector(".drop-section")?.contains(held)).toBe(false);
+    expect(held?.parentElement?.matches("[data-src]")).toBe(true);
+  });
+
   it("leaves the buttons of a block before the one written in where they were", () => {
     const [first, second] = spansOf(PARAGRAPHS);
     tasked(

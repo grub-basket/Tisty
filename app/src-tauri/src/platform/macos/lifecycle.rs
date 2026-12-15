@@ -53,6 +53,24 @@ fn menu_heard(app: &AppHandle, event: &MenuEvent) {
     if event.id() == "pastePlain" {
         let _ = app.emit_to("main", "paste-plainly", ());
     }
+    if event.id() == "chooseAll" {
+        chosen_all(app);
+    }
+}
+
+/// Select All acts in the window that has the focus: by the page's own steps where it listens, as the system's elsewhere.
+const CHOOSE_ALL: &str = "(() => { const own = window.tistyAllChosen; if (own) return own(); \
+const at = document.activeElement; \
+if (at && /^(INPUT|TEXTAREA)$/.test(at.tagName)) at.select(); else document.execCommand('selectAll'); })()";
+
+fn chosen_all(app: &AppHandle) {
+    let focused = app
+        .webview_windows()
+        .into_values()
+        .find(|one| one.is_focused().unwrap_or(false));
+    if let Some(window) = focused {
+        let _ = window.eval(CHOOSE_ALL);
+    }
 }
 
 fn menued(app: &AppHandle, locale: &Option<String>) -> tauri::Result<Menu<Wry>> {
@@ -86,6 +104,14 @@ fn menued(app: &AppHandle, locale: &Option<String>) -> tauri::Result<Menu<Wry>> 
         true,
         Some("Cmd+Alt+Shift+V"),
     )?;
+    // Select All is the page's own: its line first, then the page, never the whole sheet at once.
+    let choose_all = MenuItem::with_id(
+        app,
+        "chooseAll",
+        worded(locale, "selectAll"),
+        true,
+        Some("Cmd+A"),
+    )?;
     let edit = Submenu::with_items(
         app,
         worded(locale, "edit"),
@@ -98,7 +124,7 @@ fn menued(app: &AppHandle, locale: &Option<String>) -> tauri::Result<Menu<Wry>> 
             &PredefinedMenuItem::copy(app, None)?,
             &PredefinedMenuItem::paste(app, None)?,
             &plain,
-            &PredefinedMenuItem::select_all(app, None)?,
+            &choose_all,
             &PredefinedMenuItem::separator(app)?,
             &whole,
         ],

@@ -30,6 +30,7 @@ import {
   caretLaidOn,
   DRAWN_BLOCK,
   elementOf,
+  emptyOfWords,
   inCode,
   letterAhead,
   onSheet,
@@ -87,6 +88,13 @@ const LEFT_BLOCKS = ".page > figure.code[data-at], .page > blockquote[data-at]";
 
 // Under the caret's line, what is left of a block is no line to go down to: blanks, a quote's bare marks, a fence's close.
 const NO_LINE = /^[ \t>]*(?:`{3,}|~{3,})?[ \t]*\r?$/;
+
+// The lines a first Ctrl+A chooses: a title, a paragraph, an item, a section's name or a block of code.
+const LINES = "p, h1, h2, h3, h4, h5, h6, li, figure.code, .footnote";
+
+const LABELS = ".page > :is(h1, h2, h3, h4, h5, h6)";
+
+const HELD_ALONE = new Set(["Control", "Meta", "Shift", "Alt"]);
 
 const FOCUS_KEPT =
   ".page .check, .page input[type=checkbox], .page [contenteditable='false'] a[href^='#']";
@@ -427,11 +435,61 @@ export const keysOn = (
     caret.reachedTo(toStart ? pageStart(edge) : pageEnd(edge));
   };
 
-  const choseAll = (event: KeyboardEvent) => {
+  const lineChosen = (range: Range) => {
+    const sheet = page.querySelector(".page");
+    const line = elementOf(range.startContainer)?.closest(LINES);
+    const free = line && sheet?.contains(line) && !line.closest('[contenteditable="false"]');
+    return free && line.closest(WRITABLE) ? line : null;
+  };
+
+  const between = (from: Spot, to: Spot) => {
+    const range = page.createRange();
+    range.setStart(...from);
+    range.setEnd(...to);
+    return range;
+  };
+
+  const coversWords = (range: Range, [from, to]: readonly [Spot, Spot]) =>
+    !emptyOfWords(between(from, to)) &&
+    emptyOfWords(between(from, [range.startContainer, range.startOffset])) &&
+    emptyOfWords(between([range.endContainer, range.endOffset], to));
+
+  let ladder: { line: Element; spots: readonly [Node, number, Node, number] } | null = null;
+
+  const spotsOf = (range: Range) =>
+    [range.startContainer, range.startOffset, range.endContainer, range.endOffset] as const;
+
+  const laddered = (line: Element, range: Range) =>
+    ladder?.line === line && ladder.spots.every((one, nth) => one === spotsOf(range)[nth]);
+
+  // The first Ctrl+A chooses the line written in, the next the page; a task's names being edited never reach past their own.
+  const choseAll = (event?: KeyboardEvent) => {
+    const held = page.getSelection();
+    const range = held?.rangeCount ? held.getRangeAt(0) : null;
+    const look = page.documentElement.classList;
+    const shaping = look.contains("untitled") && look.contains("shaping");
+    const found = range && lineChosen(range);
+    const line = shaping && !found?.matches(LABELS) ? null : found;
+    if (line && range) {
+      const own = [startIn(line), endIn(line)] as const;
+      if (shaping || !(coversWords(range, own) || laddered(line, range))) {
+        event?.preventDefault();
+        held?.setBaseAndExtent(...own[0], ...own[1]);
+        const now = held?.rangeCount ? held.getRangeAt(0) : null;
+        ladder = now ? { line, spots: spotsOf(now) } : null;
+        return true;
+      }
+    }
+    ladder = null;
+    if (shaping) {
+      event?.preventDefault();
+      return true;
+    }
     const [first, last] = pageEdges();
-    if (!first || !last) return;
-    event.preventDefault();
-    page.getSelection()?.setBaseAndExtent(...pageStart(first), ...pageEnd(last));
+    if (!first || !last) return false;
+    event?.preventDefault();
+    held?.setBaseAndExtent(...pageStart(first), ...pageEnd(last));
+    return true;
   };
 
   const sideReach = (event: KeyboardEvent) =>
@@ -616,6 +674,9 @@ export const keysOn = (
   const moved = (event: Event) => {
     const key = "key" in event ? String(event.key) : null;
     const held = event as KeyboardEvent;
+    const chosenAgain =
+      key !== null && (HELD_ALONE.has(key) || (modKey(held) && letterOf(held) === "a"));
+    if (!chosenAgain) ladder = null;
     const walked = key === null || held.isComposing ? null : caretWalk(held);
     lastWay = key === null ? 0 : wayOf(key, walked ? letterOf(held) : null);
     if (key !== null && !walked && !key.startsWith("Arrow") && !/^(Home|End|Page)/.test(key))
@@ -644,5 +705,6 @@ export const keysOn = (
     edgeLaid,
     edgeClicked,
     edgeLetGo,
+    choseAll,
   };
 };

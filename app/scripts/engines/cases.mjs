@@ -492,7 +492,7 @@ export const CASES = [
   {
     name: "selectAllType",
     doc: WRITING,
-    run: async ({ clickAt, typed, press, command, page, frame }) => { await clickAt("Primer"); await command("a"); await typed("Todo"); },
+    run: async ({ clickAt, typed, press, command, page, frame }) => { await clickAt("Primer"); await command("a"); await command("a"); await typed("Todo"); },
     was: "ítulo del documento\n\nPrimer párrafo con algunas palabras y **negrita** en medio.\n\n## Sección\n\n- uno\n- dos\n- tres\n\n- [ ] tarea pendiente\n- [x] tarea hecha\n\n1. primero\n2. segundo\n\n> una cita\n\nÚltimo párrafo.",
     now: "odo",
   },
@@ -733,6 +733,7 @@ export const CASES = [
     run: async ({ clickAt, typed, command }) => {
       await clickAt("número 60 con");
       await command("a");
+      await command("a");
       await typed("todo");
     },
     was: LONG.slice(2, LONG.length - 1),
@@ -811,7 +812,7 @@ export const CASES = [
     doc: "# Etiquetas\n\n#etiqueta al inicio\n\nSiguiente línea.\n",
     run: async ({ clickAt, typed, busyTyped }) => {
       await clickAt("al inicio");
-      await busyTyped(["Control+a"], "X");
+      await busyTyped(["Control+a", "Control+a"], "X");
       await clickAt("al inicio");
       await typed("Y");
     },
@@ -910,7 +911,7 @@ export const CASES = [
     doc: "# Saltos\n\nuno\\\n#etiqueta tres\n\nFin.\n",
     run: async ({ clickAt, typed, busyTyped }) => {
       await clickAt("tres");
-      await busyTyped(["Control+a"], "X");
+      await busyTyped(["Control+a", "Control+a"], "X");
       await clickAt("tres");
       await typed("Y");
     },
@@ -1025,7 +1026,7 @@ export const CASES = [
     run: async ({ clickAt, typed, busyTyped, frame }) => {
       await clickAt("dos");
       await caretInWords(frame, " dos", 2);
-      await busyTyped(["Control+a"], "X");
+      await busyTyped(["Control+a", "Control+a"], "X");
       await caretInWords(frame, "uno", 0);
       await typed("Y");
     },
@@ -1347,6 +1348,7 @@ export const CASES = [
     run: async ({ clickAt, command, press, typed }) => {
       await clickAt("Hola");
       await command("a");
+      await command("a");
       await press("Backspace");
       await typed("Nuevo");
     },
@@ -1590,6 +1592,7 @@ export const CASES = [
     run: async ({ clickAt, command, press }) => {
       await clickAt("Antes");
       await command("a");
+      await command("a");
       await press("Backspace");
     },
     was: "# Tabla\n\nAntes y más\n\n| a | b |\n|---|---|\n| 1 | 2 |\n",
@@ -1600,6 +1603,7 @@ export const CASES = [
     doc: "| a | b |\n|---|---|\n| 1 | 2 |\n\nDespués y más\n",
     run: async ({ clickAt, command, cut }) => {
       await clickAt("Después");
+      await command("a");
       await command("a");
       await cut();
     },
@@ -1623,6 +1627,7 @@ export const CASES = [
     run: async ({ clickAt, command, busyTyped }) => {
       await clickAt("Fin");
       await command("a");
+      await command("a");
       await busyTyped(["ArrowLeft", "Delete"], "");
     },
     was: "u",
@@ -1633,6 +1638,7 @@ export const CASES = [
     doc: "# Tabla\n\nAntes y más\n\n| a | b |\n|---|---|\n| 1 | 2 |\n",
     run: async ({ clickAt, command, typed }) => {
       await clickAt("Antes");
+      await command("a");
       await command("a");
       await typed("Z");
     },
@@ -2454,6 +2460,7 @@ export const CASES = [
     run: async ({ clickAt, command, typed }) => {
       await clickAt("Antes");
       await command("a");
+      await command("a");
       await typed("X");
     },
     was: "Tabla\n\nAntes y más\n\n- uno\n\n  | norte | sur |\n  |---|---|\n  | lejos | cerca |",
@@ -2603,6 +2610,7 @@ export const CASES = [
     run: async ({ clickAt, command, typed }) => {
       await clickAt("Después");
       await command("a");
+      await command("a");
       await typed("Z");
     },
     was: "| a | b |\n|---|---|\n| 1 | 2 |\n\nDespués y más",
@@ -2613,6 +2621,7 @@ export const CASES = [
     doc: "```mermaid\nflowchart LR\n  A --> B\n```\n\nDespués y más\n",
     run: async ({ clickAt, command, typed }) => {
       await clickAt("Después");
+      await command("a");
       await command("a");
       await typed("Z");
     },
@@ -2639,6 +2648,7 @@ export const CASES = [
     run: async ({ clickAt, command, typed }) => {
       await clickAt("Después");
       await command("a");
+      await command("a");
       await typed("Z");
     },
     was: "```js\nconst a = 1;\n```\n\nDespués y más",
@@ -2650,6 +2660,7 @@ export const CASES = [
     run: async ({ clickAt, command, cut }) => {
       await clickAt("Antes");
       await command("a");
+      await command("a");
       await cut();
     },
     was: "Código\n\nAntes\n\n```js\nconst a = 1;\n```",
@@ -2660,6 +2671,7 @@ export const CASES = [
     doc: ENDS_IN_CODE,
     run: async ({ clickAt, command, copied }) => {
       await clickAt("Antes");
+      await command("a");
       await command("a");
       const said = await copied();
       if (said !== "Código\n\nAntes\n\n```js\nconst a = 1;\n```")
@@ -2674,6 +2686,7 @@ export const CASES = [
     run: async ({ clickAt, command, typed }) => {
       await clickAt("Antes");
       await command("a");
+      await command("a");
       await typed("Z");
     },
     was: "Código\n\nAntes\n\n```js\nconst a = 1;\n```",
@@ -2684,6 +2697,7 @@ export const CASES = [
     doc: ENDS_IN_CODE,
     run: async ({ clickAt, command, press }) => {
       await clickAt("Antes");
+      await command("a");
       await command("a");
       await press("Backspace");
     },
@@ -2809,6 +2823,7 @@ export const CASES = [
     run: async ({ clickAt, command }) => {
       await clickAt("Palabras");
       await command("a");
+      await command("a");
       await command("b");
     },
     was: "Código\n\nPalabras aquí\n\n```js\na * b\nc\n```\n\nDespués *sí* fin",
@@ -2819,6 +2834,7 @@ export const CASES = [
     doc: ENDS_IN_CODE,
     run: async ({ clickAt, command }) => {
       await clickAt("Antes");
+      await command("a");
       await command("a");
       await command("b");
     },
@@ -2874,6 +2890,7 @@ export const CASES = [
     run: async ({ clickAt, command, frame, page }) => {
       await clickAt("Palabras");
       await command("a");
+      await command("a");
       await command("b");
       await drawnFirst(frame);
       await textHolds(page, "**Palabras aquí**\n\n```js\na * b\nc\n```\n\n**Después *sí* fin**");
@@ -2888,6 +2905,7 @@ export const CASES = [
     run: async ({ clickAt, command }) => {
       await clickAt("Antes");
       await command("a");
+      await command("a");
       await command("b");
     },
     was: "Tabla\n\nAntes\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nDespués",
@@ -2899,6 +2917,7 @@ export const CASES = [
     run: async ({ clickAt, command }) => {
       await clickAt("Antes");
       await command("a");
+      await command("a");
       await command("b");
     },
     was: "Reglas\n\nTítulo\n======\n\nAntes\n\n---\n\nDespués",
@@ -2909,6 +2928,7 @@ export const CASES = [
     doc: "# Fórmula\n\nAntes\n\n$$\nx^2\n$$\n\nDespués\n",
     run: async ({ clickAt, command }) => {
       await clickAt("Antes");
+      await command("a");
       await command("a");
       await command("b");
     },

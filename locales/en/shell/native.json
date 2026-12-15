@@ -4,6 +4,7 @@
   "windowMenu": "Window",
   "help": "Help",
   "pastePlain": "Paste and Match Style",
+  "selectAll": "Select All",
   "wholeDoc": "Edit the whole document",
   "helpGuide": "Tisty Markdown guide",
   "copy": "copy",

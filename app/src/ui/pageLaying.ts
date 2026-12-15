@@ -12,6 +12,7 @@ import {
 import { type Change, holdingOn } from "./pageHolding";
 import { lateOn } from "./pageLate";
 import { joinedApart } from "./pageLists";
+import { lockedOut } from "./pageLocked";
 import { opened } from "./pageNodes";
 import { matched, patched } from "./pagePatching";
 import { placesSettled } from "./pagePlaces";
@@ -301,7 +302,7 @@ export const layingOn = (
     const landing = landedAfter(wanted, asked, at);
     const [one, landed] = linedAs(text, ...joinedApart(text, asked, landing));
     const next = applied(text, one);
-    if (next === text) return;
+    if (next === text || lockedOut(page, text, one)) return;
     const stood =
       writer.kept && writer.kept.offset < 0
         ? writer.kept.at

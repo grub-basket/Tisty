@@ -641,6 +641,25 @@ describe("a line begun on a task's page written in place", () => {
     expect(said[said.length - 1]).toBe("## Pasos\n<!-- - [ ] Lo primero -->\n");
   });
 
+  it("mends a section's hint while the sections are edited, its line's end with it", async () => {
+    const body = "## Pasos\n<!-- - [ ] El primer paso -->\n";
+    const said = writer(body);
+    document.documentElement.classList.add("untitled", "shaping");
+    try {
+      pageOf(
+        '<h2 data-at="0-8">Pasos</h2><div class="hint step-hint" data-at="9-39" data-hint="El primer paso"></div>',
+      );
+      writing?.hintWords([9, 39], document.querySelector(".hint") as HTMLElement);
+      const field = document.querySelector<HTMLInputElement>(".page-address");
+      if (field) field.value = "Lo primero";
+      field?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await Promise.resolve();
+      expect(said[said.length - 1]).toContain("<!-- - [ ] Lo primero -->");
+    } finally {
+      document.documentElement.classList.remove("untitled", "shaping");
+    }
+  });
+
   it("fills a task under its labels, and writes only its labels while its sections are asked for", () => {
     writer();
     document.documentElement.classList.add("untitled");

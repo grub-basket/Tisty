@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../locales";
 import { opened, unwritable } from "../ui/pageNodes";
-import { type PageWriting, writtenOn } from "../ui/pageWriting";
+import { type PageWriting, turnsAnew, writtenOn } from "../ui/pageWriting";
 
 const BODY =
   "- uno `dos`\n\n  | norte | sur |\n  |---|---|\n  | lejos | cerca |\n- tres\n\n  ```mermaid\n  graph TD\n  A-->B\n  ```\n- cuatro\n\n  ```math\n  y^2\n  ```\n- cinco\n\n> cita\n>\n> | este | oeste |\n> |---|---|\n> | arriba | abajo |\n";
@@ -29,10 +29,16 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const written = (body = BODY, placed = PLACED, lost?: (notice: string) => void) => {
+const written = (
+  body = BODY,
+  placed = PLACED,
+  lost?: (notice: string) => void,
+  turns = turnsAnew(),
+) => {
   let text = body;
   document.body.innerHTML = `<article class="page">${placed}</article>`;
   writing = writtenOn(document, {
+    turns,
     text: () => text,
     write: (next) => {
       text = next;
@@ -176,7 +182,9 @@ const LOOSE_PLACED =
 const choseAll = (from: Node) => {
   document.getSelection()?.collapse(from, 1);
   const key = { key: "a", code: "KeyA", ctrlKey: true, metaKey: true, bubbles: true };
-  from.parentElement?.dispatchEvent(new KeyboardEvent("keydown", { ...key, cancelable: true }));
+  for (const _ of [0, 1]) {
+    from.parentElement?.dispatchEvent(new KeyboardEvent("keydown", { ...key, cancelable: true }));
+  }
   return document.getSelection()?.getRangeAt(0) as Range;
 };
 
@@ -291,5 +299,189 @@ describe("a delete key pressed before the engine tells where the arrow left the 
     keyed("x");
     const held = document.getSelection();
     expect([held?.anchorNode, held?.anchorOffset]).toEqual([letter, 1]);
+  });
+});
+
+const TITLED = "# Título\n\nCuerpo\n\n| a |\n|---|\n| 1 |\n";
+
+const TITLED_PLACED =
+  '<h1 data-at="0-8"><span data-src="2-8">Título</span></h1>' +
+  '<p data-at="10-16"><span data-src="10-16">Cuerpo</span></p>' +
+  '<div class="table" data-at="18-35" contenteditable="false"><table><tr><td>1</td></tr></table></div>';
+
+const STEPPED = "## Pasos\n\n- [ ] uno\n\n## Notas\n\nalgo\n";
+
+const STEPPED_PLACED =
+  '<h2 data-at="0-8"><span data-src="3-8">Pasos</span><button type="button" class="drop-section" data-at="0-8"></button></h2>' +
+  '<ul data-at="10-20"><li class="task" data-at="10-20"><span class="check"></span><span data-src="16-19">uno</span></li></ul>' +
+  '<h2 data-at="21-29"><span data-src="24-29">Notas</span><button type="button" class="drop-section" data-at="21-29"></button></h2>' +
+  '<p data-at="31-35"><span data-src="31-35">algo</span></p>';
+
+const pressed = (key: string, init: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    code: `Key${key.toUpperCase()}`,
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  document.querySelector(".page")?.dispatchEvent(event);
+  return event;
+};
+
+const typedKey = (inputType: string, data?: string) =>
+  document
+    .querySelector(".page")
+    ?.dispatchEvent(
+      new InputEvent("beforeinput", { inputType, data, bubbles: true, cancelable: true }),
+    );
+
+const chosenText = () => document.getSelection()?.toString();
+
+const shaped = (run: () => void) => {
+  document.documentElement.classList.add("untitled", "shaping");
+  try {
+    run();
+  } finally {
+    document.documentElement.classList.remove("untitled", "shaping");
+  }
+};
+
+describe("Ctrl+A climbing from a line to the page", () => {
+  it("chooses the title first, takes a letter in its place and keeps the body and the table", () => {
+    const text = written(TITLED, TITLED_PLACED);
+    document.getSelection()?.collapse(wordsIn('[data-src="2-8"]'), 3);
+    expect(pressed("a").defaultPrevented).toBe(true);
+    expect(chosenText()).toBe("Título");
+    typedKey("insertText", "X");
+    expect(text()).toBe(TITLED.replace("Título", "X"));
+  });
+
+  it("chooses the whole page on the second press, with no typing between", () => {
+    written(TITLED, TITLED_PLACED);
+    document.getSelection()?.collapse(wordsIn('[data-src="2-8"]'), 3);
+    pressed("a");
+    pressed("a");
+    const chosen = document.getSelection()?.getRangeAt(0) as Range;
+    const sheet = document.querySelector(".page") as Element;
+    expect(chosen.startContainer).toBe(wordsIn('[data-src="2-8"]'));
+    expect(chosen.endContainer).toBe(sheet);
+    expect(chosen.endOffset).toBe(sheet.childNodes.length);
+  });
+
+  it("walks back a title replaced after one press with one Ctrl+Z", () => {
+    const turns = turnsAnew();
+    const text = written(TITLED, TITLED_PLACED, undefined, turns);
+    document.getSelection()?.collapse(wordsIn('[data-src="2-8"]'), 3);
+    pressed("a");
+    typedKey("insertText", "X");
+    expect(text()).not.toBe(TITLED);
+    expect(turns.undone).toHaveLength(1);
+    pressed("z");
+    expect(text()).toBe(TITLED);
+  });
+
+  it("walks back a whole page replaced after two presses with one Ctrl+Z", () => {
+    const turns = turnsAnew();
+    const text = written(TITLED, TITLED_PLACED, undefined, turns);
+    document.getSelection()?.collapse(wordsIn('[data-src="2-8"]'), 3);
+    pressed("a");
+    pressed("a");
+    typedKey("insertText", "X");
+    expect(text()).not.toBe(TITLED);
+    expect(turns.undone).toHaveLength(1);
+    pressed("z");
+    expect(text()).toBe(TITLED);
+  });
+
+  it("never leaves a section's name while sections are shaped, however many times it is pressed", () => {
+    shaped(() => {
+      written(STEPPED, STEPPED_PLACED);
+      document.getSelection()?.collapse(wordsIn('[data-src="3-8"]'), 2);
+      pressed("a");
+      expect(chosenText()).toBe("Pasos");
+      pressed("a");
+      expect(chosenText()).toBe("Pasos");
+    });
+  });
+
+  it("changes only the name chosen in a section, leaving the steps and the other section", () => {
+    shaped(() => {
+      const text = written(STEPPED, STEPPED_PLACED);
+      document.getSelection()?.collapse(wordsIn('[data-src="3-8"]'), 2);
+      pressed("a");
+      pressed("a");
+      typedKey("insertText", "X");
+      expect(text()).toBe(STEPPED.replace("Pasos", "X"));
+    });
+  });
+
+  it("clears only the name chosen in a section when it is deleted", () => {
+    shaped(() => {
+      const text = written(STEPPED, STEPPED_PLACED);
+      document.getSelection()?.collapse(wordsIn('[data-src="3-8"]'), 2);
+      pressed("a");
+      pressed("a");
+      typedKey("deleteContentBackward");
+      expect(text()).toBe(STEPPED.replace("Pasos", ""));
+    });
+  });
+
+  it("refuses a delete of a choice made by hand across two section names", () => {
+    shaped(() => {
+      const text = written(STEPPED, STEPPED_PLACED);
+      document
+        .getSelection()
+        ?.setBaseAndExtent(wordsIn('[data-src="3-8"]'), 2, wordsIn('[data-src="24-29"]'), 2);
+      typedKey("deleteContentBackward");
+      expect(text()).toBe(STEPPED);
+    });
+  });
+
+  it("does nothing with Ctrl+A while no caret stands in a section's name", () => {
+    shaped(() => {
+      written(STEPPED, STEPPED_PLACED);
+      document.getSelection()?.collapse(wordsIn('[data-src="16-19"]'), 1);
+      expect(pressed("a").defaultPrevented).toBe(true);
+      expect(chosenText()).toBe("");
+    });
+  });
+
+  it("takes an empty title alone again after the caret left it and came back", () => {
+    written(
+      "#\n\nCuerpo\n",
+      '<h1 data-at="0-2"></h1><p data-at="3-9"><span data-src="3-9">Cuerpo</span></p>',
+    );
+    const title = document.querySelector("h1") as Element;
+    document.getSelection()?.collapse(title, 0);
+    pressed("a");
+    document.querySelector(".page")?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    document.getSelection()?.collapse(title, 0);
+    pressed("a");
+    expect(chosenText()).toBe("");
+    pressed("a");
+    expect(chosenText()).toContain("Cuerpo");
+  });
+
+  it("keeps a task's section names when the page chosen outside shaping is typed over", () => {
+    document.documentElement.classList.add("untitled");
+    try {
+      const text = written(STEPPED, STEPPED_PLACED);
+      document.getSelection()?.collapse(wordsIn('[data-src="16-19"]'), 1);
+      pressed("a");
+      expect(chosenText()).toBe("uno");
+      typedKey("insertText", "x");
+      expect(text()).toBe(STEPPED.replace("uno", "x"));
+      pressed("z");
+      expect(text()).toBe(STEPPED);
+      document.getSelection()?.collapse(wordsIn('[data-src="16-19"]'), 1);
+      pressed("a");
+      pressed("a");
+      typedKey("insertText", "x");
+      expect(text()).toBe(STEPPED);
+    } finally {
+      document.documentElement.classList.remove("untitled");
+    }
   });
 });

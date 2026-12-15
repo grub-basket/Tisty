@@ -1007,6 +1007,8 @@ describe("the whole page chosen with Cmd or Ctrl and A", () => {
     );
     caretIn("Uno dos", 3);
     expect(keyOn(sheet(), "a", { ctrlKey: true, code: "KeyA" }).defaultPrevented).toBe(true);
+    expect(document.getSelection()?.toString()).toBe("Uno dos");
+    expect(keyOn(sheet(), "a", { ctrlKey: true, code: "KeyA" }).defaultPrevented).toBe(true);
     const held = document.getSelection();
     expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("Uno dos"), 0]);
     expect([held?.focusNode, held?.focusOffset]).toEqual([sheet(), 2]);
@@ -1024,6 +1026,8 @@ describe("the whole page chosen with Cmd or Ctrl and A", () => {
     );
     caretIn("Uno dos", 3);
     expect(keyOn(sheet(), "a", { metaKey: true, code: "KeyA" }).defaultPrevented).toBe(true);
+    expect(document.getSelection()?.toString()).toBe("Uno dos");
+    expect(keyOn(sheet(), "a", { metaKey: true, code: "KeyA" }).defaultPrevented).toBe(true);
     const held = document.getSelection();
     expect([held?.anchorNode, held?.anchorOffset]).toEqual([sheet(), 1]);
     expect([held?.focusNode, held?.focusOffset]).toEqual([piece("Uno dos"), 7]);
@@ -1040,6 +1044,7 @@ describe("the whole page chosen with Cmd or Ctrl and A", () => {
     );
     caretIn("Uno dos", 3);
     keyOn(sheet(), "a", { ctrlKey: true, code: "KeyA" });
+    keyOn(sheet(), "a", { ctrlKey: true, code: "KeyA" });
     const before = said.length;
     expect(keyOn(sheet(), "Delete", { shiftKey: true }).defaultPrevented).toBe(false);
     expect(said).toHaveLength(before);
@@ -1053,6 +1058,7 @@ describe("the whole page chosen with Cmd or Ctrl and A", () => {
         '<p data-at="11-14"><span data-src="11-14">Fin</span></p>',
     );
     caretIn("Fin", 1);
+    keyOn(sheet(), "a", { ctrlKey: true, code: "KeyA" });
     keyOn(sheet(), "a", { ctrlKey: true, code: "KeyA" });
     const held = document.getSelection();
     expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("uno"), 0]);
@@ -1069,6 +1075,7 @@ describe("the whole page chosen with Cmd or Ctrl and A", () => {
           '<h2 data-at="28-37"><span data-src="31-36">Notas</span></h2>',
       );
       caretIn("Uno dos", 3);
+      keyOn(sheet(), "a", { ctrlKey: true, code: "KeyA" });
       keyOn(sheet(), "a", { ctrlKey: true, code: "KeyA" });
       expect([document.getSelection()?.focusNode, document.getSelection()?.focusOffset]).toEqual([
         sheet(),

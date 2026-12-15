@@ -406,7 +406,60 @@ const drags = [
   },
 ];
 
+const TITLED = "# Título\n\nCuerpo\n\n| a |\n|---|\n| 1 |\n";
+
+const ladder = [
+  {
+    name: "firstSelectAllChoosesTheTitleAndTypingKeepsTheBodyAndTheTable",
+    doc: TITLED,
+    run: async ({ clickAt, command, typed }) => {
+      await clickAt("Título");
+      await command("a");
+      await typed("X");
+    },
+    want: TITLED.replace("Título", "X"),
+  },
+  {
+    name: "firstSelectAllAndOneUndoBringTheTitleBack",
+    doc: TITLED,
+    run: async (hands) => {
+      await hands.clickAt("Título");
+      await hands.command("a");
+      await hands.typed("X");
+      await altered(hands, TITLED);
+      await hands.command("z");
+    },
+    want: TITLED,
+  },
+  {
+    name: "secondSelectAllChoosesThePageAndTypingTakesItAll",
+    doc: TITLED,
+    run: async ({ clickAt, command, typed }) => {
+      await clickAt("Título");
+      await command("a");
+      await command("a");
+      await typed("X");
+    },
+    want: "# X\n",
+  },
+  {
+    name: "secondSelectAllAndOneUndoBringThePageBack",
+    doc: TITLED,
+    run: async (hands) => {
+      await hands.clickAt("Título");
+      await hands.command("a");
+      await hands.command("a");
+      await hands.typed("X");
+      await altered(hands, TITLED);
+      await hands.command("z");
+    },
+    want: TITLED,
+  },
+];
+
 export const PAGE_BATTERY = [
+  ...ladder,
+
   ...shortcuts,
   ...code,
   ...conversions,
@@ -452,6 +505,50 @@ const tasks = [
       await hands.command("z");
     },
     want: TASK_WORDS,
+  },
+];
+
+const SHAPED = "## Pasos\n\n- [ ] uno\n\n## Notas\n\nalgo\n";
+
+const shaped = (frame) => frame.evaluate(() => document.documentElement.classList.add("shaping"));
+
+const shaping = [
+  {
+    name: "selectAllPressedTwiceInASectionNameStaysInItAndTypingChangesOnlyIt",
+    doc: SHAPED,
+    inline: true,
+    run: async ({ clickAt, command, typed, frame }) => {
+      await shaped(frame);
+      await clickAt("Pasos");
+      await command("a");
+      await command("a");
+      await typed("X");
+    },
+    want: SHAPED.replace("Pasos", "X"),
+  },
+  {
+    name: "aSectionNameTakesEveryLetterTypedOneAfterAnother",
+    doc: SHAPED,
+    inline: true,
+    run: async ({ clickAt, typed, frame }) => {
+      await shaped(frame);
+      await clickAt("Notas");
+      await typed("Riesgos");
+    },
+    want: SHAPED.replace("Notas", "NotasRiesgos"),
+  },
+  {
+    name: "selectAllTwiceThenDeleteWhileShapingOutsideANameLeavesTheTask",
+    doc: SHAPED,
+    inline: true,
+    run: async ({ clickAt, command, press, frame }) => {
+      await shaped(frame);
+      await clickAt("algo");
+      await command("a");
+      await command("a");
+      await press("Backspace");
+    },
+    want: SHAPED,
   },
 ];
 
@@ -580,4 +677,4 @@ const boxes = [
   },
 ];
 
-export const SHEET_BATTERY = [...boxes, ...tasks, ...views];
+export const SHEET_BATTERY = [...boxes, ...tasks, ...shaping, ...views];

@@ -67,6 +67,15 @@ describe("the places of a page written in place", () => {
     expect(spot?.[1]).toBe(3);
   });
 
+  it("lays the caret in a section's name, not in the button that drops it from the same place", () => {
+    sheetOf(
+      '<h2 data-at="0-5"><span data-src="3-5">Ab</span><button class="drop-section" data-at="0-5"></button></h2>',
+    );
+    const spot = spotOf(document, "## Ab\n", 5);
+    expect(spot?.[0]).toBe(placed("Ab").firstChild);
+    expect(spot?.[1]).toBe(2);
+  });
+
   it("lays the caret inside an item with no words yet", () => {
     sheetOf();
     const item = document.querySelector("li") as Element;

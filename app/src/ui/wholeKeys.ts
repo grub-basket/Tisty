@@ -6,6 +6,8 @@ import { letterOf, modKey } from "./macKeys";
 
 export const WHOLE_ASKED = "tisty:whole";
 
+export const ALL_ASKED = "tisty:all";
+
 // Counts a sheet reads as asks: Ctrl+E opens or leaves the whole document, Ctrl+A chooses every word.
 export function useWholeKeys(shown: boolean, wholeable: boolean) {
   const [wholeAsked, setWholeAsked] = useState(0);
@@ -38,8 +40,10 @@ export function useWholeKeys(shown: boolean, wholeable: boolean) {
     const asked = () => {
       if (wholeable) setWholeAsked((many) => many + 1);
     };
+    const allHanded = () => setAllAsked((many) => many + 1);
     window.addEventListener("keydown", pressed);
     window.addEventListener(WHOLE_ASKED, asked);
+    window.addEventListener(ALL_ASKED, allHanded);
     // On a Mac the menu holds the keys, so the switch arrives as its item.
     let drop: (() => void) | undefined;
     let gone = false;
@@ -54,6 +58,7 @@ export function useWholeKeys(shown: boolean, wholeable: boolean) {
       drop?.();
       window.removeEventListener("keydown", pressed);
       window.removeEventListener(WHOLE_ASKED, asked);
+      window.removeEventListener(ALL_ASKED, allHanded);
     };
   }, [shown, wholeable]);
   return { wholeAsked, allAsked };
@@ -88,7 +93,34 @@ export function useTextSizeKeys() {
   }, []);
 }
 
+const FIELD = /^(INPUT|TEXTAREA)$/;
+
+// The Mac's Select All comes as its menu item: a field chooses its own words, a page takes its own steps.
+export const allChosen = (outer: Document) => {
+  const active = outer.activeElement;
+  const framed = active?.tagName === "IFRAME";
+  const inner = framed ? (active as HTMLIFrameElement).contentDocument?.activeElement : active;
+  if (inner && FIELD.test(inner.tagName)) return (inner as HTMLInputElement).select();
+  const written = !framed && active instanceof HTMLElement && active.isContentEditable;
+  if (written && !active.closest(".cm-editor")) return outer.execCommand("selectAll");
+  window.dispatchEvent(new CustomEvent(ALL_ASKED));
+};
+
+type Chosen = Window & { tistyAllChosen?: () => void };
+
+// The Mac's menu asks the window it acts in through this name, so a window that never set it selects as the system does.
+export function useMenuChoosesAll() {
+  useEffect(() => {
+    const own = window as Chosen;
+    own.tistyAllChosen = () => allChosen(document);
+    return () => {
+      own.tistyAllChosen = undefined;
+    };
+  }, []);
+}
+
 export function TextSizeKeys() {
   useTextSizeKeys();
+  useMenuChoosesAll();
   return null;
 }
