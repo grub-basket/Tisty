@@ -68,7 +68,7 @@ describe("the sidebar can be folded and widened", () => {
 
   it("keeps a width within its bounds, and folds when dragged past its narrowest", () => {
     render(<Shown />);
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
 
     act(() => dragTo(900));
     expect(width()).toBe(String(WIDEST));
@@ -90,7 +90,7 @@ describe("the sidebar can be folded and widened", () => {
     expect(width()).toBe(String(RAIL));
 
     act(() => nudge(RAIL, 16));
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
   });
 
   it("keeps the usual width when its edge is only clicked", () => {
@@ -98,11 +98,11 @@ describe("the sidebar can be folded and widened", () => {
     bar();
     const edge = screen.getByRole("separator");
 
-    fireEvent.pointerDown(edge, { button: 0, clientX: 336, pointerId: 1 });
+    fireEvent.pointerDown(edge, { button: 0, clientX: 304, pointerId: 1 });
     fireEvent.pointerUp(edge, { clientX: 337, pointerId: 1 });
 
-    expect(width()).toBe("336");
-    expect(localStorage.getItem("tisty.breadth")).not.toContain("336");
+    expect(width()).toBe("304");
+    expect(localStorage.getItem("tisty.breadth")).not.toContain("304");
   });
 
   it("shows the rail a dot when something waits, and the dot unfolds it", () => {
@@ -145,7 +145,7 @@ describe("the sidebar can be folded and widened", () => {
     render(<Shown />);
     bar({ named: "keeping" } as typeof chosen);
     fireEvent.keyDown(document.body, { key: "b", ctrlKey: true });
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
   });
 });
 
@@ -174,21 +174,21 @@ describe("the sidebar gives way to the column on the right", () => {
     expect(width()).toBe(String(RAIL));
 
     resize(1300);
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
 
     resize(900);
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
 
     resize(1100);
     rerender(<Roomed need={0} />);
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
   });
 
   it("keeps open what was opened by hand, until the view or the window changes", () => {
     resize(1100);
     const { rerender } = render(<Roomed need={884} />);
     act(() => fold(false));
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
 
     rerender(<Roomed need={964} />);
     expect(width()).toBe(String(RAIL));
@@ -203,7 +203,7 @@ describe("the sidebar gives way to the column on the right", () => {
     resize(1190);
     const { rerender } = render(<Roomed need={884} />);
     act(() => fold(false));
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
 
     act(() => dragTo(NARROWEST));
     rerender(<Roomed need={884} />);
@@ -218,7 +218,7 @@ describe("the sidebar gives way to the column on the right", () => {
     render(<Roomed need={884} />);
     act(() => fold(false));
     resize(1600);
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
   });
 
   it("folds under a narrow window whatever the view asks, and stays open when opened by hand", () => {
@@ -227,21 +227,21 @@ describe("the sidebar gives way to the column on the right", () => {
     expect(width()).toBe(String(RAIL));
 
     act(() => fold(false));
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
 
     rerender(<Roomed need={DOC_ASIDE_FROM} />);
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
   });
 
   it("changes nothing in a wide window that has room for the view", () => {
     resize(1400);
     render(<Roomed need={884} />);
-    expect(width()).toBe("336");
+    expect(width()).toBe("304");
   });
 
   it("says a window under NARROW_WINDOW gives way even with no need", () => {
     expect(givesWay(760, 0, null)).toBe(true);
-    expect(givesWay(NARROW_WINDOW - 1, 0, 336)).toBe(true);
+    expect(givesWay(NARROW_WINDOW - 1, 0, 304)).toBe(true);
     expect(givesWay(NARROW_WINDOW, 0, null)).toBe(false);
     expect(givesWay(1400, 0, null)).toBe(false);
   });
@@ -293,7 +293,7 @@ describe("the main window opens wide enough for the sidebar", () => {
   });
 
   it("opens wide enough for the shipped sidebar, the text and the panel", () => {
-    expect(opens - 350 - 8).toBeGreaterThanOrEqual(DOC_ASIDE_FROM);
+    expect(opens - 316 - 8).toBeGreaterThanOrEqual(DOC_ASIDE_FROM);
   });
 });
 

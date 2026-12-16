@@ -204,15 +204,15 @@ describe("the column beside a document", () => {
     expect(column()).toBeNull();
   });
 
-  it("shows itself by default right at the 1630 threshold", async () => {
-    widen(1630);
+  it("shows itself by default right at the 1596 threshold", async () => {
+    widen(1596);
     show();
 
     expect(await screen.findByRole("complementary", { name: "About this document" })).toBeTruthy();
   });
 
   it("stays away by default a pixel short of the room it needs beside the sidebar", async () => {
-    widen(1629);
+    widen(1595);
     show();
 
     await screen.findByLabelText("editor");
@@ -632,43 +632,43 @@ describe("the panel gives way before the sidebar does", () => {
     render(<Quiet />);
   });
 
-  it("shows the panel from 1630 with the sidebar of 350 untouched", async () => {
-    widen(1630);
+  it("shows the panel from 1596 with the sidebar of 316 untouched", async () => {
+    widen(1596);
     await ready();
     expect(await panel()).toBeTruthy();
-    expect(side()).toBe(350);
+    expect(side()).toBe(316);
 
     resize(1700);
     expect(column()).not.toBeNull();
-    expect(side()).toBe(350);
+    expect(side()).toBe(316);
   });
 
   it("hides the panel a pixel short of the room, keeping the sidebar open", async () => {
-    widen(1629);
+    widen(1595);
     await ready();
 
     expect(column()).toBeNull();
-    expect(side()).toBe(350);
+    expect(side()).toBe(316);
   });
 
-  it("keeps the shipped sidebar of 336 open below 1440, with the panel hidden", async () => {
+  it("keeps the shipped sidebar of 304 open below 1440, with the panel hidden", async () => {
     widen(1439);
     await ready();
 
     expect(column()).toBeNull();
-    expect(side()).toBe(336);
+    expect(side()).toBe(304);
   });
 
-  it("folds the shipped sidebar only under 1272, where the text would get less than 928", async () => {
+  it("folds the shipped sidebar only under 1240, where the text would get less than 928", async () => {
     widen(1700);
     await ready();
 
-    for (const across of [1629, 1440, 1439, 1300, 1272]) {
+    for (const across of [1595, 1440, 1439, 1300, 1240]) {
       resize(across);
       expect(column()).toBeNull();
       expect(side()).toBeGreaterThan(RAIL);
     }
-    resize(1271);
+    resize(1239);
     expect(side()).toBe(RAIL);
     resize(1200);
     expect(side()).toBe(RAIL);
@@ -811,7 +811,7 @@ describe("the panel gives way before the sidebar does", () => {
     widen(1400);
     await ready();
     expect(column()).toBeNull();
-    expect(side()).toBe(336);
+    expect(side()).toBe(304);
 
     await userEvent.click(await screen.findByRole("button", { name: "About the document" }));
     expect(await panel()).toBeTruthy();
@@ -819,11 +819,11 @@ describe("the panel gives way before the sidebar does", () => {
 
     resize(1700);
     expect(column()).not.toBeNull();
-    expect(side()).toBe(350);
+    expect(side()).toBe(316);
 
     resize(1400);
     expect(column()).toBeNull();
-    expect(side()).toBe(336);
+    expect(side()).toBe(304);
   });
 
   it("folds the sidebar for A4 sheets when the panel is asked for beside them", async () => {
@@ -831,7 +831,7 @@ describe("the panel gives way before the sidebar does", () => {
     widen(1400);
     await ready();
     expect(column()).toBeNull();
-    expect(side()).toBe(336);
+    expect(side()).toBe(304);
 
     await userEvent.click(await screen.findByRole("button", { name: "About the document" }));
     expect(await panel()).toBeTruthy();
@@ -840,30 +840,30 @@ describe("the panel gives way before the sidebar does", () => {
 
   it("asks A4 sheets no more room than a column, since the text already needs 928", async () => {
     store.body = SHEETS;
-    widen(1630);
+    widen(1596);
     await ready();
     expect(await panel()).toBeTruthy();
-    expect(side()).toBe(350);
+    expect(side()).toBe(316);
 
-    resize(1629);
+    resize(1595);
     expect(column()).toBeNull();
-    expect(side()).toBe(350);
+    expect(side()).toBe(316);
   });
 
   it("asks a wider paper its own width and margins, hiding the panel before folding the sidebar", async () => {
     store.body = TABLOID;
-    widen(1806);
+    widen(1772);
     await ready();
     expect(await panel()).toBeTruthy();
-    expect(side()).toBe(350);
+    expect(side()).toBe(316);
 
-    resize(1805);
+    resize(1771);
     expect(column()).toBeNull();
-    expect(side()).toBe(350);
+    expect(side()).toBe(316);
 
-    resize(1462);
-    expect(side()).toBe(350);
-    resize(1461);
+    resize(1416);
+    expect(side()).toBe(316);
+    resize(1415);
     expect(side()).toBe(RAIL);
   });
 

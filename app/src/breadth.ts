@@ -13,8 +13,8 @@ export const FOLDS_UNDER = NARROWEST;
 export const WIDE_WINDOW = 1440;
 // Under this a sidebar left open takes close to half the window, so it folds whatever the view asks.
 export const NARROW_WINDOW = 880;
-const AS_SHIPPED_WIDTH = 336;
-const AS_SHIPPED_WIDE = 350;
+const AS_SHIPPED_WIDTH = 304;
+const AS_SHIPPED_WIDE = 316;
 const LIVE = "--tisty-side-live";
 
 const fitted = (width: number): number => Math.round(Math.min(WIDEST, Math.max(NARROWEST, width)));
