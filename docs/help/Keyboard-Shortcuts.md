@@ -50,7 +50,7 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `Ctrl`/`⌘` + `B` · `I` · `U` (writing a document) | Bold · italic · underline |
 | `Ctrl`/`⌘` + `Shift` + `X` · `Shift` + `C` (writing a document) | Strikethrough · code |
 | `Ctrl`/`⌘` + `Shift` + `H` (writing a document) | Highlight with the last pen you used. The first time, yellow |
-| `Alt` + `F10` (with words chosen) | Go to the formatting bar. ← → walk it, `Enter` applies and `Esc` goes back to the words |
+| `Alt` + `F10` (with words chosen, or in an open cell) | Go to the formatting bar. ← → walk it, `Enter` applies and `Esc` goes back to the words |
 | `Ctrl` + `Alt` + `1` · `2` · `3` (writing a document; `⌘` + `Option` on a Mac) | Heading · subheading · small heading |
 | `Ctrl`/`⌘` + `Shift` + `7` · `8` (writing a document) | Numbered list · bulleted list |
 | `Ctrl`/`⌘` + `K` (writing a document) | Put a link, or change the address of one already written |
@@ -66,6 +66,8 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `Ctrl`/`⌘` + `E` (in a document) | Switch between Rich text and Markdown |
 | `Ctrl`/`⌘` + `Shift` + `H` (in a document) | Open its history, to see or bring back an earlier version |
 | `Alt` + arrow (in a table: ↑ ↓ with a cell open, and all four in the Markdown view) | Move the row or the column the caret is on. On a Mac: `Ctrl` + `Alt` + ↑ ↓ with a cell open, and `Ctrl` + `Alt` + ← → in the Markdown view |
+| `Alt` + `Enter` (in an open cell) | Open its column's menu: type, width, total, sort and chart. `Esc` goes back to the cell |
+| `Shift` + `F10` · menu key · right-click (in a cell) | Open the cell's menu, with the speller's suggestions, its row and its column |
 
 ## In the Library
 

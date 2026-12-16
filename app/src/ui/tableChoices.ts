@@ -9,6 +9,7 @@ export type Headed = {
   readonly type: string;
   readonly total: string;
   readonly currency: string;
+  readonly proposed?: string;
 };
 
 export type ColumnWays = {
@@ -20,7 +21,28 @@ export type ColumnWays = {
   readonly insert: (right: boolean) => void;
   readonly remove: () => void;
   readonly markdown: () => void;
+  readonly widen: (by: number | "auto") => void;
+  readonly chart?: () => void;
 };
+
+const LAST_CURRENCY = "tisty.lastCurrency";
+
+export const lastCurrency = (): string => {
+  try {
+    return localStorage.getItem(LAST_CURRENCY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+export const keptCurrency = (code: string) => {
+  if (!code) return;
+  try {
+    localStorage.setItem(LAST_CURRENCY, code);
+  } catch {}
+};
+
+const WIDTH_STEP = 40;
 
 type Word = Parameters<typeof t>[0];
 
@@ -150,7 +172,10 @@ export const columnChoices = (head: Headed, options: string[], ways: ColumnWays)
             key: code,
             label: code,
             icon: ticked(head.currency === code),
-            onPick: () => ways.retype(wordsOf("money", code, head.total)),
+            onPick: () => {
+              keptCurrency(code);
+              ways.retype(wordsOf("money", code, head.total));
+            },
           })),
         ],
       },
@@ -164,18 +189,40 @@ export const columnChoices = (head: Headed, options: string[], ways: ColumnWays)
       apart: true,
       into: {
         label: t("tableType"),
-        choices: TYPES.map(([word, label]) => ({
-          key: word,
-          label: t(label),
-          icon: ticked(type === word),
-          // A new type keeps its total only where that total still adds up.
-          onPick: () => ways.retype(wordsOf(word, "", addsUp(word, head.total) ? head.total : "")),
-        })),
+        choices: TYPES.map(([word, label]) => {
+          const currency = word === "money" && type !== "money" ? (head.proposed ?? "") : "";
+          return {
+            key: word,
+            label: currency ? `${t(label)} · ${currency}` : t(label),
+            icon: ticked(type === word),
+            // A new type keeps its total only where that total still adds up.
+            onPick: () =>
+              ways.retype(wordsOf(word, currency, addsUp(word, head.total) ? head.total : "")),
+          };
+        }),
+      },
+    },
+    {
+      key: "width",
+      label: t("tableWidth"),
+      into: {
+        label: t("tableWidth"),
+        choices: [
+          { key: "wider", label: t("tableWider"), icon: "↔", onPick: () => ways.widen(WIDTH_STEP) },
+          { key: "narrower", label: t("tableNarrower"), onPick: () => ways.widen(-WIDTH_STEP) },
+          {
+            key: "auto",
+            label: t("tableWidthAuto"),
+            apart: true,
+            onPick: () => ways.widen("auto"),
+          },
+        ],
       },
     },
     { key: "rename", label: t("tableRename"), onPick: ways.rename },
     { key: "left", label: t("tableInsertLeft"), onPick: () => ways.insert(false) },
     { key: "right", label: t("tableInsertRight"), onPick: () => ways.insert(true) },
+    ...(ways.chart ? [{ key: "chart", label: t("tableChart"), onPick: ways.chart }] : []),
     { key: "markdown", label: t("tableAsMarkdown"), onPick: ways.markdown },
     {
       key: "remove",

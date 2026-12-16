@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { TableWent } from "../ui/paging";
 import { rowsShown, tabled } from "../ui/tabled";
 import { useTables } from "../ui/tableSheet";
+import { WORDS_BACK } from "../ui/wordsBack";
 
 const core = vi.hoisted(() => ({
   edit: vi.fn<(body: string, at: [number, number], ...edits: unknown[]) => Promise<string>>(),
@@ -268,6 +269,84 @@ describe("a table written in place", () => {
       column: 1,
       said: "Costo",
     });
+  });
+
+  it("widens a column by rewriting its rule through the page, and charts it under the table", async () => {
+    const { ways, seen } = made();
+    seen.onTable(asked("column", -1, 1));
+    await settle();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Width/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Wider/ }));
+    await settle();
+    expect(ways.whole).toHaveBeenCalledTimes(1);
+    expect(ways.whole.mock.calls[0][0]).toMatch(
+      /^\| Servicio \| Precio \{money CLP\} \|\n\| -+ \| -+: \|\n/,
+    );
+
+    seen.onTable(asked("column", -1, 1));
+    await settle();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Chart this table/ }));
+    await settle();
+    const text = ways.whole.mock.calls[1][0] as string;
+    expect(text.startsWith(BODY.trimEnd())).toBe(true);
+    expect(text).toContain("```mermaid\nxychart-beta\n");
+    expect(text).toContain('  x-axis ["Spotify", "Netflix"]');
+    expect(text).toContain("  bar [6490, 9990]");
+  });
+
+  it("opens a cell's menu where it was asked, and writes in the cell from it", async () => {
+    const { page, seen } = made();
+    seen.onTable(asked("menu", 0, 0));
+    await settle();
+    for (const name of [/Cut the cell/, /Copy the cell/, /Write in the cell/])
+      expect(screen.getByRole("menuitem", { name })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Write in the cell/ }));
+    await settle();
+    const input = page.querySelector<HTMLInputElement>(".table-input") as HTMLInputElement;
+    expect(input.value).toBe("Spotify");
+  });
+
+  it("opens the column's menu from a cell on Alt+Enter, after saving it", async () => {
+    const { page, seen } = made();
+    seen.onTable(asked("cell", 1, 1));
+    await settle();
+    const input = page.querySelector<HTMLInputElement>(".table-input") as HTMLInputElement;
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", altKey: true, bubbles: true }),
+    );
+    await settle();
+    expect(core.edit).not.toHaveBeenCalled();
+    expect(screen.getByRole("menuitem", { name: /Width/ })).toBeTruthy();
+    expect(page.querySelector(".table-input")).toBeNull();
+  });
+
+  it("gives the keys back to the sheet once what was picked from a column's menu is drawn", async () => {
+    const { page, ways, seen } = made();
+    const sheet = page.querySelector<HTMLElement>(".page") as HTMLElement;
+    sheet.focus = vi.fn();
+    const back = vi.fn();
+    window.addEventListener(WORDS_BACK, back);
+    seen.onTable(asked("column", -1, 1));
+    await settle();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Type/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Number/ }));
+    await settle();
+    expect(ways.whole).toHaveBeenCalledWith("next body");
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(sheet.focus).toHaveBeenCalledTimes(1);
+    expect(back).toHaveBeenCalledTimes(1);
+    window.removeEventListener(WORDS_BACK, back);
+  });
+
+  it("does not rewrite the text when it changed since the menu opened", async () => {
+    const { ways, seen } = made();
+    seen.onTable(asked("column", -1, 1));
+    await settle();
+    ways.latest.current = `${BODY}\nmore`;
+    fireEvent.click(screen.getByRole("menuitem", { name: /Chart this table/ }));
+    await settle();
+    expect(ways.whole).not.toHaveBeenCalled();
+    expect(ways.fail).toHaveBeenCalled();
   });
 
   it("sorts on screen in the core's order, turns it around, and saves it when asked", async () => {

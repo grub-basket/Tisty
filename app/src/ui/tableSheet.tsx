@@ -1,5 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { pressed, widened } from "tisty-editor/edit";
 import { charsAt, tablesIn, today } from "tisty-editor/read";
+import { platform } from "tisty-platform";
+import { copied, learnedWord, menuPasted, spelledWord } from "../core";
 import { fill, t } from "../locales";
 import {
   refused,
@@ -10,14 +13,18 @@ import {
   tableWritten,
 } from "../tables";
 import { cellBar } from "./cellBar";
+import { cellChoices } from "./cellChoices";
 import Menu, { type Choice } from "./Menu";
 import { type Seated, seatedNow } from "./pageLate";
+import { pasteHeard } from "./pageMenu";
 import { placeOf } from "./pagePlaces";
 import type { TableWent } from "./paging";
 import { type Mark, type Peeled, peeled, toggled } from "./peeled";
 import { seatedChoices } from "./seated";
+import { spelledAgain } from "./spelledAgain";
 import TableEditor, { type Picked } from "./TableEditor";
-import { columnChoices, wordsOf } from "./tableChoices";
+import { chartedUnder, chartOf, type Read } from "./tableChart";
+import { columnChoices, lastCurrency, wordsOf } from "./tableChoices";
 import {
   beside,
   cellOf,
@@ -33,6 +40,7 @@ import {
   viewed,
 } from "./tabled";
 import { endAfter, laidOver, rowAskedAgain } from "./tableMeanwhile";
+import { wordsBack } from "./wordsBack";
 
 type Ways = {
   /** The text as it is now, and as the page on screen was drawn from. */
@@ -95,6 +103,31 @@ const moved = (view: Viewing, to: (column: number) => number | null): Viewing =>
   };
 };
 
+const headsIn = (box: Element): HTMLElement[] =>
+  Array.from(box.querySelectorAll<HTMLElement>(":scope > table > thead th"));
+
+const readOf = (box: Element, names: readonly string[]): Read => ({
+  heads: headsIn(box).map((head, at) => ({ name: names[at] ?? "", type: head.dataset.type ?? "" })),
+  rows: Array.from(box.querySelectorAll<HTMLTableRowElement>(":scope > table > tbody > tr"))
+    .sort((one, other) => Number(one.dataset.row) - Number(other.dataset.row))
+    .map((row) =>
+      Array.from(row.cells, (cell) => ({
+        said: cell.textContent?.trim() ?? "",
+        key: cell.dataset.key,
+      })),
+    ),
+});
+
+const proposedNear = (heads: readonly HTMLElement[], column: number): string =>
+  [heads[column - 1], heads[column + 1]].find(
+    (one) => one?.dataset.type === "money" && one.dataset.currency,
+  )?.dataset.currency ?? lastCurrency();
+
+// Below four dashes the core leaves a column to its words.
+const UNSET = 3;
+const STEP = 10;
+const FEWEST = 4;
+
 const unlanded = (then: Place, edits: readonly TableEdit[]): Place | null => {
   if (edits.some((one) => one.kind === "rowAdd")) return null;
   const move = edits.find((one) => one.kind === "rowMove");
@@ -120,13 +153,38 @@ export const useTables = (
   // A cell clicked while the one left behind is still being saved opens once that save is drawn.
   const saving = useRef(0);
   const idle = useRef<(() => void)[]>([]);
+  const settling = useRef<(() => void)[]>([]);
+  const keysOwed = useRef(false);
   const saved = () => {
     saving.current -= 1;
     if (saving.current > 0) return;
     const waiting = idle.current;
     idle.current = [];
     for (const one of waiting) one();
+    settled();
   };
+  // A menu asked from a cell being written opens once its words are saved and drawn.
+  const settled = () => {
+    if (saving.current > 0 || !fresh()) return;
+    if (keysOwed.current) {
+      keysOwed.current = false;
+      // The ⋯ that held the focus inside the page is gone with the drawing, which leaves it on the frame's body.
+      const page = said.current.page();
+      if (page?.activeElement === page?.body)
+        page?.querySelector<HTMLElement>(".page")?.focus({ preventScroll: true });
+      wordsBack();
+    }
+    const waiting = settling.current;
+    settling.current = [];
+    for (const one of waiting) one();
+  };
+  const whenSettled = (then: () => void) => {
+    settling.current = [then];
+    settled();
+  };
+  const closeCell = () =>
+    said.current.page()?.querySelector(".table-input")?.dispatchEvent(new FocusEvent("blur"));
+  const escaped = useRef(false);
   const wanted = useRef<{ place: Place; seat: Seated["seat"] } | null>(null);
   // Keys pressed while the next cell is saved and opened are held for it instead of falling on the page.
   const ahead = useRef<{ said: string; stop: () => void; seat: Seated["seat"] } | null>(null);
@@ -149,6 +207,7 @@ export const useTables = (
     right?: number;
     label: string;
     choices: Choice[];
+    back?: Place;
   } | null>(null);
   const said = useRef(ways);
   said.current = ways;
@@ -430,7 +489,7 @@ export const useTables = (
     else if (passing) said.current.passed?.(charsAt(said.current.latest.current, at[1]), at);
   };
 
-  const opened = (place: Place) => {
+  const opened = (place: Place, ready?: (input: HTMLInputElement) => void) => {
     const page = said.current.page();
     const at = page && tablePlace(page, place.nth);
     const holder = page && cellOf(page, place.nth, place.row, place.column);
@@ -487,6 +546,7 @@ export const useTables = (
             finished(place, cell, now, how, marks, here);
           },
           true,
+          () => fromCell(place),
         );
         if (typed) input.setSelectionRange(typed.length, typed.length);
         if (step >= 0) {
@@ -497,6 +557,7 @@ export const useTables = (
           );
           return;
         }
+        ready?.(input);
         const box = tablesIn(page)[place.nth];
         if (box)
           unbar = cellBar(
@@ -537,6 +598,7 @@ export const useTables = (
     pending.current = null;
     if (next) opened(next);
     laidUnder();
+    settled();
   };
   const relay = useRef(relaid);
   relay.current = relaid;
@@ -550,6 +612,23 @@ export const useTables = (
     const page = said.current.page();
     return (fresh() && page && tablePlace(page, nth)) || was;
   };
+
+  const backing = Boolean(menu?.back);
+  useEffect(() => {
+    if (!backing) return;
+    const keyed = (event: KeyboardEvent) => {
+      escaped.current = event.key === "Escape";
+    };
+    const pointed = () => {
+      escaped.current = false;
+    };
+    window.addEventListener("keydown", keyed, true);
+    window.addEventListener("pointerdown", pointed, true);
+    return () => {
+      window.removeEventListener("keydown", keyed, true);
+      window.removeEventListener("pointerdown", pointed, true);
+    };
+  }, [backing]);
 
   const rowChoices = (asked: TableWent, nth: number): Choice[] => {
     const page = said.current.page();
@@ -618,11 +697,26 @@ export const useTables = (
     const box = page && tablesIn(page)[nth];
     const head = box?.querySelectorAll<HTMLElement>(":scope > table > thead th")[asked.column];
     if (!page || !box || !head) return [];
-    const name = headsNamed(page, nth)[asked.column] ?? "";
+    const names = headsNamed(page, nth);
+    const name = names[asked.column] ?? "";
     const type = head.dataset.type ?? "";
     const { column } = asked;
+    const chart = box.closest("li, blockquote") ? null : chartOf(readOf(box, names), column);
+    const rewritten = (change: (text: string, at: [number, number]) => string | null) => {
+      if (!fresh()) return said.current.lost(t("tableRefusedMoved"));
+      const text = said.current.latest.current;
+      const at = placeNow(nth, asked.at);
+      const next = change(text, [charsAt(text, at[0]), charsAt(text, at[1])]);
+      if (next !== null && next !== text) said.current.whole(next);
+    };
     return columnChoices(
-      { name, type, total: head.dataset.total ?? "", currency: head.dataset.currency ?? "" },
+      {
+        name,
+        type,
+        total: head.dataset.total ?? "",
+        currency: head.dataset.currency ?? "",
+        proposed: proposedNear(headsIn(box), column),
+      },
       optionsIn(page, nth, column, type === "tags"),
       {
         sort: (down) => sorted(nth, column, down),
@@ -651,7 +745,139 @@ export const useTables = (
             remapped(nth, (one) => (one === column ? null : one > column ? one - 1 : one)),
           ),
         markdown: () => said.current.markdown(placeNow(nth, asked.at), box),
+        widen: (by) => {
+          const now = said.current.page();
+          const drawn = (now && tablesIn(now)[nth]) || box;
+          const edge = headsIn(drawn)[column] ?? head;
+          const fit = Number(drawn.dataset.fit) || 1;
+          const wide = Math.round((edge.offsetWidth / fit + (by === "auto" ? 0 : by)) / STEP);
+          const dashes = by === "auto" ? UNSET : Math.max(FEWEST, wide);
+          rewritten((text, at) => widened(text, at, [[column, dashes]]));
+        },
+        chart: chart
+          ? () =>
+              rewritten((text, at) => {
+                const now = said.current.page();
+                const drawn = now && tablesIn(now)[nth];
+                const made = drawn ? chartOf(readOf(drawn, headsNamed(now, nth)), column) : null;
+                return made && chartedUnder(text, at[1], made);
+              })
+          : undefined,
       },
+    );
+  };
+
+  const cellAt = (place: Place) => {
+    const page = said.current.page();
+    const holder = page && cellOf(page, place.nth, place.row, place.column);
+    const edge = holder?.getBoundingClientRect();
+    const box = said.current.frame();
+    if (!edge) return null;
+    return {
+      x: (box?.left ?? 0) + edge.left,
+      y: (box?.top ?? 0) + edge.bottom,
+      top: (box?.top ?? 0) + edge.top,
+    };
+  };
+
+  const wentAt = (place: Place, at: [number, number]): TableWent => ({
+    kind: "table",
+    at,
+    act: "column",
+    row: place.row,
+    column: place.column,
+    x: 0,
+    y: 0,
+  });
+
+  const fromCell = (place: Place) => {
+    const here = seatedHere();
+    whenSettled(() => {
+      const page = said.current.page();
+      const table = page && tablePlace(page, place.nth);
+      const spot = cellAt(place);
+      if (!page || !table || !spot || !here.still()) return;
+      const name = headsNamed(page, place.nth)[place.column] ?? "";
+      const choices = columnMenu(wentAt(place, table), place.nth);
+      setMenu({ ...spot, label: fill("tableColumn", name), choices, back: place });
+    });
+  };
+
+  const cellWords = (place: Place, at: [number, number]): Promise<string> =>
+    tableWritten(said.current.latest.current, at).then(
+      (written) =>
+        (place.row < 0 ? written.heads[place.column] : written.rows[place.row]?.[place.column]) ??
+        "",
+    );
+
+  const cellMenu = (
+    asked: TableWent,
+    nth: number,
+    pointed: { x: number; y: number },
+    kept: (choices: Choice[]) => Choice[],
+  ) => {
+    const place = { nth, row: asked.row, column: asked.column };
+    const here = seatedHere();
+    const page = said.current.page();
+    const open = page?.querySelector(".table-input");
+    const writing = open?.parentElement === (page && cellOf(page, nth, asked.row, asked.column));
+    const word = asked.word ?? "";
+    const tongue = page?.documentElement.lang || document.documentElement.lang;
+    closeCell();
+    const spelling = word ? spelledWord(word, tongue) : Promise.resolve(null);
+    void spelling.then((spelled) =>
+      whenSettled(() => {
+        const now = said.current.page();
+        const table = now && tablePlace(now, nth);
+        if (!now || !table || !here.still()) return;
+        const went = wentAt(place, table);
+        const name = headsNamed(now, nth)[place.column] ?? "";
+        const column = { label: fill("tableColumn", name), choices: columnMenu(went, nth) };
+        const type = cellOf(now, nth, -1, place.column)?.dataset.type ?? "";
+        const words = (then: (was: string) => void) =>
+          void cellWords(place, table).then(then, (why) => said.current.fail(refused(why)));
+        const into = (said: string): TableEdit =>
+          place.row < 0
+            ? { kind: "rename", column: place.column, said }
+            : { kind: "cell", row: place.row, column: place.column, said };
+        const choices = cellChoices(word, spelled, {
+          guessed: (guess) =>
+            words((was) => {
+              const found = new RegExp(`(?<![\\p{L}\\p{M}])${word}(?![\\p{L}\\p{M}])`, "u");
+              if (found.test(was)) edited(table, [into(was.replace(found, () => guess))]);
+            }),
+          learned: () =>
+            void learnedWord(word, tongue).then(
+              (learned) => learned && spelledAgain(now.querySelector<HTMLElement>(".page")),
+            ),
+          write: () => opened(place),
+          copy: () => words((was) => void copied(was)),
+          cut: () =>
+            words((was) => {
+              void copied(was).then(() => edited(table, [into("")]));
+            }),
+          paste: PICKED.has(type)
+            ? undefined
+            : () =>
+                opened(place, (input) => {
+                  const keys = pressed("V");
+                  void pasteHeard(input, menuPasted(false)).then(
+                    (heard) => heard || said.current.lost(fill("pasteByKeys", keys)),
+                  );
+                }),
+          pasteByKeys: platform.abilities.pasteByKeys,
+          row: place.row < 0 ? null : { label: t("tableRow"), choices: rowChoices(went, nth) },
+          column,
+        });
+        const spot = writing ? cellAt(place) : pointed;
+        if (!spot) return;
+        setMenu({
+          ...spot,
+          label: place.row < 0 ? column.label : fill("tableCell", name),
+          choices: kept(choices),
+          back: writing ? place : undefined,
+        });
+      }),
     );
   };
 
@@ -666,7 +892,7 @@ export const useTables = (
     if (nth < 0) return;
     if (now.writing()) {
       now.leave();
-      return;
+      if (asked.act !== "menu") return;
     }
     const box = now.frame();
     const [left, top] = [box?.left ?? 0, box?.top ?? 0];
@@ -680,6 +906,7 @@ export const useTables = (
     const here = seatedHere();
     const kept = (choices: Choice[]) =>
       seatedChoices(choices, here.still, () => said.current.lost(t("choiceLost")));
+    if (asked.act === "menu") return cellMenu(asked, nth, at, kept);
     if (asked.act === "cell") {
       const place = { nth, row: asked.row, column: asked.column };
       if (saving.current > 0) wanted.current = { place, seat: said.current.seat() };
@@ -750,7 +977,15 @@ export const useTables = (
             at={{ x: menu.x, y: menu.y, top: menu.top, right: menu.right }}
             label={menu.label}
             choices={menu.choices}
-            onClose={() => setMenu(null)}
+            onClose={() => {
+              const back = escaped.current ? menu.back : undefined;
+              escaped.current = false;
+              setMenu(null);
+              if (back) return void setTimeout(() => opened(back));
+              // What was picked may redraw the page, which drops the keys, so they come back once it is drawn.
+              keysOwed.current = true;
+              setTimeout(settled);
+            }}
           />
         )}
         {picking && (

@@ -1,6 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Choice } from "../ui/Menu";
-import { type ColumnWays, columnChoices, type Headed, wordsOf } from "../ui/tableChoices";
+import {
+  type ColumnWays,
+  columnChoices,
+  type Headed,
+  keptCurrency,
+  lastCurrency,
+  wordsOf,
+} from "../ui/tableChoices";
 
 const ways = (): ColumnWays => ({
   sort: vi.fn(),
@@ -11,6 +18,7 @@ const ways = (): ColumnWays => ({
   insert: vi.fn(),
   remove: vi.fn(),
   markdown: vi.fn(),
+  widen: vi.fn(),
 });
 
 const head = (type: string, total = "", currency = ""): Headed => ({
@@ -123,8 +131,9 @@ url       => Sort A → Z | Sort Z → A | has
   it("ends with what every column has", () => {
     const asked = ways();
     const choices = columnChoices(head("number"), [], asked);
-    expect(choices.slice(-6).map((one) => one.key)).toEqual([
+    expect(choices.slice(-7).map((one) => one.key)).toEqual([
       "type",
+      "width",
       "rename",
       "left",
       "right",
@@ -140,5 +149,65 @@ url       => Sort A → Z | Sort Z → A | has
     expect(asked.rename).toHaveBeenCalled();
     expect(asked.markdown).toHaveBeenCalled();
     expect(asked.remove).toHaveBeenCalled();
+  });
+});
+
+describe("a column's width, chart and proposed currency", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("offers a wider, a narrower and an automatic width", () => {
+    const asked = ways();
+    const choices = columnChoices(head("number"), [], asked);
+    expect(inside(choices, "width").map((one) => one.key)).toEqual(["wider", "narrower", "auto"]);
+    picked(choices, "width", "wider");
+    picked(choices, "width", "narrower");
+    picked(choices, "width", "auto");
+    expect(asked.widen).toHaveBeenNthCalledWith(1, 40);
+    expect(asked.widen).toHaveBeenNthCalledWith(2, -40);
+    expect(asked.widen).toHaveBeenNthCalledWith(3, "auto");
+  });
+
+  it("offers a chart only where the table can give one", () => {
+    expect(columnChoices(head("number"), [], ways()).some((one) => one.key === "chart")).toBe(
+      false,
+    );
+    const asked = { ...ways(), chart: vi.fn() };
+    const choices = columnChoices(head("number"), [], asked);
+    picked(choices, "chart");
+    expect(asked.chart).toHaveBeenCalled();
+    const keys = choices.map((one) => one.key);
+    expect(keys.indexOf("chart")).toBeLessThan(keys.indexOf("markdown"));
+  });
+
+  it("proposes the currency of the neighbours on the money type, and writes it in the words", () => {
+    const asked = ways();
+    const proposed = { ...head("number"), proposed: "CLP" };
+    const choices = columnChoices(proposed, [], asked);
+    const money = inside(choices, "type").find((one) => one.key === "money");
+    expect(money?.label).toMatch(/ · CLP$/);
+    const plain = inside(choices, "type").find((one) => one.key === "number");
+    expect(plain?.label).not.toContain("·");
+    picked(choices, "type", "money");
+    expect(asked.retype).toHaveBeenCalledWith("money CLP");
+  });
+
+  it("proposes nothing on a column already money or with nothing to propose", () => {
+    const money = columnChoices({ ...head("money", "", "USD"), proposed: "CLP" }, [], ways());
+    expect(inside(money, "type").find((one) => one.key === "money")?.label).not.toContain("·");
+    const none = columnChoices(head("number"), [], ways());
+    expect(inside(none, "type").find((one) => one.key === "money")?.label).not.toContain("·");
+    const asked = ways();
+    picked(columnChoices(head("number"), [], asked), "type", "money");
+    expect(asked.retype).toHaveBeenCalledWith("money");
+  });
+
+  it("keeps the currency picked to propose it next time", () => {
+    expect(lastCurrency()).toBe("");
+    const asked = ways();
+    picked(columnChoices(head("money"), [], asked), "currency", "EUR");
+    expect(lastCurrency()).toBe("EUR");
+    expect(asked.retype).toHaveBeenCalledWith("money EUR");
+    keptCurrency("");
+    expect(lastCurrency()).toBe("EUR");
   });
 });

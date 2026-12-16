@@ -10,7 +10,8 @@ export type TableAct =
   | "keep"
   | "unfilter"
   | "star"
-  | "toggle";
+  | "toggle"
+  | "menu";
 
 export const BOXES = ".page .table[data-at]";
 

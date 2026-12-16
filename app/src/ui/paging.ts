@@ -65,6 +65,7 @@ export type TableWent = {
   y: number;
   top?: number;
   right?: number;
+  word?: string;
 };
 
 // A picture or a diagram, as the viewer shows it; only a kept file can be saved or opened.

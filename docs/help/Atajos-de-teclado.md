@@ -50,7 +50,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `Ctrl`/`⌘` + `B` · `I` · `U` (escribiendo un documento) | Negrita · cursiva · subrayado |
 | `Ctrl`/`⌘` + `Shift` + `X` · `Shift` + `C` (escribiendo un documento) | Tachado · código |
 | `Ctrl`/`⌘` + `Shift` + `H` (escribiendo un documento) | Pintar con el último rotulador que usaste. La primera vez, el amarillo |
-| `Alt` + `F10` (con palabras elegidas) | Ir a la barra de formato. ← → la recorren, `Enter` aplica y `Esc` vuelve a las palabras |
+| `Alt` + `F10` (con palabras elegidas, o en una celda abierta) | Ir a la barra de formato. ← → la recorren, `Enter` aplica y `Esc` vuelve a las palabras |
 | `Ctrl` + `Alt` + `1` · `2` · `3` (escribiendo un documento; `⌘` + `Option` en un Mac) | Título · subtítulo · título pequeño |
 | `Ctrl`/`⌘` + `Shift` + `7` · `8` (escribiendo un documento) | Lista numerada · lista con viñetas |
 | `Ctrl`/`⌘` + `K` (escribiendo un documento) | Poner un enlace, o cambiar la dirección de uno ya escrito |
@@ -66,6 +66,8 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `Ctrl`/`⌘` + `E` (en un documento) | Cambiar entre Enriquecido y Markdown |
 | `Ctrl`/`⌘` + `Shift` + `H` (en un documento) | Abrir su historial, para ver o traer de vuelta una versión anterior |
 | `Alt` + flecha (en una tabla: ↑ ↓ con una celda abierta, y las cuatro en la vista Markdown) | Mover la fila o la columna donde está el cursor. En un Mac: `Ctrl` + `Alt` + ↑ ↓ con una celda abierta, y `Ctrl` + `Alt` + ← → en la vista Markdown |
+| `Alt` + `Enter` (en una celda abierta) | Abrir el menú de su columna: tipo, ancho, total, orden y gráfico. `Esc` vuelve a la celda |
+| `Shift` + `F10` · tecla de menú · clic derecho (en una celda) | Abrir el menú de la celda, con las sugerencias del corrector, su fila y su columna |
 
 ## En la Biblioteca
 

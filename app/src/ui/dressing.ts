@@ -38,7 +38,7 @@ import { SAY } from "./saying";
 import { signers } from "./signers";
 import { offeredAsParts } from "./staging";
 import { stickable, sticking } from "./sticking";
-import { dragging, tabled } from "./tabled";
+import { cellMenus, dragging, tabled } from "./tabled";
 import { GLIMPSES } from "./webcarding";
 import { gripped, widening } from "./widening";
 import { type Lending, lend, notWidget } from "./widgeting";
@@ -662,6 +662,14 @@ export const wired = (page: Document, reach: () => Reaching) => {
         { kind: "table", at, act: "row", row: from, column: -1, to, x: 0, y: 0 },
         reach(),
       );
+  });
+  cellMenus(page, () => {
+    const now = reach();
+    if (!now.onTable) return undefined;
+    return ({ box, row, column, x, y, word }) => {
+      const at = placeOf(box);
+      if (at) answered(page, { kind: "table", at, act: "menu", row, column, x, y, word }, now);
+    };
   });
   sticking(page, () => {
     const now = reach();

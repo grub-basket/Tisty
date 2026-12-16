@@ -93,6 +93,7 @@ export {
   recalled,
   unquoted,
 } from "./callouts";
+export { TYPES } from "./edit/tableTypes";
 export { begun, folded, matched, terms } from "./finding";
 export { type Finished, finished } from "./finishing";
 export { type Field, fields, frontLines, keyed, type Laid, laidIn, overgrown } from "./front";

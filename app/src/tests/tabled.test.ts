@@ -2,17 +2,22 @@ import { describe, expect, it, vi } from "vitest";
 import { went } from "../ui/paging";
 import {
   beside,
+  type CellAsked,
+  cellMenus,
   cellOf,
   dragging,
   dressedTable,
+  headsNamed,
   type Leaving,
   nthOf,
   rowsShown,
   tableClicked,
   tabled,
   tablePlace,
+  typeSaid,
   typing,
   viewed,
+  wordNear,
 } from "../ui/tabled";
 
 const TABLE = `<div class="table" data-at="0-90"><table><thead><tr><th scope="col">Servicio</th><th scope="col" data-type="select">Categoría</th><th scope="col" data-type="date">Cobro</th><th scope="col" data-type="check">Activa</th></tr></thead><tbody>
@@ -355,6 +360,220 @@ describe("a table inside a list item or a quote", () => {
     const adding = made.querySelectorAll<HTMLElement>(".row-add")[2] as HTMLElement;
     expect(went(adding, false)).toMatchObject({ kind: "table", at: [161, 211], act: "rowAdd" });
     expect(went(made.querySelectorAll(".table")[1] as Element, false)).toBeNull();
+  });
+});
+
+const MONEY = TABLE.replace(
+  '<th scope="col">Servicio</th>',
+  '<th scope="col" data-type="money" data-currency="CLP">Servicio</th>',
+);
+
+describe("the type shown in a head", () => {
+  it("says the type and, for money, its currency", () => {
+    const head = (type: string, currency = "") => {
+      const made = page(
+        `<table><thead><tr><th data-type="${type}" data-currency="${currency}"></th></tr></thead></table>`,
+      );
+      return typeSaid(made.querySelector("th") as HTMLElement);
+    };
+    expect(head("date")).toBe("Date");
+    expect(head("money", "CLP")).toBe("Money · CLP");
+    expect(head("money")).toBe("Money");
+    expect(head("number", "CLP")).toBe("Number");
+    expect(head("")).toBe("");
+    expect(head("nonsense")).toBe("");
+  });
+
+  it("is a mark of its own in each typed head, left out of the head's name", () => {
+    const made = page(MONEY);
+    tabled(made);
+    const heads = Array.from(made.querySelectorAll("th"));
+    expect(heads[0].querySelector(".col-type")?.textContent).toBe("Money · CLP");
+    expect(heads[0].querySelector(".col-type")?.getAttribute("aria-hidden")).toBe("true");
+    expect(heads[1].querySelector(".col-type")?.textContent).toBe("Choice");
+    expect(heads[0].querySelector('[data-act="column"]')?.getAttribute("aria-label")).toBe(
+      "Servicio column menu, Money · CLP",
+    );
+    expect(headsNamed(made, 0)).toEqual(["Servicio", "Categoría", "Cobro", "Activa"]);
+  });
+
+  it("is no mark in a head with no type, which keeps the plain menu label", () => {
+    const made = dressed();
+    const head = made.querySelector("th") as HTMLElement;
+    expect(head.querySelector(".col-type")).toBeNull();
+    expect(head.querySelector('[data-act="column"]')?.getAttribute("aria-label")).toBe(
+      "Column menu: Servicio",
+    );
+  });
+});
+
+describe("a cell asking for its menu from its keys", () => {
+  it("ends on Alt+Enter and opens the menu, and on no other Enter", () => {
+    for (const init of [
+      { ctrlKey: true, altKey: true },
+      { altKey: true, metaKey: true },
+    ]) {
+      const menu = vi.fn();
+      const input = typing(
+        cellOf(dressed(), 0, 0, 0) as HTMLElement,
+        "x",
+        "Cell",
+        vi.fn(),
+        false,
+        menu,
+      );
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ...init }));
+      expect(menu).not.toHaveBeenCalled();
+    }
+    const done = vi.fn();
+    const menu = vi.fn();
+    const input = typing(
+      cellOf(dressed(), 0, 0, 0) as HTMLElement,
+      "Spotify",
+      "Cell",
+      done,
+      false,
+      menu,
+    );
+    const alt = new KeyboardEvent("keydown", { key: "Enter", altKey: true, cancelable: true });
+    input.dispatchEvent(alt);
+    expect(alt.defaultPrevented).toBe(true);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(done).toHaveBeenCalledWith("Spotify", "blur");
+    expect(menu).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes Alt+Enter as a plain Enter when there is no menu to open", () => {
+    const done = vi.fn();
+    const input = typing(cellOf(dressed(), 0, 0, 0) as HTMLElement, "x", "Cell", done);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", altKey: true }));
+    expect(done).toHaveBeenCalledWith("x", "enter");
+  });
+
+  it("stays open while the focus goes into the cell's bar, and ends when it goes anywhere else", () => {
+    const made = dressed();
+    const bar = made.createElement("div");
+    bar.className = "cell-bar";
+    const button = made.createElement("button");
+    bar.append(button);
+    made.body.append(bar);
+    const done = vi.fn();
+    const input = typing(cellOf(made, 0, 0, 0) as HTMLElement, "x", "Cell", done);
+    input.dispatchEvent(new FocusEvent("blur", { relatedTarget: button }));
+    expect(done).not.toHaveBeenCalled();
+    input.dispatchEvent(new FocusEvent("blur", { relatedTarget: made.body }));
+    expect(done).toHaveBeenCalledWith("x", "blur");
+  });
+});
+
+describe("the word near a caret", () => {
+  // What is written with | where the caret is, then the word it touches.
+  const NEAR = `
+hola| mundo        => hola
+ho|la mundo        => hola
+hola |mundo        => mundo
+|hola              => hola
+hola|              => hola
+don't| stop        => don't
+'quoted'|          => quoted
+12|3               =>
+ | x               =>
+niño| y            => niño
+`;
+
+  it("is the letters around it, with the quotes at its ends dropped, and none for no letters", () => {
+    for (const line of NEAR.trim().split("\n")) {
+      const [written, word = ""] = line.split("=>").map((one) => one.trim());
+      const text = line.split("=>")[0].replace(/^\s/, "").replace(/\s+$/, "");
+      const at = text.indexOf("|");
+      expect(wordNear(text.replace("|", ""), at), written).toBe(word);
+    }
+    expect(wordNear("abc", 99)).toBe("abc");
+    expect(wordNear("", 0)).toBe("");
+  });
+});
+
+describe("a right click on a table written in place", () => {
+  const asking = (html = TABLE) => {
+    const made = page(html);
+    tabled(made);
+    const asked = vi.fn<(asked: CellAsked) => void>();
+    cellMenus(made, () => asked);
+    return { made, asked };
+  };
+
+  const click = (target: Element, init: MouseEventInit = {}) => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  it("asks for the cell's menu with its row, column and place, and keeps the browser's own away", () => {
+    const { made, asked } = asking();
+    const cell = cellOf(made, 0, 1, 2) as HTMLElement;
+    const reached = vi.fn();
+    made.addEventListener("contextmenu", reached);
+    const event = click(cell, { clientX: 30, clientY: 40 });
+    expect(event.defaultPrevented).toBe(true);
+    expect(reached).not.toHaveBeenCalled();
+    expect(asked).toHaveBeenCalledWith({
+      box: made.querySelector(".table"),
+      row: 1,
+      column: 2,
+      x: 30,
+      y: 40,
+      word: "",
+    });
+  });
+
+  it("is row -1 on a head, and the cell's edge when asked from the keyboard", () => {
+    const { made, asked } = asking();
+    click(made.querySelectorAll("th")[1], { clientX: 5, clientY: 6 });
+    expect(asked.mock.calls[0][0]).toMatchObject({ row: -1, column: 1, x: 5, y: 6 });
+    click(cellOf(made, 0, 0, 0) as HTMLElement);
+    expect(asked.mock.calls[1][0]).toMatchObject({ row: 0, column: 0, x: 0, y: 0 });
+  });
+
+  it("takes the word under the pointer from the text it fell on", () => {
+    const { made, asked } = asking();
+    const cell = cellOf(made, 0, 0, 0) as HTMLElement;
+    const text = made.createTreeWalker(cell, NodeFilter.SHOW_TEXT).nextNode() as Text;
+    const range = made.createRange();
+    range.setStart(text, Math.min(3, text.length));
+    made.caretRangeFromPoint = () => range;
+    click(cell, { clientX: 9, clientY: 9 });
+    expect(asked.mock.calls[0][0].word).toBe("Spotify");
+  });
+
+  it("takes the word from the caret when the cell is open for writing", () => {
+    const { made, asked } = asking();
+    const cell = cellOf(made, 0, 0, 0) as HTMLElement;
+    const input = typing(cell, "hola mundo", "Cell", () => {});
+    input.setSelectionRange(8, 8);
+    click(input, { clientX: 9, clientY: 9 });
+    expect(asked.mock.calls[0][0]).toMatchObject({ row: 0, column: 0, word: "mundo" });
+    expect(asked.mock.calls[0][0].x).toBe(0);
+  });
+
+  it("leaves the browser's menu where it cannot ask: no asker, outside a table or on its bar", () => {
+    const made = page(`${TABLE}<p>Outside</p>`);
+    tabled(made);
+    const asked = vi.fn();
+    let ready = false;
+    cellMenus(made, () => (ready ? asked : undefined));
+    expect(click(cellOf(made, 0, 0, 0) as HTMLElement).defaultPrevented).toBe(false);
+    ready = true;
+    expect(click(made.querySelector("p") as Element).defaultPrevented).toBe(false);
+    expect(click(made.querySelector(".table-bar") as Element).defaultPrevented).toBe(false);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("leaves a table not dressed alone", () => {
+    const made = page();
+    const asked = vi.fn();
+    cellMenus(made, () => asked);
+    expect(click(made.querySelector("td") as Element).defaultPrevented).toBe(false);
+    expect(asked).not.toHaveBeenCalled();
   });
 });
 

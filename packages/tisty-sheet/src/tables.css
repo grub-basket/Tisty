@@ -211,6 +211,24 @@ th > button[data-act="column"]:focus-visible {
   opacity: 1;
   background: var(--tisty-sheet);
 }
+/* The type shows only while the pointer or the focus is on its column. */
+th > .col-type {
+  position: absolute;
+  top: 6px;
+  right: 30px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--tisty-sheet);
+  color: var(--tisty-soft);
+  font-size: 0.8em;
+  font-weight: 400;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+th:is(:hover, :focus-within) > .col-type {
+  opacity: 1;
+}
 th[aria-sort="ascending"]::before {
   content: "↑ ";
   color: var(--tisty-accent);

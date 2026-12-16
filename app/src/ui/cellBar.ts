@@ -20,9 +20,18 @@ export const cellBar = (
     for (const [one, open, close] of shown)
       one.setAttribute("aria-pressed", String(holds(marks(), open, close)));
   };
+  let stood: [number, number] | null = null;
+  const backToCell = () => {
+    const kept = stood;
+    stood = null;
+    input.focus();
+    if (kept) input.setSelectionRange(...kept);
+    chosen();
+  };
   const pressed = (open: string, close: string) => {
     press(open, close);
     lit();
+    if (bar.contains(page.activeElement)) backToCell();
   };
   const { formats, pens } = formatButtons(page, t, pressed);
   // A link is not a mark a whole cell takes from a button; it is written in the cell's Markdown.
@@ -45,6 +54,37 @@ export const cellBar = (
     if (!found) return;
     event.preventDefault();
     pressed(found[2], found[3]);
+  });
+  const pressable = () =>
+    Array.from(bar.querySelectorAll<HTMLButtonElement>("button")).filter((one) => !one.hidden);
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "F10" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    event.preventDefault();
+    stood = [input.selectionStart ?? 0, input.selectionEnd ?? 0];
+    bar.hidden = false;
+    pressable()[0]?.focus();
+  });
+  bar.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      return backToCell();
+    }
+    const buttons = pressable();
+    const at = buttons.indexOf(page.activeElement as HTMLButtonElement);
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const edge = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : null;
+    if (at < 0 || (step === 0 && edge === null)) return;
+    event.preventDefault();
+    buttons[edge ?? (at + step + buttons.length) % buttons.length]?.focus();
+  });
+  // The keys leaving the bar for anywhere but the cell end the cell, as its own blur would.
+  bar.addEventListener("focusout", (event) => {
+    const next = event.relatedTarget as Node | null;
+    if (!stood || (next && (bar.contains(next) || next === input))) return;
+    stood = null;
+    input.dispatchEvent(new FocusEvent("blur"));
   });
   // Like the page's own bar it waits for words chosen in the cell, leaving the lines around the table free.
   const chosen = () => {
