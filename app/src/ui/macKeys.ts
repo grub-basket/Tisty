@@ -53,3 +53,6 @@ export const pageJump = (event: Pressed): "start" | "end" | null => {
   if (event.shiftKey || event.altKey || event.isComposing || !modKey(event)) return null;
   return keys.pageEdge(event);
 };
+
+// The history opens on Google Docs' own keys, as the palette writes them.
+export const HISTORY_KEYS = platform.keys.command === "⌘" ? "⌥⇧⌘H" : "Ctrl+Alt+Shift+H";

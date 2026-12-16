@@ -149,6 +149,12 @@ describe("the document's actions in the palette", () => {
     ]);
   });
 
+  it("show the history's own keys, which are not the last pen's", () => {
+    const row = docActions(docOf(), null).find((one) => one.key === "history");
+
+    expect(row?.keys).toMatch(/^(Ctrl\+Alt\+Shift\+H|⌥⇧⌘H)$/);
+  });
+
   it("offer only what the document reaches", () => {
     const rows = docActions({ id: "abcd-0001" }, null);
 

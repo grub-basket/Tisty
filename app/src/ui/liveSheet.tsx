@@ -119,7 +119,7 @@ export function TitleRow({ frame, children }: Row) {
 const versionsOf = (): Choice[] => {
   const open = docReach()?.history;
   if (!open) return [];
-  const keys = `${platform.keys.command} Shift H`;
+  const keys = `${platform.keys.command} ${platform.keys.option} Shift H`;
   return [{ key: "versions", label: t("paletteHistory"), keys, apart: true, onPick: open }];
 };
 

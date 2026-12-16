@@ -41,7 +41,9 @@ const atTop = (swept: Swept): boolean => {
 const useHistoryKey = () => {
   useEffect(() => {
     const pressed = (event: KeyboardEvent) => {
-      if (!modKey(event) || !event.shiftKey || event.altKey || letterOf(event) !== "h") return;
+      // Google Docs' own keys; Ctrl+Shift+H alone is the last pen, and on a Mac ⌥ makes the H another letter.
+      const h = letterOf(event) === "h" || event.code === "KeyH";
+      if (!modKey(event) || !event.shiftKey || !event.altKey || !h) return;
       const open = docReach()?.history;
       if (!open) return;
       event.preventDefault();

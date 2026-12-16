@@ -221,10 +221,22 @@ describe("the key that opens the history", () => {
   const press = (init: KeyboardEventInit) =>
     fireEvent.keyDown(window, { key: "H", code: "KeyH", ...init });
 
-  it("is Ctrl+Shift+H", () => {
+  it("is Ctrl+Alt+Shift+H, as in Google Docs", () => {
+    render(<SweepLine file="a.md" />);
+    press({ ctrlKey: true, altKey: true, shiftKey: true });
+    expect(reached.doc?.history).toHaveBeenCalledTimes(1);
+  });
+
+  it("is read from the key's place when ⌥ turns the H into another letter", () => {
+    render(<SweepLine file="a.md" />);
+    press({ key: "Ó", ctrlKey: true, altKey: true, shiftKey: true });
+    expect(reached.doc?.history).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves Ctrl+Shift+H to the last pen", () => {
     render(<SweepLine file="a.md" />);
     press({ ctrlKey: true, shiftKey: true });
-    expect(reached.doc?.history).toHaveBeenCalledTimes(1);
+    expect(reached.doc?.history).not.toHaveBeenCalled();
   });
 
   it("is not Ctrl+H alone", () => {
@@ -236,6 +248,6 @@ describe("the key that opens the history", () => {
   it("is nothing when the document has no history", () => {
     reached.doc = {};
     render(<SweepLine file="a.md" />);
-    expect(() => press({ ctrlKey: true, shiftKey: true })).not.toThrow();
+    expect(() => press({ ctrlKey: true, altKey: true, shiftKey: true })).not.toThrow();
   });
 });

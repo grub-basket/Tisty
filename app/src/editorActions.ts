@@ -4,7 +4,7 @@ import { fill, soughtBy, t, type Word } from "./locales";
 import { MEASURE_WORDS } from "./measureMenu";
 import { type DocReach, docReach, type PageReach } from "./ui/editorReach";
 import type { Choice } from "./ui/Menu";
-import { shortcut } from "./ui/macKeys";
+import { HISTORY_KEYS, shortcut } from "./ui/macKeys";
 import type { Pickable } from "./ui/Picker";
 
 const DESIGN_WORDS: Record<(typeof DESIGNS)[number], Word> = {
@@ -74,6 +74,7 @@ const docRows = (doc: DocReach): Row[] => {
       glyph: "↺",
       label: t("paletteHistory"),
       words: soughtBy("paletteHistory"),
+      keys: HISTORY_KEYS,
       onPick: () => docReach()?.history?.(),
     });
   const id = doc.id;

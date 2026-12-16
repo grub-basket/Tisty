@@ -22,7 +22,7 @@ describe("the history in the page's own choices", () => {
     reached.doc = { history };
     await opened();
     const row = screen.getByRole("menuitem", { name: new RegExp(t("paletteHistory")) });
-    expect(row.textContent).toMatch(/H/);
+    expect(row.textContent).toMatch(/(Alt|⌥) Shift H/);
     await userEvent.click(row);
     expect(history).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("menu")).toBeNull();

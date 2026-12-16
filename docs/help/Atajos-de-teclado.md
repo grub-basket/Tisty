@@ -67,7 +67,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `Ctrl`/`⌘` + `F1` (en un documento) | Mostrar la barra de herramientas sobre la hoja y llevar las teclas a ella. ← → la recorren y `Esc` vuelve al texto. También aparece al dejar el ratón sobre la hoja, y se va al escribir salvo que la fijes |
 | `Ctrl`/`⌘` + `Shift` + `F` (en un documento) | Entrar al modo enfoque o salir de él. `Esc` también sale |
 | `Ctrl`/`⌘` + `Shift` + `R` (en un documento) | Entrar al modo lector o salir de él |
-| `Ctrl`/`⌘` + `Shift` + `H` (en un documento) | Abrir su historial, para ver o traer de vuelta una versión anterior |
+| `Ctrl`/`⌘` + `Alt`/`⌥` + `Shift` + `H` (en un documento) | Abrir su historial, para ver o traer de vuelta una versión anterior |
 | `Alt` + flecha (en una tabla: ↑ ↓ con una celda abierta, y las cuatro en la vista Markdown) | Mover la fila o la columna donde está el cursor. En un Mac: `Ctrl` + `Alt` + ↑ ↓ con una celda abierta, y `Ctrl` + `Alt` + ← → en la vista Markdown |
 | `Alt` + `Enter` (en una celda abierta) | Abrir el menú de su columna: tipo, ancho, total, orden y gráfico. `Esc` vuelve a la celda |
 | `Shift` + `F10` · tecla de menú · clic derecho (en una celda) | Abrir el menú de la celda, con las sugerencias del corrector, su fila y su columna |
