@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fenceJustOpened, fenceNamed, fenceOpened } from "../ui/pageFences";
+import { fencedAt, fenceJustOpened, fenceNamed, fenceOpened } from "../ui/pageFences";
 
 const applied = (text: string, moved: ReturnType<typeof fenceOpened>) =>
   moved ? text.slice(0, moved.edit.from) + moved.edit.insert + text.slice(moved.edit.to) : text;
@@ -53,5 +53,29 @@ describe("Enter right after the backticks", () => {
   it("still breaks a line in a block with words in it", () => {
     expect(fenceJustOpened("```\nlet a\n```", 9)).toBe(false);
     expect(fenceJustOpened("```\n\nlet a\n```", 4)).toBe(false);
+  });
+});
+
+const at = (text: string, line: string) => text.indexOf(line);
+
+describe("fencedAt", () => {
+  it("tells a line under an open fence is fenced", () => {
+    const text = "Fin\n\n```\npython\n```\n";
+    expect(fencedAt(text, at(text, "python"))).toBe(true);
+  });
+
+  it("tells a line under a closed fence is not", () => {
+    const text = "```js\nuno\n```\nfuera\n";
+    expect(fencedAt(text, at(text, "fuera"))).toBe(false);
+  });
+
+  it("takes no backtick fence whose info string holds a backtick", () => {
+    const text = "```js x``` y\n\nabajo\n";
+    expect(fencedAt(text, at(text, "abajo"))).toBe(false);
+  });
+
+  it("opens a tilde fence whatever its info string holds", () => {
+    const text = "~~~ a`b\nadentro\n~~~\n";
+    expect(fencedAt(text, at(text, "adentro"))).toBe(true);
   });
 });

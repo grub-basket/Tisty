@@ -4,6 +4,9 @@
 // A case with `pending` stands for a finding still open (`pendingNative`, only where the browser writes the
 // plain words itself; `pendingMac`, only with a Mac's keys): it is run and told of, and never fails the run.
 
+// As late as a busy machine answers, so the keys come before the drawings they wait on.
+const SLOW_CORE_MS = 150;
+
 const settled = async (frame) => {
   await frame.parentFrame().waitForFunction(() => window.engines.drawn());
 };
@@ -192,6 +195,30 @@ const code = [
       await typed("[a](b) *x*");
     },
     "# T\n\nFin\n\n```python\n[a](b) *x*\n```\n",
+  ),
+  // A slow machine draws the fence as code after the Enter that names it: the words, not the drawing, say it is fenced.
+  fromFin(
+    "e02FenceNamedBeforeItIsDrawnAsCode",
+    async ({ typed, press, coreSlowed }) => {
+      await coreSlowed(SLOW_CORE_MS, async () => {
+        await typed("```python");
+        await press("Enter");
+      });
+      await typed("[a](b) *x*");
+    },
+    "# T\n\nFin\n\n```python\n[a](b) *x*\n```\n",
+  ),
+  fromFin(
+    "e02LinesTypedInAFenceBeforeItIsDrawnStayOneApart",
+    async ({ typed, press, coreSlowed }) => {
+      await coreSlowed(SLOW_CORE_MS, async () => {
+        await typed("```");
+        await typed("uno");
+        await press("Enter");
+        await typed("dos");
+      });
+    },
+    "# T\n\nFin\n\n```\nuno\ndos\n```\n",
   ),
   {
     name: "e02DownArrowLeavesACodeBlockAtTheEnd",

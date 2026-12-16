@@ -4,7 +4,7 @@ import type { Begun } from "./pageBegun";
 import { blank } from "./pageBlocks";
 import { type Caret, FRONT } from "./pageCaret";
 import { lineEnd, type Span } from "./pageEdits";
-import { fenceJustOpened, fenceNamed, fenceOpened } from "./pageFences";
+import { fencedAt, fenceJustOpened, fenceNamed, fenceOpened } from "./pageFences";
 import type { Formats } from "./pageFormats";
 import { inOneCodeBlock, leftOver } from "./pageInputEdges";
 import { mendedOver, type Putting } from "./pageLaidOver";
@@ -181,14 +181,16 @@ export const typingOn = (
         return;
       }
     }
+    // A key may come before the drawing that shows the fence as code, so the words say whether the line is fenced.
+    const fenced = coded || fencedAt(text, one.from);
     const named =
-      kind === "insertParagraph" && coded && one.from === one.to && fenceNamed(text, one.from);
+      kind === "insertParagraph" && fenced && one.from === one.to && fenceNamed(text, one.from);
     if (named) return put(named.edit, named.caret);
-    if (kind === "insertParagraph" && coded && fenceJustOpened(text, one.from)) return;
-    const at = one.from === one.to && !coded ? closedRun(text, one.from) : one.from;
+    if (kind === "insertParagraph" && fenced && fenceJustOpened(text, one.from)) return;
+    const at = one.from === one.to && !fenced ? closedRun(text, one.from) : one.from;
     const to = Math.max(at, one.to);
-    if (kind === "insertLineBreak" && !coded) return brokenAt(text, at, to, mend);
-    const insert = kind === "insertLineBreak" ? "\n" : parted(text, at, coded);
+    if (kind === "insertLineBreak" && !fenced) return brokenAt(text, at, to, mend);
+    const insert = kind === "insertLineBreak" ? "\n" : parted(text, at, fenced);
     if (!mend) return put({ from: at, to, insert });
     const laid = mendedOver(text, { from: at, to }, insert, mend);
     return put(laid.edit, mend.last ? laid.edit.from + laid.edit.insert.length : laid.caret);
