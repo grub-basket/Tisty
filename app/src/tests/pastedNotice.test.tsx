@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { dropLater, undo } from "../dropLater";
 import { t } from "../locales";
+import { lendFoot } from "../ui/noticeFoot";
 import PastedNotice from "../ui/PastedNotice";
 import { PASTED_SHAPED, type PastedShaped } from "../ui/pagePasting";
 
@@ -66,5 +67,22 @@ describe("the notice of a paste that became headings or lists", () => {
       vi.advanceTimersByTime(10_500);
     });
     expect(screen.queryByText(t("pastedShaped"))).toBeNull();
+  });
+
+  it("stands as one more line at the page's foot when a page lends it, clear of the words", () => {
+    const foot = document.createElement("div");
+    document.body.append(foot);
+    act(() => lendFoot(foot));
+    render(<Room />);
+    const asText = vi.fn(() => true);
+    told({ asText, gone: () => false });
+    const line = screen.getByText(t("pastedShaped")).closest("output") as HTMLElement;
+    expect(foot.contains(line)).toBe(true);
+    expect(line.closest(".cheer")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: t("pastedAsText") }));
+    expect(asText).toHaveBeenCalledOnce();
+    expect(foot.textContent).toBe("");
+    act(() => lendFoot(null));
+    foot.remove();
   });
 });
