@@ -829,6 +829,9 @@ fn a_task_with_every_step_ticked_is_asked_to_be_said_done_once_at_the_stop() {
     assert!(reason.contains("Ship the hooks"), "{reason}");
     assert!(reason.contains(EVERY_STEP), "{reason}");
     assert!(reason.contains("`task_resolve`"), "{reason}");
+    let more = reason.find("Is more work planned").expect(reason);
+    assert!(more < reason.find("`task_resolve`").unwrap(), "{reason}");
+    assert!(!reason.contains(" now"), "{reason}");
 
     assert_eq!(stopped(&home, "claude-code", &in_session("s-ready")), "");
 }

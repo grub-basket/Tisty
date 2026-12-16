@@ -77,7 +77,8 @@ This one reaches every agent, but only when the agent calls Tisty.
 
 - Suppose the agent keeps working, but leaves the task it opened without a word for ten minutes, or while it writes three other things.
   Then Tisty's next answer asks it once to tick what it did.
-- If it finished, Tisty asks it to say so, with the proof.
+- If every step is ticked, Tisty first asks whether more is planned, such as another round, a review or a fix, so it adds it as steps.
+  Then, if the whole task is done, it asks it to say so, with the proof.
 
 **The hooks.**
 They let Tisty speak to your agent at certain moments, even if the agent never calls Tisty.
@@ -89,7 +90,7 @@ They work from the agent's next session on, while the door is open:
   - its own last open tasks on this computer;
   - what moved and what is pressing.
 - If a turn edited files without writing anything in Tisty, the hooks hand the turn back once. That way it ticks what it finished.
-- If a turn left every step of its task ticked without saying it's done, they also hand it back once. That never happens on a task of yours.
+- If a turn left every step of its task ticked without saying it's done, they also hand it back once. First they ask whether more is planned, to add it as steps, and only then to say it done. That never happens on a task of yours.
 - After a `git push`, a `gh pr create` or a `gh pr merge`, they say which one happened and ask to record the pull request on its task, or the branch while it has no pull request. In Claude Code, Devin Desktop and OpenCode, they ask at once. In the others, when the turn ends.
   If that task has open parts, they name the part instead or, with several, ask which one and list them.
 - After it says a task is done, if it works on a branch with commits main lacks, as of the last `git fetch`, and neither the task, its parent nor its parts records a branch or a pull request, and the agent named none when saying it, they ask it to record it. In Claude Code, Devin Desktop and OpenCode.

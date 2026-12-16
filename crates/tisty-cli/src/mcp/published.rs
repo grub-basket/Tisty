@@ -51,7 +51,7 @@ pub(crate) struct Notice {
 const THEN_LEAVE: &str = concat!(
     " ",
     left_whole!(),
-    " If the work is done and proven, call `task_resolve` (`outcome: \"done\"`) with the branch, \
+    " If the whole task is done and proven, call `task_resolve` (`outcome: \"done\"`) with the branch, \
      the commit and how you verified it; do not wait for the merge."
 );
 
@@ -59,7 +59,7 @@ const THEN_LEAVE: &str = concat!(
 const THEN_LEAVE_MERGED: &str = concat!(
     " ",
     left_whole!(),
-    " If the work is done and proven, call `task_resolve` (`outcome: \"done\"`) with the branch, \
+    " If the whole task is done and proven, call `task_resolve` (`outcome: \"done\"`) with the branch, \
      the commit and how you verified it."
 );
 

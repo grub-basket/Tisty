@@ -371,7 +371,7 @@ Si el agente lo deja pasar, el hook calla hasta que vuelva a llamar a Tisty. Un 
 
 También le devuelve el turno en otros dos casos:
 
-- Una vez, cuando todos los pasos de su tarea están marcados o descartados, al menos uno marcado, y no la dijo hecha. Es para un `task_resolve` (`outcome: "done"`) con la prueba.
+- Una vez, cuando todos los pasos de su tarea están marcados o descartados, al menos uno marcado, y no la dijo hecha. Primero le pregunta si queda algo planeado, como otra ronda, una revisión o una corrección, para agregarlo como pasos con `task_edit_steps` (`action: "add"`). Solo con la tarea entera hecha y probada le pide un `task_resolve` (`outcome: "done"`) con la prueba.
 - Después de un `git push`, un `gh pr create` o un `gh pr merge`, dice cuál pasó y le pide anotar el pull request en su tarea. En Claude Code, Devin y OpenCode, en el acto; en los demás, al terminar el turno.
   - Si esa tarea es una madre con partes abiertas, y ningún registro tiene aún ese pull request, nombra la parte en su lugar: la que la sesión leyó por última vez, o su única parte abierta, dicha como probable. Con varias partes abiertas, le pide la parte a la que pertenece y las nombra.
 
@@ -385,12 +385,12 @@ Cuando un paso del agente resulta tuyo, como probarlo a mano, publicar o mergear
 ```json
 > task_edit_steps {"task": "…", "action": "remove", "step": "Probar el pago en el teléfono", "to_person": true}
 { "to_person": true, "companion_made": true,
-  "said": "Handed 1 step(s) to the person's task \"Webhook de confirmación: lo que te toca\", made for them now: it never holds yours open. 2 left on \"Webhook de confirmación\"; call `task_resolve` (`outcome: \"done\"`) when they are done." }
+  "said": "Handed 1 step(s) to the person's task \"Webhook de confirmación: lo que te toca\", made for them now: it never holds yours open. 2 left on \"Webhook de confirmación\"; add a round still planned as steps, and call `task_resolve` (`outcome: \"done\"`) once the whole task is done." }
 ```
 
 - Cada tarea tiene una sola compañera tuya, así que tus tareas siguen siendo pocas.
 - Tu parte nunca deja abierta la del agente. Al confirmar la del agente, la tuya sigue ahí.
-- Al terminar, el agente llama a `task_resolve` (`outcome: "done"`) con la rama o el PR y cómo lo comprobó. No espera el merge: Tisty responde «Said done, not published…» con lo que aún no está publicado. Si el git de este equipo muestra el trabajo sin subir, el primer `done` se rechaza, hasta que lo sube o dice `why`.
+- Al terminar la tarea entera, con sus rondas, su revisión y sus correcciones, el agente llama a `task_resolve` (`outcome: "done"`) con la rama o el PR y cómo lo comprobó. No espera el merge: Tisty responde «Said done, not published…» con lo que aún no está publicado. Si el git de este equipo muestra el trabajo sin subir, el primer `done` se rechaza, hasta que lo sube o dice `why`.
 
 Al final de la sesión, `workspace_search` con `part_of` ya muestra «Webhook de confirmación» **en curso**, con 1 de 3 pasos y la primera línea de su estado.
 

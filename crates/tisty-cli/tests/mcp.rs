@@ -6818,7 +6818,7 @@ fn proposing_several_with_steps_says_what_to_do_with_them_once() {
     let text = said["result"]["content"][0]["text"].as_str().unwrap();
     assert!(
         text.contains(
-            "2 of them carry steps: tick each with `task_edit_steps` as you do it, `task_resolve` (`outcome: \"done\"`) when all are."
+            "2 of them carry steps: tick each with `task_edit_steps` as you do it, add a round still planned as steps, and `task_resolve` (`outcome: \"done\"`) once the whole task is done."
         ),
         "{text}"
     );

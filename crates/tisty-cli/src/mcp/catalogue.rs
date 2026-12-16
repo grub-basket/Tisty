@@ -233,7 +233,10 @@ moment you finish it and `action` «untick» for a tick you gave by mistake. The
 what stands now — done, left, decisions in force, ruled out — written whole over the last on \
 its page. On the person's own, ticking a step \
 you did gives your word: the step waits for them, and their ticks are never yours to take back. \
-When the work is done and proven, call `task_resolve` (`outcome` «done») in the turn it ends, with the branch and commit, \
+Done is the whole task: everything it asks for, with its rounds, your review and the fixes \
+after it, never a round of it. When more is planned — another round, a review, a fix — add it \
+as steps with `task_edit_steps` (`action` «add») before your turn ends, even with every step ticked. \
+When the whole task is done and proven, call `task_resolve` (`outcome` «done»), with the branch and commit, \
 how you verified it and what is left for the person; it is refused while a step is neither \
 ticked nor discarded, a part of yours is still open and unmarked, a pending item is open or a PR \
 failed. Do not wait for merging; say plainly what is not published: the answer opens with it. \
@@ -312,7 +315,7 @@ apart; «you» is this session only, and the same client elsewhere is «(another
 A whole's index gives each part a line: its stage and steps, its state's first line, `(old)` \
 when what moved since is newer, its own step up next, its corrections and key notes. It counts \
 «Parts: X of N closed», and names under «Ready to say done» each part with every step ticked: \
-`task_resolve` each once its work is proven. The whole's own state ages with its parts. \
+`task_resolve` each once the whole part is done and proven, adding a round still planned as steps first. The whole's own state ages with its parts. \
 A step not to be done is discarded with `why` and \
 stays in sight; `undiscard` undoes it. A note about one step names it in `step`, which reads that step as begun unless the note is \
 `important`. A pull request, \
@@ -352,12 +355,13 @@ or they ask. A task an agent said done or not doing waits for the person and is 
 it as you go: `task_edit_steps` (`action` «tick») each step the moment it is done, with its `state`, so the next session \
 starts where this one stopped; `workspace_read` brings that state first and only the notes after it, and \
 `notes` the log. Reading it again while you hold its text, send the `print` its last `workspace_read` gave: \
-unchanged, it says only so. When every step is done and the work holds, `task_resolve` (`outcome` «done») with the proof; a decision that outlasts \
+unchanged, it says only so. When every step is done, first add as steps what is still planned — another round, \
+a review, a fix; only when the whole task is done and holds, `task_resolve` (`outcome` «done») with the proof; a decision that outlasts \
 the task goes in its subject's living document.
 
 An answer may carry `ask` when the task you opened went ten minutes, or three writes elsewhere, \
-without a write from you: answer with one `task_edit_steps` (`tick`) and its `state`, or `task_resolve` (`done`) with the proof \
-if the work is done. It comes once, until you write on that task again.
+without a write from you: answer with one `task_edit_steps` (`tick`) and its `state`, adding as steps what is still \
+planned, or `task_resolve` (`done`) with the proof if the whole task is done. It comes once, until you write on that task again.
 
 ## Documents
 

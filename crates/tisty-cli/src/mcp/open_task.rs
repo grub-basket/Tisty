@@ -239,10 +239,12 @@ pub(crate) fn ready_to_say_done(paths: &Paths, said: &str) -> Option<String> {
     };
     ready.then(|| {
         format!(
-            "Every step of {:?} is {ticked}, but it is not said done. If the work is done and \
-             proven, call `task_resolve` (`outcome: \"done\"`) now, {}; what only the person can \
-             do goes to them with `task_edit_steps` (`action: \"remove\"`, `to_person: true`). \
-             If it is not done, end your turn.",
+            "Every step of {:?} is {ticked}, but it is not said done. Is more work planned on \
+             it: another round, a review, a fix? Add it as steps with `task_edit_steps` \
+             (`action: \"add\"`) before your turn ends. Only when the whole task is done and \
+             proven, call `task_resolve` (`outcome: \"done\"`), {}; what only the person can do \
+             goes to them with `task_edit_steps` (`action: \"remove\"`, `to_person: true`). \
+             Otherwise, end your turn.",
             task.title,
             super::chores::proof_asked(&state, task)
         )
@@ -306,15 +308,25 @@ pub(super) fn question(state: &State, task: &Task, due: &Due) -> Option<Value> {
         true => " If you were working on another task, update that one instead.",
         false => "",
     };
+    let finish = match (all, left.is_empty()) {
+        (1.., true) => {
+            " Is more work planned on it: another round, a review, a fix? Add it as steps with \
+             `task_edit_steps` (`action: \"add\"`). Only when the whole task is done and proven, \
+             call `task_resolve` (`outcome: \"done\"`) with the proof."
+        }
+        _ => {
+            " When the whole task is done, call `task_resolve` (`outcome: \"done\"`) with the \
+             proof."
+        }
+    };
     let said = format!(
         concat!(
             "Is {:?} up to date? {}{}{}. Leave it ",
             left_whole!(),
-            " If the work is done, call `task_resolve` (`outcome: \"done\"`) with the proof. A \
-             decision, something ruled out or a block goes in `task_note`, with `step` when it is \
-             one step's.{}"
+            "{} A decision, something ruled out or a block goes in `task_note`, with `step` when \
+             it is one step's.{}"
         ),
-        task.title, quiet, missing, stale, another
+        task.title, quiet, missing, stale, finish, another
     );
     Some(json!({
         "task": task.id.to_string(),

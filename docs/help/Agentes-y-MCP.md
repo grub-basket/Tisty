@@ -503,7 +503,7 @@ Pasa cuando el agente sigue llamando a Tisty y la tarea que abrió lleva diez mi
 
 - La siguiente respuesta le pregunta una vez si esa tarea quedó al día.
 - Le nombra la tarea y lo que falta: los pasos sin marcar, o que todos están marcados o descartados y no dijo que terminó.
-- Le pide dejarla al día en una sola llamada: los pasos que terminó y el estado de la tarea. O, si el trabajo está hecho, decirlo con la prueba.
+- Le pide dejarla al día en una sola llamada: los pasos que terminó y el estado de la tarea. Con todos los pasos marcados, primero le pregunta si queda algo planeado, como otra ronda, una revisión o una corrección, para agregarlo como pasos. Solo si la tarea entera está hecha, le pide decirlo con la prueba.
 - Nunca le pide anotar su avance.
 - Vuelve a preguntar solo después de que el agente escribe en esa tarea.
 - Llega a todos los agentes, aunque solo cuando llaman a Tisty.
@@ -521,7 +521,7 @@ Solo los corren los agentes nombrados arriba, en **Hooks**. Claude Desktop y Dee
 - Mientras dejas que un agente anote, cuando un turno editó archivos y no escribió nada en Tisty, Tisty le devuelve el turno una vez. Si eso era trabajo de una tarea, Tisty le pide que lo deje en un solo `task_edit_steps` (`action: "tick"` o `"set_state"`), con los pasos terminados y el estado.
 - Si el agente lo deja pasar, Tisty calla hasta que el agente vuelva a llamarlo. Así, el trabajo fuera de una tarea cuesta como mucho un turno extra.
 - En GitHub Copilot ese turno puede gastar una solicitud premium.
-- Cuando todos los pasos de su tarea están marcados o descartados, al menos uno marcado, y no la dijo hecha, Tisty le devuelve el turno una vez, para un `task_resolve` (`outcome: "done"`) con la prueba.
+- Cuando todos los pasos de su tarea están marcados o descartados, al menos uno marcado, y no la dijo hecha, Tisty le devuelve el turno una vez. Primero le pregunta si queda algo planeado, para agregarlo como pasos, y solo con la tarea entera hecha le pide un `task_resolve` (`outcome: "done"`) con la prueba.
 - Después de un `git push`, un `gh pr create` o un `gh pr merge`, Tisty dice cuál pasó y le pide anotar el pull request, o la rama, en su tarea: en Claude Code, Devin Desktop y OpenCode en el acto, en los demás al terminar el turno. Si esa tarea es una madre con partes abiertas, nombra la parte en su lugar o, con varias, pregunta cuál y las nombra.
 - Después de decir que una tarea está hecha en una rama con commits que main no tiene, sin rama ni pull request nombrados en esa llamada ni anotados en la tarea, su madre o sus partes, Tisty le pide anotarlos (Claude Code, Devin Desktop y OpenCode).
 - Antes de dejar un archivo de texto fuera de un repo, se le pregunta una vez si va en Tisty ([[Hooks y skills|Hooks-y-skills]]).

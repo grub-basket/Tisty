@@ -368,7 +368,7 @@ If the agent lets it pass, the hook stays quiet until it calls Tisty again. A tu
 
 It also hands the turn back in two other cases:
 
-- Once, when every step of its task is ticked or discarded, at least one of them ticked, and it is not said done. This is for a `task_resolve` (`outcome: "done"`) with the proof.
+- Once, when every step of its task is ticked or discarded, at least one of them ticked, and it is not said done. It first asks whether more is planned, such as another round, a review or a fix, to add it as steps with `task_edit_steps` (`action: "add"`). Only with the whole task done and proven does it ask for a `task_resolve` (`outcome: "done"`) with the proof.
 - After a `git push`, `gh pr create` or `gh pr merge`, it says which one happened and asks to record the pull request on its task. In Claude Code, Devin and OpenCode at once; in the others, when the turn ends.
   - If that task is a mother with open parts, and no record holds that pull request yet, it names the part instead: the one the session last read, or its only open part, said as likely. With several open parts, it asks for the part it belongs to and lists them.
 
@@ -382,12 +382,12 @@ When a step of the agent's turns out to be yours, like trying it by hand, publis
 ```json
 > task_edit_steps {"task": "…", "action": "remove", "step": "Try the payment on the phone", "to_person": true}
 { "to_person": true, "companion_made": true,
-  "said": "Handed 1 step(s) to the person's task \"Confirmation webhook: your part\", made for them now: it never holds yours open. 2 left on \"Confirmation webhook\"; call `task_resolve` (`outcome: \"done\"`) when they are done." }
+  "said": "Handed 1 step(s) to the person's task \"Confirmation webhook: your part\", made for them now: it never holds yours open. 2 left on \"Confirmation webhook\"; add a round still planned as steps, and call `task_resolve` (`outcome: \"done\"`) once the whole task is done." }
 ```
 
 - Each task has one companion of yours, so your tasks stay few.
 - Your part never holds the agent's open. Confirming the agent's leaves yours in place.
-- When it is done, the agent calls `task_resolve` (`outcome: "done"`) with the branch or the pull request and how it checked it. It does not wait for the merge: Tisty answers «Said done, not published…» with what is not published yet. When this computer's git shows the work not pushed, the first `done` is refused, until it pushes or says `why`.
+- When the whole task is done, with its rounds, its review and its fixes, the agent calls `task_resolve` (`outcome: "done"`) with the branch or the pull request and how it checked it. It does not wait for the merge: Tisty answers «Said done, not published…» with what is not published yet. When this computer's git shows the work not pushed, the first `done` is refused, until it pushes or says `why`.
 
 At the end of the session, `workspace_search` with `part_of` already shows «Confirmation webhook» **under way**, with 1 of 3 steps and the first line of its state.
 

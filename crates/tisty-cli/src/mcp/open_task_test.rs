@@ -240,6 +240,26 @@ fn every_step_ticked_asks_to_say_it_done() {
 }
 
 #[test]
+fn a_task_with_every_step_ticked_asks_about_more_work_before_it_offers_to_say_done() {
+    let said_of = |task: &Task| {
+        question(&State::default(), task, &due(task.id)).unwrap()["said"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+
+    let ticked = task_with(&[("Write the parser", true), ("Wire the menu", true)]);
+    let said = said_of(&ticked);
+    let more = said.find("Is more work planned").expect(&said);
+    let resolve = said.find("task_resolve").expect(&said);
+    assert!(more < resolve, "{said}");
+    assert!(!said.contains(" now"), "{said}");
+
+    let open = task_with(&[("Write the parser", true), ("Wire the menu", false)]);
+    assert!(!said_of(&open).contains("Is more work planned"));
+}
+
+#[test]
 fn steps_said_done_on_the_persons_task_are_counted_as_everywhere_else() {
     let said = |steps: &[(&str, bool)], words: usize| {
         let mut task = task_with(steps);

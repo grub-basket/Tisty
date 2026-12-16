@@ -595,8 +595,8 @@ fn with_nothing_else_left_a_part_to_say_done_is_up_next_and_says_how_to_close_it
     assert!(whole["up_next"].get("step").is_none(), "{whole}");
     assert!(
         told.contains(
-            "(say_done): every step of it is ticked and nothing is left on it; say it done \
-             with `task_resolve`"
+            "(say_done): every step of it is ticked and nothing is left on it; add a round \
+             still planned as steps, or, once the whole task is done, say it done with `task_resolve`"
         ),
         "{told}"
     );

@@ -174,7 +174,7 @@ pub(super) fn propose(
             match stepped {
                 0 => String::new(),
                 n => format!(
-                    "\n{n} of them carry steps: tick each with `task_edit_steps` as you do it, `task_resolve` (`outcome: \"done\"`) when all are."
+                    "\n{n} of them carry steps: tick each with `task_edit_steps` as you do it, add a round still planned as steps, and `task_resolve` (`outcome: \"done\"`) once the whole task is done."
                 ),
             },
         ),
@@ -441,8 +441,8 @@ pub(super) fn proposed(
             ),
             n => format!(
                 "Created the task {title:?} {where_at}, tagged {tagged}, with {n} step(s): \
-                 tick each with `task_edit_steps` as you do it, `task_resolve` (`outcome: \"done\"`) \
-                 when all are.{parts_said} [{id}]"
+                 tick each with `task_edit_steps` as you do it, add a round still planned as steps, \
+                 and `task_resolve` (`outcome: \"done\"`) once the whole task is done.{parts_said} [{id}]"
             ),
         },
         Value::Object(kept),
@@ -878,8 +878,10 @@ pub(super) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
              (`action: \"remove\"`, `to_person: true`); then this one."
         ),
         (0, _) => format!(
-            "None left: call `task_resolve` (`outcome: \"done\"`) once the work is done and \
-             proven, {}. Do not wait for merging; say plainly what is not published.",
+            "None left. If another round, a review or a fix is planned, add it as steps with \
+             `task_edit_steps` (`action: \"add\"`). Once the whole task is done and proven, call \
+             `task_resolve` (`outcome: \"done\"`), {}. Do not wait for merging; say plainly what \
+             is not published.",
             proof_asked(&state, task)
         ),
         (_, Some(_)) if let Some(part) = part_up_next(&state, &ticked) => {

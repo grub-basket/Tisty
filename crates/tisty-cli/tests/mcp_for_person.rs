@@ -491,7 +491,10 @@ fn the_last_tick_says_to_say_done_without_waiting_for_merging() {
         json!({ "action": "tick", "task": id, "step": "a" }),
     );
     let why = text(&said);
-    assert!(why.contains("None left: call `task_resolve`"), "{why}");
+    assert!(
+        why.contains("None left. If another round, a review or a fix is planned"),
+        "{why}"
+    );
     assert!(
         why.contains("Do not wait for merging; say plainly what is not published."),
         "{why}"
@@ -1443,7 +1446,7 @@ fn the_last_tick_of_a_whole_with_an_open_part_names_the_part_and_not_the_whole_s
 
     let why = text(&said);
     assert!(why.contains("1 part(s) of yours are still open"), "{why}");
-    assert!(!why.contains("None left: call `task_resolve`"), "{why}");
+    assert!(!why.contains("None left."), "{why}");
 }
 
 fn person_parts_of(served: &Served, mother: &str) -> Vec<tisty_core::model::Task> {

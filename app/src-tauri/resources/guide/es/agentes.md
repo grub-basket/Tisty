@@ -77,7 +77,8 @@ Esta llega a todos los agentes, pero solo cuando el agente llama a Tisty.
 
 - Supón que el agente sigue trabajando, pero deja la tarea que abrió sin una palabra suya durante diez minutos, o mientras escribe otras tres cosas.
   Entonces la siguiente respuesta de Tisty le pide una vez que marque lo que hizo.
-- Si terminó, Tisty le pide que lo diga, con la prueba.
+- Si marcó todos los pasos, Tisty primero le pregunta si queda algo planeado, como otra ronda, una revisión o una corrección, para que lo agregue como pasos.
+  Luego, si la tarea entera está hecha, le pide que lo diga, con la prueba.
 
 **Los hooks.**
 Hacen que Tisty le hable a tu agente en ciertos momentos, aunque el agente nunca lo llame.
@@ -89,7 +90,7 @@ Funcionan desde la próxima sesión del agente, mientras la puerta esté abierta
   - sus últimas tareas abiertas en este equipo;
   - lo que se movió y lo que apremia.
 - Si un turno editó archivos sin anotar nada en Tisty, los hooks le devuelven el turno una vez. Así marca lo que terminó.
-- Si un turno dejó marcados todos los pasos de su tarea sin decir que la terminó, también se lo devuelven una vez. Nunca pasa con una tarea tuya.
+- Si un turno dejó marcados todos los pasos de su tarea sin decir que la terminó, también se lo devuelven una vez. Primero le preguntan si queda algo planeado, para agregarlo como pasos, y solo después que la diga hecha. Nunca pasa con una tarea tuya.
 - Después de un `git push`, un `gh pr create` o un `gh pr merge`, dicen cuál pasó y le piden anotar el pull request en su tarea, o la rama mientras no tenga pull request. En Claude Code, Devin Desktop y OpenCode, se lo piden al momento. En los demás, al terminar el turno.
   Si esa tarea tiene partes abiertas, nombran la parte en su lugar o, con varias, preguntan cuál y las nombran.
 - Después de que dice que una tarea está hecha, si trabaja en una rama con commits que main no tiene, según el último `git fetch`, y ni la tarea, ni su madre ni sus partes anotan una rama o un pull request, y el agente no nombró ninguno al decirlo, le piden anotarla. En Claude Code, Devin Desktop y OpenCode.

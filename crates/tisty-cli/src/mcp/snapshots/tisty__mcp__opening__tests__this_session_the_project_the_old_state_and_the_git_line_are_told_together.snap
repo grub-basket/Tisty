@@ -12,4 +12,4 @@ Other open tasks, last written by any agent on any computer, newest first:
 - "Review the report" in the inbox [00000000000000000000000004], last written [when] by Codex on another computer: not started
 - "Rename the folders" in the inbox [00000000000000000000000003], last written [when] by Claude Code on Studio: not started
 Not visible here: commits another computer has not pushed, and what it wrote in Tisty since its last sync.
-Before working on one of these tasks, call `workspace_read`; as you finish steps of one you lead, call `task_edit_steps` (`action: "tick"`), and `task_resolve` (`outcome: "done"`) with the proof when it is done. A task is yours or the person's, never both: what only they can do goes in their own task. `workspace_resume` gives the whole picture.
+Before working on one of these tasks, call `workspace_read`; as you finish steps of one you lead, call `task_edit_steps` (`action: "tick"`), and `task_resolve` (`outcome: "done"`) with the proof when the whole task is done. A task is yours or the person's, never both: what only they can do goes in their own task. `workspace_resume` gives the whole picture.

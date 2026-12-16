@@ -878,8 +878,8 @@ impl Reading<'_> {
         }
         let after = match ahead.why {
             tisty_core::up_next::Why::SayDone => {
-                ": every step of it is ticked and nothing is left on it; say it done with \
-                 `task_resolve`"
+                ": every step of it is ticked and nothing is left on it; add a round still planned \
+                 as steps, or, once the whole task is done, say it done with `task_resolve`"
             }
             _ => "",
         };

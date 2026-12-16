@@ -121,7 +121,7 @@ pub(crate) fn opening(paths: &Paths, client: &str, ours: &Ours) -> Option<String
     lines.push(format!(
         "Before working on one of these tasks, call `workspace_read`; as you finish steps of one \
          you lead, call `task_edit_steps` (`action: \"tick\"`), and `task_resolve` (`outcome: \"done\"`) with \
-         the proof when it is done. {} `workspace_resume` gives the whole picture.",
+         the proof when the whole task is done. {} `workspace_resume` gives the whole picture.",
         super::ONE_OWNER
     ));
     Some(capped(lines))

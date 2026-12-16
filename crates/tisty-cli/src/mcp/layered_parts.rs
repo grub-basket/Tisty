@@ -342,8 +342,8 @@ impl Reading<'_> {
             n => format!(" and {n} more"),
         };
         told.text.push_str(&format!(
-            "\nReady to say done, every step ticked: {}{more}; `task_resolve` each once its \
-             work is proven.",
+            "\nReady to say done, every step ticked: {}{more}; `task_resolve` each once the \
+             whole part is done and proven, adding a round still planned as steps first.",
             named.join(", ")
         ));
         told.whole.insert(

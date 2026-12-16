@@ -284,14 +284,14 @@ pub(super) fn unplan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let said = match (&there, to_person, made) {
         (Some((_, other)), true, true) => format!(
             "Handed {} step(s) to the person's task {other:?}{part_of}, made for them now: it \
-             never holds yours open. {left} left on {:?}; call `task_resolve` (`outcome: \
-             \"done\"`) when they are done.{stays}{page}",
+             never holds yours open. {left} left on {:?}; add a round still planned as steps, and call \
+             `task_resolve` (`outcome: \"done\"`) once the whole task is done.{stays}{page}",
             ids.len(),
             task.title
         ),
         (Some((_, other)), true, false) => format!(
             "Handed {} step(s) to the person's task {other:?}{part_of}, at the end of its steps. \
-             {left} left on {:?}; call `task_resolve` (`outcome: \"done\"`) when they are done.{stays}{page}",
+             {left} left on {:?}; add a round still planned as steps, and call `task_resolve` (`outcome: \"done\"`) once the whole task is done.{stays}{page}",
             ids.len(),
             task.title
         ),
