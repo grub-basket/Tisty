@@ -185,7 +185,7 @@ export const launched = async (type, url, launch = {}, native = false) => {
   }
 };
 
-export const sheetOf = async (page, doc, inline) => {
-  await page.evaluate(([one, task]) => window.engines.open(one, task), [doc, Boolean(inline)]);
+export const sheetOf = async (page, doc, inline, shaping) => {
+  await page.evaluate(([one, task, shaped]) => window.engines.open(one, task, shaped), [doc, Boolean(inline), Boolean(shaping)]);
   return page.frames().find((other) => other !== page.mainFrame() && !other.isDetached());
 };

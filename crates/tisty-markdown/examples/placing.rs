@@ -38,6 +38,13 @@ enum Asked {
         from: usize,
         to: usize,
     },
+    // A table's menu changes the table through the core, as the window's own command does.
+    #[serde(rename = "table_edit")]
+    TableEdit {
+        body: String,
+        at: (usize, usize),
+        edits: Vec<tisty_markdown::grid::Edit>,
+    },
 }
 
 struct Held {
@@ -124,6 +131,12 @@ fn answer(held: &mut Option<Held>, asked: Asked) -> Value {
             Sent::Body(body) => reread(held, &body, now, from, to),
             Sent::Edit(edit) => edited(held, &edit, now, from, to),
         },
+        Asked::TableEdit { body, at, edits } => {
+            match tisty_markdown::grid::edits(&body, at.0..at.1, &edits) {
+                Ok(next) => json!(next),
+                Err(why) => json!({ "refused": why.word() }),
+            }
+        }
     }
 }
 

@@ -33,6 +33,22 @@ const RESTS_MS = [400, 1000];
 const REST_CHANCE = 0.05;
 // Drawn from their own seed and laid between the steps, so every seed keeps the walk it always had.
 const RESTS_SEED = 0x5bd1e995;
+
+// What a paste brings: words, lines, a list, a table, code, a spreadsheet's cells, the page's own Markdown and a web page.
+const PASTES = [
+  { plain: "palabras pegadas" },
+  { plain: "una línea\notra línea" },
+  { plain: "- uno pegado\n- dos pegado" },
+  { plain: "| x | y |\n|---|---|\n| 1 | 2 |" },
+  { plain: "```\ncódigo pegado\n  con sangría\n```" },
+  { plain: "nombre\tvalor\nalfa\t1" },
+  { own: "## Pegado\n\nUn párrafo **propio** pegado." },
+  { html: "<p>de <b>la web</b> pegado</p>", plain: "de la web pegado" },
+];
+
+// The sheet's bench answers no translation of a web page, so a page of its own takes only what needs none.
+const pastesFor = (start) => (start.entry === "sheet.tsx" ? PASTES.filter((one) => !one.html) : PASTES);
+
 const KOREAN = ["안녕하세요", "한글", "가나다", "하나", "사랑해요"];
 const DEAD = [["´", "é"], ["´", "á"], ["`", "è"], ["¨", "ü"], ["^", "ê"], ["~", "ñ"]];
 
@@ -67,6 +83,22 @@ const KINDS = [
   [1, one(() => REDO)],
   [3, one(clickOf)],
   [2, one((random) => ["beside", Number(random().toFixed(3))])],
+  [3, (random, start) => [["paste", pick(random, pastesFor(start))]]],
+  [
+    2,
+    one((random) => {
+      const times = random() < 0.6 ? 1 : 2;
+      return random() < 0.6
+        ? ["all", times, "type", pick(random, LETTERS)]
+        : ["all", times, "press", pick(random, ["Backspace", "Delete", "Escape", "ArrowRight"])];
+    }),
+  ],
+  [2, one(() => ["press", "Escape"])],
+  // Esc chooses the caret's block, Ctrl+C carries it and a click elsewhere takes the paste.
+  [3, (random) => [["copied", ...clickOf(random).slice(1)]]],
+  [2, one(() => ["menu"])],
+  // Only a table of the real Sheet has the menus, so its start leans on them.
+  [10, one((random) => ["retype", Number(random().toFixed(3)), Number(random().toFixed(3))]), (start) => start.tables],
 ];
 
 // Composing is held apart from the walks that CI runs until the input method's open findings are fixed.
@@ -77,20 +109,22 @@ const COMPOSED_KINDS = [
 
 const weightOf = (kinds) => kinds.reduce((sum, [weight]) => sum + weight, 0);
 
-const stepsOf = (random, kinds) => {
+const stepsOf = (random, kinds, start) => {
   let left = random() * weightOf(kinds);
   for (const [weight, made] of kinds) {
     left -= weight;
-    if (left < 0) return made(random);
+    if (left < 0) return made(random, start);
   }
-  return kinds[0][1](random);
+  return kinds[0][1](random, start);
 };
 
-export const stepsFor = (seed, start, count, composing = false) => {
+export const stepsFor = (seed, start, count, { composing = false } = {}) => {
   const random = randomOf(seed);
-  const kinds = composing ? [...KINDS, ...COMPOSED_KINDS] : KINDS;
+  const kinds = [...KINDS, ...(composing ? COMPOSED_KINDS : [])].filter(
+    ([, , fits]) => !fits || fits(start),
+  );
   const steps = start.doc ? [clickOf(random)] : [];
-  while (steps.length < count) steps.push(...stepsOf(random, kinds));
+  while (steps.length < count) steps.push(...stepsOf(random, kinds, start));
   return restedIn(seed, steps.slice(0, count));
 };
 
@@ -99,7 +133,9 @@ const restedIn = (seed, steps) => {
   return steps.flatMap((step, at) => (at > 0 && random() < REST_CHANCE ? [["rest", pick(random, RESTS_MS)], step] : [step]));
 };
 
-export const deletes = ([kind, key]) => kind === "choose" || (kind === "press" && DELETES.has(key));
+// Ctrl+A and a key may take the line or the page it chose; the oracle holds the first Ctrl+A to its line.
+export const deletes = ([kind, key]) =>
+  kind === "choose" || kind === "all" || (kind === "press" && DELETES.has(key));
 
 const spotOf = ([across, along, beside]) => {
   const sheet = document.querySelector(".page");
@@ -165,11 +201,65 @@ const OFF_MAC = {
   "Alt+Shift+ArrowLeft": ["Control+Shift+ArrowLeft"],
   "Alt+Backspace": ["Control+Backspace"],
   "Meta+Backspace": ["Shift+Home", "Backspace"],
+  "Meta+a": ["Control+a"],
 };
 
 const pressed = async ({ press, onMac }, key, many = 1) => {
   const keys = (await onMac()) ? [key] : (OFF_MAC[key] ?? [key]);
   for (let time = 0; time < many; time++) for (const one of keys) await press(one);
+};
+
+const drawnOut = (page) => page.waitForFunction(() => window.engines.drawn(), null, { timeout: 10_000 });
+
+// A paste reaches the page as the browser hands it over: a beforeinput carrying what the clipboard holds.
+// Ctrl+V would read the system's own clipboard, so the bench hands over its own instead.
+const pastedIn = async ({ page, frame }, { plain = "", own = "", html = "" }) => {
+  await frame.evaluate(
+    ([words, mine, web]) => {
+      const held = new DataTransfer();
+      if (words) held.setData("text/plain", words);
+      if (mine) held.setData("text/x-tisty-markdown", mine);
+      if (web) held.setData("text/html", web);
+      const anchor = getSelection().anchorNode;
+      const target = (anchor?.nodeType === Node.TEXT_NODE ? anchor.parentElement : anchor) ?? document.activeElement;
+      const asked = new InputEvent("beforeinput", { inputType: "insertFromPaste", bubbles: true, cancelable: true });
+      // WebKit takes no dataTransfer in the event's own dictionary.
+      Object.defineProperty(asked, "dataTransfer", { value: held });
+      (target ?? document.body).dispatchEvent(asked);
+    },
+    [plain || mine(own), own, html],
+  );
+  await page.waitForTimeout(KEY_WAIT_MS);
+  await drawnOut(page);
+};
+
+const mine = (own) => own.replace(/[*_`#]/g, "");
+
+const KEY_WAIT_MS = 300;
+
+// A column's type is changed from its menu: the head's ⋯, then Type, then one of the types.
+const retyped = async (hands, [across, which]) => {
+  const { page, frame } = hands;
+  const heads = frame.locator('.page [data-asked="table"][data-act="column"]');
+  const count = await heads.count();
+  if (!count) return;
+  // A cell being written is left by the first click on a head, so it is left first.
+  if (await frame.locator(".table-input").count()) {
+    await pressed(hands, "Escape");
+    await page.waitForTimeout(KEY_WAIT_MS);
+  }
+  await heads.nth(Math.min(count - 1, Math.floor(across * count))).click({ force: true });
+  await page.waitForTimeout(KEY_WAIT_MS);
+  const typed = page.locator('[role="menuitem"][aria-haspopup="menu"]').last();
+  if (!(await typed.count())) throw new Error("the column's menu did not open");
+  await typed.click();
+  await page.waitForTimeout(KEY_WAIT_MS);
+  const types = page.locator('[role="menu"]').last().locator('[role="menuitem"]');
+  const many = await types.count();
+  if (!many) throw new Error("the column's menu shows no types");
+  await types.nth(Math.min(many - 1, Math.floor(which * many))).click();
+  await page.waitForTimeout(KEY_WAIT_MS);
+  await drawnOut(page);
 };
 
 const TAKEN = {
@@ -189,6 +279,27 @@ const TAKEN = {
   compose: async (hands, [word]) => {
     await hands.hangul(word);
     await (await hands.ime()).commit(hangulSteps(word).at(-1).set);
+  },
+  paste: (hands, [what]) => pastedIn(hands, what),
+  all: async (hands, [times, then, what]) => {
+    await pressed(hands, "Meta+a", times);
+    await (then === "type" ? hands.typed(what) : pressed(hands, what));
+  },
+  menu: async (hands) => {
+    await hands.typed("/");
+    await hands.page.waitForTimeout(KEY_WAIT_MS);
+    await pressed(hands, "Escape");
+  },
+  retype: (hands, rest) => retyped(hands, rest),
+  // Esc chooses the block the caret is in, Ctrl+C carries it, and it is pasted where a click lands.
+  copied: async (hands, [across, along]) => {
+    await pressed(hands, "Escape");
+    // A blank line holds no block for Esc to choose, so there is nothing to carry.
+    if (!(await hands.frame.evaluate(() => Boolean(document.querySelector(".chosen-block"))))) return;
+    const carried = await hands.copied();
+    if (!carried) throw new Error("copying the chosen block carried nothing");
+    await clickedAt(hands.page, hands.frame, [across, along, false]);
+    await pastedIn(hands, { own: carried });
   },
   dead: async (hands, [mark, letter]) => {
     const ime = await hands.ime();

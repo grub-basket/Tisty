@@ -160,6 +160,11 @@ const writtenIn = (page: Document) => {
     near: (...asked) => drawing(heldBack(docPlacedNear(...asked))),
     dressed: () => {},
     translated: (_html, plain) => Promise.resolve(plain),
+    // The bench's core answers only drawings: pasted words land as they came, as when the core cannot translate them.
+    translator: {
+      fromHtml: () => Promise.reject(new Error("the bench's core translates no html")),
+      fromText: () => Promise.resolve(null),
+    },
     ask: () => {},
     blocks: () => {},
     acts: () => {},
@@ -246,6 +251,7 @@ Object.assign(window, {
     colonsDrawn,
     drawn: () => awaited === 0,
     text: () => text,
+    caret: () => writer?.caretAt() ?? null,
     shown: () => frame?.contentDocument?.querySelector<HTMLElement>(".page")?.innerText ?? "",
     errors: () => [...errors],
     heard: () => [...heard],

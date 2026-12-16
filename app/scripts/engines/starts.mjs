@@ -1,5 +1,23 @@
 const lines = (...all) => `${all.join("\n")}\n`;
 
+const TASK = lines(
+  "## Descripción",
+  "",
+  "Algo que hacer con **negrita** y un [enlace](https://example.com).",
+  "",
+  "## Para estar lista",
+  "",
+  "- [ ] un paso",
+  "- [x] otro paso hecho",
+  "",
+  "## Notas",
+  "",
+  "Una nota que sigue.",
+);
+
+// A start on `sheet.tsx` opens in the real Sheet, the only bench with a task's page (`inline`), its Secciones
+// (`shaping`) and a table's menus (`tables`); the others open in the page's own bench, `page.ts`.
+
 export const STARTS = [
   {
     name: "empty",
@@ -145,5 +163,56 @@ export const STARTS = [
       "",
       "Fin.",
     ),
+  },
+  {
+    name: "formulas and diagram",
+    doc: lines(
+      "# Fórmulas",
+      "",
+      "Una fórmula $a+b$ entre palabras.",
+      "",
+      "$$",
+      "E = mc^2",
+      "$$",
+      "",
+      "Entre la fórmula y el diagrama.",
+      "",
+      "```mermaid",
+      "flowchart LR",
+      "  A --> B",
+      "```",
+      "",
+      "Tras el diagrama.",
+    ),
+  },
+  {
+    name: "task",
+    doc: TASK,
+    entry: "sheet.tsx",
+    inline: true,
+  },
+  {
+    name: "task in sections",
+    doc: TASK,
+    entry: "sheet.tsx",
+    inline: true,
+    shaping: true,
+  },
+  {
+    name: "typed table",
+    doc: lines(
+      "# Cuentas",
+      "",
+      "Antes de la tabla.",
+      "",
+      "| nombre | monto | hecho |",
+      "|---|---|---|",
+      "| alfa | 1200 | [x] |",
+      "| beta | 30 | [ ] |",
+      "",
+      "Después de la tabla.",
+    ),
+    entry: "sheet.tsx",
+    tables: true,
   },
 ];
