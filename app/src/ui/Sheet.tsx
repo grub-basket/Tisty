@@ -1461,7 +1461,7 @@ export default function Sheet(props: Readonly<Props>) {
       )}
       {pictures.viewer}
       {tables.menu}
-      <PastedNotice room={room} />
+      <PastedNotice room={room} footless={props.inline} />
       {more && (
         <Menu
           at={{ x: more.x, y: more.y }}

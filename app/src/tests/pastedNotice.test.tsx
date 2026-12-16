@@ -7,12 +7,12 @@ import { lendFoot } from "../ui/noticeFoot";
 import PastedNotice from "../ui/PastedNotice";
 import { PASTED_SHAPED, type PastedShaped } from "../ui/pagePasting";
 
-function Room() {
+function Room({ footless }: { readonly footless?: boolean }) {
   const room = useRef<HTMLDivElement>(null);
   return (
     <div ref={room}>
       <article className="page" data-testid="page" />
-      <PastedNotice room={room} />
+      <PastedNotice room={room} footless={footless} />
     </div>
   );
 }
@@ -82,6 +82,19 @@ describe("the notice of a paste that became headings or lists", () => {
     fireEvent.click(screen.getByRole("button", { name: t("pastedAsText") }));
     expect(asText).toHaveBeenCalledOnce();
     expect(foot.textContent).toBe("");
+    act(() => lendFoot(null));
+    foot.remove();
+  });
+
+  it("keeps a task's own sheet's offer beside it, though the open document lends its foot", () => {
+    const foot = document.createElement("div");
+    document.body.append(foot);
+    act(() => lendFoot(foot));
+    render(<Room footless />);
+    told({ asText: () => true, gone: () => false });
+    const line = screen.getByText(t("pastedShaped")).closest("output") as HTMLElement;
+    expect(foot.contains(line)).toBe(false);
+    expect(line.closest(".cheer")).not.toBeNull();
     act(() => lendFoot(null));
     foot.remove();
   });

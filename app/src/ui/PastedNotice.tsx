@@ -13,11 +13,15 @@ const WATCH_MS = 400;
 const ABOVE_UNDO = 92;
 
 /** A paste the page read as headings, lists or quotes offers its letters back as plain text, until anything else is written. */
-export default function PastedNotice({ room }: { readonly room: RefObject<HTMLElement | null> }) {
+type Told = { readonly room: RefObject<HTMLElement | null>; readonly footless?: boolean };
+
+export default function PastedNotice({ room, footless }: Told) {
   const [told, setTold] = useState<PastedShaped | null>(null);
   const [reading, setReading] = useState(false);
   const undoShown = useGoing().length > 0;
-  const foot = useFoot();
+  const lent = useFoot();
+  // The foot under the page belongs to the open document; a task's own sheet keeps its offer beside it.
+  const foot = footless ? null : lent;
 
   useEffect(() => {
     const at = room.current;

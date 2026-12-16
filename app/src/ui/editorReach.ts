@@ -38,9 +38,11 @@ const shownOn = (room: Element | null): boolean =>
 export const pageReach = (): PageReach | null => {
   const live = sheets.filter((one) => shownOn(one.room()));
   const active = document.activeElement;
+  // A document just opened has no sheet touched yet; when it is the only one shown, it is the one meant.
   const sheet =
     live.find((one) => active && one.room()?.contains(active)) ??
-    (touched && live.includes(touched) ? touched : undefined);
+    (touched && live.includes(touched) ? touched : undefined) ??
+    (live.length === 1 ? live[0] : undefined);
   return sheet?.reach() ?? null;
 };
 
