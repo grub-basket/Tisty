@@ -36,6 +36,7 @@ const watchedIn = ([quiet, patience, calmPatience]) => {
     blocks: 0,
     nodes: 0,
     attributes: 0,
+    rendered: 0,
   });
 
   const ring = () => {
@@ -63,6 +64,12 @@ const watchedIn = ([quiet, patience, calmPatience]) => {
     true,
   );
 
+  const moved = () => {
+    current.changes += 1;
+    current.last = performance.now();
+    ring();
+  };
+
   const counted = new MutationObserver((records) => {
     stirred = performance.now();
     if (!current) return;
@@ -73,10 +80,8 @@ const watchedIn = ([quiet, patience, calmPatience]) => {
       current.nodes += moved;
       if (one.target === sheet) current.blocks += moved;
     }
-    current.changes += 1;
     sheet.getBoundingClientRect();
-    current.last = performance.now();
-    ring();
+    moved();
   });
   counted.observe(frame.contentDocument.documentElement, {
     childList: true,
@@ -106,11 +111,11 @@ const watchedIn = ([quiet, patience, calmPatience]) => {
         const still = one && one.changes > 0 && asking === 0 && one.painted === one.changes;
         if (still && now - one.last >= quiet) {
           current = null;
-          const { key, whole, sent, blocks, nodes, attributes } = one;
+          const { key, whole, sent, blocks, nodes, attributes, rendered } = one;
           const ms = one.paintedAt - one.at;
           const core = waited(one.waits, one.at, one.last);
           const work = one.last - one.at - core;
-          return done({ key, ms, work, core, whole, sent, blocks, nodes, attributes });
+          return done({ key, ms, work, core, whole, sent, blocks, nodes, attributes, rendered });
         }
         if (now - began > patience) {
           current = null;
@@ -136,6 +141,13 @@ const watchedIn = ([quiet, patience, calmPatience]) => {
   window.paced = {
     settled,
     calm,
+    // The window around the page tells each commit it rendered, so a key pays for it too.
+    rendered: (ms) => {
+      stirred = performance.now();
+      if (!current) return;
+      current.rendered += ms;
+      moved();
+    },
     asking: (cmd, args) => {
       const one = current;
       const wait = [performance.now(), Number.POSITIVE_INFINITY];

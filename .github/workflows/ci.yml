@@ -255,6 +255,10 @@ jobs:
           - part: paced
             os: ubuntu-24.04
             cache: crates-on-linux
+          # The same keys inside the real Docs window, held to this runner's baseline in app/scripts/engines/pace-baseline.json.
+          - part: windowed
+            os: ubuntu-24.04
+            cache: crates-on-linux
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
@@ -290,6 +294,10 @@ jobs:
         run: node app/scripts/engines-memory.mjs
       - if: matrix.part == 'paced'
         run: node app/scripts/engines-a11y.mjs
+      - if: matrix.part == 'windowed'
+        run: node --test app/scripts/engines/budgets.test.mjs
+      - if: matrix.part == 'windowed'
+        run: node app/scripts/engines-pace.mjs --docs
 
   engines-mac:
     name: the page in WebKit and Chromium / macos native

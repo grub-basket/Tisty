@@ -1,4 +1,5 @@
 import { chromium, webkit } from "playwright";
+import { againstBase, BASELINE, baseline, baseOf, goalsShown, measuredOf, p95 } from "./engines/budgets.mjs";
 import { PIECES } from "./engines/cases.mjs";
 import { handsOn, launched, opened, sheetOf } from "./engines/hands.mjs";
 import { pageOf, SPOTS } from "./engines/lengthy.mjs";
@@ -11,7 +12,15 @@ const OPENED_CALM_MS = 500;
 const CLICKED_CALM_MS = 400;
 const NOISE = /^(window|page): (ResizeObserver loop|Script error\.)/;
 const WORD = process.platform === "darwin" ? "Alt+Backspace" : "Control+Backspace";
-const DOCS = { short: pageOf(1), long: pageOf(100) };
+const WINDOWED = process.argv.includes("--docs");
+const MEASURING = process.argv.includes("--measure");
+const ENGINES = [
+  ["WebKit", webkit],
+  ["Chromium", chromium],
+];
+const DOCS = WINDOWED
+  ? { short: pageOf(1), mid: pageOf(100), guide: pageOf(230) }
+  : { short: pageOf(1), long: pageOf(100) };
 
 const many = (times, kind, key) => Array.from({ length: times }, () => [kind, key]);
 const letters = (said) => [...said].map((one) => ["letter", one]);
@@ -91,12 +100,11 @@ const apart = (fits) => {
   return `block ${at} is out of place (${was.length} on the page, ${now.length} in the text): the page shows ${near(was)} where the text draws ${near(now)}`;
 };
 
-const typedAt = async (page, name, doc, spot) => {
+const typedAt = async (page, name, frame, spot) => {
   const restless = [];
   const still = async (ms, when) => {
     if (!(await calmed(page, ms))) restless.push(`the ${name} page never stayed still for ${ms} ms ${when}`);
   };
-  const frame = await sheetOf(page, doc);
   const hands = handsOn(page, frame);
   const keys = [];
   const typed = async (steps) => {
@@ -142,19 +150,57 @@ const typedAt = async (page, name, doc, spot) => {
   };
 };
 
+const frameOf = (page) => page.frames().find((other) => other !== page.mainFrame() && !other.isDetached());
+
+const openedIn = async (page, name, doc, ran) => {
+  if (!WINDOWED) return sheetOf(page, doc);
+  const ms = await page.evaluate((one) => window.engines.open(one), doc);
+  ran.acts.push({ doc: name, act: "open", ms });
+  return frameOf(page);
+};
+
+const pastedOf = (bytes, mark) => {
+  const line = "Una línea pegada de prueba, con palabras corrientes y sin marcas.\n\n";
+  return `${line.repeat(Math.ceil(bytes / line.length)).slice(0, bytes)}${mark}`;
+};
+const PASTES = { "paste 3 KB": 3 * 1024, "paste 100 KB": 100 * 1024 };
+
+const actedOn = async (page, name, doc, ran) => {
+  const frame = await openedIn(page, name, doc, ran);
+  await watched(page);
+  await calmed(page, OPENED_CALM_MS);
+  for (const act of ["Ctrl+E in", "Ctrl+E out"]) {
+    const ms = await page.evaluate(() => window.engines.turned());
+    ran.acts.push({ doc: name, act, ms });
+    await calmed(page, CLICKED_CALM_MS);
+  }
+  const hands = handsOn(page, frame);
+  for (const [act, bytes] of Object.entries(PASTES)) {
+    await hands.clickAt(SPOTS.end.words);
+    await calmed(page, CLICKED_CALM_MS);
+    const mark = `finpegado${bytes}`;
+    const ms = await page.evaluate(([said, seen]) => window.engines.pasted(said, seen), [pastedOf(bytes, mark), mark]);
+    ran.acts.push({ doc: name, act, ms });
+    await calmed(page, CLICKED_CALM_MS);
+  }
+};
+
 const ranIn = async (engine, url) => {
   const { browser, page } = await launched(engine, url);
   await page.evaluate((doc) => window.engines.open(doc), PIECES);
   await page.waitForTimeout(WARMED_MS);
   await opened(page, url);
-  const ran = { keys: [], faults: [] };
+  const ran = { keys: [], faults: [], acts: [] };
   try {
     for (let round = 0; round < ROUNDS; round++) {
       for (const [name, doc] of Object.entries(DOCS)) {
         for (const spot of Object.values(SPOTS)) {
-          const typed = await typedAt(page, name, doc, spot);
-          for (const part of Object.keys(ran)) ran[part].push(...typed[part]);
+          const frame = await openedIn(page, name, doc, ran);
+          const typed = await typedAt(page, name, frame, spot);
+          ran.keys.push(...typed.keys);
+          ran.faults.push(...typed.faults);
         }
+        if (WINDOWED) await actedOn(page, name, doc, ran);
       }
     }
   } finally {
@@ -204,25 +250,72 @@ const overBudget = (name, keys) =>
     });
   });
 
-const server = await served();
+const windowPrinted = (name, keys, acts) => {
+  const columns = ["n", "frame", "p95", "work", "p95", "docs", "core"];
+  console.log(`${name}: per key with the window, median and p95 in ms (docs: what Docs rendered)`);
+  console.log(`  ${"".padEnd(18)}${columns.map((one) => one.padStart(8)).join("")}`);
+  for (const doc of Object.keys(DOCS)) {
+    for (const kind of [...KINDS, "every key"]) {
+      const some = keys.filter((one) => one.doc === doc && (kind === "every key" || one.kind === kind));
+      if (!some.length) continue;
+      const values = [some.length, median(some, "ms"), p95(some, "ms"), median(some, "work"), p95(some, "work"), median(some, "rendered"), median(some, "core")];
+      console.log(`  ${`${kind} ${doc}`.padEnd(18)}${values.map((one) => shown(one).padStart(8)).join("")}`);
+    }
+  }
+  console.log(`${name}: open, Ctrl+E and paste, median in ms`);
+  for (const doc of Object.keys(DOCS)) {
+    const here = acts.filter((one) => one.doc === doc);
+    const kinds = [...new Set(here.map((one) => one.act))];
+    console.log(`  ${doc.padEnd(6)} ${kinds.map((act) => `${act} ${shown(median(here.filter((one) => one.act === act), "ms"))}`).join(" · ")}`);
+  }
+};
+
+const windowed = async () => {
+  const base = MEASURING ? null : baseline();
+  const measuredBy = {};
+  const faults = [];
+  const informed = [];
+  const lower = [];
+  for (const [name, engine] of ENGINES) {
+    const ran = await ranIn(engine, server.url);
+    faults.push(...ran.faults.map((one) => `${name}: ${one}`));
+    windowPrinted(name, ran.keys, ran.acts);
+    goalsShown(name, ran.keys, ran.acts);
+    measuredBy[name] = measuredOf(Object.keys(DOCS), KINDS, ran.keys, ran.acts);
+    if (!base) continue;
+    const held = againstBase(name, measuredBy[name], base);
+    faults.push(...held.over.filter((one) => one.blocking).map((one) => one.said));
+    informed.push(...held.over.filter((one) => !one.blocking).map((one) => one.said));
+    lower.push(...held.lower);
+  }
+  for (const one of informed) console.log(`i  ${one} (told, not held to)`);
+  for (const one of lower) console.log(`↓  ${one}: the base can come down, by hand and with its reason`);
+  if (!base) {
+    if (!MEASURING) console.log(`::warning::no ${BASELINE.pathname.split("/").pop()} to hold the window to, so this run only measured`);
+    console.log(`\nmeasured only, with no base held to: this is the base for ${BASELINE.pathname.split("/").pop()}`);
+    console.log(JSON.stringify(baseOf(Object.keys(measuredBy), measuredBy), null, 2));
+  }
+  return faults;
+};
+
+
+const server = await served(WINDOWED ? "docsPaced.tsx" : undefined);
 try {
   const size = (doc) => `${Math.round(Buffer.byteLength(doc) / 1024)} KB`;
-  console.log(`a short page of ${size(DOCS.short)} and a long one of ${size(DOCS.long)}, ${ROUNDS} rounds each`);
-  const faults = [];
-  for (const [name, engine] of [
-    ["WebKit", webkit],
-    ["Chromium", chromium],
-  ]) {
+  const sizes = Object.entries(DOCS).map(([name, doc]) => `${name} ${size(doc)}`).join(", ");
+  console.log(`${WINDOWED ? "inside the window, " : ""}pages of ${sizes}, ${ROUNDS} rounds each`);
+  const faults = WINDOWED ? await windowed() : [];
+  for (const [name, engine] of WINDOWED ? [] : ENGINES) {
     const ran = await ranIn(engine, server.url);
     printed(name, ran.keys);
     faults.push(...ran.faults.map((one) => `${name}: ${one}`), ...overBudget(name, ran.keys));
   }
   if (faults.length > 0) {
     for (const fault of faults) console.error(`x  ${fault}`);
-    console.error(`\ntyping on a long page broke ${faults.length} of its budgets, in WebKit or in Chromium`);
+    console.error(`\ntyping on a long page${WINDOWED ? " inside the window" : ""} broke ${faults.length} of its budgets`);
     process.exitCode = 1;
   } else {
-    console.log("ok typing and deleting on a long page keeps within its budgets in WebKit and Chromium");
+    console.log(`ok typing and deleting on a long page${WINDOWED ? " inside the window" : ""} keeps within its budgets`);
   }
 } finally {
   await server.close();
