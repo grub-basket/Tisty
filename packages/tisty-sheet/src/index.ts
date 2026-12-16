@@ -72,6 +72,7 @@ export {
   type WidgetDressing,
   type WidgetMaking,
   type WidgetWord,
+  widgetSourceOf,
   widgetsDrawn,
 } from "./widgets";
 export type { ReadWord, Say } from "./words";

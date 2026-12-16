@@ -1,3 +1,4 @@
+import { widgetPage } from "@tisty/contracts/check";
 import {
   coloredAll,
   type Design,
@@ -8,10 +9,12 @@ import {
   laidIn,
   PRINTED,
   saidKinds,
+  sheetFor,
   shell,
   sizeOf,
   TITLED,
   wearDesign,
+  writtenAcrossOf,
 } from "tisty-editor/read";
 import { attached, docDrawn, type Paper } from "../core";
 import { t } from "../locales";
@@ -20,6 +23,7 @@ import { placeSaid } from "./pagePlaces";
 import type { Stamp } from "./printing";
 import { coverOn, creditOn } from "./stamped";
 import task from "./taskpage.css?raw";
+import { notWidget, SHORTEST, tall } from "./widgeting";
 
 const KINDS: Record<string, string> = {
   png: "image/png",
@@ -153,6 +157,94 @@ export const datedOn = (page: Document, dateline: Dateline | undefined) => {
   title.after(line);
 };
 
+// A page that does not answer by then prints its widgets as their code, as it did before paper drew widgets.
+const LAID_WITHIN = 8000;
+
+const NAMED_ROOM = 56;
+
+type OnPaper = {
+  readonly figure: Element;
+  readonly drawn: Element;
+  readonly frame: HTMLIFrameElement;
+};
+
+// Paper draws a widget as the screen does, on its light sheet, where it used to print its code.
+const widgetsOnPaper = (page: Document): OnPaper[] =>
+  Array.from(page.querySelectorAll("figure.code > pre > code.language-widget")).flatMap((code) => {
+    const figure = code.closest("figure");
+    const source = code.textContent ?? "";
+    if (!figure || !source.trim() || notWidget(source)) return [];
+    const drawn = page.createElement("figure");
+    // Where the screen turns a sheet before it, paper turns one too.
+    drawn.className = figure.className.replace(/\bcode\b/, "widget");
+    const name = figure.querySelector("figcaption")?.textContent?.trim();
+    if (name) {
+      const bar = page.createElement("div");
+      bar.className = "widget-bar";
+      const named = page.createElement("span");
+      named.className = "widget-name";
+      named.textContent = name;
+      bar.append(named);
+      drawn.append(bar);
+    }
+    const frame = page.createElement("iframe");
+    frame.className = "lit-widget";
+    frame.setAttribute("sandbox", "allow-same-origin");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.setAttribute("title", name || t("widgetFrame"));
+    frame.setAttribute("style", `height:${SHORTEST}px;color-scheme:light`);
+    frame.setAttribute("srcdoc", widgetPage(source, false));
+    drawn.append(frame);
+    figure.replaceWith(drawn);
+    return [{ figure, drawn, frame }];
+  });
+
+// The page laid out here at the paper's width, so each widget is measured in the very box it prints in.
+const laidHere = (html: string, across: number): Promise<HTMLIFrameElement | null> =>
+  new Promise((done) => {
+    const held = document.createElement("iframe");
+    // Laid out to be read, never run: the document's words get no scripts here.
+    held.setAttribute("sandbox", "allow-same-origin");
+    held.style.cssText = `position:fixed;left:-100000px;top:0;width:${across}px;height:900px;border:0;visibility:hidden`;
+    const late = setTimeout(() => {
+      held.remove();
+      done(null);
+    }, LAID_WITHIN);
+    held.addEventListener("load", () => {
+      clearTimeout(late);
+      done(held);
+    });
+    held.srcdoc = html;
+    document.body.append(held);
+  });
+
+const heightOf = (frame: HTMLIFrameElement | undefined): number | null => {
+  const box = frame?.contentDocument?.querySelector("main.w");
+  return box ? tall(Math.max(box.scrollHeight, box.getBoundingClientRect().height)) : null;
+};
+
+// A frame never grows on paper and is never split across sheets, so it keeps the height it took here;
+// one that will not fit on a sheet, or could not be measured, prints its code, which flows on to the next.
+const sizedOnPaper = async (page: Document, drawn: OnPaper[], across: number, highest: number) => {
+  if (!drawn.length) return;
+  const held = await laidHere(`<!doctype html>${page.documentElement.outerHTML}`, across);
+  try {
+    const laid = Array.from(
+      held?.contentDocument?.querySelectorAll<HTMLIFrameElement>(
+        "figure.widget > iframe.lit-widget",
+      ) ?? [],
+    );
+    const whole = laid.length === drawn.length;
+    drawn.forEach((one, at) => {
+      const high = whole ? heightOf(laid[at]) : null;
+      if (high !== null && high <= highest) one.frame.style.height = `${high}px`;
+      else one.drawn.replaceWith(one.figure);
+    });
+  } finally {
+    held?.remove();
+  }
+};
+
 const papered = (page: Document, { leaf, landscape, stamp }: PaperSheet) => {
   page.head.insertAdjacentHTML(
     "beforeend",
@@ -187,10 +279,18 @@ export const webPage = async (
   await iconed(page);
   await coloredAll(page);
   await diagrams(page, false, () => true);
+  const widgets = sheet ? widgetsOnPaper(page) : [];
   unlinked(page);
   // Before the cover, which takes the title's place as the page's first block.
   datedOn(page, dateline);
   if (sheet) papered(page, sheet);
   await carried(page);
+  if (sheet) {
+    const landscape = sheet.landscape ?? false;
+    const leaf = sheetFor(sheet.leaf, landscape, "");
+    // The widget's name and its margins share the sheet with its frame.
+    const highest = leaf.tall - 2 * leaf.y - NAMED_ROOM;
+    await sizedOnPaper(page, widgets, writtenAcrossOf(sheet.leaf, landscape), highest);
+  }
   return `<!doctype html>${page.documentElement.outerHTML}`;
 };

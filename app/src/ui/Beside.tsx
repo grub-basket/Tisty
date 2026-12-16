@@ -19,7 +19,7 @@ import type { Filed, Folded } from "../core";
 import { type DocFacts, docFacts, type Paper } from "../core";
 import { weigh } from "../format";
 import { brainstormIn } from "../front";
-import { waysOut } from "../leaving";
+import { unlikeSaid, waysOut } from "../leaving";
 import { fill, t } from "../locales";
 import { MEASURE_WORDS } from "../measureMenu";
 import { type Mother, mothersOffered, type WithTask } from "../mothers";
@@ -98,6 +98,8 @@ interface Props {
   /** Set only where the text's width means something; on sheets it waits, since the paper sets it. */
   onMeasure?: (measure: Measure) => void;
   making: boolean;
+  /** Every body the document leaves with, its pages after it, read when the ways out are asked for. */
+  bodies?: () => Promise<readonly string[] | null>;
   onCopy: () => void;
   onTakeOut: () => void;
   onShut: () => void;
@@ -219,6 +221,8 @@ export default function Beside(props: Props) {
   const [facts, setFacts] = useState<DocFacts | null>(null);
   const citing = useCited(paper);
   const [out, setOut] = useState<{ x: number; y: number } | null>(null);
+  const [unlike, setUnlike] = useState<string | undefined>(undefined);
+  const readings = useRef(0);
   const [mothers, setMothers] = useState<{ x: number; y: number; offered: Mother[] } | null>(null);
   // Pressing the button closes the open menu as a press outside it; the click that follows must not open it again.
   const shutAt = useRef(0);
@@ -360,6 +364,16 @@ export default function Beside(props: Props) {
           if (performance.now() - shutAt.current < REOPENS) return;
           const box = at.getBoundingClientRect();
           setOut((was) => (was ? null : { x: box.right - 230, y: box.bottom + 4 }));
+          // What will not leave as it is seen is said before anything leaves, under the ways out; only the last reading speaks.
+          setUnlike(undefined);
+          readings.current += 1;
+          const reading = readings.current;
+          const asked = latest.current.bodies?.() ?? Promise.resolve([latest.current.body]);
+          void asked
+            .then((all) => {
+              if (reading === readings.current) setUnlike(all ? unlikeSaid(all) : undefined);
+            })
+            .catch(() => {});
         },
       },
       {
@@ -454,6 +468,7 @@ export default function Beside(props: Props) {
           at={out}
           choices={ways}
           label={t("exportIt")}
+          foot={unlike}
           onClose={() => {
             shutAt.current = performance.now();
             setOut(null);

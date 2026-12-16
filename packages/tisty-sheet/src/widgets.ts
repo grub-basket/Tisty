@@ -163,6 +163,11 @@ export type WidgetMaking = {
   readonly lent: (held: HTMLElement, source: string) => Lending;
 };
 
+const written = new WeakMap<Element, string>();
+
+// What a drawn widget was written from, since its frame carries no words of its own.
+export const widgetSourceOf = (drawn: Element): string | undefined => written.get(drawn);
+
 export const widgetsDrawn = (
   page: Document,
   making: WidgetMaking,
@@ -194,6 +199,7 @@ export const widgetsDrawn = (
     dressed?.(drawn, figure, source, bar);
     const held = page.createElement("div");
     drawn.append(bar, held);
+    written.set(drawn, source);
     figure.replaceWith(drawn);
     lent.push(making.lent(held, source));
   }

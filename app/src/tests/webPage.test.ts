@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const drawn = vi.hoisted(() => ({ asked: [] as string[], refused: false, html: "" }));
 
@@ -143,5 +143,144 @@ describe("a document as a page on paper", () => {
 
     expect(made).not.toContain('class="cover"');
     expect(made).not.toContain('class="credit"');
+  });
+});
+
+const WIDGET_FIGURE = (source: string, cls = "code", name = "Medidor") =>
+  `<figure class="${cls}"><figcaption>${name}</figcaption><pre><code class="language-widget">${source.replace(/</g, "&lt;")}</code></pre></figure>`;
+
+// The one hidden frame that lays the whole page out cannot do it here, so it answers as a page would: one measured height per widget frame.
+const laying = (heights: (number | null)[] | "never") => {
+  const frames: HTMLIFrameElement[] = [];
+  const spy = vi
+    .spyOn(document.body, "append")
+    .mockImplementation((...nodes: (Node | string)[]) => {
+      for (const one of nodes) {
+        if (!(one instanceof HTMLIFrameElement)) continue;
+        frames.push(one);
+        if (heights === "never") continue;
+        const inner = heights.map((high) => {
+          const box = { scrollHeight: high, getBoundingClientRect: () => ({ height: 0 }) };
+          return { contentDocument: { querySelector: () => (high === null ? null : box) } };
+        });
+        Object.defineProperty(one, "contentDocument", {
+          value: { querySelectorAll: () => inner },
+        });
+        queueMicrotask(() => one.dispatchEvent(new Event("load")));
+      }
+    });
+  return { spy, frames };
+};
+
+const figuresOf = (made: string) => new DOMParser().parseFromString(made, "text/html");
+
+const staysCode = (made: Document) => {
+  expect(made.querySelector("figure.widget")).toBeNull();
+  expect(made.querySelector("figure.code code.language-widget")).not.toBeNull();
+};
+
+describe("a widget on paper", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    drawn.html = "";
+  });
+
+  it("is drawn as a frame of the height the laid page gave it, kept with its name and its sheet turn", async () => {
+    drawn.html = WIDGET_FIGURE("<div>hola</div>", "code turned");
+    const { frames } = laying([120.2]);
+    const made = figuresOf(await webPage(["Plan"], "Plan", { leaf: "a4" }));
+    const figure = made.querySelector("figure.widget");
+    const frame = figure?.querySelector("iframe.lit-widget");
+
+    expect(figure?.classList.contains("turned")).toBe(true);
+    expect(figure?.classList.contains("code")).toBe(false);
+    expect(figure?.querySelector(".widget-name")?.textContent).toBe("Medidor");
+    expect(frame?.getAttribute("srcdoc")).toContain("hola");
+    expect(frame?.getAttribute("style")).toMatch(/height:\s*121px/);
+    expect(frame?.getAttribute("sandbox")).toBe("allow-same-origin");
+    expect(made.querySelector("code.language-widget")).toBeNull();
+    expect(frames).toHaveLength(1);
+    expect(frames[0].srcdoc).toContain("figure");
+  });
+
+  it("gives each widget its own height, in order", async () => {
+    drawn.html = WIDGET_FIGURE("<div>a</div>") + WIDGET_FIGURE("<div>b</div>");
+    laying([100, 200]);
+    const frames = figuresOf(await webPage(["Plan"], "Plan", { leaf: "a4" })).querySelectorAll(
+      "figure.widget iframe.lit-widget",
+    );
+
+    expect(Array.from(frames, (one) => one.getAttribute("style"))).toEqual([
+      expect.stringMatching(/height:\s*100px/),
+      expect.stringMatching(/height:\s*200px/),
+    ]);
+  });
+
+  it("stays as its code on a web page, where there is no sheet, and lays nothing out", async () => {
+    drawn.html = WIDGET_FIGURE("<div>hola</div>");
+    const { spy } = laying([100]);
+    staysCode(figuresOf(await webPage(["Plan"], "Plan")));
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("stays as its code when the page refuses it, and lays nothing out", async () => {
+    drawn.html = WIDGET_FIGURE("<script>alert(1)</script>");
+    const { spy } = laying([100]);
+    staysCode(figuresOf(await webPage(["Plan"], "Plan", { leaf: "a4" })));
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("stays as its code when the laid page never loads, after waiting for it", async () => {
+    drawn.html = WIDGET_FIGURE("<div>hola</div>");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { spy, frames } = laying("never");
+    const asked = webPage(["Plan"], "Plan", { leaf: "a4" });
+    while (!spy.mock.calls.length) await new Promise((next) => setImmediate(next));
+    vi.advanceTimersByTime(8000);
+    staysCode(figuresOf(await asked));
+
+    expect(frames[0].isConnected).toBe(false);
+  });
+
+  it("stays as its code when its height does not fit a sheet", async () => {
+    drawn.html = WIDGET_FIGURE("<div>alto</div>");
+    laying([2400]);
+    staysCode(figuresOf(await webPage(["Plan"], "Plan", { leaf: "a4" })));
+  });
+
+  it("stays as its code when it could not be measured", async () => {
+    drawn.html = WIDGET_FIGURE("<div>hola</div>");
+    laying([null]);
+    staysCode(figuresOf(await webPage(["Plan"], "Plan", { leaf: "a4" })));
+  });
+
+  it("turns every widget back to its code when the laid page shows another count", async () => {
+    drawn.html = WIDGET_FIGURE("<div>a</div>") + WIDGET_FIGURE("<div>b</div>");
+    laying([100]);
+    const made = figuresOf(await webPage(["Plan"], "Plan", { leaf: "a4" }));
+
+    expect(made.querySelector("figure.widget")).toBeNull();
+    expect(made.querySelectorAll("figure.code code.language-widget")).toHaveLength(2);
+  });
+
+  it("keeps the ones that fit and returns only the one too tall for a sheet", async () => {
+    drawn.html = WIDGET_FIGURE("<div>a</div>") + WIDGET_FIGURE("<div>b</div>");
+    laying([100, 2400]);
+    const made = figuresOf(await webPage(["Plan"], "Plan", { leaf: "a4" }));
+
+    expect(made.querySelectorAll("figure.widget")).toHaveLength(1);
+    expect(made.querySelectorAll("figure.code code.language-widget")).toHaveLength(1);
+  });
+
+  it("always takes the hidden frame out of the page", async () => {
+    drawn.html = WIDGET_FIGURE("<div>hola</div>");
+    const { frames } = laying([100]);
+    await webPage(["Plan"], "Plan", { leaf: "a4" });
+
+    expect(frames).toHaveLength(1);
+    expect(frames[0].isConnected).toBe(false);
   });
 });

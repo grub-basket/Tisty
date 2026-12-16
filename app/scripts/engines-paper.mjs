@@ -151,6 +151,46 @@ const READS = [
   },
 ];
 
+const WIDGET = [
+  "```widget",
+  '<div class="grid"><div class="stat"><small>Ingresos</small><b>1.240</b></div><div class="stat"><small>Gastos</small><b>860</b></div></div>',
+  '<div class="card"><h3>Mes</h3><p>Una línea</p><p>Otra línea</p><p>Y otra más</p></div>',
+  "```",
+].join("\n");
+
+// Both folds are written shut: they print open only because the screen holds them open.
+const NESTED = [
+  "<details><summary>Afuera</summary>",
+  "",
+  "Lo de afuera.",
+  "",
+  "<details><summary>Adentro</summary>",
+  "",
+  "Lo de adentro.",
+  "",
+  "</details>",
+  "",
+  "</details>",
+].join("\n");
+
+// What the screen draws, paper draws: a widget as its frame at its own height, a fold open inside another open one.
+const ON_PAPER = [
+  {
+    name: "draws a widget at its own height, not as its code",
+    body: `# Widget\n\n${WIDGET}\n`,
+    holds: ({ widgets, code }) =>
+      widgets.length === 1 && widgets[0].drawn && widgets[0].tall > 80 && code === 0
+        ? null
+        : `${widgets.length} frames (${JSON.stringify(widgets)}), ${code} left as code`,
+  },
+  {
+    name: "prints a fold open inside an open fold",
+    body: `# Plegables\n\n${NESTED}\n`,
+    holds: ({ folds }) =>
+      folds.length === 2 && folds.every((one) => one.open && one.shows > 0) ? null : JSON.stringify(folds),
+  },
+];
+
 const differs = (one, other, path = "") => {
   if (JSON.stringify(one) === JSON.stringify(other)) return null;
   if (typeof one !== "object" || one === null || typeof other !== "object" || other === null)
@@ -201,6 +241,13 @@ const ranIn = async (engine, url) => {
     for (const one of PRINTED) {
       const why = one.holds(await lay(one.asked, "print", one.body));
       console.log(`${why ? "✗" : "✓"} ${engine.name}: the PDF ${one.name}${why ? `\n    ${why}` : ""}`);
+      if (why) failed.push(one.name);
+    }
+    await page.emulateMedia({ media: "print" });
+    for (const one of ON_PAPER) {
+      const seen = await page.evaluate((body) => window.paper.printed(body), one.body);
+      const why = one.holds(seen);
+      console.log(`${why ? "✗" : "✓"} ${engine.name}: the PDF's page ${one.name}${why ? `\n    ${why}` : ""}`);
       if (why) failed.push(one.name);
     }
     for (const one of READS) {

@@ -1,3 +1,5 @@
+import { sourceOf } from "tisty-editor/read";
+import { widgetSourceOf } from "tisty-sheet";
 import { copiedHtml } from "../core";
 import { TISTY_MARKDOWN } from "./clipboarding";
 
@@ -129,6 +131,54 @@ const UNSEEN = new RegExp(String.fromCharCode(0x200b), "g");
 const ELEMENT = 1;
 const TEXT = 3;
 
+// A drawing carries no words of its own: what it was written from is found on the page and kept beside its copy.
+const DRAWN = "figure.diagram, figure.widget";
+
+type Written = { readonly tongue: string; readonly source: string };
+
+const writtenFrom = new WeakMap<Element, Written>();
+
+const writtenOf = (drawn: Element): Written =>
+  drawn.matches("figure.diagram")
+    ? { tongue: "mermaid", source: sourceOf(drawn) }
+    : { tongue: "widget", source: widgetSourceOf(drawn) ?? "" };
+
+const drawnIn = (one: Node): Element[] => {
+  if (one.nodeType !== ELEMENT && one.nodeType !== 11) return [];
+  const inside = Array.from((one as Element | DocumentFragment).querySelectorAll(DRAWN));
+  return one.nodeType === ELEMENT && (one as Element).matches(DRAWN)
+    ? [one as Element, ...inside]
+    : inside;
+};
+
+// A copy is made in the page's order, so its drawings pair with the page's one by one; any doubt pairs none.
+const paired = (originals: readonly Element[], copies: readonly Element[]) => {
+  if (originals.length !== copies.length) return;
+  originals.forEach((original, at) => {
+    const written = writtenOf(original);
+    if (written.source.trim()) writtenFrom.set(copies[at], written);
+  });
+};
+
+const clonedWritten = <T extends Node>(original: Node, copy: T): T => {
+  paired(drawnIn(original), drawnIn(copy));
+  return copy;
+};
+
+// The fence a source needs: longer than any run of backticks inside it.
+const fenceFor = (source: string): string =>
+  "`".repeat(Math.max(3, ...Array.from(source.matchAll(/`+/g), (run) => run[0].length + 1)));
+
+// A drawing leaves as the block it is written as, named by its language, so another app may draw it again.
+const asWritten = ({ tongue, source }: Written, page: Document): Element => {
+  const block = page.createElement("pre");
+  const code = page.createElement("code");
+  code.className = `language-${tongue}`;
+  code.textContent = source.replace(/\n$/, "");
+  block.append(code);
+  return block;
+};
+
 const kept = (from: Element, into: Element) => {
   const tag = from.tagName;
   if (tag === "A") into.setAttribute("href", from.getAttribute("href") ?? "");
@@ -186,6 +236,13 @@ const cleaned = (
     }
     if (one.nodeType !== ELEMENT) continue;
     const element = one as Element;
+    const written = writtenFrom.get(element);
+    if (written) {
+      into.appendChild(asWritten(written, page));
+      gap.dropped = false;
+      gap.open = false;
+      continue;
+    }
     const check = checkOf(element);
     if (check) {
       appended(into, check, gap, page);
@@ -258,9 +315,14 @@ const saidOne = (one: Node, out: string[], depth: number) => {
   const tag = element.tagName;
   const marks = MATH_SAID[element.localName];
   if (tag === "BR") out.push("\n");
-  else if (tag === "PRE")
-    out.push("\n", (element.textContent ?? "").replace(/\n$/, "").replace(/\n/g, CODE_LINE), "\n");
-  else if (tag === "HR") out.push("\n---\n");
+  else if (tag === "PRE") {
+    const code = (element.textContent ?? "").replace(/\n$/, "");
+    // Only a drawing's source names its language here: plain words keep its fence, or it would read as loose lines.
+    const tongue = element.querySelector(":scope > code")?.className.match(/^language-(\S+)$/)?.[1];
+    const fence = tongue ? fenceFor(code) : "";
+    const said = tongue ? `${fence}${tongue}\n${code}\n${fence}` : code;
+    out.push("\n", said.replace(/\n/g, CODE_LINE), "\n");
+  } else if (tag === "HR") out.push("\n---\n");
   else if (tag === "IMG") out.push(element.getAttribute("alt") ?? "");
   else if (marks && element.children.length === marks.length + 1) {
     const [base, ...rest] = Array.from(element.children);
@@ -343,7 +405,7 @@ export const chosenWhole = (
     const parent = one.parentElement;
     if (one.tagName !== "LI" || !parent || !/^[OU]L$/.test(parent.tagName)) {
       from = null;
-      out.append(one.cloneNode(true));
+      out.append(clonedWritten(one, one.cloneNode(true)));
       continue;
     }
     if (from !== parent || !into) {
@@ -352,7 +414,7 @@ export const chosenWhole = (
       out.append(into);
       from = parent;
     }
-    into.append(one.cloneNode(true));
+    into.append(clonedWritten(one, one.cloneNode(true)));
   }
   return out;
 };
@@ -403,16 +465,21 @@ const countedOnEdge = (inner: DocumentFragment, range: Range, opening: Node) => 
 export const chosenContents = (range: Range): DocumentFragment => {
   const inner = range.cloneContents();
   const opening = openingOf(range);
+  const common = range.commonAncestorContainer;
+  const reached = common.nodeType === ELEMENT ? (common as Element) : common.parentElement;
+  paired(
+    Array.from(reached?.querySelectorAll(DRAWN) ?? []).filter((one) => range.intersectsNode(one)),
+    drawnIn(inner),
+  );
   countedOnEdge(inner, range, opening);
   const page = range.startContainer.ownerDocument ?? document;
-  const common = range.commonAncestorContainer;
-  let around: Element | null =
-    common.nodeType === ELEMENT ? (common as Element) : common.parentElement;
+  let around: Element | null = reached;
   let held: Node = inner;
   while (around && !isPage(around) && !TEXT_BLOCKS.has(around.tagName)) {
     // A formula's drawing or the editor's own furniture would drop every word wrapped in it.
     if (!around.matches(FURNITURE)) {
       const copy = around.cloneNode(false) as Element;
+      if (around.matches(DRAWN)) paired([around], [copy]);
       startFrom(around, copy, opening);
       copy.append(held);
       held = copy;

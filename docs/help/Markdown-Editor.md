@@ -144,7 +144,7 @@ Inside a list, `Delete` at the end of an item's line leaves alone a table, a cod
 
 `Ctrl`/`⌘` + `C` and `Ctrl`/`⌘` + `X` copy and cut the words selected, as the right-click does.
 
-- Another app gets them with their formatting, or as plain words, without the marks inside a line, such as the backticks around code; a list keeps its dashes and numbers.
+- Another app gets them with their formatting, or as plain words, without the marks inside a line, such as the backticks around code; a list keeps its dashes and numbers, and a diagram or a widget goes as its code, in its `mermaid` or `widget` block.
 - Pasted into a Tisty document they come out the same, marks and all.
 
 **Spaces and blank lines stay as you type them**

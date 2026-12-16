@@ -6,6 +6,8 @@ const { framed, dressedAsWindow } = await import("/src/ui/framed.ts");
 const { fitted, worn } = await import("/src/ui/dressing.ts");
 const { docPlaced } = await import("/src/placing.ts");
 const { webPage } = await import("/src/ui/webPage.ts");
+const { placeSaid } = await import("/src/ui/pagePlaces.ts");
+const { docDrawn } = await import("/src/core.ts");
 const { seenIn } = await import("/src/ui/printing.ts");
 const { diagrams, sheeting, sheetFor } = await import("tisty-editor/read");
 
@@ -190,4 +192,32 @@ const lay = async (body: string, asked: Asked) => {
   return asked.measured ? { needs: needs(page) } : laid(page);
 };
 
-Object.assign(window, { paper: { lay }, paperReady: true });
+// The PDF's page of one body, every fold held open on screen, and what it shows of its drawn blocks.
+const printed = async (body: string) => {
+  shown?.remove();
+  const held = document.createElement("iframe");
+  held.style.cssText = "display:block;width:643px;height:900px;border:0";
+  document.getElementById("root")?.append(held);
+  shown = held;
+  const screen = new DOMParser().parseFromString(await docDrawn(body), "text/html");
+  const opened = Array.from(screen.querySelectorAll("details")).flatMap((one) => {
+    const at = placeSaid(one);
+    return at ? [at] : [];
+  });
+  const page = await loaded(held, await webPage([body], "", { leaf: "a4", opened }));
+  await settled(page);
+  const box = (one: Element) => Math.round(one.getBoundingClientRect().height);
+  return {
+    widgets: Array.from(page.querySelectorAll("figure.widget > iframe")).map((frame) => ({
+      tall: box(frame),
+      drawn: (frame as HTMLIFrameElement).contentDocument?.querySelector("main.w") !== null,
+    })),
+    code: page.querySelectorAll("code.language-widget").length,
+    folds: Array.from(page.querySelectorAll("details")).map((one) => ({
+      open: one.hasAttribute("open"),
+      shows: box(one.lastElementChild ?? one),
+    })),
+  };
+};
+
+Object.assign(window, { paper: { lay, printed }, paperReady: true });
