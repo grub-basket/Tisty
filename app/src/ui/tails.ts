@@ -12,6 +12,13 @@ export const tailless = (said: string): string => {
   return even.slice(0, runFrom(even, "\n"));
 };
 
+// Equal as `tailless` reads them, without copying either text while neither carries a carriage return.
+export const sameTailless = (one: string, other: string): boolean => {
+  if (one.includes("\r") || other.includes("\r")) return tailless(one) === tailless(other);
+  const end = runFrom(one, "\n");
+  return end === runFrom(other, "\n") && one.slice(0, end) === other.slice(0, end);
+};
+
 export const unbroken = (text: string) => text.slice(0, breaksFrom(text));
 
 export const feedsFrom = (text: string) => {

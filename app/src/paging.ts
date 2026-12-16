@@ -27,6 +27,7 @@ export const unfenced = (body: string): string => {
 /// The pages a body names, in the order it names them — which is the order they are read in, so
 /// the index can be drawn from the text itself rather than from what the log last settled.
 export const namesIn = (body: string): string[] => {
+  if (!body.includes("tisty:doc/")) return [];
   const found = new Set<string>();
   const said = unfenced(body).replace(/(`+)[\s\S]*?\1/g, " ");
   const asks = /!\[(?:\\[\s\S]|[^\\[\]\n])*\]\(\s*<?tisty:doc\/([^)>\s]+)/g;

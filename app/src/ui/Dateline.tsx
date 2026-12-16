@@ -46,25 +46,32 @@ export const shownDay = ({ day, made }: Pick<Dated, "day" | "made">): Date | nul
 export const chosenDay = (picked: string | null, made: number | null | undefined): string | null =>
   picked && typeof made === "number" && picked === civilDay(new Date(made * 1000)) ? null : picked;
 
-export const longDay = (at: Date): string =>
-  new Intl.DateTimeFormat(locale(), {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(at);
+const FORMATS = {
+  long: { weekday: "long", day: "numeric", month: "long", year: "numeric" },
+  clock: { hour: "2-digit", minute: "2-digit" },
+  short: { day: "numeric", month: "short" },
+  shortYear: { day: "numeric", month: "short", year: "numeric" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+// Making a formatter costs far more than using one, and the dateline draws again on every key.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+const formatted = (at: Date, form: keyof typeof FORMATS): string => {
+  const key = `${locale()} ${form}`;
+  let one = formatters.get(key);
+  if (!one) {
+    one = new Intl.DateTimeFormat(locale(), FORMATS[form]);
+    formatters.set(key, one);
+  }
+  return one.format(at);
+};
+
+export const longDay = (at: Date): string => formatted(at, "long");
 
 export const editedSaid = (wrote: number, now = new Date()): string => {
   const at = new Date(wrote * 1000);
-  const clock = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit" }).format(
-    at,
-  );
+  const clock = formatted(at, "clock");
   if (civilDay(at) === civilDay(now)) return fill("datelineEditedToday", clock);
-  const day = new Intl.DateTimeFormat(locale(), {
-    day: "numeric",
-    month: "short",
-    ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  }).format(at);
+  const day = formatted(at, at.getFullYear() === now.getFullYear() ? "short" : "shortYear");
   return fill("datelineEdited", `${day} ${clock}`);
 };
 

@@ -28,19 +28,32 @@ const listed = (value: string): string[] => {
   return [unquoted(value)];
 };
 
+const unmarked = (body: string): string => (body.charCodeAt(0) === 0xfeff ? body.slice(1) : body);
+
+// Read line by line only as far as the block goes, so a key costs the head of the page and not all of it.
 export const frontLines = (body: string): string[] | null => {
-  const lines = body.replace(/^﻿/, "").split("\n");
-  if (lines[0]?.trimEnd() !== "---" || !lines[1]?.trim()) return null;
-  const shut = lines.findIndex((line, at) => at > 1 && /^(---|\.\.\.)$/.test(line.trimEnd()));
-  return shut < 0 ? null : lines.slice(0, shut + 1);
+  const text = unmarked(body);
+  if (!text.startsWith("---")) return null;
+  const lines: string[] = [];
+  for (let from = 0; ; ) {
+    const end = text.indexOf("\n", from);
+    const line = text.slice(from, end < 0 ? text.length : end);
+    lines.push(line);
+    if (lines.length === 1 && line.trimEnd() !== "---") return null;
+    if (lines.length === 2 && !line.trim()) return null;
+    if (lines.length > 2 && /^(---|\.\.\.)$/.test(line.trimEnd())) return lines;
+    if (end < 0) return null;
+    from = end + 1;
+  }
 };
 
 // Front matter past the caps is kept as written, but nothing in it is read.
 export const overgrown = (body: string): boolean => {
   const held = frontLines(body);
   if (!held) return false;
-  const breakAfter = body.split("\n").length > held.length ? 1 : 0;
-  return new TextEncoder().encode(held.join("\n")).length + breakAfter > BLOCK_AT_MOST;
+  const block = held.join("\n");
+  const breakAfter = unmarked(body).length > block.length ? 1 : 0;
+  return new TextEncoder().encode(block).length + breakAfter > BLOCK_AT_MOST;
 };
 
 export const fields = (body: string): Field[] => {
