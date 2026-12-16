@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { PIECES } from "./engines/cases.mjs";
+import { fitted } from "./engines/fitted.mjs";
 import { handsOn, launched, opened, sheetOf } from "./engines/hands.mjs";
 import { pageOf, SPOTS } from "./engines/lengthy.mjs";
 import { calmed, watched } from "./engines/paced.mjs";
@@ -40,8 +41,8 @@ const typedOn = async (page, cdp, name, doc) => {
   }
   await calmed(page, CALM_MS);
   const after = await heapOf(cdp);
+  const fits = await fitted(page, `${name} page`, "Chromium");
   const errors = await page.evaluate(() => window.engines.errors());
-  const fits = await page.evaluate(() => window.engines.consistent());
   return { name, before, after, growth: after - before, fault: fits === "ok" ? null : `the ${name} page did not match its text`, errors };
 };
 

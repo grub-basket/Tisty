@@ -69,7 +69,7 @@ describe("openings typed at a line's start and code mended in its place", { conc
     await written(run.browser, "Segundo titulo");
     await keyed(run.browser, ["Home"]);
     await keyed(run.browser, "# Mi ");
-    const saved = await savedMarkdown(run.home, "Segundo titulo");
+    const saved = await savedMarkdown(run.home, "Segundo titulo", { held: (text) => text.includes("# Mi ") });
     assert.ok(lines(saved).includes("# Mi Segundo titulo"), `the title is not "# Mi Segundo titulo":\n${saved.text}`);
   });
 
@@ -78,7 +78,7 @@ describe("openings typed at a line's start and code mended in its place", { conc
     await keyed(run.browser, "Codigo en linea");
     await keyed(run.browser, ["Enter"]);
     await keyed(run.browser, "Uno `dos` tres");
-    const first = await savedMarkdown(run.home, "Codigo en linea");
+    const first = await savedMarkdown(run.home, "Codigo en linea", { held: (text) => text.includes("Uno `dos` tres") });
     assert.ok(first.text.includes("Uno `dos` tres"), `the document did not keep the code:\n${first.text}`);
     await inSheet(run.browser, async () => {
       const code = await run.browser.$(".page p code");
@@ -93,7 +93,8 @@ describe("openings typed at a line's start and code mended in its place", { conc
     const mended = await savedMarkdown(run.home, "cua`tro");
     assert.ok(mended.text.includes("Uno ``cua`tro`` tres"), `the code was not mended in place:\n${mended.text}`);
     await run.browser.keys(["Control", "z"]);
-    const back = await savedMarkdown(run.home, "Codigo en linea");
+    // The mended file holds the same marker, so the save Ctrl+Z brings is waited for, not just a still file.
+    const back = await savedMarkdown(run.home, "Codigo en linea", { held: (text) => !text.includes("cua`tro") });
     assert.ok(back.text.includes("Uno `dos` tres"), `Ctrl+Z did not take the code back:\n${back.text}`);
   });
 });
