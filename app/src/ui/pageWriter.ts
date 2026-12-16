@@ -93,11 +93,34 @@ const joined = (last: Turn, next: Turn, stretched = true): Turn | null => {
   return null;
 };
 
+const heard = new Set<(turns: Turns) => void>();
+let hushed = false;
+const told = (turns: Turns) => {
+  if (!hushed) for (const hear of heard) hear(turns);
+};
+
+// A step kept for what was written elsewhere, as in the Markdown, is not one the page just took.
+export const unheard = (keep: () => void) => {
+  hushed = true;
+  try {
+    keep();
+  } finally {
+    hushed = false;
+  }
+};
+
+// Whoever watches for a change that takes much away hears each step as it is kept; a walk back is not one.
+export const onRecorded = (hear: (turns: Turns) => void): (() => void) => {
+  heard.add(hear);
+  return () => heard.delete(hear);
+};
+
 const stacked = (turns: Turns, turn: Turn) => {
   const last = turns.undone[turns.undone.length - 1];
   const both = last && joined(last, turn);
   if (both) turns.undone[turns.undone.length - 1] = both;
   else turns.undone.push(turn);
+  told(turns);
 };
 
 /** The words as the keys alone would leave them, and where the last key ends in them. */
@@ -132,6 +155,7 @@ export const recorded = (
     };
   } else turns.undone.push(keyed);
   turns.undone.push(turnOf(plain.text, now, plain.at, turn.after));
+  told(turns);
 };
 
 // A line opened only to take a paste comes back with it on one Ctrl+Z, as long as the paste landed inside it.

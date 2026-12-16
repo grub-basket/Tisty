@@ -8,6 +8,7 @@ export type PageReach = {
   readonly format: (open: string, close: string) => void;
   readonly undo: () => void;
   readonly redo: () => void;
+  readonly text?: () => string;
   readonly formats: () => Choice[];
   readonly inserts: () => Choice[];
 };

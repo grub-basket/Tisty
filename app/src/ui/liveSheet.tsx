@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import { platform } from "tisty-platform";
 import { t } from "../locales";
-import { pageReach } from "./editorReach";
+import { docReach, pageReach } from "./editorReach";
 import Menu, { type Choice } from "./Menu";
 
 type Framing = {
@@ -116,6 +116,13 @@ export function TitleRow({ frame, children }: Row) {
   return row && row.ownerDocument === page ? createPortal(children, row) : null;
 }
 
+const versionsOf = (): Choice[] => {
+  const open = docReach()?.history;
+  if (!open) return [];
+  const keys = `${platform.keys.command} Shift H`;
+  return [{ key: "versions", label: t("paletteHistory"), keys, apart: true, onPick: open }];
+};
+
 // The mouse reaches undo and redo here too; the Markdown view is a field with its own history.
 const historyOf = (markdown: boolean): Choice[] => {
   const page = markdown ? null : pageReach();
@@ -205,6 +212,7 @@ export function PageMore({ markdown, onTurn }: Viewing) {
               onPick: seen(true),
             },
             ...historyOf(markdown),
+            ...versionsOf(),
           ]}
           onClose={() => setAt(null)}
         />

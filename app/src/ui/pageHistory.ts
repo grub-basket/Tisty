@@ -2,7 +2,15 @@ import type { Caret } from "./pageCaret";
 import { changeOf, type Edit } from "./pageEdits";
 import type { Laying } from "./pageLaying";
 import { tagsPlain } from "./pageLiterals";
-import { recorded, type Turn, type Turns, titleBegun, turnOf, type Writer } from "./pageWriter";
+import {
+  recorded,
+  type Turn,
+  type Turns,
+  titleBegun,
+  turnOf,
+  unheard,
+  type Writer,
+} from "./pageWriter";
 
 type Stack = Turns["undone"];
 
@@ -60,9 +68,10 @@ export const historyOn = (writer: Writer, caret: Caret, laying: Laying) => {
   const { page, hands, turns } = writer;
   const { undone, redone } = turns;
   // What was written in the Markdown since the page was left is one step back.
-  if (turns.left !== undefined && turns.left !== hands.text()) {
+  const left = turns.left;
+  if (left !== undefined && left !== hands.text()) {
     const now = hands.text();
-    recorded(turns, turnOf(turns.left, now));
+    unheard(() => recorded(turns, turnOf(left, now)));
   }
   turns.left = undefined;
 

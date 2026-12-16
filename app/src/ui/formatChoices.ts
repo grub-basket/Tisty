@@ -43,7 +43,7 @@ type Writing = {
   readonly formattable: boolean;
   readonly limited: boolean;
   readonly format: (open: string, close: string) => void;
-  readonly history: { readonly undo: () => void; readonly redo: () => void };
+  readonly history: { readonly undo: () => void; readonly redo: () => void; text?: () => string };
   readonly inserts: (back: () => void) => Choice[];
 };
 
@@ -75,6 +75,7 @@ export const reachOf = (frame: Window | null, page: Writing): PageReach => {
       back();
       page.history.redo();
     },
+    text: page.history.text,
     formats: () => formatChoices(format),
     inserts: () => (page.limited ? [] : page.inserts(back)),
   };
