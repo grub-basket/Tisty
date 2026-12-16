@@ -84,8 +84,9 @@ Si iba solo en su línea, la línea se va con él.
 **Un diagrama**
 
 - Al pasar el puntero trae su propia barra: **Exportar** y **Abrir en la ventana de diagramas**.
-- Un doble clic también lo abre en la [[ventana de diagramas|Diagramas]].
-- Su texto se cambia en la vista Markdown.
+- Un clic abre su código justo bajo el dibujo, y el dibujo sigue lo que escribes. `Esc` lo cierra y deja el bloque elegido. Lo que cambiaste es un solo paso de deshacer.
+- Un doble clic lo abre en la [[ventana de diagramas|Diagramas]].
+- Con el teclado: ↑ o ↓ lo eligen al pasar, y `Enter` abre su código.
 
 **Un widget**
 
@@ -94,12 +95,8 @@ Si iba solo en su línea, la línea se va con él.
 
 **Una fórmula**
 
-Se abre en esa misma ventana:
-
-- La que va en su propio bloque, con su **Ver código**.
-- La que va dentro de una línea, con un clic.
-
-Lo que escribes se dibuja al lado y se guarda en su lugar.
+- La que va en su propio bloque abre su código justo debajo, con un clic o su **Ver código**, como un diagrama. `Esc` lo cierra, y lo que cambiaste es un solo paso de deshacer.
+- La que va dentro de una línea se abre en esa misma ventana, con un clic. Lo que escribes se dibuja al lado y se guarda en su lugar.
 **Editar**, en las propiedades del panel, las abre igual.
 
 **El código se escribe tal cual**
@@ -137,12 +134,15 @@ Dentro de una lista, `Supr` al final de la línea de un ítem no toca una tabla,
 - `Ctrl`/`⌘` + `Z` deshace.
 - `Ctrl`/`⌘` + `Shift` + `Z`, o `Ctrl`/`⌘` + `Y`, rehace.
 - Solo actúan en el documento que tienes delante.
-- Lo que escribes seguido se deshace de una vez. Una pausa o un Enter empiezan otro paso.
+- Lo que escribes se deshace un tramo corto a la vez: hasta un punto o unas cinco palabras. Una pausa o un Enter también empiezan otro paso.
+- Cuando la página convirtió lo que escribiste en otra cosa, como `## ` en un título, el primer `Ctrl`/`⌘` + `Z` te devuelve las teclas tal como las escribiste.
+- Cuando un paso se lleva buena parte del documento, una línea bajo la página lo dice y ofrece **Deshacer** y **Ver el historial**.
 - Lo que escribiste en la vista Markdown se deshace de una vez al volver.
 
 **Copiar y cortar**
 
 `Ctrl`/`⌘` + `C` y `Ctrl`/`⌘` + `X` copian y cortan las palabras elegidas, como el clic derecho.
+También copian y cortan los bloques elegidos con `Esc`, y `Ctrl`/`⌘` + `D` los duplica justo debajo.
 
 - Otra app las recibe con su formato, o como palabras simples, sin las marcas dentro de la línea, como las comillas invertidas del código; una lista conserva sus guiones y números, y un diagrama o un widget va como su código, en su bloque `mermaid` o `widget`.
 - Al pegarlas en un documento de Tisty quedan igual, con sus marcas.
@@ -361,7 +361,7 @@ Queda escrito en el Markdown de Tisty. Un color pasa al rotulador más cercano d
 - Una tabla que una terminal dibujó con líneas (`┌ │ ├`) pasa a ser una tabla.
 - Las líneas que se leen como código, copiadas de un editor de código o de una terminal, entran como bloque de código.
 - Esto último no pasa si el cursor ya está dentro de un bloque de código.
-- Una línea que empieza con `#`, `-`, `1.` o `>` pasa a ser título, lista o cita, y un aviso ofrece **Pegar como texto** para dejarla tal cual.
+- Una línea que empieza con `#`, `-`, `1.` o `>` pasa a ser título, lista o cita. Una línea bajo la página lo dice y ofrece **Pegar como texto** para dejarla tal cual.
 
 | Atajo | Qué hace |
 | :-- | :-- |
@@ -383,6 +383,8 @@ Queda escrito en el Markdown de Tisty. Un color pasa al rotulador más cercano d
 
 La página sigue el ancho de la ventana, hasta el ancho del documento.
 Ese ancho lo fijas con **Ancho del texto**, en su menú **⋯**: **Estrecho**, **Normal**, **Ancho** o **Completo**.
+Un documento en que nunca lo fijaste se abre en **Estrecho**, unas 70 letras por línea.
+Una sección plegable que dejaste abierta sigue abierta cuando vuelves, en este equipo.
 El aspecto de papel queda para Hojas y la impresión.
 
 **El tamaño del texto**
@@ -420,6 +422,8 @@ Desde ahí puedes:
 - ordenar o filtrar por ella, y totalizarla;
 - cambiarle el nombre;
 - darle un **tipo**: número, dinero, porcentaje, fecha, duración, sí o no, opción, etiquetas, valoración, documento, dirección web, correo o teléfono;
+- fijar su **Ancho**;
+- **Graficar esta tabla**: un gráfico de barras de la columna bajo la tabla, en un bloque `mermaid`;
 - abrirla con **Editar como Markdown**, como texto en su propia ventana, con la tabla dibujada al lado.
 
 El dinero lleva su moneda.
@@ -456,6 +460,9 @@ Ese orden y esos filtros son solo en pantalla y no tocan el archivo.
 
 - Tab y Shift + Tab recorren las celdas de una tabla. Tab pasada la última empieza una fila nueva.
 - `Alt` + ↑ ↓ con una celda abierta (`Ctrl` + `Alt` en un Mac) sube o baja su fila.
+- `Alt` + `Enter` en una celda abierta abre el menú de su columna. `Esc` vuelve a la celda.
+- El clic derecho, `Shift` + `F10` o la tecla de menú en una celda abren su menú: las palabras del corrector, cortar, copiar y pegar, y su **Fila** y su **Columna**.
+- `Alt` + `F10` con palabras elegidas en una celda va a su barra de formato.
 
 **Arrastra el borde de una columna**
 
@@ -508,6 +515,22 @@ Un documento que las lleva se abre, se edita y se guarda entero. No se corta nad
 
 La lista completa está en la guía de Markdown de Tisty, en [lo que queda fuera del lenguaje](https://markdown.tisty.app/es/lo-que-queda-fuera-del-lenguaje).
 
+## El modo enfoque y la barra de herramientas
+
+El **modo enfoque** (`Ctrl`/`⌘` + `Shift` + `F`, o la paleta) te deja a solas con la página.
+
+- Se van la barra lateral, la columna junto a la página y sus márgenes.
+- Un contador de palabras tenue queda al pie de la hoja y se oculta mientras escribes.
+- `Esc` sale, cuando nada en la página lo espera, y el mismo atajo también.
+- No se guarda: Tisty siempre abre con la barra lateral. Sus opciones están en [Configuración › Aspecto y ventana](Configuración#aspecto-y-ventana).
+
+La **barra de herramientas** no se ve hasta que la buscas.
+
+- Deja el mouse sobre la franja encima de la hoja, o presiona `Ctrl`/`⌘` + `F1`, y una fila de íconos aparece sobre la página: negrita, cursiva, subrayado, tachado, código, enlace, el marcador amarillo, título, listas, casillas, tabla, deshacer y rehacer. **Más herramientas** guarda el resto.
+- Al escribir se va. Su chinche, o **Fijar la barra de herramientas** en la paleta, la deja fija.
+- Con `Ctrl`/`⌘` + `F1`, ← → la recorren y `Esc` vuelve al texto.
+- No aparece en el modo enfoque, en el modo lector, en una página bloqueada ni en la vista Markdown.
+
 ## Cuando un documento se abre solo para leer
 
 La barra al pie del documento dice por qué.
@@ -522,6 +545,12 @@ Desarchívalo y se vuelve a escribir.
 
 **Bloquear**, en el menú del documento, lo cierra a la escritura. También a un agente.
 Para abrirlo de nuevo, usa **Desbloquear**, en ese menú o en la barra al pie.
+
+**Estás en el modo lector**
+
+**Leer sin editar**, en la paleta, o `Ctrl`/`⌘` + `Shift` + `R`, muestra la misma página sin cursor ni asas. Nada de lo que pulses la cambia.
+**Editar** aparece arriba al mover el mouse y te devuelve a escribir. Un documento bloqueado se lee igual, pero solo vuelve a escribirse con **Desbloquear**.
+En un documento que se lee así, los encabezados de una tabla siguen ordenando y filtrando lo que ves.
 
 **Una página suya está archivada, o lo está el documento que la contiene**
 

@@ -122,14 +122,16 @@ Los resultados van en este orden:
 4. Los documentos que dicen esas palabras en el texto.
 
 **Para hacer algo**
-Si empiezas con `>`, la paleta muestra las acciones de la ventana:
-- Ir a una vista.
-- Crear un documento o una carpeta.
-- Plegar la barra lateral.
-- Con un documento abierto, cambiarlo entre Enriquecido y Markdown, o exportarlo.
+Si empiezas con `>`, la paleta muestra todas las acciones, por su nombre. Con un documento abierto, las suyas van primero:
+- **Formato** e **Insertar**: cada formato y cada marcador, y cada bloque del menú `/`.
+- **Este documento**: buscar en él, abrir su historial, su ancho del texto, su diseño, las hojas, las hojas horizontales, Enriquecido o Markdown, el modo enfoque, el modo lector, fijar la barra de herramientas y exportar.
+- **Ir a**: una vista, la **Papelera** o hoy en el Diario.
+- **Crear** y **Ventana**: un documento o una carpeta, y plegar la barra lateral.
 
 Cada acción muestra su atajo, si lo tiene.
+Los acentos y las mayúsculas no importan, y unas letras en orden encuentran una palabra: «exprt» encuentra «Exportar a PDF…».
 `Ctrl`/`⌘` + `Shift` + `P` abre la paleta con el `>` ya puesto.
+Con `Ctrl`/`⌘` + `P`, hasta cinco acciones que coinciden con lo que escribes van después de los documentos y las tareas.
 
 ## En el visor liviano
 

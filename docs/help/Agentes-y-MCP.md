@@ -291,6 +291,7 @@ Lo demás que trae el plugin depende de su versión:
 - Desde la versión 1.4.0, el plugin también trae los hooks de Tisty a Claude Code, y la extensión de Gemini CLI los trae a Gemini CLI.
 - De la 1.5.0 a la 1.6.2, el plugin trajo además las skills de Tisty.
 - Desde la 1.7.0 no trae ninguna skill: Tisty se las escribe a Claude Code esté o no el plugin.
+- Desde la 1.8.0, con Tisty 1.57 o posterior, sus hooks también cuentan cada skill que usa tu agente en Claude Code y Gemini CLI, como los hooks propios de Tisty.
 
 Lo cuenta [Con el plugin de Tisty](Hooks-y-skills#con-el-plugin-de-tisty).
 

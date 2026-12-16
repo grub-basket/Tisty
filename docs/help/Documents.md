@@ -27,6 +27,8 @@ The whole idea, with an example, is in [A task or a document?](Tasks#a-task-or-a
 3. If you are inside a folder, the document is made there.
 4. Write. The first line of the document is its title: there is no name to fill in.
 
+What you type reaches the disk at every key, so a document opens again with every word even if Tisty or the computer stopped right after.
+
 **More in the arrow**
 
 The arrow beside **+ New** has **New diagram**, **New folder** and the rest.
@@ -850,7 +852,7 @@ Every conversion is in [Convert to and from Markdown](Convert-to-and-from-Markdo
 - **Copy as Markdown**: standard Markdown, ready for any other editor.
 - **Export as Markdown…**, in the document's menu, writes it out to the folder you pick. You get standard Markdown files, with its pages and attachments beside them. A link to one of its pages points at that page's file.
 - **Markdown to HTML**: **Export as HTML…**, in the document's menu, makes one web page that travels alone.
-- **Markdown to Word**: **Export as Word…** makes a `.docx` with its headings, lists, tables and pictures.
+- **Markdown to Word**: **Export as Word…** makes a `.docx` with its headings, lists, tables and pictures. Each diagram goes in as the picture the page shows; widgets and formulas go as their code.
 - **Export for Tisty…** puts it in a `.tistyx` file. It also carries what Markdown cannot say: folders with their order, icon and colour, which document each page hangs from, what is archived, and the alias it was signed with. It includes a `README.txt`, so whoever receives it can read the documents without Tisty and knows where to find Tisty if they want the rest.
 - **Markdown to PDF**: see [Pages and PDF](Pages-and-PDF#tistys-own-pdf).
 

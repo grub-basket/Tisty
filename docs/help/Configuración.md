@@ -233,7 +233,15 @@ Lo que se ve y se oye en el equipo que tienes delante.
 
 - **Idioma**: en qué idioma te habla Tisty, español, inglés o francés. Si no eliges, Tisty habla el idioma de tu equipo.
 - **Aspecto**: claro u oscuro. Eliges **Claro**, **Oscuro** o **Seguir al equipo**.
+- **Tamaño del texto**: qué tan grandes se leen los documentos y las tareas en este equipo, de 80 a 175 %. `Ctrl`/`⌘` + `+` y `-` también lo cambian, y `Ctrl`/`⌘` + `0` lo devuelve a su tamaño.
 - **Que Tisto se asome**: el castor que se asoma sobre la barra mientras escribes una tarea.
+
+**Modo enfoque** (`Ctrl`/`⌘` + `Shift` + `F`)
+
+- **Contador de palabras**: un contador tenue al pie de la hoja, también de lo que eliges. Se oculta mientras escribes. Viene encendido.
+- **Atenuar los demás párrafos**: todo menos el párrafo en que escribes pasa al gris secundario.
+- **Máquina de escribir**: la línea en que escribes se queda al centro de la ventana.
+- **Pantalla completa**: el modo enfoque ocupa toda la pantalla, sin barra de título. `F11` también lo abre y lo cierra.
 
 **Esta ventana**
 

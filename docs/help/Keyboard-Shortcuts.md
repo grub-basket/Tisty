@@ -122,14 +122,16 @@ The results come in this order:
 4. Documents that say those words in their text.
 
 **To do something**
-Start with `>` and the palette shows the window's actions:
-- Go to a view.
-- Create a document or a folder.
-- Fold the sidebar.
-- With a document open, switch it between Rich text and Markdown, or export it.
+Start with `>` and the palette shows every action, by name. With a document open, its own come first:
+- **Format** and **Insert**: every format and pen, and every block of the `/` menu.
+- **This document**: find in it, open its history, its text width, its design, sheets, landscape sheets, Rich text or Markdown, focus mode, reader mode, pin the toolbar and export.
+- **Go to**: a view, the **Trash** or today in the Diary.
+- **Create** and **Window**: a document or a folder, and folding the sidebar.
 
 Each action shows its shortcut, if it has one.
+Accents and case do not matter, and letters in order find a word: «exprt» finds «Export to PDF…».
 `Ctrl`/`⌘` + `Shift` + `P` opens the palette with the `>` already typed.
+With `Ctrl`/`⌘` + `P`, up to five actions that match what you type come after the documents and tasks.
 
 ## In the light viewer
 

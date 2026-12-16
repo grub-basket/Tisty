@@ -156,9 +156,15 @@ visible instead of making it for you.
   Settings › Documents and signature; the latest of each document, and the one
   that undoes the last change, never run out. They stay on this computer: they
   are never synced, shared by link or put in a parcel, but a backup zip carries
-  them, including the ones Tisty writes on its own before a change. Deleting a
-  document deletes its versions; **Empty the history** deletes them without
+  them, including the ones Tisty writes on its own before a change. A deleted
+  document keeps its versions while it waits in the trash, and they go when it
+  leaves the trash for good; **Empty the history** deletes them without
   deleting the document.
+- **Deleted documents** — since 1.59, a deleted document waits 30 days in the
+  trash before it goes for good. Its file stays in your data folder, so it
+  syncs and goes into a backup as before, and the trash is the same on every
+  computer, until you restore it, delete it from the trash, or the 30 days end
+  and each of your computers has heard of it.
 - **The copy before the new format** — before the first change to the way
   tasks are written in 1.56, Tisty keeps one copy of your tasks and documents,
   as they were, in a `before-schema-20` folder beside them. It is made once per
@@ -179,6 +185,11 @@ visible instead of making it for you.
   a parcel or put in a backup, and restoring an older backup that holds one
   leaves it out. Tisty deletes it 30 days after the last half line was set
   aside.
+- **What you type, before it is saved** — since 1.59, what you type in a
+  document or on a task's page is written as you type to `private/drafts/` on
+  this computer, so a crash keeps it. A draft goes once its words are saved,
+  and a document's goes too when the document leaves the trash for good. It is
+  never synced, backed up, put in a parcel or shared by link.
 - **Words a save refused** — if a document got locked or too long while you were
   writing, or a table's change came after you left its page or while that same
   place was changing, Tisty keeps what it could not save in the window's own
@@ -339,8 +350,8 @@ history.
 The same holds, more briefly, for a document: a text you delete on purpose
 stays in its earlier versions on each computer that held it when it was
 replaced, until the version is past the limit and neither the latest nor the
-one that undoes the last change, or until you empty its history or delete the
-document.
+one that undoes the last change, or until you empty its history or the
+document leaves the trash for good.
 
 The `private/` folder exists for exactly this. Prevention is the only real
 defence, because the remedy barely exists.

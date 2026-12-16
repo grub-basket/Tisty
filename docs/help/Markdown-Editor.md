@@ -84,8 +84,9 @@ One alone on its line takes the line with it.
 **A diagram**
 
 - When the pointer is over it, it brings its own bar: **Export** and **Open in the diagram window**.
-- A double click also opens it in the [[diagram window|Diagrams]].
-- Its text is changed in the Markdown view.
+- A click opens its code right under the drawing, and the drawing follows what you type. `Esc` closes it and leaves the block chosen. What you changed is one undo step.
+- A double click opens it in the [[diagram window|Diagrams]].
+- With the keyboard: ↑ or ↓ chooses it on the way past, and `Enter` opens its code.
 
 **A widget**
 
@@ -94,12 +95,8 @@ One alone on its line takes the line with it.
 
 **A formula**
 
-It opens in that same window:
-
-- One in a block of its own, from its **Show code**.
-- One inside a line, with a click.
-
-What you write is drawn beside it and saved in its place.
+- One in a block of its own opens its code right under it, with a click or its **Show code**, as a diagram does. `Esc` closes it, and what you changed is one undo step.
+- One inside a line opens in that same window, with a click. What you write is drawn beside it and saved in its place.
 **Edit**, on the properties in the panel, opens them the same way.
 
 **Code is written as it is**
@@ -137,12 +134,15 @@ Inside a list, `Delete` at the end of an item's line leaves alone a table, a cod
 - `Ctrl`/`⌘` + `Z` undoes.
 - `Ctrl`/`⌘` + `Shift` + `Z`, or `Ctrl`/`⌘` + `Y`, redoes.
 - They work only in the document in front of you.
-- What you type in a row is undone in one go. A pause or an Enter starts another step.
+- What you type is undone a short stretch at a time: up to a stop or about five words. A pause or an Enter starts another step too.
+- When the page turned what you typed into something else, like `## ` into a heading, the first `Ctrl`/`⌘` + `Z` gives back the keys as you typed them.
+- When one step takes much of the document away, a line under the page says so and offers **Undo** and **See the history**.
 - What you wrote in the Markdown view is undone in one go when you come back.
 
 **Copy and cut**
 
 `Ctrl`/`⌘` + `C` and `Ctrl`/`⌘` + `X` copy and cut the words selected, as the right-click does.
+They also copy and cut the blocks chosen with `Esc`, and `Ctrl`/`⌘` + `D` doubles them right under.
 
 - Another app gets them with their formatting, or as plain words, without the marks inside a line, such as the backticks around code; a list keeps its dashes and numbers, and a diagram or a widget goes as its code, in its `mermaid` or `widget` block.
 - Pasted into a Tisty document they come out the same, marks and all.
@@ -361,7 +361,7 @@ It is written in Tisty Markdown. A colour becomes the nearest pen of the palette
 - A table a terminal drew with box lines (`┌ │ ├`) becomes a table.
 - Lines that read like code, from a code editor or a terminal, come in as a code block.
 - That last one does not happen when the caret is already inside a code block.
-- A line that starts with `#`, `-`, `1.` or `>` becomes a heading, a list or a quote, and a notice offers **Paste as text** to keep it as it was.
+- A line that starts with `#`, `-`, `1.` or `>` becomes a heading, a list or a quote. A line under the page says so and offers **Paste as text** to keep it as it was.
 
 | Shortcut | What it does |
 | :-- | :-- |
@@ -383,6 +383,8 @@ It is written in Tisty Markdown. A colour becomes the nearest pen of the palette
 
 The page follows the window's width, up to the document's own width.
 You set that width with **Text width**, in its **⋯** menu: **Narrow**, **Normal**, **Wide** or **Full**.
+A document you never set opens at **Narrow**, about 70 letters a line.
+A collapsible section you left open stays open when you come back, on this computer.
 The paper look is for Sheets and print.
 
 **The text size**
@@ -420,6 +422,8 @@ From there you can:
 - sort or filter by it, and total it;
 - rename it;
 - give it a **type**: number, money, percent, date, duration, yes or no, choice, tags, rating, document, web address, email or phone;
+- set its **Width**;
+- **Chart this table**: a bar chart of the column under the table, in a `mermaid` block;
 - open it with **Edit as Markdown**, as text in a window of its own, with the table drawn beside it.
 
 Money takes its currency.
@@ -456,6 +460,9 @@ That order and those filters are on screen only and leave the file alone.
 
 - Tab and Shift + Tab walk a table's cells. Tab past the last one starts a new row.
 - `Alt` + ↑ ↓ with a cell open (`Ctrl` + `Alt` on a Mac) moves its row up or down.
+- `Alt` + `Enter` in an open cell opens its column's menu. `Esc` goes back to the cell.
+- Right-click, `Shift` + `F10` or the menu key in a cell opens its menu: the speller's words, cut, copy and paste, and its **Row** and **Column**.
+- `Alt` + `F10` with words chosen in a cell goes to its formatting bar.
 
 **Drag the edge of a column**
 
@@ -508,6 +515,22 @@ A document that holds it still opens, edits and saves whole. Nothing is cut out.
 
 The full list is in the Tisty Markdown guide, under [what is outside the language](https://markdown.tisty.app/what-is-outside-the-language).
 
+## Focus mode and the toolbar
+
+**Focus mode** (`Ctrl`/`⌘` + `Shift` + `F`, or the palette) leaves you alone with the page.
+
+- The sidebar, the column beside the page and its margins go away.
+- A faint word count sits at the foot of the sheet and hides while you type.
+- `Esc` leaves, once nothing on the page is waiting for it, and so does the same shortcut.
+- It is not kept: Tisty always opens with the sidebar. Its options are in [Settings › Look and window](Settings#look-and-window).
+
+**The toolbar** stays out of sight until you look for it.
+
+- Rest the mouse on the strip above the sheet, or press `Ctrl`/`⌘` + `F1`, and a row of icons shows over the page: bold, italic, underline, strikethrough, code, link, the yellow pen, heading, lists, checks, table, undo and redo. **More tools** holds the rest.
+- Typing sends it away. Its pin, or **Pin the toolbar** in the palette, keeps it.
+- With `Ctrl`/`⌘` + `F1`, ← → walk it and `Esc` goes back to the text.
+- It does not show in focus mode, in reader mode, on a locked page or in the Markdown view.
+
 ## When a document opens read-only
 
 The bar at the foot of the document says why.
@@ -522,6 +545,12 @@ Bring it back and it writes again.
 
 **Lock it**, in the document's menu, closes it to writing. An agent's too.
 To open it again, use **Unlock it**, in that menu or on the bar at the foot.
+
+**You are in reader mode**
+
+**Read without editing**, in the palette, or `Ctrl`/`⌘` + `Shift` + `R`, shows the same page with no caret and no grips. Nothing you press changes it.
+**Edit** fades in at the top when the mouse moves, and takes you back to writing. A locked document reads the same way, but writes again only with **Unlock it**.
+In a document read this way, a table's heads still sort and filter what you see.
 
 **A page of it is archived, or the document that holds it is**
 

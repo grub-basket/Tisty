@@ -233,7 +233,15 @@ What you see and hear on the computer in front of you.
 
 - **Language**: the language Tisty speaks to you, English, Spanish or French. If you do not choose, Tisty speaks your computer's language.
 - **Look**: light or dark. You choose **Light**, **Dark** or **Follow the computer**.
+- **Text size**: how large documents and tasks read on this computer, from 80 to 175 %. `Ctrl`/`⌘` + `+` and `-` change it too, and `Ctrl`/`⌘` + `0` puts it back.
 - **Let Tisto peek in**: the beaver that peeks over the bar while you type a task.
+
+**Focus mode** (`Ctrl`/`⌘` + `Shift` + `F`)
+
+- **Word count**: a faint count at the foot of the sheet, of what you select too. It hides while you type. On at first.
+- **Dim the other paragraphs**: all but the paragraph you write in turns to the secondary grey.
+- **Typewriter**: the line you write stays in the middle of the window.
+- **Full screen**: focus mode fills the screen, with no title bar. `F11` also turns it on and off.
 
 **This window**
 

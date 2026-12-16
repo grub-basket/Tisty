@@ -27,6 +27,8 @@ La idea completa, con un ejemplo, está en [¿Tarea o documento?](Tareas#tarea-o
 3. Si estás dentro de una carpeta, el documento se crea ahí.
 4. Escribe. La primera línea del documento es su título: no hay que ponerle nombre.
 
+Lo que escribes llega al disco con cada tecla, así que un documento vuelve a abrirse con todas sus palabras aunque Tisty o el equipo se detengan justo después.
+
 **Más opciones en la flecha**
 
 La flecha junto a **+ Nuevo** trae **Diagrama nuevo**, **Carpeta nueva** y lo demás.
@@ -850,7 +852,7 @@ Cada conversión está en [Convertir a y desde Markdown](Convertir-a-y-desde-Mar
 - **Copiar como Markdown**: Markdown estándar, listo para cualquier otro editor.
 - **Exportar como Markdown…**, en el menú del documento, lo escribe en la carpeta que elijas. Quedan archivos de Markdown estándar, con sus páginas y adjuntos al lado. Un enlace a una de sus páginas apunta al archivo de esa página.
 - **De Markdown a HTML**: **Exportar como HTML…**, en el menú del documento, hace una sola página web que viaja sola.
-- **De Markdown a Word**: **Exportar como Word…** hace un `.docx` con sus títulos, listas, tablas e imágenes.
+- **De Markdown a Word**: **Exportar como Word…** hace un `.docx` con sus títulos, listas, tablas e imágenes. Cada diagrama entra como la imagen que muestra la página; los widgets y las fórmulas van como su código.
 - **Exportar para Tisty…** lo guarda en un archivo `.tistyx`. Además lleva lo que Markdown no sabe decir: las carpetas con su orden, icono y color, de qué documento cuelga cada página, qué está archivado y el alias con que se firmó. Incluye un `README.txt`, para que quien lo reciba pueda leer los documentos sin Tisty y sepa dónde encontrar Tisty si quiere lo demás.
 - **De Markdown a PDF**: mira [Páginas y PDF](Páginas-y-PDF#el-pdf-propio-de-tisty).
 

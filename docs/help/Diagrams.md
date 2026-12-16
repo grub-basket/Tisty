@@ -15,7 +15,7 @@ How each kind of diagram is written is in the Tisty Markdown guide: [diagrams, f
 
 1. In the Library's **+**, or in a folder's menu, choose **New diagram**.
 2. Type a name.
-3. Choose the kind: mind map, database schema, freeform diagram, class diagram or other (Mermaid text).
+3. Choose the kind: mind map, database schema, freeform diagram, class diagram, bar chart, pie chart, Gantt or other (Mermaid text).
 4. Tisty makes a plain document with a short example of that kind, or a blank one for a freeform diagram.
 5. The window opens.
 
