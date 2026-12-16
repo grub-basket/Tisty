@@ -802,7 +802,7 @@ Por ejemplo, le pides a tu agente que ordene «Paseos de Rina» y lo deja sin lo
 3. **Volver a esta versión** la trae de vuelta. Lo que decía queda guardado, y **Volver a lo que decía antes**, en la barra del documento, deshace la vuelta.
 
 Tisty no guarda una versión en cada tecla.
-Lo que había queda como versión cuando alguien escribe después de 30 minutos sin cambios.
+Lo que había queda como versión cuando alguien escribe y la última tiene 10 minutos o más, y antes de un guardado que quita buena parte del documento.
 También queda cuando cambia quien escribe: tú después de un agente, un agente después de ti, o dos agentes distintos.
 Así, lo que dejó tu agente y lo que escribiste tú nunca se mezclan en una sola versión.
 
@@ -974,11 +974,11 @@ Está aquí para cuando lo necesites.
 | `Ctrl` + `Alt` + `I` (si lo eliges en **Configuración › Tareas y avisos**) | Anotar una idea para Ideas desde cualquier parte |
 | `Tab` (en la captura rápida) | Cambiar entre una tarea, una idea para Ideas y el diario de hoy |
 | `Ctrl`/`⌘` + `Enter` | Terminar la tarea señalada; en un documento, un salto de página |
-| `/` | Insertar algo dentro de un documento; `Ctrl`/`⌘` + `/` abre ese menú en cualquier punto |
+| `/` | Insertar algo dentro de un documento; `Ctrl`/`⌘` + `/` abre ese menú, y fuera de la página lista todos los atajos |
 | `Shift` + `Enter` | Saltar de línea sin empezar un párrafo |
 | `Alt` + ↑ ↓ (`Ctrl` + `Alt` en un Mac) | Mover el bloque o el elemento donde está el cursor |
 | `Esc` · `Shift` + ↑ ↓ (escribiendo un documento) | Elegir el bloque entero · sumar los de al lado, para moverlos, copiarlos o borrarlos juntos |
-| `Ctrl`/`⌘` + `Z` | Deshacer lo que escribiste seguido, solo en el documento que tienes delante |
+| `Ctrl`/`⌘` + `Z` | Deshacer lo que escribiste por tramos cortos, solo en el documento que tienes delante; un autoformato vuelve a lo que tecleaste, y un cambio que quita mucho ofrece una línea para deshacerlo |
 | `Ctrl`/`⌘` + `E` | Cambiar el documento entre Enriquecido y Markdown |
 | `F1` | Abrir la guía de Markdown de Tisty en lo que estás escribiendo |
 | `Ctrl`/`⌘` + `K` | Ir al buscador de arriba de la barra lateral; escribiendo un documento, poner un enlace |

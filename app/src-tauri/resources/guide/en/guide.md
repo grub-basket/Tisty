@@ -802,7 +802,7 @@ Say you ask your agent to tidy «Rina's walks» and it leaves out the times:
 3. **Go back to this version** brings it back. What it said is kept, and **Put back what it said before**, on the document's bar, undoes the go-back.
 
 Tisty doesn't keep a version at every key.
-What was there is kept as a version when someone writes after 30 minutes without changes.
+What was there is kept as a version when someone writes and the last one is 10 minutes old or more, and before a save that takes away much of the document.
 It's also kept when the one writing changes: you after an agent, an agent after you, or two different agents.
 That way, what your agent left and what you wrote never mix in a single version.
 
@@ -974,11 +974,11 @@ It's here for when you need it.
 | `Ctrl` + `Alt` + `I` (once picked in **Settings › Tasks and reminders**) | Jot an idea for Ideas from anywhere |
 | `Tab` (in the quick capture) | Switch between a task, an idea for Ideas and today's diary |
 | `Ctrl`/`⌘` + `Enter` | Complete the task you are on; in a document, a page break |
-| `/` | Insert something inside a document; `Ctrl`/`⌘` + `/` opens that menu anywhere |
+| `/` | Insert something inside a document; `Ctrl`/`⌘` + `/` opens that menu, and outside the page lists every shortcut |
 | `Shift` + `Enter` | Break the line without starting a paragraph |
 | `Alt` + ↑ ↓ (`Ctrl` + `Alt` on a Mac) | Move the block or the item the caret is in |
 | `Esc` · `Shift` + ↑ ↓ (writing a document) | Choose the whole block · add the ones beside it, to move, copy or delete them together |
-| `Ctrl`/`⌘` + `Z` | Undo what you typed in a row, only in the document in front of you |
+| `Ctrl`/`⌘` + `Z` | Undo what you typed a short stretch at a time, only in the document in front of you; an autoformat goes back to what you typed, and a change that removes much offers a line to undo it |
 | `Ctrl`/`⌘` + `E` | Switch the document between Rich text and Markdown |
 | `F1` | Open the Tisty Markdown guide on what you are writing |
 | `Ctrl`/`⌘` + `K` | Go to the search at the top of the sidebar; while writing a document, put a link |
