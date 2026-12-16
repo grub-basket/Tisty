@@ -333,6 +333,10 @@ html.tall.glanced .page {
   pointer-events: none;
 }
 
+/* The caret stays where it stood while blocks are chosen, unseen, so the keys copy them and not the words. */
+.page:has(.chosen-block) {
+  caret-color: transparent;
+}
 .page > .chosen-block,
 .page li.chosen-block {
   border-radius: 6px;

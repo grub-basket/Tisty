@@ -1523,6 +1523,228 @@ describe("blocks chosen with Escape", () => {
     expect(chosenNow()).toEqual([]);
     expect(said[said.length - 1]).toBe("- [ ] uno\n");
   });
+  describe("the caret, copy, cut and duplicate while chosen", () => {
+    const last = (said: string[]) => said[said.length - 1] ?? "";
+    const dispatched = (type: string, target?: Element | null) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      (target ?? document.querySelector(".page"))?.dispatchEvent(event);
+      return event;
+    };
+    const copiedAt = (target: Element | null) => {
+      const put: Record<string, string> = {};
+      const event = new Event("copy", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "clipboardData", {
+        value: { setData: (type: string, said: string) => (put[type] = said) },
+      });
+      target?.dispatchEvent(event);
+      return put;
+    };
+    const QUOTE =
+      '<blockquote data-at="0-15"><ul data-at="2-15"><li data-at="2-7"><span data-src="4-7">uno</span></li><li data-at="10-15"><span data-src="12-15">dos</span></li></ul></blockquote>';
+
+    it("keeps a collapsed range at the caret's spot after Escape", () => {
+      writer();
+      caretIn("Uno ", 2);
+      press("Escape");
+      const held = document.getSelection();
+      expect(held?.rangeCount).toBe(1);
+      expect(held?.isCollapsed).toBe(true);
+      expect(held?.anchorNode).toBe(piece("Uno "));
+      expect(held?.anchorOffset).toBe(2);
+    });
+
+    it("collapses a selection that spans words to its focus on Escape", () => {
+      writer();
+      caretIn("Uno ", 1);
+      document.getSelection()?.extend(piece(" tres"), 3);
+      press("Escape");
+      const held = document.getSelection();
+      expect(held?.rangeCount).toBe(1);
+      expect(held?.isCollapsed).toBe(true);
+      expect(held?.focusNode).toBe(piece(" tres"));
+      expect(held?.focusOffset).toBe(3);
+    });
+
+    it("claims beforecopy and beforecut only while blocks are chosen", () => {
+      writer();
+      caretIn("Uno ", 1);
+      expect(dispatched("beforecopy").defaultPrevented).toBe(false);
+      expect(dispatched("beforecut").defaultPrevented).toBe(false);
+      press("Escape");
+      expect(dispatched("beforecopy").defaultPrevented).toBe(true);
+      expect(dispatched("beforecut").defaultPrevented).toBe(true);
+      press("Escape");
+      expect(dispatched("beforecopy").defaultPrevented).toBe(false);
+    });
+
+    it("claims beforecopy while a list item is chosen", () => {
+      writer();
+      caretIn("segundo", 1);
+      press("Escape");
+      expect(chosenNow()).toEqual(["li"]);
+      expect(dispatched("beforecopy").defaultPrevented).toBe(true);
+    });
+
+    it("copies the chosen paragraph even when the copy comes from the title", () => {
+      writer();
+      caretIn("Uno ", 1);
+      press("Escape");
+      const put = copiedAt(piece("Hola").parentElement);
+      expect(put[TISTY_MARKDOWN]).toBe("Uno **dos** tres");
+      expect(put["text/plain"]).toBe("Uno dos tres");
+    });
+
+    it("cuts the chosen block away on a cut event", () => {
+      const said = writer();
+      caretIn("Uno ", 1);
+      press("Escape");
+      const put: Record<string, string> = {};
+      const event = new Event("cut", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "clipboardData", {
+        value: { setData: (type: string, said: string) => (put[type] = said) },
+      });
+      document.querySelector(".page")?.dispatchEvent(event);
+      expect(put[TISTY_MARKDOWN]).toBe("Uno **dos** tres");
+      expect(last(said)).toBe("# Hola\n\n- primero\n- segundo\n");
+    });
+
+    it("duplicates a chosen paragraph right under it, one Ctrl+Z back, the choice staying", () => {
+      const said = writer();
+      caretIn("Uno ", 1);
+      press("Escape");
+      expect(press("d", { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(said).toHaveLength(1);
+      expect(last(said)).toBe(
+        "# Hola\n\nUno **dos** tres\n\nUno **dos** tres\n\n- primero\n- segundo\n",
+      );
+      expect(chosenNow()).toEqual(["p"]);
+      press("z", { ctrlKey: true });
+      expect(last(said)).toBe(BODY);
+      expect(said).toHaveLength(2);
+    });
+
+    it("duplicates several chosen blocks together", () => {
+      const said = writer();
+      caretIn("Uno ", 1);
+      press("Escape");
+      press("ArrowDown", { shiftKey: true });
+      press("d", { ctrlKey: true });
+      expect(last(said)).toBe(
+        "# Hola\n\nUno **dos** tres\n\n- primero\n- segundo\n\nUno **dos** tres\n\n- primero\n- segundo\n",
+      );
+    });
+
+    it("duplicates a chosen list item right under it", () => {
+      const said = writer();
+      caretIn("primero", 1);
+      press("Escape");
+      expect(chosenNow()).toEqual(["li"]);
+      press("d", { ctrlKey: true });
+      expect(last(said)).toBe("# Hola\n\nUno **dos** tres\n\n- primero\n- primero\n- segundo\n");
+      expect(chosenNow()).toEqual(["li"]);
+      press("z", { ctrlKey: true });
+      expect(last(said)).toBe(BODY);
+    });
+
+    it("duplicates a chosen item of a list in a quote with its quote marks", () => {
+      const said = writer("> - uno\n> - dos\n");
+      pageOf(QUOTE);
+      writing?.drawn();
+      caretIn("uno", 1);
+      press("Escape");
+      press("d", { ctrlKey: true });
+      expect(last(said)).toBe("> - uno\n> - uno\n> - dos\n");
+    });
+
+    it("does nothing on Ctrl+D with nothing chosen", () => {
+      const said = writer();
+      caretIn("Uno ", 1);
+      press("d", { ctrlKey: true });
+      expect(said).toEqual([]);
+      expect(chosenNow()).toEqual([]);
+    });
+
+    it("leaves the caret where it stood on Escape, Escape again", () => {
+      writer();
+      caretIn("Uno ", 2);
+      press("Escape");
+      press("Escape");
+      expect(chosenNow()).toEqual([]);
+      const held = document.getSelection();
+      expect(held?.anchorNode).toBe(piece("Uno "));
+      expect(held?.anchorOffset).toBe(2);
+    });
+
+    it("lays the caret at the end of the chosen words on a typed key", () => {
+      writer();
+      caretIn("Uno ", 1);
+      press("Escape");
+      press("x");
+      expect(chosenNow()).toEqual([]);
+      const held = document.getSelection();
+      expect(held?.anchorNode).toBe(piece(" tres"));
+      expect(held?.anchorOffset).toBe(5);
+    });
+
+    it("keeps the choice on Ctrl+C and Ctrl+X", () => {
+      const said = writer();
+      caretIn("Uno ", 1);
+      press("Escape");
+      expect(press("c", { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(chosenNow()).toEqual(["p"]);
+      expect(press("x", { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(chosenNow()).toEqual(["p"]);
+      expect(said).toEqual([]);
+    });
+    describe("a copy of a chosen list", () => {
+      const li = (at: string, src: string, said: string, more = "") =>
+        `<li data-at="${at}"><span data-src="${src}">${said}</span>${more}</li>`;
+      const doubledList = (body: string, html: string) => {
+        const said = writer(body);
+        pageOf(html);
+        writing?.drawn();
+        caretIn("a", 1);
+        press("Escape");
+        press("Escape");
+        expect(chosenNow()).toHaveLength(1);
+        press("d", { ctrlKey: true });
+        return said[said.length - 1];
+      };
+      const LIST = `<ul data-at="0-8">${li("0-3", "2-3", "a")}${li("4-7", "6-7", "b")}</ul>`;
+
+      it("gives the copy of a bulleted list another marker", () => {
+        expect(doubledList("- a\n- b\n", LIST)).toBe("- a\n- b\n\n* a\n* b\n");
+      });
+
+      it("gives the copy of a numbered list a parenthesis", () => {
+        const html = `<ol data-at="0-9">${li("0-4", "3-4", "a")}${li("5-9", "8-9", "b")}</ol>`;
+        expect(doubledList("1. a\n2. b\n", html)).toBe("1. a\n2. b\n\n1) a\n2) b\n");
+      });
+
+      it("uses + when the block after the run is a * list", () => {
+        const html = `${LIST}<ul data-at="9-16">${li("9-16", "11-15", "otro")}</ul>`;
+        expect(doubledList("- a\n- b\n\n* otro\n", html)).toBe("- a\n- b\n\n+ a\n+ b\n\n* otro\n");
+      });
+
+      it("keeps the marker of a nested list", () => {
+        const html = `<ul data-at="0-13">${li("0-12", "2-3", "a", `<ul data-at="6-12">${li("6-12", "10-11", "n")}</ul>`)}</ul>`;
+        const said = doubledList("- a\n  - n\n", html);
+        expect(said).toBe("- a\n  - n\n\n* a\n  - n\n");
+      });
+    });
+
+    it("leaves the marker of a duplicated single paragraph alone", () => {
+      const said = writer("- a\n\nUno\n");
+      pageOf(
+        `<ul data-at="0-4"><li data-at="0-3"><span data-src="2-3">a</span></li></ul><p data-at="5-8"><span data-src="5-8">Uno</span></p>`,
+      );
+      writing?.drawn();
+      caretIn("Uno", 1);
+      press("Escape");
+      press("d", { ctrlKey: true });
+      expect(last(said)).toBe("- a\n\nUno\n\nUno\n");
+    });
+  });
 });
 
 describe("Tab on the page written in place", () => {

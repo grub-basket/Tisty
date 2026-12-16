@@ -195,7 +195,7 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   // Enter on a collapsible's name would fold it, as a click does, so it opens a line under the name instead.
   const named = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (composingKey(event)) return;
+    if (composingKey(event) || choosing.choosing()) return;
     const fold = elementOf(caret.chosen()?.startContainer)?.closest(
       ".page details[data-at] > summary",
     )?.parentElement as HTMLDetailsElement | null | undefined;
@@ -258,6 +258,8 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   page.addEventListener("keydown", input.lineBroken);
   page.addEventListener("mousedown", unchosen);
   page.addEventListener("paste", input.pastedFiles);
+  page.addEventListener("beforecopy", choosing.offered);
+  page.addEventListener("beforecut", choosing.offered);
   page.addEventListener("copy", clipped);
   page.addEventListener("cut", clipped);
   const away = () => {
@@ -328,6 +330,8 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
       page.removeEventListener("keydown", named, true);
       page.removeEventListener("keydown", keys.outOfSolids, true);
       page.removeEventListener("paste", input.pastedFiles);
+      page.removeEventListener("beforecopy", choosing.offered);
+      page.removeEventListener("beforecut", choosing.offered);
       page.removeEventListener("copy", clipped);
       page.removeEventListener("cut", clipped);
       lists.stop();

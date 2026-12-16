@@ -13,13 +13,23 @@ import { unbroken } from "./tails";
 
 export const CHOSEN = "chosen-block";
 
+// A list item's opening: its indent, its number if any, and its marker.
+const MARK = /^([ \t]*)(\d*)([-*+.)])(?=[ \t]|$)/;
+
 export type Choosing = ReturnType<typeof choosingOn>;
 
 // Escape chooses the list item or else the block the caret stands in, and Escape again or Shift with an arrow takes in more.
+// Ctrl+C, Ctrl+X and Ctrl+D copy, cut and duplicate them whole, and letting go with Escape leaves the caret where it stood.
 export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside: Beside) => {
   const { page, hands } = writer;
   let chosen: { anchor: number; head: number } | null = null;
   let item: Element | null = null;
+  // Where the chosen item starts, so the item drawn anew in its place is chosen again.
+  let itemAt: number | null = null;
+  const held = (one: Element | null) => {
+    item = one;
+    itemAt = (one && placeOf(one)?.[0]) ?? null;
+  };
 
   const tops = () => {
     const sheet = page.querySelector(".page");
@@ -32,6 +42,10 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
 
   const shown = () => {
     for (const one of page.querySelectorAll(`.${CHOSEN}`)) one.classList.remove(CHOSEN);
+    if (item && !item.isConnected) {
+      const items = Array.from(page.querySelectorAll(".page li[data-at]"));
+      held(items.find((one) => itemAt !== null && placeOf(one)?.[0] === itemAt) ?? null);
+    }
     if (item) return item.classList.add(CHOSEN);
     const both = ends();
     if (!both) return;
@@ -64,7 +78,7 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
   const letGo = (laid = true) => {
     if (item) {
       const was = item;
-      item = null;
+      held(null);
       shown();
       if (laid) caret.laidAt(endIn(was));
       return;
@@ -94,16 +108,28 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
     if (!top || at < 0 || fixed(all[at])) return;
     event.preventDefault();
     const one = block?.closest("li[data-at]");
-    if (one && top.querySelectorAll("li[data-at]").length > 1) item = one;
+    if (one && top.querySelectorAll("li[data-at]").length > 1) held(one);
     else chosen = { anchor: at, head: at };
-    page.getSelection()?.removeAllRanges();
+    // The caret stays where it stood, unseen: a page with no caret has Chromium lay one on its title at the next key, and WebKit offer no copy.
+    const words = page.getSelection();
+    if (words?.focusNode && !words.isCollapsed) words.collapse(words.focusNode, words.focusOffset);
     shown();
+  };
+
+  // A browser raises copy and cut over a caret alone only for a page that claims them first.
+  const offered = (event: Event) => {
+    if (chosen || item) event.preventDefault();
+  };
+
+  const standing = () => {
+    const words = page.getSelection();
+    return Boolean(words?.anchorNode && page.querySelector(".page")?.contains(words.anchorNode));
   };
 
   const widened = () => {
     const top = item?.closest(".page > [data-at]");
     const at = top ? tops().indexOf(top) : -1;
-    item = null;
+    held(null);
     if (at >= 0) chosen = { anchor: at, head: at };
     shown();
   };
@@ -111,7 +137,7 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
   const dropped = () => {
     if (item) {
       const one = itemSpan(item);
-      item = null;
+      held(null);
       shown();
       if (!one) return;
       const text = hands.text();
@@ -150,13 +176,70 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
     chosen = { anchor: chosen.anchor + way, head: chosen.head + way };
   };
 
+  // The marker a list's items open with at its own depth, as `-` or `.`.
+  const markOf = (one: Element | undefined): string | null => {
+    const at = one?.matches("ul, ol") ? placeOf(one) : null;
+    if (!at) return null;
+    const text = hands.text();
+    return MARK.exec(text.slice(charsAt(text, at[0])))?.[3] ?? null;
+  };
+
+  // Two lists with the same marker and a blank line between read as one, so a copy that opens with a list takes another marker.
+  const apart = (said: string, both: readonly [number, number]): string => {
+    const all = tops();
+    const first = all[both[0]];
+    const last = all[both[1]];
+    const mark = markOf(first);
+    if (mark === null || last?.tagName !== first?.tagName || markOf(last) === null) return said;
+    const after = all[both[1] + 1];
+    const taken = new Set([mark, after?.tagName === first?.tagName ? markOf(after) : null]);
+    const other = (first?.tagName === "OL" ? [".", ")"] : ["-", "*", "+"]).find(
+      (one) => !taken.has(one),
+    );
+    const place = placeOf(first);
+    if (!other || !place) return said;
+    const text = hands.text();
+    const size = charsAt(text, place[1]) - charsAt(text, place[0]);
+    const indent = MARK.exec(said)?.[1] ?? "";
+    const marked = said
+      .slice(0, size)
+      .split("\n")
+      .map((line) => {
+        const found = MARK.exec(line);
+        return found && found[1] === indent
+          ? `${indent}${found[2]}${other}${line.slice(found[0].length)}`
+          : line;
+      })
+      .join("\n");
+    return `${marked}${said.slice(size)}`;
+  };
+
+  // A copy of the chosen blocks goes right under them, in one step back, and the choice stays on the first.
+  const doubled = () => {
+    const one = span();
+    if (!one) return;
+    const text = hands.text();
+    const both = ends();
+    const kept = unbroken(text.slice(one.from, one.to));
+    const said = item || !both ? kept : apart(kept, both);
+    const end = one.from + kept.length;
+    const insert = `${item ? "\n" : "\n\n"}${said}`;
+    const at = caret.caretSpan()?.from ?? one.from;
+    laying.put({ from: end, to: end, insert }, at > end ? at + insert.length : at);
+  };
+
   // While blocks are chosen the keys act on them all; any other key lets them go and writes after them.
   const keyed = (event: KeyboardEvent): boolean => {
     if (!chosen && !item) return false;
     const arrow = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-    const held = ["Shift", "Control", "Alt", "Meta"].includes(event.key);
+    const modifier = ["Shift", "Control", "Alt", "Meta"].includes(event.key);
     const clipped = modKey(event) && ["c", "x"].includes(letterOf(event));
-    if (held || clipped) return true;
+    if (modifier || clipped) return true;
+    if (modKey(event) && letterOf(event) === "d" && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      doubled();
+      return true;
+    }
     const acted =
       event.key === "Escape" ||
       (arrow !== 0 && (event.shiftKey || moveKey(event))) ||
@@ -169,7 +252,7 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
     event.preventDefault();
     if (event.key === "Escape") {
       if (item) widened();
-      else letGo();
+      else letGo(!standing());
       return true;
     }
     if (item && arrow && !event.shiftKey) {
@@ -198,6 +281,7 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
     shown,
     letGo,
     dropped,
+    offered,
     choosing: () => chosen !== null || item !== null,
   };
 };

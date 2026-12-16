@@ -210,7 +210,7 @@ const standing = async (agent: string) => {
     {} as never,
     {} as never,
     { hide: vi.fn() },
-    { choose } as never,
+    { choose, choosing: () => false } as never,
     {} as never,
   );
   return { writer, kept, caret, choose, keys, line };

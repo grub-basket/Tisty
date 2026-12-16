@@ -576,7 +576,8 @@ export const keysOn = (
 
   const outOfSolids = (event: KeyboardEvent) => {
     keptBehind = keptUnlaid(writer.kept);
-    if (composingKey(event) || !onSheet(page, event)) return;
+    // Chosen blocks go whole, so the caret kept unseen among them takes no piece out first.
+    if (composingKey(event) || !onSheet(page, event) || choosing.choosing()) return;
     if (event.key !== "Backspace" && event.key !== "Delete") return;
     const held = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
     if (held || !opensBeforeWhole()) return outOfPieces();
