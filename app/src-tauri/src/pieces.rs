@@ -134,3 +134,28 @@ pub fn piece_save(
     let _ = app.emit_to("main", "stirred", stirred);
     Ok(())
 }
+
+// The page writes a formula or a diagram in its place, so its words are read from the page's own words, never the file.
+#[tauri::command(async)]
+pub fn piece_in_place(text: String, held: Held, at: usize, nth: usize) -> Option<String> {
+    diagrams::at_place_in(&text, held, Place { at, nth }).map(|(_, source)| source)
+}
+
+#[tauri::command(async)]
+pub fn piece_put_back(
+    text: String,
+    held: Held,
+    at: usize,
+    nth: usize,
+    was: String,
+    now: String,
+) -> Option<String> {
+    diagrams::redrawn_in(&text, held, Place { at, nth }, &was, &now)
+        .ok()
+        .map(|(body, _)| body)
+}
+
+#[tauri::command(async)]
+pub fn formula_drawn(source: String) -> Option<String> {
+    tisty_markdown::math::mathml(&source, true)
+}

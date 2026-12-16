@@ -17,6 +17,7 @@ export {
   diagramShot,
   diagrams,
   drawing,
+  drawnAgain,
   drawnGlyph,
   dressed,
   ending,

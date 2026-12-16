@@ -837,7 +837,6 @@ export default function Docs({
   };
 
   const preview = () => see(stamping);
-
   const asking = useRef({ preview: () => {}, toPdf: () => {} });
 
   useEffect(() => {
@@ -883,9 +882,7 @@ export default function Docs({
   };
 
   asking.current = { preview, toPdf };
-
   usePreviewing(Boolean(seeing));
-
   const showing = seeing;
   useEffect(() => {
     return () => {

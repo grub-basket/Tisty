@@ -505,6 +505,209 @@ const below = (said) => async ({ press, typed }) => {
   await typed(said);
 };
 
+const changedFrom = ({ page }, doc) => page.waitForFunction((was) => window.engines.text() !== was, doc);
+const FORMULA = "# T\n\n```math\nx^2\n```\n\nFin\n";
+const DIAGRAM = "# T\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nFin\n";
+const openedIn = async (hands, block) => {
+  await settled(hands.frame);
+  await hands.frame.locator(block).first().click();
+  await hands.frame.locator(".in-place textarea").waitFor();
+};
+const writtenIn = (block, said, doc) => async (hands) => {
+  await openedIn(hands, block);
+  await hands.typed(said);
+  await hands.press("Escape");
+  await changedFrom(hands, doc);
+};
+
+const inPlace = [
+  {
+    name: "p01AClickOnAFormulaWritesItsCodeUnderIt",
+    doc: FORMULA,
+    run: writtenIn("div.math", "+1", FORMULA),
+    want: FORMULA.replace("x^2", "x^2+1"),
+  },
+  {
+    name: "p01AFormulaWrittenInPlaceGoesBackInOneStep",
+    doc: FORMULA,
+    run: async (hands) => {
+      await writtenIn("div.math", "+1", FORMULA)(hands);
+      await hands.command("z");
+    },
+    want: FORMULA,
+  },
+  {
+    name: "p01EscapeLeavesTheFormulaChosenAndEnterOpensItAgain",
+    doc: FORMULA,
+    run: async (hands) => {
+      await writtenIn("div.math", "+1", FORMULA)(hands);
+      const once = FORMULA.replace("x^2", "x^2+1");
+      await settled(hands.frame);
+      await hands.press("Enter");
+      await hands.frame.locator(".in-place textarea").waitFor();
+      await hands.typed("+2");
+      await hands.press("Escape");
+      await changedFrom(hands, once);
+    },
+    want: FORMULA.replace("x^2", "x^2+1+2"),
+  },
+  {
+    name: "p01APressElsewhereWritesTheFormula",
+    doc: FORMULA,
+    run: async (hands) => {
+      await openedIn(hands, "div.math");
+      await hands.typed("+1");
+      await hands.clickAt("Fin");
+      await changedFrom(hands, FORMULA);
+    },
+    want: FORMULA.replace("x^2", "x^2+1"),
+  },
+  {
+    name: "p01AFormulaLeftAsItWasTakesNoStep",
+    doc: FORMULA,
+    run: async (hands) => {
+      await hands.clickAt("Fin");
+      await hands.press("End");
+      await hands.typed(" mas");
+      await openedIn(hands, "div.math");
+      await hands.press("Escape");
+      await hands.page.waitForTimeout(400);
+      await hands.command("z");
+    },
+    want: FORMULA,
+  },
+  {
+    name: "p01AFormulaInAQuoteKeepsItsMarks",
+    doc: "# T\n\n> ```math\n> x^2\n> ```\n\nFin\n",
+    run: writtenIn("div.math", "+1", "# T\n\n> ```math\n> x^2\n> ```\n\nFin\n"),
+    want: "# T\n\n> ```math\n> x^2+1\n> ```\n\nFin\n",
+  },
+  {
+    name: "p01UpFromUnderAFormulaChoosesItAndEnterOpensIt",
+    doc: FORMULA,
+    run: async (hands) => {
+      await hands.clickAt("Fin", true);
+      await hands.press("ArrowUp");
+      await hands.press("Enter");
+      await hands.frame.locator(".in-place textarea").waitFor({ timeout: 3000 });
+      await hands.typed("+1");
+      await hands.press("Escape");
+      await changedFrom(hands, FORMULA);
+    },
+    want: FORMULA.replace("x^2", "x^2+1"),
+  },
+  {
+    name: "p01DownOntoAFormulaAtTheEndChoosesIt",
+    doc: "# T\n\nAntes\n\n```math\nx^2\n```\n",
+    run: async (hands) => {
+      await hands.clickAt("Antes");
+      await hands.press("End");
+      await hands.press("ArrowDown");
+      await hands.press("Enter");
+      await hands.frame.locator(".in-place textarea").waitFor({ timeout: 3000 });
+      await hands.typed("+1");
+      await hands.press("Escape");
+      await changedFrom(hands, "# T\n\nAntes\n\n```math\nx^2\n```\n");
+    },
+    want: "# T\n\nAntes\n\n```math\nx^2+1\n```\n",
+  },
+  {
+    name: "p01AnArrowFromAChosenFormulaGoesOnToTheWords",
+    doc: FORMULA,
+    run: async (hands) => {
+      await hands.clickAt("Fin", true);
+      await hands.press("ArrowUp");
+      await hands.page.waitForTimeout(100);
+      await hands.press("ArrowDown");
+      await hands.typed("x");
+    },
+    want: FORMULA.replace("Fin", "xFin"),
+  },
+  {
+    name: "p01ASecondClickOnTheOpenFormulaKeepsItsDraft",
+    doc: FORMULA,
+    run: async (hands) => {
+      await openedIn(hands, "div.math");
+      await hands.typed("+1");
+      await hands.frame.locator("div.math").first().click();
+      await hands.page.waitForTimeout(300);
+      await hands.typed("+2");
+      await hands.press("Escape");
+      await changedFrom(hands, FORMULA);
+    },
+    want: FORMULA.replace("x^2", "x^2+1+2"),
+  },
+  {
+    name: "p01AFormulaKeptWithCtrlSGoesOnBeingWrittenInPlace",
+    doc: FORMULA,
+    run: async (hands) => {
+      await openedIn(hands, "div.math");
+      await hands.typed("+1");
+      await hands.page.waitForTimeout(500);
+      await hands.command("s");
+      await changedFrom(hands, FORMULA);
+      await hands.typed("+2");
+      await hands.press("Escape");
+      await changedFrom(hands, FORMULA.replace("x^2", "x^2+1"));
+      await hands.press("Enter");
+      await hands.frame.locator(".in-place textarea").waitFor({ timeout: 3000 });
+      await hands.press("Escape");
+    },
+    want: FORMULA.replace("x^2", "x^2+1+2"),
+  },
+  {
+    name: "p01TheNextFormulaOpensRightAfterOneIsWritten",
+    doc: "# T\n\n```math\nx^2\n```\n\n```math\ny^2\n```\n\nFin\n",
+    run: async (hands) => {
+      await openedIn(hands, "div.math");
+      await hands.typed("+1");
+      await hands.frame.locator("div.math").nth(1).click();
+      await hands.page.waitForTimeout(600);
+      await hands.frame.locator(".in-place textarea").waitFor({ timeout: 3000 });
+      await hands.typed("+2");
+      await hands.press("Escape");
+      await hands.page.waitForFunction(() => window.engines.text().includes("y^2+2"));
+    },
+    want: "# T\n\n```math\nx^2\n```\n\n```math\ny^2\n```\n\nFin\n".replace("x^2", "x^2+1").replace("y^2", "y^2+2"),
+  },
+  {
+    name: "p01AClickOnADiagramWritesItsCodeUnderIt",
+    doc: DIAGRAM,
+    run: async (hands) => {
+      await hands.frame.locator("figure.diagram.drawn svg").waitFor();
+      await writtenIn("figure.diagram", "\n  B --> C", DIAGRAM)(hands);
+    },
+    want: DIAGRAM.replace("A --> B\n", "A --> B\n  B --> C\n"),
+  },
+  {
+    name: "p01AFormulaInAListItemKeepsItsIndent",
+    doc: "# T\n\n- item\n\n  ```math\n  x^2\n  ```\n\nFin\n",
+    run: writtenIn("div.math", "+1", "# T\n\n- item\n\n  ```math\n  x^2\n  ```\n\nFin\n"),
+    want: "# T\n\n- item\n\n  ```math\n  x^2+1\n  ```\n\nFin\n",
+  },
+  {
+    name: "p01ADiagramWrittenInPlaceGoesBackInOneStep",
+    doc: DIAGRAM,
+    run: async (hands) => {
+      await hands.frame.locator("figure.diagram.drawn svg").waitFor();
+      await writtenIn("figure.diagram", "\n  B --> C", DIAGRAM)(hands);
+      await hands.command("z");
+    },
+    want: DIAGRAM,
+  },
+  {
+    name: "p01AFormulaTakenBackComesAgainWithRedo",
+    doc: FORMULA,
+    run: async (hands) => {
+      await writtenIn("div.math", "+1", FORMULA)(hands);
+      await hands.command("z");
+      await hands.page.waitForTimeout(200);
+      await hands.press((await hands.onMac()) ? "Meta+Shift+z" : "Control+y");
+    },
+    want: FORMULA.replace("x^2", "x^2+1"),
+  },
+];
+
 const undoing = [
   undone("u01UndoTakesTheLastFiveWordsNotTheSentence", typing(" uno dos tres cuatro cinco seis siete"), "# T\n\nFin uno dos tres cuatro cinco\n"),
   undone("u01UndoStopsAtTheCommaTyped", typing(" hola, mundo bonito"), "# T\n\nFin hola,\n"),
@@ -596,6 +799,7 @@ const undoing = [
 
 export const PAGE_BATTERY = [
   ...undoing,
+  ...inPlace,
   ...ladder,
 
   ...shortcuts,

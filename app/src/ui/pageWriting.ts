@@ -10,6 +10,7 @@ import { draggingOn } from "./pageDragging";
 import type { Edit } from "./pageEdits";
 import { formatsOn } from "./pageFormats";
 import { historyOn } from "./pageHistory";
+import { inPlaceOn } from "./pageInPlace";
 import { inputOn } from "./pageInput";
 import { keysOn } from "./pageKeys";
 import { layingOn } from "./pageLaying";
@@ -144,6 +145,7 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
     beside.rest();
     beside.besideLine();
     choosing.shown();
+    inPlace.relaid();
     input.caughtUp();
   };
 
@@ -153,9 +155,12 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   });
   const input = inputOn(writer, caret, laying, history, formats, begun, native);
   const choosing = choosingOn(writer, caret, laying, beside, begun);
+  const inPlace = inPlaceOn(writer, caret, choosing, history.rewrite);
   const keys = keysOn(writer, caret, laying, history, formats, beside, lists, choosing, begun);
   const chooser = (event: KeyboardEvent) => {
-    if (onSheet(page, event) && choosing.keyed(event)) event.stopImmediatePropagation();
+    if (!onSheet(page, event)) return;
+    const acted = inPlace.entered(event) || inPlace.walked(event) || choosing.keyed(event);
+    if (acted) event.stopImmediatePropagation();
   };
   const unchosen = () => choosing.letGo(false);
   const dragging = draggingOn(writer, caret, laying);
@@ -188,6 +193,8 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   page.addEventListener("compositionend", input.ended);
   page.addEventListener("mousedown", keys.moved);
   page.addEventListener("click", begun.quoted);
+  page.addEventListener("click", inPlace.clicked, true);
+  page.addEventListener("mousedown", inPlace.pressed, true);
   page.addEventListener("dblclick", begun.codeDoubled);
   page.addEventListener("keydown", begun.codeKeyed);
   page.addEventListener("mousedown", keys.ticking);
@@ -314,6 +321,7 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
     stop: () => {
       input.behindDropped();
       clearTimeout(settling);
+      inPlace.stop();
       writer.turns.left = hands.text();
       writer.composing?.end();
       writer.composing = null;
@@ -341,6 +349,8 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
       beside.stop();
       page.removeEventListener("mousedown", keys.moved);
       page.removeEventListener("click", begun.quoted);
+      page.removeEventListener("click", inPlace.clicked, true);
+      page.removeEventListener("mousedown", inPlace.pressed, true);
       page.removeEventListener("dblclick", begun.codeDoubled);
       page.removeEventListener("keydown", begun.codeKeyed);
       page.removeEventListener("mousedown", keys.ticking);

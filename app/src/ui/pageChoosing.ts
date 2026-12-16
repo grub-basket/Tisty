@@ -332,8 +332,21 @@ export const choosingOn = (
     return true;
   };
 
+  // A block left from where its words were written in its place stands chosen, as Escape leaves one.
+  const pick = (block: Element) => {
+    const top = block.closest(".page > [data-at]");
+    const at = top ? tops().indexOf(top) : -1;
+    if (at < 0) return;
+    item = null;
+    chosen = { anchor: at, head: at };
+    page.getSelection()?.removeAllRanges();
+    shown();
+  };
+
   return {
     choose,
+    pick,
+    only: () => (!item && chosen && chosen.anchor === chosen.head ? tops()[chosen.anchor] : null),
     keyed,
     span,
     shown,

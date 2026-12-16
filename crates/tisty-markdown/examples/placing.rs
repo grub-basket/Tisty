@@ -45,6 +45,30 @@ enum Asked {
         at: (usize, usize),
         edits: Vec<tisty_markdown::grid::Edit>,
     },
+    #[serde(rename = "piece_in_place")]
+    InPlace {
+        text: String,
+        held: Kind,
+        at: usize,
+        nth: usize,
+    },
+    #[serde(rename = "piece_put_back")]
+    PutBack {
+        text: String,
+        held: Kind,
+        at: usize,
+        nth: usize,
+        was: String,
+        now: String,
+    },
+    #[serde(rename = "formula_drawn")]
+    Formula { source: String },
+}
+
+type Kind = tisty_markdown::diagrams::Held;
+
+const fn place(at: usize, nth: usize) -> tisty_markdown::diagrams::Place {
+    tisty_markdown::diagrams::Place { at, nth }
 }
 
 struct Held {
@@ -137,6 +161,28 @@ fn answer(held: &mut Option<Held>, asked: Asked) -> Value {
                 Err(why) => json!({ "refused": why.word() }),
             }
         }
+        Asked::InPlace {
+            text,
+            held,
+            at,
+            nth,
+        } => json!(
+            tisty_markdown::diagrams::at_place_in(&text, held, place(at, nth))
+                .map(|(_, said)| said)
+        ),
+        Asked::PutBack {
+            text,
+            held,
+            at,
+            nth,
+            was,
+            now,
+        } => json!(
+            tisty_markdown::diagrams::redrawn_in(&text, held, place(at, nth), &was, &now)
+                .ok()
+                .map(|(body, _)| body)
+        ),
+        Asked::Formula { source } => json!(tisty_markdown::math::mathml(&source, true)),
     }
 }
 

@@ -207,6 +207,20 @@ const placed = (figure: Element, svg: string, dark: boolean) => {
   figure.setAttribute("data-theme", dark ? "dark" : "light");
 };
 
+// A diagram written in its place is drawn from the words as they go, and words that draw nothing leave the last drawing.
+export const drawnAgain = (
+  figure: Element,
+  source: string,
+  dark: boolean,
+  still: () => boolean,
+): Promise<boolean> =>
+  drawing(source, dark, still).then((svg) => {
+    if (svg === null || !still()) return false;
+    sources.set(figure, source);
+    placed(figure, svg, dark);
+    return true;
+  });
+
 export const diagrams = (within: ParentNode, dark: boolean, live: () => boolean): Promise<void> => {
   const waiting: Promise<void>[] = [];
   const asked = new Set<Element>();

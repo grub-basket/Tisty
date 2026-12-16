@@ -293,6 +293,10 @@ const HELD: &str = "
 formula ¦ ```math⏎a^2⏎```⏎ ¦ 0 ¦ a^2⏎ ¦ b^2 ¦ ```math⏎b^2⏎```⏎
 formula ¦ > ```math⏎> a⏎> ```⏎ ¦ 0 ¦ a⏎ ¦ b⏎c ¦ > ```math⏎> b⏎> c⏎> ```⏎
 formula ¦ ```math⏎c⏎```⏎ ¦ 0 ¦ a⏎ ¦ b ¦ moved
+formula ¦ - item⏎⏎  ```math⏎  a⏎  ```⏎ ¦ 0 ¦ a⏎ ¦ b⏎c ¦ - item⏎⏎  ```math⏎  b⏎  c⏎  ```⏎
+formula ¦ - ```math⏎  a⏎  ```⏎ ¦ 0 ¦ a⏎ ¦ b ¦ - ```math⏎  b⏎  ```⏎
+formula ¦ ```math⏎a⏎```⏎⏎```math⏎a⏎```⏎ ¦ 1 ¦ a⏎ ¦ b ¦ ```math⏎a⏎```⏎⏎```math⏎b⏎```⏎
+formula ¦ ```math⏎a⏎```⏎ ¦ 0 ¦ a⏎ ¦  ¦ ```math⏎```⏎
 formula ¦ ```math⏎a⏎```⏎ ¦ 0 ¦ a⏎ ¦ a⏎```⏎b ¦ unread
 table ¦ | a | b |⏎|---|---|⏎| 1 | 2 |⏎ ¦ 0 ¦ | a | b |⏎|---|---|⏎| 1 | 2 |⏎ ¦ | a | b |⏎|---|---|⏎| 3 | 4 |⏎| 5 | 6 | ¦ | a | b |⏎|---|---|⏎| 3 | 4 |⏎| 5 | 6 |⏎
 table ¦ intro⏎⏎| a |⏎|---|⏎⏎fin⏎ ¦ 0 ¦ | a |⏎|---|⏎ ¦ | b |⏎|---|⏎ ¦ intro⏎⏎| b |⏎|---|⏎⏎fin⏎
@@ -354,5 +358,23 @@ fn each_piece_a_window_holds_is_written_back_only_while_it_reads_as_the_same_pie
             wanted,
             "{case}"
         );
+    }
+}
+
+#[test]
+fn a_formula_in_a_quote_or_a_list_item_is_read_in_its_place_by_the_page_or_by_order() {
+    use super::{Held, at_place_in, held_in};
+    for text in [
+        "> ```math\n> a^2\n> ```\n",
+        "- item\n\n  ```math\n  a^2\n  ```\n",
+        "- ```math\n  a^2\n  ```\n",
+    ] {
+        let at = held_in(text, Held::Formula)[0].at.start;
+        let said = |held, at, nth| at_place_in(text, held, Place { at, nth }).map(|one| one.1);
+        let source = Some("a^2\n".to_string());
+        assert_eq!(said(Held::Formula, at, 0), source, "{text}");
+        assert_eq!(said(Held::Formula, at + 99, 0), source, "{text}");
+        assert_eq!(said(Held::Formula, at + 99, 1), None, "{text}");
+        assert_eq!(said(Held::Diagram, at, 0), None, "{text}");
     }
 }

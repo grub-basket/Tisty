@@ -395,6 +395,30 @@ div.math {
   overflow-y: hidden;
   text-align: center;
 }
+.in-place {
+  margin: -4px 0 12px;
+}
+.in-place textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--tisty-hair);
+  border-radius: 10px;
+  background: var(--tisty-hover);
+  color: var(--tisty-ink);
+  font-family: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.in-place textarea:focus-visible {
+  outline: 2px solid var(--tisty-accent);
+  outline-offset: 1px;
+}
+.in-place textarea[aria-invalid="true"] {
+  border-color: var(--tisty-hue-red);
+}
 a {
   color: var(--tisty-accent);
   text-decoration: underline;
