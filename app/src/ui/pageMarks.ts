@@ -758,7 +758,6 @@ export const balanced = (text: string, chosen: Span): Span => {
 };
 
 const FOLD = /<details\b|<\/details\s*>/gi;
-const SHUT_NEXT = /^\s*<\/details\s*>/i;
 
 // How many folds the words open and leave open, a closing with none open before it counting for nothing.
 const leftOpen = (words: string) => {
@@ -768,15 +767,19 @@ const leftOpen = (words: string) => {
   return open;
 };
 
-// A fold written in html shuts on lines of its own after its words: a choice that opens one carries its closing too.
+// A choice that opens a fold written in html reaches on to where it shuts, so a copy or a cut never leaves it open.
 // Code is blanked first, so a fold written as an example never counts.
 export const foldsShut = (text: string, chosen: Span): Span => {
   const words = spansOut(fencedOut(text));
+  let open = leftOpen(words.slice(chosen.from, chosen.to));
   let to = chosen.to;
-  for (let open = leftOpen(words.slice(chosen.from, to)); open > 0; open--) {
-    const next = SHUT_NEXT.exec(words.slice(to));
-    if (!next) break;
-    to += next[0].length;
+  for (const found of words.slice(chosen.to).matchAll(FOLD)) {
+    if (open === 0) break;
+    if (!found[0].startsWith("</")) open += 1;
+    else {
+      open -= 1;
+      to = chosen.to + found.index + found[0].length;
+    }
   }
   return to === chosen.to ? chosen : { from: chosen.from, to };
 };

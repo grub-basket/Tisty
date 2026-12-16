@@ -1,5 +1,5 @@
 {
-  "version": "1.13.0",
+  "version": "1.14.0",
   "contracts": {
     "text": {
       "contract": "text",
@@ -1045,7 +1045,8 @@
           "tag": "math",
           "attributes": [
             "display",
-            "displaystyle"
+            "displaystyle",
+            "data-tex"
           ]
         },
         {
@@ -2998,6 +2999,11 @@
         {
           "says": "A formula as math-core writes it.",
           "html": "<math display=\"block\"><mrow displaystyle=\"true\" scriptlevel=\"0\"><mfrac linethickness=\"0\"><mi mathvariant=\"normal\">a</mi><mn>1</mn></mfrac></mrow><mtable style=\"width: 100%\"><mtr><mtd style=\"text-align: left;padding-left:1em;border-top: 0.05em solid currentcolor\">x</mtd></mtr></mtable><mrow style=\"color:#FF0000;\"><mspace style=\"margin-left:-0.16em\"></mspace></mrow><mpadded voffset=\"1em\" width=\"0\"><mphantom><mi>x</mi></mphantom></mpadded></math>",
+          "holds": true
+        },
+        {
+          "says": "A formula with the TeX it was written in, which a copy carries.",
+          "html": "<math data-tex=\"x^2\" display=\"block\"><msup><mi>x</mi><mn>2</mn></msup></math>",
           "holds": true
         },
         {
@@ -6895,6 +6901,7 @@
     },
     "math": {
       "attributes": [
+        "data-tex",
         "display",
         "displaystyle"
       ],

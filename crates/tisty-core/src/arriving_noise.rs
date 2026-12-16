@@ -213,12 +213,22 @@ fn formula(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> 
         || first(node, &displayed).is_some();
     let line = tex.split_whitespace().collect::<Vec<_>>().join(" ");
     Some(HandlerResult::from(
-        match (block, element.context.is_block()) {
+        match (block, element.context.is_block() || alone(node)) {
             (true, true) => format!("\n\n$$\n{tex}\n$$\n\n"),
             (true, false) => format!("$${line}$$"),
             (false, _) => format!("${line}$"),
         },
     ))
+}
+
+// A formula drawn whole with nothing beside it in its paragraph is a block of its own, as the page drew it.
+fn alone(node: &Node) -> bool {
+    node.parent().is_some_and(|up| {
+        up.tag_name() == Some("p")
+            && kids(&up).all(|one| {
+                one == *node || one.tag_name().is_none() && shown(&one).trim().is_empty()
+            })
+    })
 }
 
 fn tex_of(math: &Node) -> Option<String> {

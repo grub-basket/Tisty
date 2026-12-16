@@ -90,6 +90,8 @@ const LINKS = /^(https?:|mailto:)/i;
 
 const SPANS = new Set(["colspan", "rowspan"]);
 
+const TONGUE = /\blanguage-\S+/;
+
 // Word and mail drop a colour with transparency, so each pen leaves as the solid tint it shows over white paper.
 const PENS: Record<string, string> = {
   yellow: "#fdeeb4",
@@ -138,6 +140,8 @@ type Written = { readonly tongue: string; readonly source: string };
 
 const writtenFrom = new WeakMap<Element, Written>();
 
+const drawnSources = new WeakSet<Element>();
+
 const writtenOf = (drawn: Element): Written =>
   drawn.matches("figure.diagram")
     ? { tongue: "mermaid", source: sourceOf(drawn) }
@@ -176,6 +180,7 @@ const asWritten = ({ tongue, source }: Written, page: Document): Element => {
   code.className = `language-${tongue}`;
   code.textContent = source.replace(/\n$/, "");
   block.append(code);
+  drawnSources.add(block);
   return block;
 };
 
@@ -184,6 +189,15 @@ const kept = (from: Element, into: Element) => {
   if (tag === "A") into.setAttribute("href", from.getAttribute("href") ?? "");
   if (from.localName === "math" && from.hasAttribute("display"))
     into.setAttribute("display", from.getAttribute("display") ?? "");
+  // Another app, and Tisty again, rebuild the formula from the TeX it was written in.
+  if (from.localName === "math" && from.hasAttribute("data-tex"))
+    into.setAttribute("alttext", from.getAttribute("data-tex") ?? "");
+  const tongue =
+    tag === "CODE" && from.parentElement?.tagName === "PRE" && from.className.match(TONGUE)?.[0];
+  if (tongue) into.className = tongue;
+  const leaning = (from as HTMLElement).style?.textAlign;
+  if ((tag === "TD" || tag === "TH") && leaning)
+    into.setAttribute("style", `text-align:${leaning}`);
   if (tag === "OL" && from.hasAttribute("start"))
     into.setAttribute("start", from.getAttribute("start") ?? "");
   for (const name of from.getAttributeNames())
@@ -193,6 +207,15 @@ const kept = (from: Element, into: Element) => {
     const tint = PENS[from.getAttribute("data-pen") ?? "yellow"] ?? PENS.yellow;
     into.setAttribute("style", `background-color:${tint}`);
   }
+};
+
+// Another app draws a callout as a quote, so its kind leads it in bold, as GitHub writes it.
+const calloutHead = (kind: string, page: Document) => {
+  const head = page.createElement("p");
+  const name = page.createElement("strong");
+  name.textContent = kind.charAt(0).toUpperCase() + kind.slice(1);
+  head.append(name);
+  return head;
 };
 
 // Only a picture from the web shows in another app; one of Tisty's own files leaves its words.
@@ -271,6 +294,8 @@ const cleaned = (
     }
     const copy = page.createElement(element.localName);
     kept(element, copy);
+    const kind = element.tagName === "BLOCKQUOTE" ? element.getAttribute("data-callout") : null;
+    if (kind) copy.append(calloutHead(kind, page));
     // A new block starts its own line, so a gap left at the end of the one before trims nothing in it.
     cleaned(
       element,
@@ -318,7 +343,9 @@ const saidOne = (one: Node, out: string[], depth: number) => {
   else if (tag === "PRE") {
     const code = (element.textContent ?? "").replace(/\n$/, "");
     // Only a drawing's source names its language here: plain words keep its fence, or it would read as loose lines.
-    const tongue = element.querySelector(":scope > code")?.className.match(/^language-(\S+)$/)?.[1];
+    const tongue = drawnSources.has(element)
+      ? element.querySelector(":scope > code")?.className.match(/^language-(\S+)$/)?.[1]
+      : undefined;
     const fence = tongue ? fenceFor(code) : "";
     const said = tongue ? `${fence}${tongue}\n${code}\n${fence}` : code;
     out.push("\n", said.replace(/\n/g, CODE_LINE), "\n");

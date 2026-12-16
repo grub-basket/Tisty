@@ -63,3 +63,18 @@ describe("a choice that leaves one fold and opens the next", () => {
     );
   });
 });
+
+describe("a choice that opens a fold and ends before its last words", () => {
+  it("reaches on to the fold's closing, past the folds inside it", () => {
+    const chosen = { from: 0, to: ending(NESTED, "Lo de afuera.") };
+    expect(NESTED.slice(0, foldsShut(NESTED, chosen).to)).toBe(
+      "Antes\n\n<details><summary>Afuera</summary>\n\nLo de afuera.\n\n<details><summary>Adentro</summary>\n\nLo de adentro.\n\n</details>\n\n</details>",
+    );
+  });
+
+  it("reaches only as far as the closings there are", () => {
+    const text = "<details><summary>Sola</summary>\n\nTexto\n\nMás";
+    const chosen = { from: 0, to: ending(text, "Texto") };
+    expect(foldsShut(text, chosen)).toBe(chosen);
+  });
+});

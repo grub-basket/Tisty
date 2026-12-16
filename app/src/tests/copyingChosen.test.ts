@@ -46,7 +46,7 @@ describe("a partial selection keeps the shape it was chosen in", () => {
     const to = value.indexOf("2;") + 2;
     const { now, old } = both(rangeOf(text, from, text, to));
     expect(now.plain).toBe("    let b = 1;\n    let c = 2;");
-    expect(now.html).toMatch(/^<pre><code>/);
+    expect(now.html).toMatch(/^<pre><code class="language-rust">/);
     expect(now.html).toContain("let b = 1;");
     expect(now.html).toContain("let c = 2;");
     expect(old.html).not.toMatch(/^<pre>/);

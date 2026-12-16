@@ -187,7 +187,7 @@ values:
   caps: [small-caps]
 draws:
   - { tag: div, attributes: [class], classes: [math] }
-  - { tag: math, attributes: [display, displaystyle] }
+  - { tag: math, attributes: [display, displaystyle, data-tex] }
   - { tag: mrow, attributes: [displaystyle, scriptlevel, style, class], class_starts: [menclose-] }
   - { tag: mi, attributes: [mathvariant, style] }
   - { tag: mn, attributes: [mathvariant, style] }

@@ -16,6 +16,8 @@ mod pasted;
 mod plain;
 #[path = "arriving_separated.rs"]
 mod separated;
+#[path = "arriving_signs.rs"]
+mod signs;
 #[path = "arriving_spaces.rs"]
 mod spaces;
 #[path = "arriving_tables.rs"]

@@ -110,12 +110,43 @@ describe("a drawing copied from the page leaves as the block it was written as",
     expect(copied.plain).toContain("```widget\n<b>x</b>\n```");
   });
 
-  it("keeps a normal code block as it was: no fence in plain words and no class in html", async () => {
+  it("keeps a normal code block as it was in plain words, naming its language in html", async () => {
     const page = await drawnPage(CODE);
     const copied = copiedAs("", chosenWhole([drawing(page, "figure.code")]));
 
     expect(copied.plain).toBe("fn a() {}");
-    expect(copied.html).not.toContain("class=");
-    expect(copied.html).toContain("fn a() {}");
+    expect(copied.html).toBe('<pre><code class="language-rust">fn a() {}</code></pre>');
+  });
+});
+
+describe("what another app keeps of a copy, to bring it back as written", () => {
+  it("leads a callout with its kind in bold", async () => {
+    const page = await drawnPage(
+      '<blockquote class="callout" data-callout="warning"><p>Cuidado</p></blockquote>',
+    );
+    const copied = copiedAs("", chosenWhole([drawing(page, "blockquote")]));
+
+    expect(copied.html).toBe(
+      "<blockquote><p><strong>Warning</strong></p><p>Cuidado</p></blockquote>",
+    );
+  });
+
+  it("keeps the side each cell leans to", async () => {
+    const page = await drawnPage(
+      '<div class="table"><table><thead><tr><th style="text-align:right">A</th><th>B</th></tr></thead></table></div>',
+    );
+    const copied = copiedAs("", chosenWhole([drawing(page, "div.table")]));
+
+    expect(copied.html).toContain('<th style="text-align:right">A</th><th>B</th>');
+  });
+
+  it("keeps the tex a formula was written in", async () => {
+    const page = await drawnPage(
+      '<div class="math"><math data-tex="x^2" display="block"><msup><mi>x</mi><mn>2</mn></msup></math></div>',
+    );
+    const copied = copiedAs("", chosenWhole([drawing(page, "div.math")]));
+
+    expect(copied.html).toContain('alttext="x^2"');
+    expect(copied.html).not.toContain("data-tex");
   });
 });

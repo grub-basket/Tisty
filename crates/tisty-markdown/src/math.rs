@@ -22,8 +22,19 @@ pub fn mathml(latex: &str, block: bool) -> Option<String> {
         converter
             .convert_with_local_state(&unspaced(latex), display)
             .ok()
-            .map(|done| done.mathml)
+            .map(|done| written_in(&done.mathml, latex))
     })
+}
+
+// The formula keeps the TeX it was written in for a copy to carry; `alttext` would be read aloud instead of the formula.
+fn written_in(mathml: &str, latex: &str) -> String {
+    match mathml.strip_prefix("<math") {
+        Some(rest) => format!(
+            "<math data-tex=\"{}\"{rest}",
+            crate::inline::escaped(latex.trim())
+        ),
+        None => mathml.to_string(),
+    }
 }
 
 // math-core reads the space after a line break, `\\[4pt]`, as words, so the measure is left out.

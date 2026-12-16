@@ -64,16 +64,8 @@ describe("copying the page as html", () => {
   const { html } = copiedAs(WORDS, shown());
 
   it("leaves no trace of the editor in the markup", () => {
-    for (const trace of [
-      "class=",
-      "data-",
-      "contenteditable",
-      "tisty:",
-      "<svg",
-      "<button",
-      "<span",
-      "<div",
-    ])
+    expect(html.replace(/ class="language-[^"]+"/g, "")).not.toContain("class=");
+    for (const trace of ["data-", "contenteditable", "tisty:", "<svg", "<button", "<span", "<div"])
       expect(html).not.toContain(trace);
   });
 

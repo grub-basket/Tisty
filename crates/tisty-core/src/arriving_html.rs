@@ -283,7 +283,7 @@ fn converted(html: &str, pasted: bool) -> String {
     }
     // A file says what it is by its tags; only a clipboard needs reading for what was meant.
     if !pasted {
-        let said = evened(&converter.convert(&tree).unwrap_or_default());
+        let said = super::signs::signed(&evened(&converter.convert(&tree).unwrap_or_default()));
         let day = day.lock().unwrap_or_else(PoisonError::into_inner).take();
         return match day {
             Some(day) if !dated(&said) => tisty_markdown::front::with_field(&said, "date", &day),
@@ -292,7 +292,9 @@ fn converted(html: &str, pasted: bool) -> String {
     }
     match super::pasted::arrived(&tree.root()) {
         Arrived::Laid(said) | Arrived::Written(said) => said,
-        Arrived::Formatted => formulas(&evened(&converter.convert(&tree).unwrap_or_default())),
+        Arrived::Formatted => super::signs::signed(&formulas(&evened(
+            &converter.convert(&tree).unwrap_or_default(),
+        ))),
     }
 }
 

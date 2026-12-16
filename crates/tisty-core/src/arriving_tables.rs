@@ -58,6 +58,7 @@ impl Drop for CellOpen {
 
 struct Cell {
     said: String,
+    lean: Option<Lean>,
     head: bool,
     rows: usize,
 }
@@ -119,7 +120,7 @@ fn tabled(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
         out.push_str(&one);
         out.push_str("\n\n");
     }
-    out.push_str(&drawn(&head, &body));
+    out.push_str(&drawn(&head, &body, &leans(&grid)));
     Some(out.into())
 }
 
@@ -213,6 +214,7 @@ fn gridded(handlers: &dyn Handlers, rows: &[Row]) -> Option<Grid> {
             };
             grid.cells.push(Cell {
                 said: celled(&said),
+                lean: leaning(&node),
                 head,
                 rows: down,
             });
@@ -233,6 +235,50 @@ fn gridded(handlers: &dyn Handlers, rows: &[Row]) -> Option<Grid> {
     grid.headed
         .retain(|_| kept.next().copied().unwrap_or(false));
     Some(lean(grid))
+}
+
+#[derive(Clone, Copy)]
+enum Lean {
+    Left,
+    Center,
+    Right,
+}
+
+// A column leans as its head says in `align` or a `text-align` style; a spreadsheet leans every cell on its own.
+fn leaning(node: &Node) -> Option<Lean> {
+    let style = node
+        .attr("style")
+        .map(|one| one.to_ascii_lowercase())
+        .unwrap_or_default();
+    let styled = style.split(';').find_map(|one| {
+        let (name, value) = one.split_once(':')?;
+        (name.trim() == "text-align").then(|| value.trim().to_string())
+    });
+    match styled
+        .or_else(|| {
+            node.attr("align")
+                .map(|one| one.trim().to_ascii_lowercase())
+        })?
+        .as_str()
+    {
+        "left" | "start" => Some(Lean::Left),
+        "center" => Some(Lean::Center),
+        "right" | "end" => Some(Lean::Right),
+        _ => None,
+    }
+}
+
+fn leans(grid: &Grid) -> Vec<Option<Lean>> {
+    (0..grid.width)
+        .map(|column| {
+            grid.slots.iter().find_map(|row| {
+                row[column]
+                    .map(|one| &grid.cells[one.cell])
+                    .filter(|cell| cell.head)
+                    .and_then(|cell| cell.lean)
+            })
+        })
+        .collect()
 }
 
 fn lean(mut grid: Grid) -> Grid {
@@ -403,7 +449,7 @@ fn unwrapped(handlers: &dyn Handlers, captions: &[Node], rows: &[Row]) -> Option
 }
 
 // htmd's own padding, so a table that always arrived well arrives the same.
-fn drawn(head: &[String], body: &[Vec<String>]) -> String {
+fn drawn(head: &[String], body: &[Vec<String>], leans: &[Option<Lean>]) -> String {
     let width = |said: &str| said.chars().count();
     let mut widths: Vec<usize> = head.iter().map(|one| width(one).max(1)).collect();
     for row in body {
@@ -422,8 +468,14 @@ fn drawn(head: &[String], body: &[Vec<String>]) -> String {
     };
     let mut out = line(head);
     out.push('|');
-    for wide in &widths {
-        out.push_str(&format!(" {} |", "-".repeat(*wide)));
+    for (at, wide) in widths.iter().enumerate() {
+        let rule = match leans.get(at).copied().flatten() {
+            None => "-".repeat(*wide),
+            Some(Lean::Left) => format!(":{}", "-".repeat((*wide).max(3) - 1)),
+            Some(Lean::Center) => format!(":{}:", "-".repeat((*wide).max(3) - 2)),
+            Some(Lean::Right) => format!("{}:", "-".repeat((*wide).max(3) - 1)),
+        };
+        out.push_str(&format!(" {rule} |"));
     }
     out.push('\n');
     for row in body {

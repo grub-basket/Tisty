@@ -31,7 +31,7 @@ fn the_spacing_measure_after_a_line_break_is_left_out_of_the_formula() {
         r"\begin{aligned} a &= 1 \\ [2 mm] b &= 2 \end{aligned}",
         r"\begin{aligned} a &= 1 \\[-1.5em] b &= 2 \end{aligned}",
     ] {
-        let said = math::mathml(latex, true).expect("a formula");
+        let said = drawn(&math::mathml(latex, true).expect("a formula"));
         assert!(
             !said.contains("<mtext") && !said.contains("<mi>pt<") && !said.contains("<mi>m</mi>"),
             "{said}"
@@ -61,7 +61,23 @@ fn only_a_real_measure_after_a_line_break_is_dropped() {
         assert!(said.contains('['), "{latex}: {said}");
     }
     for latex in [r"a \\[4pt] b", r"a \\[-1.5em] b"] {
-        let said = math::mathml(latex, false).expect("a formula");
+        let said = drawn(&math::mathml(latex, false).expect("a formula"));
         assert!(!said.contains('['), "{latex}: {said}");
     }
+}
+
+// What the formula draws, past the TeX it keeps in `data-tex`.
+fn drawn(said: &str) -> String {
+    said.split_once('>')
+        .map_or(said, |(_, rest)| rest)
+        .to_string()
+}
+
+#[test]
+fn a_formula_keeps_the_tex_it_was_written_in() {
+    let said = math::mathml(r"x < \frac{1}{2}", true).expect("a formula");
+    assert!(
+        said.starts_with(r#"<math data-tex="x &lt; \frac{1}{2}""#),
+        "{said}"
+    );
 }
