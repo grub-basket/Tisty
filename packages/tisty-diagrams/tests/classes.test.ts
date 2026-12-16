@@ -175,3 +175,10 @@ describe("changing a class diagram", () => {
     expect(classesLinked(of(), "Duck", "Animal").picked).toEqual({ kind: "link", index: 0 });
   });
 });
+
+describe("a class diagram written on one line", () => {
+  it("is left to Mermaid, and stays read once it has lines of its own", () => {
+    expect(readClasses("classDiagram; class A")).toBeNull();
+    expect(readClasses("classDiagram\n  class A")?.classes).toHaveLength(1);
+  });
+});

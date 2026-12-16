@@ -388,3 +388,10 @@ describe("what the second review of the schema found", () => {
     expect(dbml).toContain(`  "C:\\\\" text [note: 'en C:\\\\']`);
   });
 });
+
+describe("a schema written on one line", () => {
+  it("is left to Mermaid, and stays read once it has lines of its own", () => {
+    expect(readSchema("erDiagram; A ||--o{ B : has")).toBeNull();
+    expect(readSchema("erDiagram\n  A ||--o{ B : has")?.tables).toHaveLength(2);
+  });
+});

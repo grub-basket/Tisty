@@ -186,6 +186,13 @@ describe("a diagram on a page", () => {
     expect(drawn.sources).toEqual([]);
   });
 
+  it("is Mermaid's when a flowchart is written on one line", async () => {
+    const svg = await drawing("graph TD; A-->B; B-->C", false);
+
+    expect(svg).toContain("<text>");
+    expect(drawn.sources).toEqual(["graph TD; A-->B; B-->C"]);
+  });
+
   it("names its markers apart from another drawing's, so a line never reaches a hidden one", async () => {
     const flow = "flowchart TD\n  Apart --> Named\n";
     const markers = (svg: string | null) =>

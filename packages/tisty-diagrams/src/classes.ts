@@ -1,4 +1,4 @@
-import { headerAt } from "./framing";
+import { headerAlone, headerAt } from "./framing";
 import type { Direction } from "./graphlayout";
 import { literal } from "./naming";
 import { type Place, placesApart, tidied } from "./places";
@@ -182,11 +182,13 @@ const readLine = (reading: Reading, said: string, line: number): boolean => {
   return true;
 };
 
+const CLASSES = /^\s*classDiagram(-v2)?\b/;
+
 /** The class diagram a diagram draws, or `null` when it says something the window could not keep as written. */
 export const readClasses = (source: string): Classes | null => {
   const lines = source.replace(/\r/g, "").split("\n");
-  const opening = headerAt(lines, /^\s*classDiagram(-v2)?\b/);
-  if (opening < 0) return null;
+  const opening = headerAt(lines, CLASSES);
+  if (opening < 0 || !headerAlone(lines[opening], CLASSES)) return null;
   let end = lines.length;
   while (end > opening + 1 && !lines[end - 1].trim()) end -= 1;
   const { body, places } = placesApart(lines.slice(opening + 1, end));

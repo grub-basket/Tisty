@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asRead, fitted, kindOf, LEAST, MOST, sizeOf, zoomedAt } from "../src/framing";
+import { asRead, fitted, headerAlone, kindOf, LEAST, MOST, sizeOf, zoomedAt } from "../src/framing";
 
 // One case per line: what the diagram says (`⏎` is a line break) → the kind the window names.
 const KINDS = `
@@ -84,5 +84,20 @@ describe("how the canvas frames a drawing", () => {
       x: 32,
       y: 32,
     });
+  });
+});
+
+describe("a diagram written on its opening line", () => {
+  const FLOW = /^\s*(flowchart|graph)(?:-[\w-]+)?(?:\s+(TB|TD|BT|LR|RL))?\b/;
+
+  it("is left to Mermaid, since the window would draw it empty", () => {
+    for (const line of ["graph TD", "graph TD;", "  flowchart LR ; %% note", "flowchart-elk TD"]) {
+      expect(headerAlone(line, FLOW), line).toBe(true);
+    }
+    for (const line of ["graph TD; A-->B", "graph A-->B"]) {
+      expect(headerAlone(line, FLOW), line).toBe(false);
+    }
+    expect(headerAlone("classDiagram; class A", /^\s*classDiagram\b/)).toBe(false);
+    expect(headerAlone("erDiagram; A ||--o{ B : has", /^\s*erDiagram\b/)).toBe(false);
   });
 });

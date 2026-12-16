@@ -36,6 +36,12 @@ export const headerAt = (lines: readonly string[], header: RegExp): number => {
   return lines.findIndex((line, at) => at >= from && header.test(line));
 };
 
+// Mermaid takes a whole diagram on its opening line (`graph TD; A-->B`), which the window would draw empty.
+export const headerAlone = (line: string, header: RegExp): boolean => {
+  const found = header.exec(line);
+  return !!found && /^\s*;?\s*(%%.*)?$/.test(line.slice(found.index + found[0].length));
+};
+
 /** What the diagram says once written, as Rust reads it back: every line ends with a break. */
 export const asRead = (text: string): string =>
   text

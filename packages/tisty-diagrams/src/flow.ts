@@ -8,7 +8,7 @@ import {
   shapeNamed,
   unquoted,
 } from "./flowshapes";
-import { headerAt } from "./framing";
+import { headerAlone, headerAt } from "./framing";
 import type { Direction } from "./graphlayout";
 import { type Place, placesApart, tidied } from "./places";
 
@@ -314,7 +314,7 @@ const readLine = (reading: Reading, said: string, line: number): boolean => {
 export const readFlow = (source: string): Flow | null => {
   const lines = source.replace(/\r/g, "").split("\n");
   const opening = headerAt(lines, DIRECTION);
-  if (opening < 0) return null;
+  if (opening < 0 || !headerAlone(lines[opening], DIRECTION)) return null;
   const way = DIRECTION.exec(lines[opening])?.[2] ?? "TB";
   const direction = (way === "TD" ? "TB" : way) as Direction;
   let end = lines.length;

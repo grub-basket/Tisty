@@ -15,6 +15,7 @@ import {
   nodeRemoved,
 } from "../src/flowing";
 import { formedNode, type Shape } from "../src/flowshapes";
+import { pictureOf } from "../src/pictures";
 
 // `⏎` is a line break, so a whole flowchart fits on its line.
 const unfolded = (said: string) => said.trim().replace(/⏎/g, "\n");
@@ -248,5 +249,20 @@ describe("changing a flowchart", () => {
     expect(directionChanged(flowOf("flowchart-elk TD\n  A --> B"), "LR")).toEqual([
       "flowchart-elk LR",
     ]);
+  });
+});
+
+describe("a flowchart written on one line", () => {
+  it("is left to Mermaid, and stays read once it has lines of its own", () => {
+    expect(readFlow("graph TD; A-->B; B-->C")).toBeNull();
+    expect(pictureOf("graph TD; A-->B; B-->C")).toBeNull();
+
+    const spread = readFlow("graph TD;\n  A-->B;\n  B-->C") as Flow;
+    expect(spread.nodes).toHaveLength(3);
+    expect(spread.edges).toHaveLength(2);
+    expect(pictureOf("graph TD;\n  A-->B;\n  B-->C")).not.toBeNull();
+
+    expect(readFlow("flowchart LR %% nota\n  A --> B")?.nodes).toHaveLength(2);
+    expect(readFlow("---\ntitle: Uno\n---\nflowchart LR\n  A --> B")?.nodes).toHaveLength(2);
   });
 });

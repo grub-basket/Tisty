@@ -1,4 +1,4 @@
-import { headerAt } from "./framing";
+import { headerAlone, headerAt } from "./framing";
 export type Shape = "plain" | "square" | "rounded" | "circle" | "cloud" | "bang" | "hexagon";
 
 export const SHAPES: readonly Shape[] = [
@@ -87,11 +87,13 @@ const kept = (line: string) => {
 
 type Reading = Omit<Idea, "children" | "after"> & { children: Reading[]; after: string[] };
 
+const MIND = /^\s*mindmap\b/;
+
 /** The map a `mindmap` diagram draws, or `null` when it holds something the window cannot keep. */
 export const readMind = (source: string): Mind | null => {
   const lines = source.replace(/\r/g, "").split("\n");
-  const opening = headerAt(lines, /^\s*mindmap\b/);
-  if (opening < 0) return null;
+  const opening = headerAt(lines, MIND);
+  if (opening < 0 || !headerAlone(lines[opening], MIND)) return null;
   const head = lines.slice(0, opening + 1);
   let root: Reading | null = null;
   const open: Reading[] = [];
