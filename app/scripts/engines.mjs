@@ -2,6 +2,8 @@ import { chromium, webkit } from "playwright";
 import { PAGE_BATTERY, SHEET_BATTERY } from "./engines/battery.mjs";
 import { CASES as PAGE_CASES, PIECES } from "./engines/cases.mjs";
 import { COMPOSING } from "./engines/composing.mjs";
+import { GESTURES } from "./engines/gestures.mjs";
+import { RESTS } from "./engines/rests.mjs";
 import { changeOf, handsOn, launched, macIn, opened, sheetOf } from "./engines/hands.mjs";
 import { served } from "./engines/served.mjs";
 
@@ -12,7 +14,7 @@ const FITS_POLL_MS = 100;
 const FITS_LATE_MS = 1000;
 const NOISE = /^(window|page): (ResizeObserver loop|Script error\.)/;
 
-const ENTRIES = ["page.ts", "sheet.tsx"];
+const ENTRIES = ["page.ts", "sheet.tsx", "docs.tsx"];
 const ENGINES = {
   webkit: { name: "WebKit", type: webkit },
   chromium: { name: "Chromium", type: chromium },
@@ -37,6 +39,8 @@ const chosen = (asked.length > 0 ? asked : ["webkit", "chromium"]).map((one) => 
 const CASES = [
   ...(battery ? [] : PAGE_CASES),
   ...(battery ? [] : COMPOSING),
+  ...(battery ? [] : RESTS),
+  ...(battery ? [] : GESTURES),
   ...PAGE_BATTERY,
   ...SHEET_BATTERY.map((one) => ({ ...one, entry: "sheet.tsx" })),
 ];
@@ -152,10 +156,10 @@ const judged = (runs, stopped) => {
   let failed = 0;
   const waiting = new Set();
   for (const one of CASES) {
-    const faults = runs.flatMap(({ engine, agent, results }) => {
+    const faults = runs.flatMap(({ engine, mac, agent, results }) => {
       if (!results.has(one.name)) return [];
       const { written, broken } = faultsOf(one, engine.name, results.get(one.name), agent);
-      const open = one.pending ?? (native ? one.pendingNative : undefined);
+      const open = one.pending ?? (native ? one.pendingNative : undefined) ?? (mac ? one.pendingMac : undefined);
       if (!open) return [...broken, ...written];
       // A fix lands from another branch, so a mark left behind is told and never fails the run.
       if (written.length > 0) waiting.add(one.name);

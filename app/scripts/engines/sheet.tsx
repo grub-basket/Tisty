@@ -8,6 +8,7 @@ const BRIDGED = new Set(["doc_placed", "doc_drawn", "doc_placed_near"]);
 const DRAWN = new Set(["doc_placed", "doc_drawn"]);
 
 const errors: string[] = [];
+const told: string[] = [];
 const noted = (where: string) => (event: ErrorEvent | PromiseRejectionEvent) => {
   const why = "reason" in event ? event.reason : (event.error ?? event.message);
   errors.push(`${where}: ${why?.stack ?? why}`);
@@ -77,6 +78,7 @@ const open = async (doc: string, inline = false) => {
   root?.unmount();
   document.getElementById("root")?.replaceChildren();
   errors.length = 0;
+  told.length = 0;
   text = doc;
   count += 1;
   const holder = document.createElement("div");
@@ -132,6 +134,10 @@ Object.assign(window, {
     errors: () => [...errors],
     consistent: async () => "ok",
     heard: () => [],
+    tell: (said: string) => {
+      told.push(said);
+    },
+    told: () => [...told],
     hear: () => {},
   },
   enginesReady: true,

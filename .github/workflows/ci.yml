@@ -288,6 +288,8 @@ jobs:
         run: node app/scripts/engines-colons.mjs
       - if: matrix.part == 'paced'
         run: node app/scripts/engines-memory.mjs
+      - if: matrix.part == 'paced'
+        run: node app/scripts/engines-a11y.mjs
 
   engines-mac:
     name: the page in WebKit and Chromium / macos native

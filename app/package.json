@@ -63,6 +63,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "@vitest/coverage-v8": "^4.1.12",
+    "axe-core": "^4.14.1",
     "graphology-types": "^0.24.8",
     "jsdom": "^31.0.1",
     "playwright": "^1.56.1",

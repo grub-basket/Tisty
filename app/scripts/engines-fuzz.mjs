@@ -36,7 +36,10 @@ const counted = (name, fallback) => {
 
 const startOf = (seed) => STARTS[seed % STARTS.length];
 
-const walkOf = (seed) => ({ seed, steps: stepsFor(seed, startOf(seed), counted("steps", STEPS), asked.ime) });
+const walkOf = (seed) => {
+  const count = counted("steps", STEPS);
+  return { seed, count, steps: stepsFor(seed, startOf(seed), count, asked.ime) };
+};
 
 const walksAsked = () => {
   if (asked.replay !== undefined && asked.seed === undefined) throw new Error("--replay needs the --seed it was found with");
@@ -74,9 +77,9 @@ const shrunk = async (replayed, steps, fault, until) => {
   return { steps: small, fault: last };
 };
 
-const againOf = (name, { seed, steps, replayed }) =>
+const againOf = (name, { seed, steps, count, replayed }) =>
   `     again: node app/scripts/engines-fuzz.mjs --engine ${name.toLowerCase()}${asked.native ? " --native" : ""}${asked.ime ? " --ime" : ""} --seed ${seed} ${
-    replayed ? `--replay '${JSON.stringify(steps)}'` : `--steps ${steps.length}`
+    replayed ? `--replay '${JSON.stringify(steps)}'` : `--steps ${count}`
   }`;
 
 const toldBroken = (name, walk, fault) => {

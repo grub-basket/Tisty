@@ -2,7 +2,7 @@
 // Pasting (E-04, and parts of E-02, E-05, E-11 and E-12) reaches the system's clipboard, and a table's cells
 // are written through the core: this bench does neither.
 // A case with `pending` stands for a finding still open (`pendingNative`, only where the browser writes the
-// plain words itself): it is run and told of, and never fails the run.
+// plain words itself; `pendingMac`, only with a Mac's keys): it is run and told of, and never fails the run.
 
 const settled = async (frame) => {
   await frame.parentFrame().waitForFunction(() => window.engines.drawn());
@@ -54,7 +54,7 @@ const altered = async ({ page }, doc) => {
 };
 
 // Words are dragged with the mouse as the app takes them: pressed on the chosen ones and let go elsewhere.
-const dragged = async ({ page, frame }, words, onto) => {
+export const dragged = async ({ page, frame }, words, onto) => {
   await settled(frame);
   await chosen(frame, words);
   await page.waitForTimeout(300);
