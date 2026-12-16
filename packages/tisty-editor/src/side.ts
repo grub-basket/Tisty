@@ -4,13 +4,41 @@ import type { Paper } from "./paper";
 import { besideAbout } from "./sideAbout";
 import { besideMore } from "./sideRows";
 
-// The words a body holds, its code and its marks left out, as the details count them.
-export const wordsIn = (body: string): number =>
-  body
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/[#>*_`~[\]()!|-]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean).length;
+// Every UTF-16 unit that parts two words: the marks the count leaves out and what `\s` matches.
+const PARTS = (() => {
+  const parts = new Uint8Array(0x10000);
+  for (const one of "#>*_`~[]()!|-") parts[one.charCodeAt(0)] = 1;
+  const spaces = [
+    0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
+    0xfeff,
+  ];
+  for (const code of spaces) parts[code] = 1;
+  for (let code = 0x2000; code <= 0x200a; code++) parts[code] = 1;
+  return parts;
+})();
+
+const wordsBetween = (body: string, from: number, to: number): number => {
+  let words = 0;
+  let inside = false;
+  for (let at = from; at < to; at++) {
+    const parts = PARTS[body.charCodeAt(at)] === 1;
+    if (!parts && !inside) words++;
+    inside = !parts;
+  }
+  return words;
+};
+
+// The words a body holds, its code and its marks left out, as the details count them, in one pass over the text.
+export const wordsIn = (body: string): number => {
+  let words = 0;
+  for (let from = 0; ; ) {
+    const open = body.indexOf("```", from);
+    const shut = open < 0 ? -1 : body.indexOf("```", open + 3);
+    if (shut < 0) return words + wordsBetween(body, from, body.length);
+    words += wordsBetween(body, from, open);
+    from = shut + 3;
+  }
+};
 
 export type Turn = { readonly on: boolean; readonly onTurn: (on: boolean) => void };
 
@@ -210,7 +238,7 @@ const heldOn = (host: HTMLElement) => {
 
 const heldAgain = (host: HTMLElement, { scrolled, focused }: ReturnType<typeof heldOn>) => {
   const index = host.querySelector(".side-index");
-  if (index) index.scrollTop = scrolled;
+  if (index && scrolled) index.scrollTop = scrolled;
   if (focused === null) return;
   const again = Array.from(host.querySelectorAll<HTMLElement>(PRESSABLE));
   again.find((one) => named(one) === focused)?.focus();

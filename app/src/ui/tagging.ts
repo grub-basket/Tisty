@@ -7,12 +7,22 @@ const AT = /#([\p{L}\p{N}](?:[\p{L}\p{N}\p{M}\-_]|[\u200C\u200D](?=[\p{L}\p{N}])
 const MARK = /\p{M}/u;
 const TIES = /[\p{L}\p{N}#/\-_.:]/u;
 
+// Where the character that ends at `end` begins, a surrogate pair taken whole.
+const charFrom = (text: string, end: number): number => {
+  const low = text.charCodeAt(end - 1);
+  const high = text.charCodeAt(end - 2);
+  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff ? end - 2 : end - 1;
+};
+
 // A mark counts as what it sits on, so an emoji before the hash ties nothing and a letter does.
 const tied = (before: string): boolean => {
-  const chars = [...before];
-  let at = chars.length - 1;
-  while (at >= 0 && MARK.test(chars[at])) at -= 1;
-  return at >= 0 && TIES.test(chars[at]);
+  for (let at = before.length; at > 0; ) {
+    const from = charFrom(before, at);
+    const one = before.slice(from, at);
+    if (!MARK.test(one)) return TIES.test(one);
+    at = from;
+  }
+  return false;
 };
 
 // A backslash keeps the hash a plain character, unless that backslash is itself escaped.
