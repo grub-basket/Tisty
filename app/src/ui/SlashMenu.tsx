@@ -42,6 +42,9 @@ export default function SlashMenu({ from, query, lists, tags, onDate, onInsert, 
     const key = (e: KeyboardEvent) => {
       if (e.key === "ArrowDown") setAt((on + 1) % shown.length);
       else if (e.key === "ArrowUp") setAt((on - 1 + shown.length) % shown.length);
+      // A list or tag already written whole needs nothing from the menu: Enter saves the task as typed,
+      // unless the arrows chose another row.
+      else if (e.key === "Enter" && at === 0 && whole(step, shown, query)) return;
       else if (e.key === "Enter") shown[on].run();
       else if (e.key === "Escape") onClose();
       else return;
@@ -49,7 +52,7 @@ export default function SlashMenu({ from, query, lists, tags, onDate, onInsert, 
     };
     document.addEventListener("keydown", key, true);
     return () => document.removeEventListener("keydown", key, true);
-  }, [shown, on, onClose]);
+  }, [shown, on, at, onClose, step, query]);
 
   if (shown.length === 0) {
     if (step === null) return null;
@@ -185,6 +188,11 @@ function within(
 
 const fits = (row: Row, query: string): boolean =>
   query === "" || begun(row.label, query) || row.key.startsWith(folded(query));
+
+const whole = (step: Field | null, shown: readonly Row[], query: string): boolean =>
+  (step === "list" || step === "tag") &&
+  query !== "" &&
+  shown.some((row) => folded(slug(row.label)) === folded(query));
 
 const slug = (name: string): string => name.toLowerCase().replace(/[ _]/g, "-");
 

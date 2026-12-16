@@ -42,6 +42,16 @@ describe("the page's own choices", () => {
     expect(written.className).not.toContain("font-semibold");
   });
 
+  it("offer to take the page out, with its ways in a submenu", async () => {
+    await opened(false);
+
+    const out = screen.getByRole("menuitem", { name: new RegExp(t("exportAs")) });
+    expect(out.getAttribute("aria-haspopup")).toBe("menu");
+    await userEvent.click(out);
+    for (const label of ["previewPdf", "toPdf", "toHtml", "toWord"] as const)
+      expect(screen.getByRole("menuitem", { name: new RegExp(t(label)) })).toBeTruthy();
+  });
+
   it("turn the page to Markdown and close", async () => {
     const { onTurn } = await opened(false);
 

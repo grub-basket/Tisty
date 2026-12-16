@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { platform } from "tisty-platform";
+import { waysOut } from "../leaving";
 import { t } from "../locales";
 import { docReach, pageReach } from "./editorReach";
 import Menu, { type Choice } from "./Menu";
@@ -212,6 +213,14 @@ export function PageMore({ markdown, onTurn }: Viewing) {
               onPick: seen(true),
             },
             ...historyOf(markdown),
+            // Taking the page out waits here too, not only in the column beside it.
+            {
+              key: "exportAs",
+              icon: "⇩",
+              label: t("exportAs"),
+              apart: true,
+              into: { label: t("exportAs"), choices: waysOut(false) },
+            },
             ...versionsOf(),
           ]}
           onClose={() => setAt(null)}

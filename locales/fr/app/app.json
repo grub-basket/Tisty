@@ -318,7 +318,7 @@
   "partsLeft_other": "{{count}} parties restantes",
   "partsBeyond": "{{name}} de plus hors de cette vue",
   "closeLettingGo": "Fermer et abandonner celles qui sont ouvertes",
-  "closeLettingGoWhy": "Les parties ouvertes sont abandonnées avec elle ; annuler les fait revenir",
+  "closeLettingGoWhy": "Les parties ouvertes sont abandonnées avec elle",
   "partOfHeading": "Partie de",
   "partOfOther": "Partie d'une autre…",
   "partOfFind": "Trouver la tâche dont elle fait partie",

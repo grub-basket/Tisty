@@ -203,13 +203,17 @@ export default function Window({
 
 const percent = (size: number) => `${Math.round(size * 100)} %`;
 
+// «Ctrl++» reads as two plus keys, so off a Mac the key held and the key pressed are said apart: «Ctrl y +».
+const sized = (key: string) =>
+  platform.keys.command === "⌘" ? shortcut(key) : fill("keysTogether", platform.keys.command, key);
+
 // Kept by this computer alone, so it needs no saved settings and is shown before they are read.
 function TextSize({ tell }: { readonly tell: (word?: Word) => void }) {
   const size = useTextSize();
   return (
     <Line
       row="textSize"
-      why={fill("textSizeWhy", `${shortcut("+")} / ${shortcut("-")}`, shortcut("0"))}
+      why={fill("textSizeWhy", `${sized("+")} / ${sized("-")}`, sized("0"))}
       which="textSize"
     >
       <select

@@ -85,7 +85,9 @@ export default function PastedNotice({ room, footless }: Told) {
         className="flex items-center gap-3 rounded-[10px] border border-line bg-bg p-[12px_14px] shadow-lift"
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-semibold">{t("pastedShaped")}</span>
+          <span className="block text-[13px] font-semibold">
+            {t(told.tabled ? "pastedTabled" : "pastedShaped")}
+          </span>
           <span className="block text-[11.5px] text-faint">
             {fill("pastedShapedKeys", pressed(PASTE_PLAIN))}
           </span>

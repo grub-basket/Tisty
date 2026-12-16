@@ -150,7 +150,19 @@ export const pastedAs = (
 /** A paste whose letters the page read as headings, lists or quotes is told to the window, which offers it back as text. */
 export const PASTED_SHAPED = "tisty:pasted-shaped";
 
-export type PastedShaped = { readonly asText: () => boolean; readonly gone: () => boolean };
+export type PastedShaped = {
+  readonly asText: () => boolean;
+  readonly gone: () => boolean;
+  /** Whether every line the paste wrote is a table's row, so the notice names a table, not headings or lists. */
+  readonly tabled?: boolean;
+};
+
+const ROW = /^[ \t]*\|.*\|[ \t]*\r?$/;
+
+export const tabledBy = (said: string): boolean => {
+  const lines = said.split("\n").filter((line) => line.trim());
+  return lines.length > 0 && lines.every((line) => ROW.test(line));
+};
 
 const SHAPED =
   /^ {0,3}(?:>|#{1,6}(?:[ \t]|$)|[-*+][ \t]+\S|\d{1,9}[.)][ \t]+\S|`{3}|~{3}|\|.*\||(?:=+|-+|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})[ \t]*$)/m;
@@ -212,7 +224,11 @@ export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: B
         () => turn && foldedInto(writer.turns, turn, hands.text()),
       );
     };
-    const told: PastedShaped = { asText, gone: () => hands.text() !== landed };
+    const told: PastedShaped = {
+      asText,
+      gone: () => hands.text() !== landed,
+      tabled: tabledBy(said),
+    };
     const at = page.defaultView?.frameElement ?? page.querySelector(".page") ?? page;
     at.dispatchEvent(new CustomEvent(PASTED_SHAPED, { bubbles: true, detail: told }));
   };

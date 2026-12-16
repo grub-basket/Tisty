@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Counted, List } from "../core";
 import { t } from "../locales";
@@ -115,5 +115,83 @@ describe("the second step, once a field is chosen", () => {
     const { onDate } = into(t("fieldDeadline"));
 
     expect(onDate).toHaveBeenCalledWith("deadline");
+  });
+});
+
+describe("Enter on a list or tag already written whole", () => {
+  const enter = () => {
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    return event;
+  };
+  const at = (from: "list" | "tag", query: string) => {
+    const onInsert = vi.fn();
+    render(
+      <SlashMenu
+        from={from}
+        query={query}
+        lists={lists}
+        tags={tags}
+        onDate={vi.fn()}
+        onInsert={onInsert}
+        onClose={vi.fn()}
+      />,
+    );
+    return onInsert;
+  };
+
+  it("is left alone for a list, whatever its case", () => {
+    for (const query of ["Trabajo", "trabajo"]) {
+      const onInsert = at("list", query);
+      expect(enter().defaultPrevented).toBe(false);
+      expect(onInsert).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it("is left alone for a tag", () => {
+    const onInsert = at("tag", "dinero");
+    expect(enter().defaultPrevented).toBe(false);
+    expect(onInsert).not.toHaveBeenCalled();
+  });
+
+  it("still takes the highlighted row for a partial query", () => {
+    const onInsert = at("list", "Trab");
+    expect(enter().defaultPrevented).toBe(true);
+    expect(onInsert).toHaveBeenCalledWith("@trabajo");
+  });
+
+  it("takes the row the arrows chose, even when the words name a list whole", () => {
+    const onInsert = vi.fn();
+    const both: List[] = [...lists, { id: "l3", name: "Casa-playa", order: "c", archived: false }];
+    render(
+      <SlashMenu
+        from="list"
+        query="casa"
+        lists={both}
+        tags={tags}
+        onDate={vi.fn()}
+        onInsert={onInsert}
+        onClose={vi.fn()}
+      />,
+    );
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+      );
+    });
+    expect(enter().defaultPrevented).toBe(true);
+    expect(onInsert).toHaveBeenCalledWith("@casa-playa");
+  });
+
+  it("still walks with the arrows when written whole", () => {
+    at("list", "trabajo");
+    const event = new KeyboardEvent("keydown", {
+      key: "ArrowDown",
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { platform } from "tisty-platform";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Carrying, Settings } from "../core";
 import { credit } from "../crediting";
@@ -158,6 +159,29 @@ describe("the text size row", () => {
     expect(textSizeNow()).toBe(1.25);
     expect(box.value).toBe("1.25");
     sizeText(1);
+  });
+});
+
+describe("the text size row's keys", () => {
+  it("says the held key and the pressed one apart, never as Ctrl++", () => {
+    render(
+      <Window
+        kept={kept()}
+        amend={() => {}}
+        wake={null}
+        setWake={() => {}}
+        busy={IDLE}
+        run={() => {}}
+        tell={() => {}}
+        fail={() => {}}
+        remember={() => {}}
+        onChanged={() => {}}
+      />,
+    );
+    const said = rowOf("textSize").textContent ?? "";
+    expect(said).not.toContain("++");
+    expect(said).toContain(fill("keysTogether", platform.keys.command, "+"));
+    expect(said).toContain(fill("keysTogether", platform.keys.command, "0"));
   });
 });
 
