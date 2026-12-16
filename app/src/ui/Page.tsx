@@ -43,6 +43,7 @@ type Props = Reaching & {
   ) => void;
   readonly sheet?: Sheet;
   readonly design?: Design;
+  readonly lang?: string | null;
   readonly again?: string;
   readonly cardsShown?: CardsShown;
   readonly draw?: (body: string) => Promise<string>;
@@ -243,6 +244,7 @@ function Drawing(props: Readonly<Props>) {
           wide={wide}
           sheet={props.sheet}
           design={props.design}
+          lang={props.lang}
           zoom={zoom}
           reach={() => ({
             ...reach.current,

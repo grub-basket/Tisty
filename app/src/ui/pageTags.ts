@@ -7,13 +7,14 @@ import {
   TAG_TAIL,
   TAG_WORD,
 } from "tisty-editor/edit";
+import { unaccented } from "../folding";
 import { t } from "../locales";
 
 const TAGGED = new RegExp(`${TAG_EDGE}#${TAG_WORD}$`, "u");
 const REST = new RegExp(`^${TAG_TAIL}*`, "u");
 const SHOWN = 8;
 
-const plain = (word: string) => word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const plain = (word: string) => unaccented(word).normalize("NFC");
 
 export type Listed<T> = {
   readonly from: number;

@@ -1,4 +1,5 @@
 import type { Editing } from "tisty-editor/edit";
+import { folded, foldWith } from "../folding";
 
 export type Sought = { readonly at: number; readonly of: number };
 
@@ -7,28 +8,18 @@ const HERE = "tisty-found-here";
 const PAINT = "tisty-seeking";
 const PAINTED = `::highlight(${FOUND}){background-color:rgb(255 214 10 / 0.45)}::highlight(${HERE}){background-color:rgb(255 149 0 / 0.8);color:#1d1d1f}`;
 
-const plainLetter = (one: string) =>
-  one
-    .normalize("NFD")
-    .replace(/\p{M}+/gu, "")
-    .toLocaleLowerCase();
-
-export const plainWords = (said: string): string => [...said].map(plainLetter).join("");
+// A mark joins the letter before it, so a hit ending on that letter takes its whole syllable.
+const trails = (one: string) => /^\p{M}*$/u.test(folded(one));
 
 const widthAt = (text: string, at: number) => ((text.codePointAt(at) ?? 0) > 0xffff ? 2 : 1);
 
 export const spansIn = (text: string, sought: string): Array<readonly [number, number]> => {
-  const wanted = plainWords(sought);
+  const wanted = foldWith(sought);
   if (!wanted.trim()) return [];
-  let plain = "";
   const from: number[] = [];
-  let at = 0;
-  for (const one of text) {
-    const letters = plainLetter(one);
-    plain += letters;
+  const plain = foldWith(text, (letters, at) => {
     for (let many = 0; many < letters.length; many++) from.push(at);
-    at += one.length;
-  }
+  });
   const spans: Array<readonly [number, number]> = [];
   for (
     let hit = plain.indexOf(wanted);
@@ -37,7 +28,7 @@ export const spansIn = (text: string, sought: string): Array<readonly [number, n
   ) {
     let end = from[hit + wanted.length - 1];
     end += widthAt(text, end);
-    while (end < text.length && !plainLetter(String.fromCodePoint(text.codePointAt(end) ?? 0)))
+    while (end < text.length && trails(String.fromCodePoint(text.codePointAt(end) ?? 0)))
       end += widthAt(text, end);
     spans.push([from[hit], end]);
   }

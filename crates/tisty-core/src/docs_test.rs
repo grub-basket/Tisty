@@ -4240,3 +4240,31 @@ fn cjk_long_line_is_cut_around_the_word_and_never_splits_a_syllable() {
     assert!(line.starts_with('…') && line.ends_with('…'), "{line}");
     assert_eq!(line.chars().count(), SAID_AT_MOST);
 }
+
+fn width_papers() -> tempfile::TempDir {
+    let room = root();
+    for (id, body) in [
+        ("mac0-0201", "# Width\n\nＡＰＩ ｶﾞ ① 한국어 café\n"),
+        ("mac0-0202", "# Kana\n\nガ ハン\n"),
+    ] {
+        write(room.path(), id, body).unwrap();
+    }
+    room
+}
+
+#[test]
+fn width_forms_fold_for_documents_but_circled_digits_and_voiced_kana_stay_apart() {
+    let room = width_papers();
+
+    for (asked, ids) in [
+        ("api", vec!["mac0-0201"]),
+        ("1", vec![]),
+        ("カ", vec![]),
+        ("パン", vec![]),
+        ("ハ", vec!["mac0-0202"]),
+        ("하", vec!["mac0-0201"]),
+        ("cafe", vec!["mac0-0201"]),
+    ] {
+        assert_eq!(cjk_ids(&room, asked), ids, "{asked}");
+    }
+}

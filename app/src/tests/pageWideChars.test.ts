@@ -135,8 +135,38 @@ describe("Ctrl+F in the page over CJK", () => {
     for (const [from, to] of spansIn(text, "서울")) expect(whole(text.slice(from, to))).toBe(true);
   });
 
-  it.fails("tells a kana with dakuten from the one without, as パン is not ハン", () => {
+  it("tells a kana with dakuten from the one without, as パン is not ハン", () => {
     expect(found("ハンバーガー", "パン")).toEqual([]);
+  });
+
+  it("does not find a kana with dakuten by the plain one, nor the plain one by it", () => {
+    expect(found("ガ", "カ")).toEqual([]);
+    expect(found("カ", "ガ")).toEqual([]);
+  });
+
+  it("finds a half-width kana with dakuten by the full-width one, covering both half-width chars", () => {
+    expect(found("ｶﾞ", "ガ")).toEqual(["ｶﾞ"]);
+  });
+
+  it("finds full-width Latin by plain letters", () => {
+    expect(found("ＡＰＩ", "api")).toEqual(["ＡＰＩ"]);
+  });
+
+  it("does not read a circled digit as a plain one", () => {
+    expect(found("①", "1")).toEqual([]);
+  });
+
+  it("finds a Hangul syllable by its first jamo and covers the whole syllable", () => {
+    expect(found("한", "하")).toEqual(["한"]);
+  });
+
+  it("finds an accented word by the plain letters", () => {
+    expect(found("café", "cafe")).toEqual(["café"]);
+  });
+
+  it("finds a Hindi syllable from its first letter, as 하 finds 한, and paints it whole", () => {
+    expect(found("कि", "क")).toEqual(["कि"]);
+    expect(found("क", "कि")).toEqual([]);
   });
 });
 

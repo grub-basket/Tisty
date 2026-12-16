@@ -122,3 +122,40 @@ fn a_title_with_a_letter_keeps_its_words() {
     assert_eq!(title_said("  Diseño técnico  "), "Diseño técnico");
     assert_eq!(title_said("\u{200b}a\u{3164}"), "\u{200b}a\u{3164}");
 }
+
+#[test]
+fn full_width_and_half_width_forms_fold_to_their_plain_ones() {
+    assert_eq!(folded("ＡＰＩ　１２３"), "api 123");
+    assert_eq!(folded("ｶﾀｶﾅ"), "カタカナ");
+}
+
+#[test]
+fn a_circled_digit_is_not_read_as_a_plain_one() {
+    assert_eq!(folded("①"), "①");
+    assert_ne!(folded("①"), folded("1"));
+}
+
+#[test]
+fn a_kana_with_dakuten_or_handakuten_is_one_char_apart_from_the_plain_kana() {
+    assert_eq!(folded("ガ"), "ガ");
+    assert_eq!(folded("カ\u{3099}"), "ガ");
+    assert_eq!(folded("ｶﾞ"), "ガ");
+    assert_eq!(folded("ﾊﾟﾝ"), "パン");
+    assert!(!folded("ガ").starts_with(&folded("カ")));
+    assert!(!folded("ハンバーガー").contains(&folded("パン")));
+}
+
+#[test]
+fn a_lone_dakuten_after_a_non_kana_stays_as_it_is() {
+    assert_eq!(folded("a\u{3099}"), "a\u{3099}");
+}
+
+#[test]
+fn hangul_still_decomposes_so_a_syllable_starts_with_its_first_one() {
+    assert!(folded("한").starts_with(&folded("하")));
+}
+
+#[test]
+fn accents_and_case_still_fold() {
+    assert_eq!(folded("Café MAÑANA"), "cafe manana");
+}

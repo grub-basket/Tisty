@@ -532,3 +532,59 @@ fn a_paragraph_inside_a_paragraph_does_not_stop_the_import() {
     let said = from_html(&html);
     assert!(said.contains("date: 2026-12-06"), "{said}");
 }
+
+fn styles_of(body: &str) -> String {
+    part(
+        &to_word(&[body.to_string()], None, &mut |_| None).unwrap(),
+        "word/styles.xml",
+    )
+}
+
+#[test]
+fn korean_text_declares_a_korean_east_asian_font_and_language() {
+    let styles = styles_of("# 회의록\n\n서버 설정");
+    assert!(styles.contains(r#"w:eastAsia="Malgun Gothic""#), "{styles}");
+    assert!(
+        styles.contains(r#"<w:lang w:eastAsia="ko-KR"/>"#),
+        "{styles}"
+    );
+}
+
+#[test]
+fn japanese_text_with_kana_and_kanji_declares_japanese() {
+    let styles = styles_of("買い物リスト\n\n牛乳とパン");
+    assert!(styles.contains(r#"w:eastAsia="Yu Gothic""#), "{styles}");
+    assert!(
+        styles.contains(r#"<w:lang w:eastAsia="ja-JP"/>"#),
+        "{styles}"
+    );
+}
+
+#[test]
+fn han_alone_declares_simplified_chinese() {
+    let styles = styles_of("项目计划\n\n数据库迁移");
+    assert!(
+        styles.contains(r#"w:eastAsia="Microsoft YaHei""#),
+        "{styles}"
+    );
+    assert!(
+        styles.contains(r#"<w:lang w:eastAsia="zh-CN"/>"#),
+        "{styles}"
+    );
+}
+
+#[test]
+fn latin_text_leaves_the_styles_without_an_east_asian_font_or_language() {
+    let styles = styles_of("# Plan\n\nNothing but café and ñ");
+    assert!(!styles.contains("w:eastAsia"), "{styles}");
+    assert!(!styles.contains("<w:lang"), "{styles}");
+    assert!(styles.contains(r#"<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>"#));
+}
+
+#[test]
+fn east_asian_styles_keep_every_other_style_and_stay_well_formed_for_word() {
+    let styles = styles_of("日本語");
+    assert!(styles.contains(r#"w:styleId="Heading1""#));
+    assert!(styles.contains(r#"w:styleId="Dateline""#));
+    assert_eq!(styles.matches("<w:docDefaults>").count(), 1);
+}

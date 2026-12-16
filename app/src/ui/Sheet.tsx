@@ -149,6 +149,7 @@ type Props = {
   readonly more?: ReactNode;
   readonly sheet?: SheetSize;
   readonly design?: Design;
+  readonly lang?: string | null;
   /** The page as it is drawn, for whoever prints it the way it is seen. */
   readonly onPage?: (page: Window | null) => void;
   readonly lately?: readonly [number, number] | null;
@@ -1391,6 +1392,7 @@ export default function Sheet(props: Readonly<Props>) {
           bar={BAR}
           sheet={props.sheet}
           design={props.design}
+          lang={props.lang}
           body={drawn}
           label={label}
           folds={file}

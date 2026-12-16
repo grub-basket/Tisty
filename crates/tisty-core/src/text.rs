@@ -49,10 +49,41 @@ fn drawn_blank(c: char) -> bool {
 
 pub fn folded(text: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
-    text.to_lowercase()
+    // Only the width forms take NFKC, which would also read `①` as `1`.
+    let mut wide = String::with_capacity(text.len());
+    for one in text.chars() {
+        match one as u32 {
+            0x3000 | 0xFF01..=0xFFEE => wide.extend(one.to_string().nfkc()),
+            _ => wide.push(one),
+        }
+    }
+    let mut out = String::with_capacity(wide.len());
+    for one in wide
+        .to_lowercase()
         .nfd()
         .filter(|c| !matches!(*c as u32, 0x0300..=0x036F))
-        .collect()
+    {
+        match out
+            .chars()
+            .next_back()
+            .and_then(|before| voiced(before, one))
+        {
+            Some(kana) => {
+                out.pop();
+                out.push(kana);
+            }
+            None => out.push(one),
+        }
+    }
+    out
+}
+
+fn voiced(kana: char, mark: char) -> Option<char> {
+    let kana_with_dakuten =
+        matches!(kana as u32, 0x3040..=0x30FF) && matches!(mark, '\u{3099}' | '\u{309A}');
+    kana_with_dakuten
+        .then(|| unicode_normalization::char::compose(kana, mark))
+        .flatten()
 }
 
 pub const TERMS_AT_MOST: usize = 12;

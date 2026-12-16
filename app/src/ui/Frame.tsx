@@ -25,6 +25,8 @@ type Props = {
   readonly zoom?: number;
   readonly sheet?: Sheet;
   readonly design?: Design;
+  /** The document's own language, so the speller and the glyphs follow it and not the window's. */
+  readonly lang?: string | null;
   readonly reach: () => Reaching;
   readonly onReady: (frame: HTMLIFrameElement) => void;
   /** Hands over how blocks drawn again in place are dressed, as the page they join was. */
@@ -38,6 +40,10 @@ const freshen = (sheet: Element, html: string) => {
   for (const name of sheet.getAttributeNames()) if (name !== "class") sheet.removeAttribute(name);
   sheet.className = "page";
   sheet.innerHTML = html;
+};
+
+const spoken = (page: Document, lang?: string | null) => {
+  page.documentElement.lang = lang || document.documentElement.lang;
 };
 
 const steady = (step: () => void) => {
@@ -138,6 +144,7 @@ export default function Frame(props: Readonly<Props>) {
       steady(() => foldsRestored(sheet, said.current.folds));
       steady(() => foldsWatched(page, () => said.current.folds));
       sheet.removeAttribute("inert");
+      spoken(page, said.current.lang);
       page.documentElement.classList.toggle("tall", tall);
       page.documentElement.classList.toggle("untitled", untitled);
       page.documentElement.classList.toggle("own-bar", viewing && ARROWED);
@@ -172,7 +179,7 @@ export default function Frame(props: Readonly<Props>) {
       if (!page?.documentElement?.hasAttribute("data-wired") || !sheet) return;
       undressed();
       // The document is built once, so the language and look it was built with are brought up to date.
-      page.documentElement.lang = document.documentElement.lang;
+      spoken(page, said.current.lang);
       steady(() => dressedAsWindow(page, said.current.design));
       freshen(sheet, next);
       steady(() => foldsRestored(sheet, said.current.folds));
@@ -218,7 +225,12 @@ export default function Frame(props: Readonly<Props>) {
     page.defaultView?.dispatchEvent(new Event("resize"));
   }, [wide, zoom, tall]);
 
-  const { design } = props;
+  const { design, lang } = props;
+  useLayoutEffect(() => {
+    const page = frame.current?.contentDocument;
+    if (page?.documentElement?.dataset.wired !== undefined) spoken(page, lang);
+  }, [lang]);
+
   useLayoutEffect(() => {
     const page = frame.current?.contentDocument;
     if (page?.documentElement?.dataset.wired === undefined) return;

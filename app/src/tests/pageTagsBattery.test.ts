@@ -30,6 +30,10 @@ describe("where a tag is offered", () => {
     expect(at("uno #p\ndos #c")?.shown).toEqual(["casa"]);
   });
 
+  it("offers a Korean tag for the first syllable typed after a hash", () => {
+    expect(at("#회", ["회의", "casa"])?.shown).toEqual(["회의"]);
+  });
+
   it("offers nothing for a hash alone", () => {
     expect(at("hola #")).toBeNull();
   });
