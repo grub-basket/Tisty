@@ -112,3 +112,10 @@ test("a measure held in the base but missing from this run is reported", () => {
   assert.equal(over[0].blocking, true);
   assert.match(over[0].said, /was not measured this run/);
 });
+
+test("a frame p95 one frame over its base passes, and a frame and more fails", () => {
+  const base = { Chromium: { "guide backspace: frame p95": 57 } };
+  const at = (value) => againstBase("Chromium", [{ name: "guide backspace: frame p95", unit: "frame", value }], base).over;
+  assert.equal(at(71.6).length, 0);
+  assert.equal(at(74).length, 1);
+});
