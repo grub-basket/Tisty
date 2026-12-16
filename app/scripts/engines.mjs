@@ -6,6 +6,7 @@ import { changeOf, handsOn, launched, macIn, opened, sheetOf } from "./engines/h
 import { served } from "./engines/served.mjs";
 
 const SETTLED_MS = 600;
+const DRAWN_PATIENCE_MS = 10_000;
 const NOISE = /^(window|page): (ResizeObserver loop|Script error\.)/;
 
 const ENTRIES = ["page.ts", "sheet.tsx"];
@@ -73,6 +74,8 @@ const ranIn = async (engine, entry, url) => {
         threw = error.message;
       }
       await page.waitForTimeout(SETTLED_MS);
+      // A slow machine draws late: the page is judged once the drawings asked for have landed, or given up on.
+      await page.waitForFunction(() => window.engines?.drawn?.() ?? true, null, { timeout: DRAWN_PATIENCE_MS }).catch(() => {});
       if (!(await page.evaluate(() => Boolean(window.engines)).catch(() => false))) {
         results.set(one.name, { was: null, now: null, errors: [], fits: "ok", heard: [], threw: "the window walked back to another page" });
         await opened(page, url);
