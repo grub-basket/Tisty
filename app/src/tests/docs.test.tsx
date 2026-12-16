@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed } from "../core";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { t } from "../locales";
+import { heardStirred } from "../ownWrites";
 import { cut, leftUnsaved, PATIENCE, type SaveTurn, settled, unansweredWords } from "../saving";
 import Docs from "../ui/Docs";
 
@@ -24,6 +25,7 @@ const store = vi.hoisted(() => ({
   stood: [] as { id: string; base: unknown; mine: string }[],
   troubles: [] as string[],
   woven: null as string | null,
+  seen: undefined as string | undefined,
   delays: [] as number[],
   reads: 0,
   mute: false,
@@ -148,7 +150,9 @@ vi.mock("@tauri-apps/api/core", async () => ({
             mine: String(args?.mine),
             turn: args?.turn,
           });
-          return Promise.resolve(store.woven && { body: store.woven, print: "woven" });
+          return Promise.resolve(
+            store.woven && { body: store.woven, print: "woven", seen: store.seen },
+          );
         case "note_trouble":
           store.troubles.push(String(args?.code));
           return Promise.resolve(null);
@@ -1324,6 +1328,166 @@ describe("a document that moved on disk while it was open", () => {
 
     expect(screen.queryByText(/Volver a lo que decía|Put back what it said/)).toBeNull();
     expect(store.backs).toEqual([]);
+  });
+});
+
+describe("a document written from another window of the app", () => {
+  beforeEach(() => {
+    store.woven = null;
+    store.seen = undefined;
+    store.bodies = { "a3f1-0001": "# Compras\n\nleche" };
+    store.writes = [];
+    store.merges = [];
+    store.reads = 0;
+    store.delays = [];
+    store.mute = false;
+    store.shape = null;
+    store.clash = false;
+    store.hang = null;
+    store.moved = null;
+    store.agrees = true;
+    store.before = {};
+    store.backs = [];
+    store.backables = 0;
+  });
+
+  const props = { open: "a3f1-0001", known, onKept: vi.fn(), onError: vi.fn() };
+  const shown = () => screen.getByLabelText<HTMLTextAreaElement>("editor").value;
+  const bar = () => screen.queryByText(/Algo escribió en este|Something wrote in this/);
+  const printOf = (body: string) => `print:${body}`;
+
+  it("reads its own write back without telling it was somebody else", async () => {
+    const was = "# Compras\n\nleche";
+    const now = "# Compras\n\nleche\n\npan";
+    const { rerender } = render(<Docs {...props} fresh={0} />);
+    await waitFor(() => expect(shown()).toBe(was));
+
+    store.bodies["a3f1-0001"] = now;
+    heardStirred({ file: "a3f1-0001", was: printOf(was), print: printOf(now) });
+    rerender(<Docs {...props} fresh={1} />);
+
+    await waitFor(() => expect(shown()).toBe(now));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(bar()).toBeNull();
+  });
+
+  it("still tells of a write that came with no print to match", async () => {
+    const { rerender } = render(<Docs {...props} fresh={0} />);
+    await waitFor(() => expect(shown()).toBe("# Compras\n\nleche"));
+
+    store.bodies["a3f1-0001"] = "# Compras\n\nleche\n\nsal";
+    heardStirred(undefined);
+    rerender(<Docs {...props} fresh={1} />);
+
+    await waitFor(() => expect(bar()).toBeTruthy());
+  });
+
+  it("still tells of a write whose print is not the one read back", async () => {
+    const { rerender } = render(<Docs {...props} fresh={0} />);
+    await waitFor(() => expect(shown()).toBe("# Compras\n\nleche"));
+
+    store.bodies["a3f1-0001"] = "# Compras\n\nleche\n\nte";
+    heardStirred({
+      file: "a3f1-0001",
+      was: printOf("# Compras\n\nleche"),
+      print: printOf("# Compras\n\nleche\n\notra"),
+    });
+    rerender(<Docs {...props} fresh={1} />);
+
+    await waitFor(() => expect(bar()).toBeTruthy());
+  });
+
+  const typedOverAWrite = async (seen: string) => {
+    render(<Docs {...props} />);
+    const editor = await screen.findByLabelText("editor");
+    store.moved = { code: "documentMoved", landed: 1 };
+    store.woven = "# Compras\n\nleche y pan\n\nbarra";
+    store.seen = seen;
+    fireEvent.change(editor, { target: { value: "# Compras\n\nleche y pan" } });
+    await act(() => vi.advanceTimersByTimeAsync(800));
+    await waitFor(() => expect(store.merges).toHaveLength(1));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+  };
+
+  it("weaves its typing over its own write without telling it was somebody else", async () => {
+    const own = "# Compras\n\nleche\n\nbarra";
+    heardStirred({
+      file: "a3f1-0001",
+      was: printOf("# Compras\n\nleche"),
+      print: printOf(own),
+    });
+
+    await typedOverAWrite(printOf(own));
+
+    await waitFor(() => expect(shown()).toBe("# Compras\n\nleche y pan\n\nbarra"));
+    expect(bar()).toBeNull();
+  });
+
+  it("tells of the weave when what it wove over was not its own write", async () => {
+    heardStirred({
+      file: "a3f1-0001",
+      was: printOf("# Compras\n\nleche"),
+      print: printOf("# Compras\n\nleche\n\nbarra"),
+    });
+
+    await typedOverAWrite(printOf("# Compras\n\nleche\n\nde un agente"));
+
+    await waitFor(() => expect(shown()).toBe("# Compras\n\nleche y pan\n\nbarra"));
+    expect(bar()).toBeTruthy();
+  });
+
+  it("stops offering to go back once the words typed over what somebody wrote are saved", async () => {
+    const { rerender } = render(<Docs {...props} fresh={0} />);
+    await waitFor(() => expect(shown()).toBe("# Compras\n\nleche"));
+    store.bodies["a3f1-0001"] = "# Compras\n\nlo que dejo el agente";
+    store.before["a3f1-0001"] = "# Compras\n\nlo que habia antes";
+    rerender(<Docs {...props} fresh={1} />);
+    const back = () => screen.queryByText(/Volver a lo que decía|Put back what it said/);
+    await waitFor(() => expect(back()).toBeTruthy());
+
+    fireEvent.change(screen.getByLabelText("editor"), {
+      target: { value: "# Compras\n\nlo que dejo el agente y mas" },
+    });
+    expect(back()).toBeTruthy();
+    delete store.before["a3f1-0001"];
+    await act(() => vi.advanceTimersByTimeAsync(800));
+
+    await waitFor(() => expect(store.writes).toHaveLength(1));
+    await waitFor(() => expect(back()).toBeNull());
+    expect(bar()).toBeTruthy();
+  });
+
+  it("asks again whether it can go back after its own save", async () => {
+    const { rerender } = render(<Docs {...props} fresh={0} />);
+    await waitFor(() => expect(shown()).toBe("# Compras\n\nleche"));
+    store.bodies["a3f1-0001"] = "# Compras\n\nlo que dejo el agente";
+    rerender(<Docs {...props} fresh={1} />);
+    await waitFor(() => expect(bar()).toBeTruthy());
+    await waitFor(() => expect(store.backables).toBeGreaterThan(0));
+    const asked = store.backables;
+
+    fireEvent.change(screen.getByLabelText("editor"), {
+      target: { value: "# Compras\n\nlo que dejo el agente y mas" },
+    });
+    await act(() => vi.advanceTimersByTimeAsync(800));
+
+    await waitFor(() => expect(store.writes).toHaveLength(1));
+    await waitFor(() => expect(store.backables).toBeGreaterThan(asked));
+  });
+
+  it("does not offer to go back over its own weave", async () => {
+    const own = "# Compras\n\nleche\n\nbarra";
+    store.before["a3f1-0001"] = "# Compras\n\nlo que habia antes";
+    heardStirred({
+      file: "a3f1-0001",
+      was: printOf("# Compras\n\nleche"),
+      print: printOf(own),
+    });
+
+    await typedOverAWrite(printOf(own));
+
+    await waitFor(() => expect(shown()).toBe("# Compras\n\nleche y pan\n\nbarra"));
+    expect(screen.queryByText(/Volver a lo que decía|Put back what it said/)).toBeNull();
   });
 });
 

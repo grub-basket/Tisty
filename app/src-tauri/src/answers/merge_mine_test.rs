@@ -93,6 +93,38 @@ fn standing_by_mine_keeps_what_the_agent_wrote_in_other_blocks() {
 }
 
 #[test]
+fn a_weave_says_the_print_of_the_body_it_wove_over() {
+    let (_tmp, mut session) = session();
+    let id = filed(&mut session, &base());
+    agent_writes(&session, &id, &theirs());
+
+    let done = merged_held(&mut session, id.clone(), Some(&base()), &mine(), true).unwrap();
+
+    let done = woven(done);
+    assert_eq!(done.seen, tisty_core::docs::print_of_text(&theirs()));
+    assert_ne!(done.seen, done.print);
+}
+
+#[test]
+fn a_weave_over_a_write_that_came_after_the_clash_says_the_print_of_that_later_body() {
+    let (_tmp, mut session) = session();
+    let id = filed(&mut session, &base());
+    agent_writes(&session, &id, &theirs());
+    let later = told(&[
+        "# Doc",
+        "A del agente",
+        "medio",
+        "otro nuevo",
+        "Z del agente",
+    ]);
+    agent_writes(&session, &id, &later);
+
+    let done = merged_held(&mut session, id.clone(), Some(&base()), &mine(), true).unwrap();
+
+    assert_eq!(woven(done).seen, tisty_core::docs::print_of_text(&later));
+}
+
+#[test]
 fn without_standing_by_mine_a_clash_writes_nothing_and_says_how_many_places() {
     let (_tmp, mut session) = session();
     let id = filed(&mut session, &base());

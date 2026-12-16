@@ -1293,7 +1293,7 @@ export const docWrite = (
   since?: string,
   turn?: SaveTurn,
 ): Promise<Doc & { print: string }> => invoke("doc_write", { id, body, anyway, since, turn });
-export type Woven = Opened & { title: string };
+export type Woven = Opened & { title: string; seen?: string };
 /** How many places the two touched alike, or `null` when only the whole page could stand. */
 export type Clashing = { torn: number | null; front?: boolean };
 export const docMerge = (

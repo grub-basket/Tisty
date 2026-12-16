@@ -12,6 +12,7 @@ import { PICK_UP_AND_RELAY } from "./featureFlags";
 import type { Freshness } from "./freshness";
 import { keptAll } from "./kept";
 import { t } from "./locales";
+import { heardStirred } from "./ownWrites";
 import { gathering, type Refresh } from "./refreshing";
 import { saidPlainly } from "./refusal";
 import { attachedAll } from "./reshaping";
@@ -172,9 +173,10 @@ export function useListening({
     const caught = listen("captured", () => latest.current());
     const jotted = listen("jotted", () => round.current?.ask({ papers: true, fresh: true }));
     // The snapshot carries no documents, so a paper written from outside would go unseen till relaunch.
-    const stirred = listen("stirred", () =>
-      round.current?.ask({ tasks: true, papers: true, fresh: true, seen: true }),
-    );
+    const stirred = listen<unknown>("stirred", (heard) => {
+      heardStirred(heard?.payload);
+      round.current?.ask({ tasks: true, papers: true, fresh: true, seen: true });
+    });
     const rung = listen("rung", () => carries.current?.rung());
     const relayed = PICK_UP_AND_RELAY
       ? listen<string>("relayed", ({ payload }) => {

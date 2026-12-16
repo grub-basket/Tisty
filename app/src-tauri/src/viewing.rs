@@ -15,6 +15,24 @@ use crate::{Answer, Refusal, Session, held};
 
 const OPENS: [&str; 5] = ["md", "markdown", "txt", "ics", "ical"];
 
+/// Prints as `doc_opened` gives them, so the main window reads this write back as its own.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Stirred {
+    pub file: String,
+    pub was: String,
+    pub print: String,
+}
+
+impl Stirred {
+    pub fn of(file: &str, was: &str, body: &str) -> Self {
+        Self {
+            file: file.to_string(),
+            was: tisty_core::docs::print_of_text(was),
+            print: tisty_core::docs::print_of_text(body),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Paper {

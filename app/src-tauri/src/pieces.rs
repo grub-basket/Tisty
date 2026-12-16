@@ -98,11 +98,13 @@ pub fn piece_save(
         return Err(Refusal::of("notAllowed"));
     };
     let file = paper.file.clone();
-    {
+    let stirred = {
         let (mut session, alone) = crate::answers::papers::held_alone(&session)?;
         writable(&session.state, &file)?;
         let mut written = Err(Unwritten::Moved);
+        let mut before = String::new();
         let body = tisty_core::docs::amend(&alone, &session.writer(), &file, |was| {
+            before = was.to_string();
             written = diagrams::redrawn_in(was, kind, place, &source, &now);
             written.as_ref().ok().map(|(body, _)| body.clone())
         })
@@ -127,7 +129,8 @@ pub fn piece_save(
                 code,
             },
         );
-    }
-    let _ = app.emit_to("main", "stirred", ());
+        viewing::Stirred::of(&file, &before, &body)
+    };
+    let _ = app.emit_to("main", "stirred", stirred);
     Ok(())
 }

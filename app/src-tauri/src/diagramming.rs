@@ -65,11 +65,13 @@ pub fn diagram_save(
         return Err(Refusal::of("notAllowed"));
     };
     let file = drawn.paper.file.clone();
-    {
+    let stirred = {
         let (mut session, alone) = crate::answers::papers::held_alone(&session)?;
         writable(&session.state, &file)?;
         let mut place = None;
+        let mut before = String::new();
         let body = tisty_core::docs::amend(&alone, &session.writer(), &file, |was| {
+            before = was.to_string();
             diagrams::redrawn(was, drawn.place, &drawn.was, &now).map(|(body, now_at)| {
                 place = Some(now_at);
                 body
@@ -92,9 +94,9 @@ pub fn diagram_save(
                 ..drawn
             }),
         );
-    }
-    // The main window learns of it as of any writer from outside, and draws the page again.
-    let _ = app.emit_to("main", "stirred", ());
+        viewing::Stirred::of(&file, &before, &body)
+    };
+    let _ = app.emit_to("main", "stirred", stirred);
     Ok(())
 }
 

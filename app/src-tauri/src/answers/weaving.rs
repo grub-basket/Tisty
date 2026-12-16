@@ -11,6 +11,7 @@ pub struct Woven {
     body: String,
     print: String,
     title: String,
+    seen: String,
 }
 
 #[derive(serde::Serialize)]
@@ -136,7 +137,12 @@ fn told_woven(
         named_anew(session, &alone, book, id, &title);
     }
     let print = tisty_core::docs::print_of_text(&body);
-    Woven { body, print, title }
+    Woven {
+        body,
+        print,
+        title,
+        seen: seen.to_string(),
+    }
 }
 
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use super::{
-    LinkQuestion, Paper, Shown, Views, asked, asked_for_task, asked_to_edit, cover_of, docs_named,
-    paper_asked, shows, task_link, wanted,
+    LinkQuestion, Paper, Shown, Stirred, Views, asked, asked_for_task, asked_to_edit, cover_of,
+    docs_named, paper_asked, shows, task_link, wanted,
 };
 
 fn written(room: &tempfile::TempDir, name: &str) -> std::path::PathBuf {
@@ -523,4 +523,38 @@ fn a_page_is_read_under_its_document_and_a_document_under_none() {
     );
     assert_eq!(cover_of(&state, "4nnctnme-0040"), None);
     assert_eq!(cover_of(&state, "4nnctnme-0042"), None);
+}
+
+#[test]
+fn a_stirred_write_carries_the_file_and_the_prints_before_and_after() {
+    let told = Stirred::of(
+        "a3f1-0001",
+        "# Compras\n\nleche\n",
+        "# Compras\n\nleche\n\npan\n",
+    );
+
+    assert_eq!(told.file, "a3f1-0001");
+    assert_eq!(
+        told.was,
+        tisty_core::docs::print_of_text("# Compras\n\nleche\n")
+    );
+    assert_eq!(
+        told.print,
+        tisty_core::docs::print_of_text("# Compras\n\nleche\n\npan\n")
+    );
+    assert_ne!(told.was, told.print);
+}
+
+#[test]
+fn a_stirred_write_is_sent_as_file_was_and_print() {
+    let told = Stirred::of("a3f1-0001", "uno", "dos");
+
+    assert_eq!(
+        serde_json::to_value(&told).unwrap(),
+        serde_json::json!({
+            "file": "a3f1-0001",
+            "was": tisty_core::docs::print_of_text("uno"),
+            "print": tisty_core::docs::print_of_text("dos"),
+        })
+    );
 }

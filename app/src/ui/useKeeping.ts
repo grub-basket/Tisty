@@ -10,6 +10,7 @@ import {
 } from "react";
 import { docOpened, noteTrouble } from "../core";
 import { t } from "../locales";
+import { ownSince, wroteHere } from "../ownWrites";
 import { type Backoff, backoff, beat } from "../pacing";
 import { saidPlainly } from "../refusal";
 import { allUnanswered, codeOf, refusedForGood, stuck, turned, unansweredWords } from "../saving";
@@ -34,7 +35,7 @@ interface Hands {
   onKept: (doc: { id: string; title: string }) => void;
   onError: (problem: unknown) => void;
   onSent: (body: string) => void;
-  onWoven: (sent: string, woven: string) => void;
+  onWoven: (sent: string, woven: string, own: boolean) => void;
 }
 
 const sameClash = (was: Clash | null, now: Clash) =>
@@ -143,6 +144,8 @@ export function useKeeping(hands: Hands) {
             return;
           }
           if (!woven) return;
+          const before = lastRead.current.get(id)?.print;
+          wroteHere(id, woven.seen, woven.print);
           tellKept({ id, title: woven.title }, id);
           // Words typed since are woven by their own save, over what this one sent; the old print keeps it refused.
           if (typed.current !== wrote_at) {
@@ -151,7 +154,8 @@ export function useKeeping(hands: Hands) {
             return;
           }
           remembered(lastRead.current, id, { text: woven.body, print: woven.print });
-          if (onScreen.current === id && woven.body !== text) onWoven(text, woven.body);
+          if (onScreen.current === id && woven.body !== text)
+            onWoven(text, woven.body, ownSince(id, before, woven.seen));
         })
         .catch((e) => {
           const code = codeOf(e);

@@ -59,6 +59,7 @@ import { setAside } from "../keptAside";
 import { ASIDE_ROOM, DOC_FROM } from "../layout";
 import { fill, perCount, t } from "../locales";
 import { widens } from "../measureMenu";
+import { ownSince } from "../ownWrites";
 import { filed, inTextOrder, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { crowd, MANY, weighed } from "../previews";
@@ -206,11 +207,16 @@ export default function Docs({
   }, [stirred]);
   const [looking, setLooking] = useState(0);
   const sent = useCallback((said: string) => setPacked(crowd(said)), []);
+  const [rechecked, setRechecked] = useState(0);
+  const backIsOwn = useRef(false);
   const wovenIn = useCallback(
-    (text: string, woven: string) => {
+    (text: string, woven: string, own: boolean) => {
       shaped.current = woven;
       setBody(woven);
       setPacked(crowd(woven));
+      backIsOwn.current = own;
+      setRechecked((many) => many + 1);
+      if (own) return;
       mark(changedIn(text, woven));
       setStirred(true);
     },
@@ -286,7 +292,8 @@ export default function Docs({
   }, [open, marked]);
 
   useEffect(() => {
-    if (!(stirred || compacted) || !open) {
+    // The step back of a window's own write would take that write off, not what the notice tells.
+    if (!(stirred || compacted) || !open || backIsOwn.current) {
       setBackable(false);
       return;
     }
@@ -301,7 +308,7 @@ export default function Docs({
     return () => {
       mine = false;
     };
-  }, [open, stirred, compacted]);
+  }, [open, stirred, compacted, saved, rechecked]);
 
   const reread = useCallback(async (file: string) => {
     const { body: text, print } = await docOpened(file, turned());
@@ -431,10 +438,16 @@ export default function Docs({
         // Somebody typed while this was in flight: reading it back over them would lose the
         // words and drop the caret at the end.
         if (typed.current !== wrote_at) return;
-        const last = lastRead.current.get(wanted.file)?.text;
-        const astir = !left && last !== undefined && tailless(last) !== tailless(text);
+        const last = lastRead.current.get(wanted.file);
+        const changed = !left && last !== undefined && tailless(last.text) !== tailless(text);
+        const own = changed && ownSince(wanted.file, last.print, print);
+        const astir = changed && !own;
+        if (changed || before !== wanted.file) {
+          backIsOwn.current = own;
+          setRechecked((many) => many + 1);
+        }
         // A round that brought other things reads this one again; the same words leave the block being written open.
-        const same = before === wanted.file && !astir;
+        const same = before === wanted.file && !changed;
         // A draft back from a restart is woven over the body it was typed on, never written over the disk.
         if (left && base !== undefined)
           remembered(lastRead.current, wanted.file, { text: base, print });
@@ -443,7 +456,7 @@ export default function Docs({
         shaped.current = text;
         // Words woven in by the window's own save are already told; reading them back is no reason to forget it.
         setStirred((was) => astir || (was && before === wanted.file));
-        if (astir) mark(changedIn(last, text));
+        if (astir) mark(changedIn(last.text, text));
         setSheet(() => ready);
         setOpen((was) => (was ? steady(was, wanted) : wanted));
         setClashed(null);
