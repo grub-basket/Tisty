@@ -3479,5 +3479,10 @@
   "readerOn": "Lire sans modifier",
   "readerOff": "Revenir à la modification",
   "readerEntered": "Mode lecture, rien de ce que vous tapez ne change le document. {{name}} pour le modifier",
-  "readerLeft": "Vous modifiez de nouveau le document"
+  "readerLeft": "Vous modifiez de nouveau le document",
+  "quietBar": "Barre d'outils",
+  "quietBarMore": "Plus d'outils",
+  "quietBarPin": "Épingler la barre d'outils",
+  "quietBarUnpin": "Détacher la barre d'outils",
+  "quietBarWords": "barre outils mise en forme ruban épingler afficher"
 }

@@ -30,7 +30,7 @@ export default function HelpKey({
         if (!event.repeat) keys.current();
         return;
       }
-      if (event.key !== "F1" || event.repeat) return;
+      if (event.key !== "F1" || event.repeat || modKey(event)) return;
       event.preventDefault();
       void askedHere()
         .catch(() => undefined)

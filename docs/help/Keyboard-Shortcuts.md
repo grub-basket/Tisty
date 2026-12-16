@@ -64,6 +64,9 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `Ctrl`/`⌘` + `C` · `X` (writing a document) | Copy · cut the chosen words or blocks. Pasted into Tisty they keep their marks; another app gets them with their formatting, or as plain words |
 | `Tab` · `Shift` + `Tab` (writing a list) | Put an item under the one above or take it out |
 | `Ctrl`/`⌘` + `E` (in a document) | Switch between Rich text and Markdown |
+| `Ctrl`/`⌘` + `F1` (in a document) | Show the toolbar over the sheet and bring the keys to it. ← → walk it and `Esc` goes back to the text. It also shows when the mouse rests over the sheet, and goes when you type unless you pin it |
+| `Ctrl`/`⌘` + `Shift` + `F` (in a document) | Enter or leave focus mode. `Esc` leaves too |
+| `Ctrl`/`⌘` + `Shift` + `R` (in a document) | Enter or leave reader mode |
 | `Ctrl`/`⌘` + `Shift` + `H` (in a document) | Open its history, to see or bring back an earlier version |
 | `Alt` + arrow (in a table: ↑ ↓ with a cell open, and all four in the Markdown view) | Move the row or the column the caret is on. On a Mac: `Ctrl` + `Alt` + ↑ ↓ with a cell open, and `Ctrl` + `Alt` + ← → in the Markdown view |
 | `Alt` + `Enter` (in an open cell) | Open its column's menu: type, width, total, sort and chart. `Esc` goes back to the cell |

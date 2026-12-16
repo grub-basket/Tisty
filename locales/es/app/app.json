@@ -3480,5 +3480,10 @@
   "readerOn": "Leer sin editar",
   "readerOff": "Volver a editar",
   "readerEntered": "Modo lector: nada de lo que pulses cambia el documento. {{name}} para editar",
-  "readerLeft": "Vuelves a editar el documento"
+  "readerLeft": "Vuelves a editar el documento",
+  "quietBar": "Barra de herramientas",
+  "quietBarMore": "Más herramientas",
+  "quietBarPin": "Fijar la barra de herramientas",
+  "quietBarUnpin": "Soltar la barra de herramientas",
+  "quietBarWords": "barra herramientas formato cinta fijar mostrar"
 }

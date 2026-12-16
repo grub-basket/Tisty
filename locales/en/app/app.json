@@ -3480,5 +3480,10 @@
   "readerOn": "Read without editing",
   "readerOff": "Back to editing",
   "readerEntered": "Reader mode: nothing you press changes the document. {{name}} to edit",
-  "readerLeft": "You are editing the document again"
+  "readerLeft": "You are editing the document again",
+  "quietBar": "Toolbar",
+  "quietBarMore": "More tools",
+  "quietBarPin": "Pin the toolbar",
+  "quietBarUnpin": "Unpin the toolbar",
+  "quietBarWords": "bar toolbar formatting ribbon pin show"
 }

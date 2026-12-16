@@ -86,6 +86,7 @@ import PdfTicks from "./PdfTicks";
 import Picking, { type Picked } from "./Picking";
 import { usePreviewing } from "./previewing";
 import { pdfOf, STAMPING, type Stamp, type Stamping, seenNow, stampOf } from "./printing";
+import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
 import { ClashBar, SaveLine, StuckBar } from "./SaveBars";
@@ -1335,6 +1336,7 @@ export default function Docs({
       </div>
       {open && <Focused body={body} page={pageNow} />}
       {open && <Reader doc={open.file} on={reader} page={pageNow} />}
+      {open && <QuietBar page={pageNow} still={reader} />}
       {seeing && (
         <div className="absolute inset-0 z-40 flex flex-col bg-veil">
           <div className={`flex h-9 shrink-0 items-center gap-2 pl-3 ${clearOfChrome}`}>
