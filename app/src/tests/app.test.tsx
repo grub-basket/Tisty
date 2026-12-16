@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import type { Snapshot, Task } from "../core";
 import { every, unlisted } from "../examples";
+import { filledTo, focusTo, focusWay } from "../focusing";
 import { t } from "../locales";
 
 Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
@@ -730,5 +731,39 @@ describe("the day the calendar turns over", () => {
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(ipc.calls.filter((one) => one.cmd === "snapshot").length).toBe(before);
+  });
+});
+
+describe("the window in focus mode", () => {
+  afterEach(() => {
+    act(() => focusTo(false));
+    act(() => filledTo(false));
+    focusWay("full", false);
+  });
+
+  it("hides the sidebar and gives the sheet the whole width, then shows it again", async () => {
+    await started();
+    const grid = document.querySelector("aside")?.parentElement as HTMLElement;
+    expect(grid.className).not.toContain("[&>aside]:hidden");
+
+    act(() => focusTo(true));
+    expect(grid.className).toContain("[&>aside]:hidden");
+    expect(grid.style.gridTemplateColumns).toMatch(/^minmax\(0(px)?, ?1fr\)$/);
+
+    act(() => focusTo(false));
+    expect(grid.className).not.toContain("[&>aside]:hidden");
+    expect(grid.style.gridTemplateColumns).toBe("");
+  });
+
+  it("drops the title bar only once the screen is filled", async () => {
+    await started();
+    const bars = () => document.querySelectorAll("[data-chrome]").length;
+    const before = bars();
+
+    act(() => focusTo(true));
+    expect(bars()).toBe(before);
+
+    act(() => filledTo(true));
+    expect(bars()).toBeLessThan(before);
   });
 });

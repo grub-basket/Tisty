@@ -64,6 +64,7 @@ import { LivelyBelow, TitleRow, useFrameScroll, type Viewing } from "./liveSheet
 import Menu, { type Choice } from "./Menu";
 import { PASTE_PLAIN } from "./macKeys";
 import { mended as mendedText } from "./mending";
+import type { MenuShown } from "./menuShown";
 import { toldInPassing } from "./noticeFoot";
 import Page from "./Page";
 import { usePageFinder } from "./PageFinder";
@@ -170,22 +171,6 @@ type Props = {
 
 // A block named by its first byte in the new words, and where on the window's screen it should stand.
 type Landing = { bytes: number; y: number; turn: number };
-
-type MenuShown = {
-  x: number;
-  y: number;
-  top?: number;
-  right?: number;
-  choices: Choice[];
-  label?: string;
-  find?: string;
-  foot?: string;
-  row?: Choice[];
-  none?: (sought: string) => string;
-  wide?: number;
-  tallest?: number;
-  unpicked?: (sought?: string) => void;
-};
 
 // A fenced block is written from its first line inside; anything else from where it starts.
 const sourceIn = (text: string, at: number) => {
@@ -667,7 +652,7 @@ export default function Sheet(props: Readonly<Props>) {
   const reachNow = useRef<() => PageReach | null>(() => null);
   reachNow.current = () => {
     const writer = pageWriter.current?.hands;
-    if (!writer || !onPage) return null;
+    if (!writer || !onPage || reading) return null;
     const sections =
       shown.current?.document.documentElement.classList.contains("untitled") ?? false;
     return reachOf(shown.current, {
@@ -1420,7 +1405,8 @@ export default function Sheet(props: Readonly<Props>) {
           onPart={reading || fixed || !props.onPart ? undefined : parted}
           onCut={reading || !fixed ? undefined : cut}
           onWiden={reading || fixed ? undefined : widen}
-          onTable={reading || fixed ? undefined : tables.onTable}
+          onTable={fixed ? undefined : reading ? tables.onView : tables.onTable}
+          tablesRead={reading}
           onFormat={reading || fixed || !onPage ? undefined : pageFormat}
           onMend={reading || fixed ? undefined : mended}
           onMenu={fixed ? undefined : menued}

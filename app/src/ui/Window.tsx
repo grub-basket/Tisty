@@ -14,6 +14,7 @@ import { saidPlainly } from "../refusal";
 import { SHOWN_SIZE, sizeText, TEXT_SIZES, useTextSize } from "../textSize";
 import { QUIET, switched, tell as tellBeaver } from "./Beaver";
 import type { Run, Which, Word } from "./Card";
+import FocusOptions from "./FocusOptions";
 import { shortcut } from "./macKeys";
 import { Note, NoteButton } from "./RowNotes";
 import { Band, Knob, Line, off } from "./Rows";
@@ -121,6 +122,8 @@ export default function Window({
           </Line>
         )}
       </div>
+
+      <FocusOptions tell={tell} />
 
       <Band label={t("bandWindow")} />
       <div className="border-t border-hair">

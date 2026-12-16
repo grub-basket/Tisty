@@ -33,6 +33,7 @@ export type Which =
   | "closing"
   | "calendar"
   | "beaver"
+  | "focus"
   | "rebuild"
   | "recover"
   | "missing"
@@ -94,6 +95,7 @@ export const NAMED: Record<Which, Parameters<typeof t>[0]> = {
   closing: "closingSetting",
   calendar: "calendarSetting",
   beaver: "beaverPeeks",
+  focus: "focusMode",
   look: "look",
   settings: "settingsTitle",
   notices: "bandNotices",

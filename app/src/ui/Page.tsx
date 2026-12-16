@@ -264,6 +264,7 @@ function Drawing(props: Readonly<Props>) {
             onDiagram: current("onDiagram"),
             onDiagramExport: current("onDiagramExport"),
             onTable: current("onTable"),
+            tablesRead: current("tablesRead"),
             drawnCards: reach.current.cardsShown ? cards.current : undefined,
             onCardsMissing: (asked) => void relaid(asked),
             cardDays,

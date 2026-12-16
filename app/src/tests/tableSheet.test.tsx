@@ -38,6 +38,7 @@ const HTML = `<article class="page"><div class="table" data-at="0-80"><table><th
 
 type Seen = {
   onTable: (asked: TableWent) => void;
+  onView?: (asked: TableWent) => void;
   freshAt: (byte: number) => void;
   busy?: () => boolean;
   whenIdle?: (then: () => void) => void;
@@ -75,6 +76,7 @@ const Room = ({ turned, page, ways, seen }: Held & { turned: number }) => {
     turned,
   });
   seen.onTable = tables.onTable;
+  seen.onView = tables.onView;
   seen.freshAt = tables.freshAt;
   seen.busy = tables.busy;
   seen.whenIdle = tables.whenIdle;
@@ -566,5 +568,48 @@ describe("a table inside a list item", () => {
       column: 1,
       said: "**10990**",
     });
+  });
+});
+
+describe("a table only read", () => {
+  it("answers no write: no cell, star, toggle, keep, row or new row opens or edits anything", async () => {
+    const { page, seen } = made();
+    for (const act_ of ["cell", "star", "toggle", "keep", "rowAdd", "row"] as const) {
+      seen.onView?.(asked(act_, 1, 1));
+      await settle();
+    }
+    expect(page.querySelector(".table-input")).toBeNull();
+    expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
+    expect(core.edit).not.toHaveBeenCalled();
+    expect(core.canon).not.toHaveBeenCalled();
+  });
+
+  it("sorts and unsorts on the screen alone, writing nothing", async () => {
+    const { page, seen } = made();
+    seen.onView?.(asked("sort", -1, 1));
+    await settle();
+    expect(rowsShown(page, 0)).toEqual([1, 0]);
+    seen.onView?.(asked("unsort", -1, 1));
+    await settle();
+    expect(rowsShown(page, 0)).toEqual([0, 1]);
+    expect(core.edit).not.toHaveBeenCalled();
+  });
+
+  it("offers a column only to sort up, sort down and filter", async () => {
+    const { seen } = made();
+    seen.onView?.(asked("column", -1, 0));
+    await settle();
+    const names = screen.getAllByRole("menuitem").map((one) => one.textContent ?? "");
+    expect(names).toHaveLength(3);
+    expect(names.filter((one) => /Filter/.test(one))).toHaveLength(1);
+    for (const written of [/Rename/, /Delete|Remove/, /Insert|Add/, /Markdown/])
+      expect(names.filter((one) => written.test(one))).toEqual([]);
+  });
+
+  it("still gives the writing table its whole menu", async () => {
+    const { seen } = made();
+    seen.onTable(asked("column", -1, 1));
+    await settle();
+    expect(screen.getAllByRole("menuitem").length).toBeGreaterThan(3);
   });
 });

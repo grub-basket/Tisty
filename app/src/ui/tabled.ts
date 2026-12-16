@@ -30,13 +30,39 @@ export const rowsCount = (page: Document, nth: number): number => {
 const headed = (head: Element): string => head.textContent?.replace("⋯", "").trim() ?? "";
 
 // The page arrives inert; the window adds what lets each table be written in place.
-export const tabled = (page: Document) => {
-  for (const box of tablesIn(page)) dressedTable(page, box);
+// A page only read keeps the heads that sort and filter; the grips and the new row write, so they stay away.
+export const tabled = (page: Document, writable = true) => {
+  for (const box of tablesIn(page)) dressedTable(page, box, writable);
 };
 
-export const dressedTable = (page: Document, box: Element) => {
-  if (box.classList.contains("dressed")) return;
+const writtenIn = (page: Document, box: Element) => {
+  rowsOf(box).forEach((row, at) => {
+    const first = row.cells[0];
+    if (!first) return;
+    const grip = asking(page, "row", fill("tableRowMenu", String(at + 1)), "", { row: at });
+    grip.classList.add("row-grip");
+    first.prepend(grip);
+  });
+  const adding = asking(page, "rowAdd", t("tableRowAdd"), `+ ${t("tableRowAdd")}`);
+  adding.classList.add("row-add");
+  box.append(adding);
+};
+
+// A page drawn again keeps the table it already dressed, so turning to reading or back changes only its grips.
+const rewritten = (page: Document, box: Element, writable: boolean) => {
+  if (box.hasAttribute("data-read") !== writable) return;
+  if (writable) {
+    box.removeAttribute("data-read");
+    return writtenIn(page, box);
+  }
+  box.setAttribute("data-read", "");
+  for (const one of box.querySelectorAll(".row-grip, :scope > .row-add")) one.remove();
+};
+
+export const dressedTable = (page: Document, box: Element, writable = true) => {
+  if (box.classList.contains("dressed")) return rewritten(page, box, writable);
   box.classList.add("dressed");
+  if (!writable) box.setAttribute("data-read", "");
   const bar = page.createElement("div");
   bar.className = "table-bar";
   bar.hidden = true;
@@ -48,15 +74,8 @@ export const dressedTable = (page: Document, box: Element) => {
   });
   rowsOf(box).forEach((row, at) => {
     row.dataset.row = String(at);
-    const first = row.cells[0];
-    if (!first) return;
-    const grip = asking(page, "row", fill("tableRowMenu", String(at + 1)), "", { row: at });
-    grip.classList.add("row-grip");
-    first.prepend(grip);
   });
-  const adding = asking(page, "rowAdd", t("tableRowAdd"), `+ ${t("tableRowAdd")}`);
-  adding.classList.add("row-add");
-  box.append(adding);
+  if (writable) writtenIn(page, box);
 };
 
 // A click inside a dressed table: a cell to write, a head to sort by, or nothing of the table's.
@@ -157,11 +176,10 @@ const barred = (page: Document, box: HTMLElement, view: Viewing | undefined) => 
       "tableSortedBy",
       headsNamed(page, tablesIn(page).indexOf(box))[sort.column] ?? "",
     );
-    bar.append(
-      said,
-      asking(page, "keep", t("tableKeepOrder"), t("tableKeepOrder")),
-      asking(page, "unsort", t("tableUnsort"), t("tableUnsort")),
-    );
+    const kept = box.hasAttribute("data-read")
+      ? []
+      : [asking(page, "keep", t("tableKeepOrder"), t("tableKeepOrder"))];
+    bar.append(said, ...kept, asking(page, "unsort", t("tableUnsort"), t("tableUnsort")));
   }
   (view?.filters ?? []).forEach((one, at) => {
     const chip = page.createElement("span");

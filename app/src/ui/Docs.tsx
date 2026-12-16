@@ -23,7 +23,6 @@ import {
   docAway,
   docBack,
   docBackable,
-  docCompactedLast,
   docDrawn,
   docExport,
   docFacts,
@@ -73,9 +72,11 @@ import AgentCard, { AgentButtons, AgentTrail } from "./AgentCard";
 import { changedIn, MARK_FADES } from "./anchoring";
 import Beside, { trailed } from "./Beside";
 import Contents from "./Contents";
+import { useCompactedLast } from "./compactedLast";
 import { civilDay, type Dated, dayIn, longDay, shownDay } from "./Dateline";
 import { diaryLoaded, type LoadedDiary } from "./diaryLoaded";
 import { type DocReach, useDocReach } from "./editorReach";
+import { Focused, useFocusMode } from "./Focusing";
 import KeptAside from "./KeptAside";
 import { PageMore, type Viewing } from "./liveSheet";
 import Modal from "./Modal";
@@ -85,6 +86,7 @@ import PdfTicks from "./PdfTicks";
 import Picking, { type Picked } from "./Picking";
 import { usePreviewing } from "./previewing";
 import { pdfOf, STAMPING, type Stamp, type Stamping, seenNow, stampOf } from "./printing";
+import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
 import { ClashBar, SaveLine, StuckBar } from "./SaveBars";
 import { type LoadedSheet, sheetLoaded } from "./sheetLoaded";
@@ -255,6 +257,7 @@ export default function Docs({
   const [pdfAsked, setPdfAsked] = useState(false);
   const [stamping, setStamping] = useState<Stamping>(STAMPING);
   const drawn = useRef<Window | null>(null);
+  const [pageNow, setPageNow] = useState<Document | null>(null);
   const putting = useRef<((page: Filed) => boolean) | null>(null);
   const paged = useRef(onPaging);
   paged.current = onPaging;
@@ -268,25 +271,7 @@ export default function Docs({
 
   const [backable, setBackable] = useState(false);
   const marked = filed(known, open?.file)?.compacted;
-  const [compacted, setCompacted] = useState(false);
-
-  useEffect(() => {
-    if (!(marked && open)) {
-      setCompacted(false);
-      return;
-    }
-    let mine = true;
-    docCompactedLast(open.file)
-      .then((last) => {
-        if (mine) setCompacted(last);
-      })
-      .catch(() => {
-        if (mine) setCompacted(false);
-      });
-    return () => {
-      mine = false;
-    };
-  }, [open, marked]);
+  const [compacted, setCompacted] = useCompactedLast(open, marked);
 
   useEffect(() => {
     // The step back of a window's own write would take that write off, not what the notice tells.
@@ -519,6 +504,7 @@ export default function Docs({
   const shelved = Boolean(own?.away);
   const bolted = Boolean(own?.locked) || shelved;
   const agent = useAgentDoc(open?.file ?? null, body);
+  const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
   const [facts, setFacts] = useState<(Partial<DocFacts> & { file: string }) | null>(null);
   const factsOf = open?.file;
   useEffect(() => {
@@ -537,7 +523,7 @@ export default function Docs({
     };
   }, [factsOf, saved]);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
-  const laidHere = bolted || agent.held || agent.doc !== null;
+  const laidHere = still || agent.held || agent.doc !== null;
   // An agent's file has its own card and no column: what the column told is on the card.
   const agentsHold = useMemo(() => agentsTree(folders), [folders]);
   const inAgents = agentsHold.has(own?.folder ?? "");
@@ -563,7 +549,7 @@ export default function Docs({
     if (inDiary && !Diary) void diaryLoaded().then((ready) => setDiary(() => ready));
   }, [inDiary, Diary]);
 
-  const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !bolted, !bolted);
+  const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !still, !still);
   // Ctrl+S keeps what is written at once, and the foot of the page says so for a moment.
   const keptNow = useKeptNow(flush);
   useWordsBackOnReturn(Boolean(open));
@@ -587,7 +573,7 @@ export default function Docs({
   const leafy = Boolean(own && !own.pageOf);
   const { linkable, headsOf } = useLinkable(known, open?.file);
   const slashAsks = useSlashAsks({
-    bolted,
+    bolted: still,
     leafy,
     lodged: { agents: inAgents, diary: inDiary, agentFile: agent.doc !== null || agent.held },
     file: open?.file,
@@ -668,7 +654,7 @@ export default function Docs({
     file: open?.file,
     fenced: true,
     title: called || t("untitledDoc"),
-    writable: !bolted && !clashed,
+    writable: !still && !clashed,
     cardsShown,
     // Words a save could not land are only on the screen, and going back would take them unseen.
     before: async () => {
@@ -701,6 +687,7 @@ export default function Docs({
   const noted = Boolean(open) && notedIn(body);
   const brainstorm = noted && brainstormIn(body);
   const onNotes = noted && (brainstorm || inEditor !== open?.file);
+  const focused = useFocusMode(Boolean(open) && !onNotes && !inDiary);
   const laid = useMemo(() => laidIn(body), [body]);
   const design = above ? (aboveWears ?? "tisty") : laid.design;
   const leaf =
@@ -715,11 +702,15 @@ export default function Docs({
     if (fits && shown === true) setShown(null);
   }, [fits, shown]);
 
-  const beside = Boolean(open) && !onNotes && !inDiary && !agentShown && (shown ?? fits);
+  const beside =
+    Boolean(open) && !onNotes && !inDiary && !agentShown && !focused && (shown ?? fits);
   const forced = Math.max(least, Math.min(least + ASIDE_ROOM, room - RAIL - GUTTER));
   const need = !open ? 0 : beside ? (fits ? least + ASIDE_ROOM : forced) : least;
   useLayoutEffect(() => onRoom?.(need), [need, onRoom]);
   const [markdownOf, setMarkdownOf] = useState<string | null>(null);
+  useEffect(() => {
+    if (reader) setMarkdownOf(null);
+  }, [reader]);
   const plain = agent.writing;
   // A hook's `hook-` lines and a skill's header stay out of reach; whether the header is apart is settled once per edit.
   const apart = useRef<{ file: string; apart: boolean } | null>(null);
@@ -739,7 +730,7 @@ export default function Docs({
           markdown: Boolean(open) && markdownOf === open?.file,
           onTurn: (markdown) => setMarkdownOf(markdown ? (open?.file ?? null) : null),
         };
-  const pageMore = bolted || agentShown || plain ? null : <PageMore {...viewing} />;
+  const pageMore = still || agentShown || plain ? null : <PageMore {...viewing} />;
   // The day it speaks of stands under the title, on screen as on paper; a sheet or an agent's file has none.
   const factsHere = open && facts?.file === open.file ? facts : null;
   const dated: Dated | undefined =
@@ -991,7 +982,7 @@ export default function Docs({
   return (
     <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-desk">
       <div data-tauri-drag-region className="h-9 shrink-0" />
-      {open && !beside && !onNotes && !inDiary && !agentShown && (
+      {open && !beside && !onNotes && !inDiary && !agentShown && !focused && (
         <button
           type="button"
           onClick={() => setShown(true)}
@@ -1033,7 +1024,7 @@ export default function Docs({
                 <Notes
                   title={called || t("untitledDoc")}
                   body={body}
-                  reading={bolted}
+                  reading={still}
                   onWrite={wrote}
                   onEditor={brainstorm ? undefined : () => setInEditor(open.file)}
                   known={known}
@@ -1071,6 +1062,7 @@ export default function Docs({
                   lang={own?.lang}
                   onPage={(page) => {
                     drawn.current = page;
+                    setPageNow(page?.document ?? null);
                   }}
                   file={open.file}
                   place={place}
@@ -1101,7 +1093,7 @@ export default function Docs({
                   onSeen={(at) => {
                     if (own?.file) stood.current.set(own.file, at);
                   }}
-                  reading={bolted || agent.held}
+                  reading={still || agent.held}
                   label={shownTitle || t("untitledDoc")}
                   onDoc={toDoc}
                   onTag={onTag}
@@ -1137,7 +1129,7 @@ export default function Docs({
                           told={told}
                           onOpen={(page) => onDoc?.(page.file)}
                           onPut={
-                            bolted
+                            still
                               ? undefined
                               : (page) => {
                                   if (putting.current?.(page) === false) {
@@ -1146,7 +1138,7 @@ export default function Docs({
                                 }
                           }
                           onMove={
-                            bolted
+                            still
                               ? undefined
                               : (page, before) => {
                                   const how = ordering.current?.(page.file, before);
@@ -1167,7 +1159,7 @@ export default function Docs({
                   onOutline={setHeads}
                   onInsert={(put) => {
                     const named =
-                      put && !bolted ? (page: Filed) => put(page.file, page.title) : null;
+                      put && !still ? (page: Filed) => put(page.file, page.title) : null;
                     putting.current = named;
                     paged.current?.(named);
                   }}
@@ -1215,7 +1207,7 @@ export default function Docs({
             key={open.file}
             file={open.file}
             style={wall}
-            writable={!bolted}
+            writable={!still}
             onPutBack={wrote}
             onError={onError}
           />
@@ -1339,6 +1331,8 @@ export default function Docs({
           </div>
         )}
       </div>
+      {open && <Focused body={body} page={pageNow} />}
+      {open && <Reader doc={open.file} on={reader} page={pageNow} />}
       {seeing && (
         <div className="absolute inset-0 z-40 flex flex-col bg-veil">
           <div className={`flex h-9 shrink-0 items-center gap-2 pl-3 ${clearOfChrome}`}>

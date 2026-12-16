@@ -5,6 +5,7 @@ import type { Asking } from "tisty-editor/edit";
 import { MARKED_FOR } from "tisty-editor/edit";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Filed } from "../core";
+import { focused, focusTo } from "../focusing";
 import { asideWords, letAsideGo, setAside } from "../keptAside";
 import { t } from "../locales";
 import { heardStirred } from "../ownWrites";
@@ -316,6 +317,30 @@ describe("the document being written", () => {
 
     await waitFor(() => screen.getByLabelText("editor"));
     expect(screen.getByRole("button", { name: t("notesAsNotes") })).toBeTruthy();
+  });
+
+  it("takes the side panel and its button away in focus mode, and brings them back", async () => {
+    store.bodies["a3f1-0001"] = "# Compras\n\nleche y pan";
+    show("a3f1-0001");
+    await screen.findByLabelText("editor");
+    expect(screen.getByRole("button", { name: t("beside") })).toBeTruthy();
+    expect(document.querySelector("[data-focus-count]")).toBeNull();
+
+    act(() => focusTo(true));
+    expect(screen.queryByRole("button", { name: t("beside") })).toBeNull();
+    expect(document.querySelector("[data-focus-count]")?.textContent).toBe("4 words");
+
+    act(() => focusTo(false));
+    expect(screen.getByRole("button", { name: t("beside") })).toBeTruthy();
+  });
+
+  it("leaves focus mode when the open document is closed", async () => {
+    store.bodies["a3f1-0001"] = "# Compras";
+    const shown = show("a3f1-0001");
+    await screen.findByLabelText("editor");
+    act(() => focusTo(true));
+    shown.rerender(<Docs open={undefined} known={known} onKept={vi.fn()} onError={vi.fn()} />);
+    expect(focused()).toBe(false);
   });
 
   it("says a document is on its way instead of throwing a refusal at the person", async () => {

@@ -88,13 +88,13 @@ export const wornLaid = (
     diagramBars(staging, { open: Boolean(reach.onDiagram), out: Boolean(reach.onDiagramExport) });
   if (reach.onPiece) mathBars(staging);
   // Rows are numbered before their cells are drawn, as on the whole page, or each cell names no row.
-  if (reach.onTable) tabled(staging);
+  if (reach.onTable) tabled(staging, !reach.tablesRead);
   let held: (() => void)[] = [];
   const read = readAs(staging, {
     say: SAY,
     locale: locale(),
     live,
-    writable: Boolean(reach.onTable),
+    writable: Boolean(reach.onTable) && !reach.tablesRead,
     brought: () => {
       held = pictures(staging, live, { more: Boolean(reach.onMore) });
     },
@@ -109,7 +109,7 @@ export const wornLaid = (
     taskUndressed(page);
     hinted(page, body);
   }
-  if (reach.onTable) tabled(page);
+  if (reach.onTable) tabled(page, !reach.tablesRead);
   if (reach.onWiden) gripped(page);
   if (reach.onLanguage) languaged(page);
   staged(page);

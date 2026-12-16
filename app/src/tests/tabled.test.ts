@@ -4,6 +4,7 @@ import {
   beside,
   cellOf,
   dragging,
+  dressedTable,
   type Leaving,
   nthOf,
   rowsShown,
@@ -354,5 +355,74 @@ describe("a table inside a list item or a quote", () => {
     const adding = made.querySelectorAll<HTMLElement>(".row-add")[2] as HTMLElement;
     expect(went(adding, false)).toMatchObject({ kind: "table", at: [161, 211], act: "rowAdd" });
     expect(went(made.querySelectorAll(".table")[1] as Element, false)).toBeNull();
+  });
+});
+
+describe("a table dressed only to be read", () => {
+  const read = () => {
+    const made = page();
+    tabled(made, false);
+    return made;
+  };
+
+  it("leaves no grip and no new row, but numbers the rows and keeps the heads", () => {
+    const box = read().querySelector(".table") as HTMLElement;
+    expect(box.classList.contains("dressed")).toBe(true);
+    expect(box.querySelectorAll(".row-grip")).toHaveLength(0);
+    expect(box.querySelectorAll(".row-add")).toHaveLength(0);
+    const rows = Array.from(box.querySelectorAll<HTMLElement>("tbody tr"));
+    expect(rows.map((one) => one.dataset.row)).toEqual(["0", "1", "2"]);
+    expect(box.querySelectorAll('th > button[data-act="column"]')).toHaveLength(4);
+    expect(box.querySelectorAll(".table-bar")).toHaveLength(1);
+  });
+
+  it("marks the box read and leaves out the keep button of a sort on screen", () => {
+    const made = read();
+    const box = made.querySelector(".table") as HTMLElement;
+    expect(box.hasAttribute("data-read")).toBe(true);
+    viewed(
+      made,
+      0,
+      { sort: { column: 2, down: false, order: [1, 0, 2] }, filters: [] },
+      "2026-10-27",
+    );
+    const bar = box.querySelector(".table-bar") as HTMLElement;
+    expect(bar.textContent).toContain("Sorted by Cobro");
+    expect(bar.querySelector('[data-act="keep"]')).toBeNull();
+    expect(bar.querySelector('[data-act="unsort"]')).not.toBeNull();
+  });
+
+  it("loses its grips and new row when dressed again to be read, and gets them back once", () => {
+    const made = dressed();
+    const box = made.querySelector(".table") as HTMLElement;
+    expect(box.hasAttribute("data-read")).toBe(false);
+
+    dressedTable(made, box, false);
+    expect(box.hasAttribute("data-read")).toBe(true);
+    expect(box.querySelectorAll(".row-grip, .row-add")).toHaveLength(0);
+    expect(box.querySelectorAll('th > button[data-act="column"]')).toHaveLength(4);
+    expect(box.querySelectorAll(".table-bar")).toHaveLength(1);
+
+    dressedTable(made, box, true);
+    dressedTable(made, box, true);
+    expect(box.hasAttribute("data-read")).toBe(false);
+    expect(box.querySelectorAll(".row-grip")).toHaveLength(3);
+    expect(box.querySelectorAll(":scope > .row-add")).toHaveLength(1);
+    expect(box.querySelectorAll("tbody tr td:first-child .row-grip")).toHaveLength(3);
+  });
+
+  it("is the same through dressedTable, which writes by default", () => {
+    const one = page();
+    dressedTable(one, one.querySelector(".table") as Element, false);
+    expect(one.querySelectorAll(".row-grip, .row-add")).toHaveLength(0);
+    const two = page();
+    dressedTable(two, two.querySelector(".table") as Element);
+    expect(two.querySelectorAll(".row-grip")).toHaveLength(3);
+    expect(two.querySelectorAll(".row-add")).toHaveLength(1);
+  });
+
+  it("still takes a head's click as a sort", () => {
+    const head = read().querySelectorAll("th")[1] as HTMLElement;
+    expect(tableClicked(head)).toEqual({ act: "sort", row: -1, column: 1 });
   });
 });

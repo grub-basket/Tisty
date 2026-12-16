@@ -1,13 +1,17 @@
 import { type Hands, hereChoices } from "./docMenus";
 import { docActions, pageActions } from "./editorActions";
 import { PICK_UP_AND_RELAY } from "./featureFlags";
+import { FOCUS_ASKED, focused, focusOffered } from "./focusing";
 import { waysOut } from "./leaving";
 import { soughtBy, t } from "./locales";
+import { READER_ASKED, readerHere, readerOffered } from "./readerMode";
 import type { DocReach, PageReach } from "./ui/editorReach";
+import { FOCUS_KEY } from "./ui/Focusing";
 import { FIND_KEY } from "./ui/finding";
 import type { Choice } from "./ui/Menu";
 import { shortcut } from "./ui/macKeys";
 import type { Pickable } from "./ui/Picker";
+import { READER_KEY } from "./ui/ReaderMode";
 import { FOLD_KEY } from "./ui/SideEdge";
 import { WHOLE_ASKED } from "./ui/wholeKeys";
 import type { Chosen } from "./views";
@@ -70,6 +74,24 @@ export function actions(a: Acting): Pickable[] {
             words: soughtBy("paletteWhole"),
             keys: WHOLE_KEY,
             onPick: () => window.dispatchEvent(new CustomEvent(WHOLE_ASKED)),
+          },
+          {
+            key: "focus",
+            icon: "◻",
+            label: t(focused() ? "focusOff" : "focusOn"),
+            words: `${soughtBy("focusOn")} ${soughtBy("focusOff")}`,
+            off: !focusOffered(),
+            keys: FOCUS_KEY,
+            onPick: () => window.dispatchEvent(new CustomEvent(FOCUS_ASKED)),
+          },
+          {
+            key: "reader",
+            icon: "❐",
+            label: t(readerHere() ? "readerOff" : "readerOn"),
+            words: `${soughtBy("readerOn")} ${soughtBy("readerOff")}`,
+            off: !readerOffered(),
+            keys: READER_KEY,
+            onPick: () => window.dispatchEvent(new CustomEvent(READER_ASKED)),
           },
           ...waysOut(false).map((one) => ({ ...one, words: soughtBy("paletteExportWords") })),
         ])

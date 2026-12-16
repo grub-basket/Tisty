@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { fold } from "../breadth";
+import { focusTo } from "../focusing";
 import { letterOf, modKey, shortcut } from "./macKeys";
 
 export const FINDER = "side-finder";
@@ -24,8 +25,9 @@ export const covered = (): boolean => document.querySelector('[aria-modal="true"
 
 export const focusFinder = () => document.getElementById(FINDER)?.focus();
 
-// A folded sidebar has no finder to reach, so it unfolds first.
+// A folded or hidden sidebar has no finder to reach, so it unfolds and comes back first.
 export const findNow = (folded: boolean) => {
+  focusTo(false);
   if (folded) fold(false);
   requestAnimationFrame(focusFinder);
 };

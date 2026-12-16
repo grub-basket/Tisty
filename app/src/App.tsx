@@ -4,6 +4,7 @@ import { chosenWidth, railed, useBreadth } from "./breadth";
 import { docAway, docFile, type Filed, folderFile } from "./core";
 import { DeskProvider, deskOf } from "./desk";
 import { deleteKey, hereChoices, NEW_DOC_KEY } from "./docMenus";
+import { useFilled, useFocused } from "./focusing";
 import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
 import { fill, t } from "./locales";
@@ -13,6 +14,7 @@ import AgentsKeeper from "./ui/AgentsKeeper";
 import { WEEK } from "./ui/Ahead";
 import Calendars from "./ui/Calendars";
 import DropUndo from "./ui/DropUndo";
+import { FocusSaid } from "./ui/Focusing";
 import FolderDropping from "./ui/FolderDropping";
 import HelpKey from "./ui/HelpKey";
 import Layers from "./ui/Layers";
@@ -32,6 +34,8 @@ import { useWindow } from "./windowing";
 export default function App() {
   const held = useWindow();
   const kept = useBreadth();
+  const focused = useFocused();
+  const filled = useFilled();
   const { data, error } = held;
   if (!data) {
     return (
@@ -74,6 +78,7 @@ export default function App() {
     toIdeas,
   } = desk;
   const side = chosenWidth(railed(kept, chosen.named === "keeping"));
+  const columns = focused ? { gridTemplateColumns: "minmax(0,1fr)" } : undefined;
   const standing = papers.folders.find((one) => one.id === here);
   // One at a time, so each lands against what the one before it left.
   const eachOf = (docs: Filed[], one: (doc: Filed) => Promise<unknown>) =>
@@ -149,10 +154,15 @@ export default function App() {
   return (
     <DeskProvider value={desk}>
       <div
-        className="grid h-full bg-rail font-sans transition-[grid-template-columns] duration-200 ease-out [grid-template-columns:var(--tisty-side-live,var(--tisty-side))_minmax(0,1fr)] [--tisty-side:336px] motion-reduce:transition-none min-[1440px]:[--tisty-side:350px] [html[data-resizing]_&]:transition-none"
-        style={side === null ? undefined : ({ "--tisty-side": `${side}px` } as React.CSSProperties)}
+        className={`grid h-full bg-rail font-sans transition-[grid-template-columns] duration-200 ease-out [grid-template-columns:var(--tisty-side-live,var(--tisty-side))_minmax(0,1fr)] [--tisty-side:336px] motion-reduce:transition-none min-[1440px]:[--tisty-side:350px] [html[data-resizing]_&]:transition-none ${focused ? "[&>aside]:hidden" : ""}`}
+        style={
+          side === null
+            ? columns
+            : ({ "--tisty-side": `${side}px`, ...columns } as React.CSSProperties)
+        }
       >
-        <WindowChrome />
+        {!filled && <WindowChrome />}
+        <FocusSaid />
 
         <Layers parcels={desk.parcels.shown} />
         <News />
@@ -223,9 +233,9 @@ export default function App() {
         />
 
         <div
-          className={`@container my-2 mr-2 flex min-w-0 flex-col overflow-hidden rounded-[10px] border border-hair shadow-lift ${
-            papered ? "bg-desk" : "bg-bg"
-          }`}
+          className={`@container flex min-w-0 flex-col overflow-hidden ${
+            focused ? "" : "my-2 mr-2 rounded-[10px] border border-hair shadow-lift"
+          } ${papered ? "bg-desk" : "bg-bg"}`}
         >
           <div className="relative flex min-h-0 w-full min-w-0 flex-1 overflow-hidden">
             <div
