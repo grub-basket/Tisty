@@ -223,7 +223,14 @@ const consistent = async () => {
   fresh.innerHTML = await docPlaced(text);
   const shown = places(sheet);
   const drawn = places(fresh.content);
-  return shown === drawn ? "ok" : `the page shows [${shown}] but the text draws [${drawn}]`;
+  if (shown === drawn) return "ok";
+  // A page that never catches up says how it ends and what is still on its way, so a flake on CI tells which step fell.
+  const tail = [...sheet.children]
+    .slice(-2)
+    .map((one) => one.outerHTML.replace(/\s+/g, " ").slice(0, 240))
+    .join(" | ");
+  const left = `${awaited} drawings on their way, ${answersHeld?.length ?? 0} held`;
+  return `the page shows [${shown}] but the text draws [${drawn}]; it ends ${tail}; ${left}; the text ends ${JSON.stringify(text.slice(-24))}`;
 };
 
 const CONTAINERS = "details[data-at], blockquote[data-callout][data-at]";
