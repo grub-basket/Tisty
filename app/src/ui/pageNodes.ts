@@ -90,6 +90,13 @@ const roomAfter = (piece: Element) => {
   if (unwritable(piece)) return;
   const outer = lineEndOf(piece);
   if (outer && breaking(outer.nextSibling)) return outer.after(page.createTextNode(UNSEEN_LETTER));
+  // A section's name ends in its ✕, drawn after its words: between the two WebKit writes only in a letter, not in
+  // an empty room.
+  if (
+    piece.parentElement?.matches("[data-at]") &&
+    elementOf(piece.nextSibling)?.matches(".drop-section")
+  )
+    return piece.after(page.createTextNode(UNSEEN_LETTER));
   if (!piece.parentElement?.matches("[data-at]") || piece.nextSibling) return;
   piece.after(page.createTextNode(""));
   if (piece.querySelector("math") && !unseenLetter(piece.lastChild))

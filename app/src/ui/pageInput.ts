@@ -231,7 +231,7 @@ export const inputOn = (
         Boolean(held && atGhost(held.startContainer, held.startOffset)));
     if (begunNow && kind.startsWith("delete")) {
       const broken = deleting.breakBehind(kind);
-      begun.dropBegun();
+      begun.dropBegun(Boolean(broken));
       return broken ? deleting.tookBeside(kind, broken) : undefined;
     }
     const reached = reachedOf(kind, standing, aim, held);

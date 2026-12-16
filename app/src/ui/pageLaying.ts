@@ -14,7 +14,8 @@ import { lateOn } from "./pageLate";
 import { joinedApart } from "./pageLists";
 import { literalOf } from "./pageLiterals";
 import { lockedOut } from "./pageLocked";
-import { opened } from "./pageNodes";
+import { marksKept } from "./pageMarksKept";
+import { opened, sectioned } from "./pageNodes";
 import { matched, patched } from "./pagePatching";
 import { placesSettled } from "./pagePlaces";
 import { type Plain, recorded, type Writer, wordsLeft } from "./pageWriter";
@@ -316,7 +317,8 @@ export const layingOn = (
     const text = hands.text();
     const asked = unsplitPairs(text, wanted);
     const landing = landedAfter(wanted, asked, at);
-    const [one, landed] = linedAs(text, ...joinedApart(text, asked, landing));
+    const lined = linedAs(text, ...joinedApart(text, asked, landing));
+    const [one, landed] = sectioned(page) ? marksKept(text, ...lined) : lined;
     const next = applied(text, one);
     if (next === text || lockedOut(page, text, one)) return;
     const stood =
