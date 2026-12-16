@@ -101,7 +101,7 @@ import { useLeaving } from "./useLeaving";
 import { useLinkable } from "./useLinkable";
 import { useToldAbove } from "./useToldAbove";
 import { clearOfChrome } from "./WindowChrome";
-import { useWholeKeys } from "./wholeKeys";
+import { useKeptNow, useWholeKeys } from "./wholeKeys";
 
 const GUTTER = 8;
 
@@ -574,7 +574,9 @@ export default function Docs({
     if (inDiary && !Diary) void diaryLoaded().then((ready) => setDiary(() => ready));
   }, [inDiary, Diary]);
 
-  const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !bolted);
+  const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !bolted, !bolted);
+  // Ctrl+S keeps what is written at once, and the foot of the page says so for a moment.
+  const keptNow = useKeptNow(flush);
   const stood = useRef(new Map<string, number>());
   const from = useRef<{ doc: string; page: string } | null>(null);
   const seek = own?.file ? stood.current.get(own.file) : undefined;
@@ -1211,11 +1213,13 @@ export default function Docs({
           style={wall}
           saving={saving}
           said={
-            brimming
-              ? fill("docBrimming", weighed(body.length))
-              : packed > MANY
-                ? fill("docCrowded", String(packed))
-                : ""
+            keptNow && open && !clashed && heldOpen !== open.file && !stalledOn(open.file)
+              ? t("docKeptNow")
+              : brimming
+                ? fill("docBrimming", weighed(body.length))
+                : packed > MANY
+                  ? fill("docCrowded", String(packed))
+                  : ""
           }
         />
         {open && !clashed && heldOpen === open.file ? (

@@ -7,7 +7,7 @@ import type { Laying } from "./pageLaying";
 import { closing, opening } from "./pageLists";
 import { closedTokens, closeOf, openOf, pastClose, rejoined, trimmed, wornOver } from "./pageMarks";
 import { elementOf } from "./pageNodes";
-import { penned } from "./pagePens";
+import { penKept, penned } from "./pagePens";
 import type { Writer } from "./pageWriter";
 import { unformattable } from "./quickly";
 
@@ -161,7 +161,10 @@ export const formatsOn = (writer: Writer, caret: Caret, laying: Laying) => {
       if (span) linked(span);
       return;
     }
-    if (open === "==") return pen(text, one, close);
+    if (open === "==") {
+      penKept(close);
+      return pen(text, one, close);
+    }
     if (!one) return waitFor(open, close);
     writer.pending = null;
     const wrapped = wornOver(text, one, open, close);

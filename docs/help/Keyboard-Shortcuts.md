@@ -48,10 +48,16 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `Esc` · `Shift` + ↑ ↓ (writing a document) | `Esc` chooses the whole block. In a list it chooses the item, and with another `Esc` the whole list · `Shift` + ↑ ↓ takes in the ones beside it |
 | `Ctrl`/`⌘` + `B` · `I` · `U` (writing a document) | Bold · italic · underline |
 | `Ctrl`/`⌘` + `Shift` + `X` · `Shift` + `C` (writing a document) | Strikethrough · code |
+| `Ctrl`/`⌘` + `Shift` + `H` (writing a document) | Highlight with the last pen you used. The first time, yellow |
+| `Alt` + `F10` (with words chosen) | Go to the formatting bar. ← → walk it, `Enter` applies and `Esc` goes back to the words |
+| `Ctrl` + `Alt` + `1` · `2` · `3` (writing a document; `⌘` + `Option` on a Mac) | Heading · subheading · small heading |
+| `Ctrl`/`⌘` + `Shift` + `7` · `8` (writing a document) | Numbered list · bulleted list |
 | `Ctrl`/`⌘` + `K` (writing a document) | Put a link, or change the address of one already written |
 | `Ctrl`/`⌘` + click on a link (writing a document) | Open the link. A plain click only puts the caret in its words |
 | `Ctrl`/`⌘` + `Z` · `Ctrl`/`⌘` + `Shift` + `Z` or `Ctrl`/`⌘` + `Y` (writing a document) | Undo · redo |
 | `Ctrl`/`⌘` + `D` (writing a document) | Duplicate the block the caret is in |
+| `Ctrl`/`⌘` + `Home` · `End` (writing a document) | Go to the start or the end of the document. If it ends in a table or a formula, the caret lands on a new line under it |
+| `Ctrl`/`⌘` + `S` (in a document) | Save now. Tisty saves on its own as you write; this doesn't wait, and the foot of the page says **Saved** for a moment |
 | `Ctrl` + `Shift` + `V` (writing a document; `⌘` + `Option` + `Shift` + `V` on a Mac) | Paste as plain text |
 | `Ctrl`/`⌘` + `F` (in a document or a task) | Find in the page. `Enter` goes to the next and `Esc` closes with the find chosen |
 | `Ctrl`/`⌘` + `C` · `X` (writing a document) | Copy · cut the chosen words or blocks. Pasted into Tisty they keep their marks; another app gets them with their formatting, or as plain words |

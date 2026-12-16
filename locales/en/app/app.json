@@ -694,6 +694,7 @@
   "pickADoc": "Pick a document, or make one",
   "opening": "Opening…",
   "saving": "Saving…",
+  "docKeptNow": "Saved",
   "noSuchDoc": "That document is not here",
   "docComingHere": "Bringing this document from the shared folder",
   "docComing": "That document is still on its way. The shared folder has it and this machine does not yet — try again in a moment",

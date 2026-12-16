@@ -530,6 +530,35 @@ describe("a key the browser does not write", () => {
     expect(text).toContain("**");
   });
 
+  it.each([
+    ["bold", "**", "strong", "b"],
+    ["italic", "*", "em", "i"],
+    ["underline", "++", "u", "u"],
+  ])(
+    "keeps the letter after the marks once a second Ctrl key closes %s",
+    (_name, mark, tag, letter) => {
+      const len = mark.length;
+      const closed = `Uno ${mark}dos${mark}\n`;
+      const html =
+        `<p data-at="0-${closed.length - 1}"><span data-src="0-4">Uno </span>` +
+        `<${tag}><span data-src="${4 + len}-${7 + len}">dos</span></${tag}></p>`;
+      for (const typed of ["x", "."]) {
+        opened(html, closed);
+        const inside = document.querySelector(`${tag} span`)?.firstChild as Text;
+        caretAt(inside, 3);
+        key(letter, { ctrlKey: true });
+        expect(asking("insertText", typed).taken).toBe(false);
+        expect(text).toBe(`Uno ${mark}dos${mark}${typed}\n`);
+      }
+    },
+  );
+
+  it("still takes a letter natively in plain words where no spot is kept", () => {
+    const words = withWords();
+    caretAt(words, 3);
+    expect(asking("insertText", "x").taken).toBe(true);
+  });
+
   it("keeps words whose source is written otherwise than shown, as an escaped mark", () => {
     opened('<p data-at="0-6"><span data-src="0-6">a * b</span></p>', "a \\* b\n");
     const words = wordsOf(paragraphs()[0]);

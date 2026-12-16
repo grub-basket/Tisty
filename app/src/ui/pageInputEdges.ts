@@ -3,11 +3,13 @@ import { foldReached } from "./pageFolds";
 import { closingOnly, wordsFrom } from "./pageMarks";
 import {
   ATOMS,
+  atGhost,
   elementOf,
   emptyOfWords,
   inCode,
   PIECES,
   shownWords,
+  WRITABLE,
   wholeBehind,
   withoutDressing,
   wordsEndAt,
@@ -215,6 +217,42 @@ export const beforeFeeds = (text: string, one: Span): Span => {
   let to = one.to;
   while (to > one.from && /[\r\n]/.test(text[to - 1] ?? "")) to--;
   return { from: one.from, to };
+};
+
+// Dressing laid on the sheet between blocks marks no place in the text, so a caret is read past it.
+const UNPLACED = "[data-ghost], .add-section, .break-said, .cm-dock";
+
+const blankText = (one: Node) =>
+  one.nodeType === Node.TEXT_NODE && shownWords((one as Text).data).trim() === "";
+
+const placedBeside = (from: ChildNode | null | undefined, back: boolean): Element | null => {
+  for (let at = from; at; at = back ? at.previousSibling : at.nextSibling) {
+    if (blankText(at)) continue;
+    const one = elementIn(at);
+    if (!one) return null;
+    if (!one.matches(UNPLACED) && one.matches("[data-at]")) return one;
+  }
+  return null;
+};
+
+export const holdsNoCaret = (one: Element) => drawnWhole(one) || !one.matches(WRITABLE);
+
+// A caret the browser leaves on the sheet beside a table, a formula, code or a fold stands where that block's
+// source ends or begins, so a key written there would join its last row, its closing fence or its first line.
+export const besideWhole = (range: AbstractRange): { block: Element; above: boolean } | null => {
+  if (!range.collapsed) return null;
+  const node = range.startContainer;
+  const sheet = elementIn(node)?.matches(".page") ?? false;
+  const loose = blankText(node) && Boolean(node.parentElement?.matches(".page"));
+  if ((!sheet && !loose) || atGhost(node, range.startOffset)) return null;
+  const before = sheet ? node.childNodes[range.startOffset - 1] : node.previousSibling;
+  const after = sheet ? node.childNodes[range.startOffset] : node.nextSibling;
+  const under = placedBeside(before, true);
+  if (under) return holdsNoCaret(under) ? { block: under, above: false } : null;
+  const over = placedBeside(after, false);
+  // The properties open the file, so nothing is ever written above them.
+  if (over?.matches(".front")) return { block: over, above: false };
+  return over && holdsNoCaret(over) ? { block: over, above: true } : null;
 };
 
 export const pastWhole = (range: AbstractRange) => {

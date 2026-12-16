@@ -10,6 +10,7 @@ import type { Formats } from "./pageFormats";
 import type { PageHistory } from "./pageHistory";
 import {
   beforeFeeds,
+  besideWhole,
   breakAt,
   cutAtEdge,
   inOneCodeBlock,
@@ -20,7 +21,7 @@ import {
 } from "./pageInputEdges";
 import { puttingOn } from "./pageLaidOver";
 import type { Laying } from "./pageLaying";
-import { headingAt } from "./pageLists";
+import { closing, headingAt } from "./pageLists";
 import { escapeTaken } from "./pageMarks";
 import type { Native } from "./pageNative";
 import { atGhost, elementOf, inCode, onSheet, unwritable, WHOLE } from "./pageNodes";
@@ -127,18 +128,24 @@ export const inputOn = (
     return typing.begunKey(line, typed);
   };
 
-  // A rule, a table, a picture or a section's name holds no words, so what is typed on it opens a line under it.
+  // A rule, a table, a picture or a section's name holds no words, so what is typed on it opens a line under it,
+  // or over it when it starts the page.
   const besideTaken = (
     kind: string,
     block: Element,
     data: string | null,
     carried: DataTransfer | null,
+    above = false,
   ) => {
     const worded = WORDED.has(kind);
     const parting = kind === "insertParagraph" || kind === "insertLineBreak";
     if (!worded && !parting) return false;
     const span = placeOf(block);
-    if (span) begun.begin(charsAt(hands.text(), span[1]), "", block);
+    const text = hands.text();
+    if (span && above) {
+      const at = charsAt(text, span[0]);
+      begun.beginAbove(at, "", closing(text, at), block);
+    } else if (span) begun.begin(charsAt(text, span[1]), "", block);
     const line = span && writer.kept?.lead !== undefined ? writer.kept : null;
     if (!line) {
       noPlace(kind);
@@ -172,6 +179,12 @@ export const inputOn = (
     if (broken) return deleting.tookBeside(kind, broken);
     const aim = aimed(kind, named, standing);
     const { picked, spread, range } = aim;
+    // Under a block drawn whole the key opens a line of its own; a delete there has no words beside it to take.
+    const shaping = page.documentElement.classList.contains("shaping");
+    const begunLine = writer.kept?.lead !== undefined;
+    const whole = range && !spread && !begunLine && !shaping ? besideWhole(range) : null;
+    if (whole && kind.startsWith("delete")) return;
+    if (whole) return void besideTaken(kind, whole.block, data, carried, whole.above);
     const bare =
       kind === "deleteContentBackward" && !spread ? deleting.caretFreed(standing.range) : null;
     if (bare) return laying.put(bare.edit, bare.caret);

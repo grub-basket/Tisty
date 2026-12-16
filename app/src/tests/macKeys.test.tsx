@@ -48,7 +48,7 @@ const PLACED =
   '<ul data-at="9-29"><li data-at="9-18"><span data-src="11-18">primero</span></li>' +
   '<li data-at="19-28"><span data-src="21-28">segundo</span></li></ul>';
 
-const written = async (body = BODY, placed = PLACED) => {
+const written = async (body = BODY, placed = PLACED, menus: boolean[] = []) => {
   const { writtenOn } = await import("../ui/pageWriting");
   document.body.innerHTML = `<article class="page">${placed}</article>`;
   const said: string[] = [];
@@ -65,7 +65,9 @@ const written = async (body = BODY, placed = PLACED) => {
     dressed: () => {},
     translator: { fromHtml: async () => "", fromText: async () => null },
     ask: () => {},
-    blocks: () => {},
+    blocks: (_at, slash) => {
+      menus.push(slash);
+    },
     acts: () => {},
   });
   return said;
@@ -910,6 +912,182 @@ describe("Cmd as the command key on a Mac, where Control is the text's", () => {
     expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("Uno dos"), 1]);
     expect([held?.focusNode, held?.focusOffset]).toEqual([piece("segundo"), 7]);
   });
+
+  describe("Ctrl and End or Home reach the page's edge in one press", () => {
+    const TABLE_BODY = "Uno dos\n\n| a |\n|---|\n| 1 |\n";
+    const TABLE_PLACED =
+      '<p data-at="0-7"><span data-src="0-7">Uno dos</span></p>' +
+      '<div class="table" data-at="9-26" contenteditable="false"><table><tr><td>1</td></tr></table></div>';
+    const inGhost = () => {
+      const ghost = document.querySelector("[data-ghost]");
+      const at = document.getSelection()?.anchorNode;
+      return Boolean(ghost && at && ghost.contains(at));
+    };
+
+    it("begins the line under a table that ends the page, so a slash opens the menu and a letter follows it", async () => {
+      on(WINDOWS);
+      Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+        value: () => new DOMRect(),
+        configurable: true,
+      });
+      const menus: boolean[] = [];
+      const said = await written(TABLE_BODY, TABLE_PLACED, menus);
+      caretIn("Uno dos", 1);
+      expect(keyOn(sheet(), "End", { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(document.querySelector("[data-ghost]")?.previousElementSibling?.className).toBe(
+        "table",
+      );
+      expect(inGhost()).toBe(true);
+      typed("/");
+      expect(menus).toEqual([true]);
+      expect(said).toEqual([]);
+      typed("Q");
+      expect(said[said.length - 1]).toBe(`${TABLE_BODY}\nQ\n`);
+      Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+    });
+
+    describe("while the Markdown view is open over the drawn blocks", () => {
+      const viewing = () => {
+        sheet().classList.add("whole");
+        sheet().insertAdjacentHTML(
+          "afterbegin",
+          '<div class="cm-editor"><div class="cm-content" contenteditable="true">x</div></div>',
+        );
+        return document.querySelector(".cm-content") as HTMLElement;
+      };
+
+      it("leaves Ctrl+End to the editor, with no line begun under a table that ends the page", async () => {
+        on(WINDOWS);
+        const said = await written(TABLE_BODY, TABLE_PLACED);
+        const editor = viewing();
+        expect(keyOn(editor, "End", { ctrlKey: true }).defaultPrevented).toBe(false);
+        expect(document.querySelector("[data-ghost]")).toBeNull();
+        typed("Q");
+        expect(said).toEqual([]);
+      });
+
+      it("leaves Ctrl+Home to the editor, with no line begun above a table that opens the page", async () => {
+        on(WINDOWS);
+        const said = await written(
+          "| a |\n|---|\n| 1 |\n\nUno dos\n",
+          '<div class="table" data-at="0-17" contenteditable="false"><table><tr><td>1</td></tr></table></div>' +
+            '<p data-at="19-26"><span data-src="19-26">Uno dos</span></p>',
+        );
+        const editor = viewing();
+        expect(keyOn(editor, "Home", { ctrlKey: true }).defaultPrevented).toBe(false);
+        expect(document.querySelector("[data-ghost]")).toBeNull();
+        expect(said).toEqual([]);
+      });
+    });
+
+    it("lays the caret at the end of the last block, with no line begun, when a task's hint ends the page", async () => {
+      on(WINDOWS);
+      const body = "## Al cerrarla\n\n<!-- Que queda hecho -->\n";
+      const said = await written(
+        body,
+        '<h2 data-at="0-14"><span data-src="3-14">Al cerrarla</span></h2>' +
+          '<div class="hint" data-hint="Que queda hecho" data-at="16-39" contenteditable="false"></div>',
+      );
+      caretIn("Al cerrarla", 1);
+      expect(keyOn(sheet(), "End", { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(document.querySelector("[data-ghost]")).toBeNull();
+      const held = document.getSelection();
+      expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("Al cerrarla"), 11]);
+      expect(typed("Q")).toBe(true);
+      expect(said).toEqual([]);
+    });
+
+    it("lays the caret at the start of the first block, with no line begun, when a hint opens the page", async () => {
+      on(WINDOWS);
+      const body = "<!-- Que queda hecho -->\n\nUno dos\n";
+      const said = await written(
+        body,
+        '<div class="hint" data-hint="Que queda hecho" data-at="0-24" contenteditable="false"></div>' +
+          '<p data-at="26-33"><span data-src="26-33">Uno dos</span></p>',
+      );
+      caretIn("Uno dos", 3);
+      expect(keyOn(sheet(), "Home", { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(document.querySelector("[data-ghost]")).toBeNull();
+      const held = document.getSelection();
+      expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("Uno dos"), 0]);
+      expect(typed("Q")).toBe(true);
+      expect(said).toEqual([]);
+    });
+
+    it("lays the caret at the end of the last block when words end the page", async () => {
+      on(WINDOWS);
+      await written();
+      caretIn("Uno dos", 1);
+      expect(keyOn(sheet(), "End", { ctrlKey: true }).defaultPrevented).toBe(true);
+      const held = document.getSelection();
+      expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("segundo"), 7]);
+      caretIn("segundo", 3);
+      expect(keyOn(sheet(), "Home", { ctrlKey: true }).defaultPrevented).toBe(true);
+    });
+
+    it("lays the caret at the end of a code block that ends the page, not on a line under it", async () => {
+      on(WINDOWS);
+      await written(
+        "Fin\n\n```\nfoo()\n```\n",
+        '<p data-at="0-3"><span data-src="0-3">Fin</span></p>' +
+          '<figure class="code" data-at="5-19"><pre><code data-src="9-15">foo()\n</code></pre></figure>',
+      );
+      writing?.drawn();
+      caretIn("Fin", 1);
+      expect(keyOn(sheet(), "End", { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(document.querySelector("[data-ghost]")).toBeNull();
+      const code = document.querySelector("code")?.firstChild as Text;
+      expect(document.getSelection()?.anchorNode).toBe(code);
+    });
+
+    it("begins the line above a table that opens the page with Ctrl and Home", async () => {
+      on(WINDOWS);
+      Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+        value: () => new DOMRect(),
+        configurable: true,
+      });
+      const body = "| a |\n|---|\n| 1 |\n\nUno dos\n";
+      const said = await written(
+        body,
+        '<div class="table" data-at="0-17" contenteditable="false"><table><tr><td>1</td></tr></table></div>' +
+          '<p data-at="19-26"><span data-src="19-26">Uno dos</span></p>',
+      );
+      caretIn("Uno dos", 2);
+      expect(keyOn(sheet(), "Home", { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(document.querySelector("[data-ghost]")?.nextElementSibling?.className).toBe("table");
+      expect(inGhost()).toBe(true);
+      typed("Q");
+      expect(said[said.length - 1]).toBe(`Q\n\n${body}`);
+      Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+    });
+
+    it("does the same with Cmd and Down on a Mac", async () => {
+      on(MAC);
+      await written();
+      caretIn("Uno dos", 1);
+      expect(keyOn(sheet(), "ArrowDown", { metaKey: true }).defaultPrevented).toBe(true);
+      const held = document.getSelection();
+      expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("segundo"), 7]);
+    });
+
+    it("lays the caret at the start of the first block with Ctrl and Home", async () => {
+      on(WINDOWS);
+      await written();
+      caretIn("segundo", 3);
+      expect(keyOn(sheet(), "Home", { ctrlKey: true }).defaultPrevented).toBe(true);
+      const held = document.getSelection();
+      expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("Uno dos"), 0]);
+    });
+
+    it("never leaves typing in the first block when the key comes to the frame and the caret was left there", async () => {
+      on(WINDOWS);
+      const said = await written(TABLE_BODY, TABLE_PLACED);
+      caretIn("Uno dos", 0);
+      expect(keyOn(document.body, "End", { ctrlKey: true }).defaultPrevented).toBe(true);
+      typed("Q");
+      expect(said[said.length - 1]).toBe(`${TABLE_BODY}\nQ\n`);
+    });
+  });
 });
 
 describe("the page's edges reached with Shift", () => {
@@ -939,6 +1117,35 @@ describe("the page's edges reached with Shift", () => {
     expect(windows.pageReach({ ...held, ctrlKey: true, ...key("Home") })).toBe("start");
     expect(windows.pageReach({ ...held, ctrlKey: true, ...key("End") })).toBe("end");
     expect(windows.pageReach({ ...held, ctrlKey: true, ...key("ArrowUp") })).toBeNull();
+  });
+});
+
+describe("the page's edges reached without Shift", () => {
+  const held = {
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    isComposing: false,
+  };
+  const key = (name: string) => ({ key: name, code: name });
+
+  it("reads Ctrl with Home or End as the start or end off a Mac, and nothing with Shift, Alt or a composition", async () => {
+    on(WINDOWS);
+    const { pageJump } = await import("../ui/macKeys");
+    expect(pageJump({ ...held, ctrlKey: true, ...key("Home") })).toBe("start");
+    expect(pageJump({ ...held, ctrlKey: true, ...key("End") })).toBe("end");
+    expect(pageJump({ ...held, ctrlKey: true, shiftKey: true, ...key("End") })).toBeNull();
+    expect(pageJump({ ...held, ctrlKey: true, altKey: true, ...key("End") })).toBeNull();
+    expect(pageJump({ ...held, ctrlKey: true, isComposing: true, ...key("End") })).toBeNull();
+  });
+
+  it("reads Cmd with Up, Home, Down or End on a Mac, and Control with End as nothing", async () => {
+    on(MAC);
+    const { pageJump } = await import("../ui/macKeys");
+    expect(pageJump({ ...held, metaKey: true, ...key("ArrowUp") })).toBe("start");
+    expect(pageJump({ ...held, metaKey: true, ...key("End") })).toBe("end");
+    expect(pageJump({ ...held, ctrlKey: true, ...key("End") })).toBeNull();
   });
 });
 

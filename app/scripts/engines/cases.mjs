@@ -941,6 +941,37 @@ export const CASES = [
     now: "",
   },
   {
+    name: "commandEndThenALetterWritesUnderATableAtTheEnd",
+    doc: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n",
+    run: async ({ clickAt, command, typed }) => {
+      await clickAt("Antes");
+      await command("End");
+      await typed("Q");
+    },
+    want: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nQ",
+  },
+  {
+    name: "commandEndThenASlashLeavesATableAtTheEndUntouched",
+    doc: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n",
+    run: async ({ clickAt, command, typed, press }) => {
+      await clickAt("Antes");
+      await command("End");
+      await typed("/");
+      await press("Escape");
+    },
+    want: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n",
+  },
+  {
+    name: "commandEndThenALetterWritesUnderAFormulaAtTheEnd",
+    doc: "# Fórmula\n\nAntes.\n\n```math\nx = 1\n```\n",
+    run: async ({ clickAt, command, typed }) => {
+      await clickAt("Antes");
+      await command("End");
+      await typed("Q");
+    },
+    want: "# Fórmula\n\nAntes.\n\n```math\nx = 1\n```\n\nQ\n",
+  },
+  {
     name: "leftTypesBeforeATagThatOpensAStep",
     doc: "# Pasos\n\n- [ ] uno\n- [ ] #etiqueta dos\n\nFin.\n",
     run: async ({ clickAt, typed, press, frame }) => {

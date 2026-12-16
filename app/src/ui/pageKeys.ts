@@ -7,9 +7,11 @@ import {
   type LineKey,
   letterOf,
   lineKey,
+  lineKindAsked,
   menuClick,
   modKey,
   moveKey,
+  pageJump,
   pageReach,
 } from "./macKeys";
 import type { Begun } from "./pageBegun";
@@ -19,8 +21,9 @@ import type { Choosing } from "./pageChoosing";
 import { colonsKept } from "./pageColons";
 import type { Formats } from "./pageFormats";
 import type { PageHistory } from "./pageHistory";
+import { holdsNoCaret } from "./pageInputEdges";
 import type { Laying } from "./pageLaying";
-import { nested } from "./pageLists";
+import { closing, nested } from "./pageLists";
 import { swappedItem } from "./pageMoving";
 import {
   atGhost,
@@ -36,11 +39,13 @@ import {
   onSheet,
   pieceEnding,
   SOLID_PIECE,
+  scrolledAround,
   shownWords,
   unseenLetter,
   WHOLE,
   WRITABLE,
 } from "./pageNodes";
+import { lastPen } from "./pagePens";
 import { placeOf } from "./pagePlaces";
 import {
   endIn,
@@ -130,6 +135,17 @@ export const keysOn = (
     return true;
   };
 
+  // The line over a block that opens the page is begun, not written, as the line under one is.
+  const leftOver = (block: Element) => {
+    const span = placeOf(block);
+    if (!span) return false;
+    hands.settle?.();
+    const text = hands.text();
+    const at = charsAt(text, span[0]);
+    begun.beginAbove(at, "", closing(text, at), block);
+    return true;
+  };
+
   const lastTop = () => {
     const tops = Array.from(page.querySelectorAll(".page > [data-at]"));
     return tops[tops.length - 1] ?? null;
@@ -199,6 +215,18 @@ export const keysOn = (
     const block = blockLeft(range.startContainer);
     if (block) return void leftUnder(block);
     beside.slashed(rule);
+  };
+
+  // A task's titles are its sections, named only while they are shaped, so the keys for a title leave its page alone,
+  // and a section's name being shaped stays a name.
+  const kindAsked = (event: KeyboardEvent, kind: string) => {
+    const asked = SLASHED.find((one) => one.key === kind);
+    const look = page.documentElement.classList;
+    const titled = kind.startsWith("h");
+    if (!asked || look.contains("shaping") || (titled && look.contains("untitled"))) return;
+    event.preventDefault();
+    hands.settle?.();
+    beside.slashed(asked);
   };
 
   // Tab nests a list item under the one above and Shift+Tab takes it back out; in code it indents.
@@ -392,8 +420,6 @@ export const keysOn = (
     return [blocks[0], blocks[blocks.length - 1]] as const;
   };
 
-  const lastBlock = () => pageEdges()[1];
-
   const wholeBeyond = (block: Element, fromEnd: boolean) => {
     const wholes = Array.from(page.querySelectorAll(WHOLE)).filter(
       (one) => !one.parentElement?.closest('[contenteditable="false"]'),
@@ -415,16 +441,35 @@ export const keysOn = (
 
   // A tag or other piece drawn whole at a line's end leaves the browser no place after it, so End is placed here.
   const toEnd = (event: KeyboardEvent) => {
-    if (modKey(event)) {
-      if (event.shiftKey) return;
-      const last = lastBlock();
-      if (!last) return;
-      event.preventDefault();
-      caret.laidAt(endIn(last));
-      return;
-    }
     if (!event.shiftKey && !event.ctrlKey && !event.metaKey)
       toLineEdge({ toStart: false, visual: true }, true);
+  };
+
+  const TASK_HINTS = ".hint, .hint-gone, .step-hint";
+
+  // Ctrl+Home and Ctrl+End reach the page's edge in one press. A table, a formula or a picture at that edge
+  // takes no caret, so the line beyond it is begun, as a press there begins it, and nothing typed joins its source.
+  const jumped = (event: KeyboardEvent, toStart: boolean) => {
+    const [first, last] = pageEdges();
+    const edge = toStart ? first : last;
+    const tops = Array.from(page.querySelectorAll(".page > [data-at]:not(.front)"));
+    const top = toStart ? tops[0] : tops[tops.length - 1];
+    const shaping = page.documentElement.classList.contains("shaping");
+    // A task's section hint takes no caret either, but it is the section's own place to write, not a block to pass.
+    const hinted = top?.matches(TASK_HINTS);
+    const beyond =
+      top &&
+      !shaping &&
+      !hinted &&
+      holdsNoCaret(top) &&
+      !(edge && (top === edge || top.contains(edge)));
+    if (!beyond && !edge) return;
+    event.preventDefault();
+    if (beyond && (toStart ? leftOver(top) : leftUnder(top))) return;
+    if (edge) caret.laidAt(toStart ? startIn(edge) : endIn(edge));
+    // A task's page is laid at its full height, so the window around its frame is what scrolls to its top.
+    const around = toStart ? (scrolledAround(page)[0] ?? page.scrollingElement) : null;
+    if (around) around.scrollTop = 0;
   };
 
   const reachedPage = (event: KeyboardEvent, toStart: boolean) => {
@@ -542,7 +587,15 @@ export const keysOn = (
 
   const keyed = (event: KeyboardEvent) => {
     // WebKit ends a composition before the key that ends it, which comes with keyCode 229 and no isComposing.
-    if (!onSheet(page, event) || composingKey(event)) return;
+    if (composingKey(event)) return;
+    // The Markdown view lays its own editor over the drawn blocks, which stay hidden under it: its keys are its own.
+    const viewed = Boolean(page.querySelector(".page.whole"));
+    const jump = viewed ? null : pageJump(event);
+    // A window closed hands the focus to the frame, not to the sheet, and the page's edges are still asked for.
+    const loose = event.target === page.body || event.target === page.documentElement;
+    if (jump && loose) caret.writable();
+    if (jump && (loose || onSheet(page, event))) return jumped(event, jump === "start");
+    if (!onSheet(page, event)) return;
     if (event.key === "Escape") {
       if (!event.defaultPrevented && !leftHere() && writer.kept?.lead === undefined)
         choosing.choose(event);
@@ -577,10 +630,14 @@ export const keysOn = (
       const at = empty ? sourceAt(hands.text(), ...across, writer.reckoned) : null;
       return at === null ? caret.laidAt(across) : caret.placeAt(at);
     }
+    const kind = viewed ? null : lineKindAsked(event);
+    if (kind) return kindAsked(event, kind);
     if (!modKey(event) || event.altKey) return;
     if (event.key === "Enter") return broke(event);
     const named = `${event.shiftKey ? "shift " : ""}${letterOf(event)}`;
     if (named === "a") return choseAll(event);
+    // Ctrl+S goes on to the window, which keeps the words; what the page still holds is handed over first.
+    if (named === "s") return void hands.settle?.();
     if (named === "z" || named === "shift z" || named === "y") {
       event.preventDefault();
       // The caret moved by a step back or forward leaves no line behind, so a step it puts back empty stays.
@@ -589,7 +646,9 @@ export const keysOn = (
       writer.carried = null;
       return named === "z" ? history.undo() : history.redo();
     }
-    const pair = KEYED[named];
+    // The pens have a key of their own too: the colour last used marks the words chosen again.
+    const pen = named === "shift h" && !viewed;
+    const pair = pen ? (["==", lastPen()] as const) : KEYED[named];
     if (pair) {
       event.preventDefault();
       return formats.format(pair[0], pair[1]);

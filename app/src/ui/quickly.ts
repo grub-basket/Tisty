@@ -108,14 +108,20 @@ const huesIn = (range: Range): string[] => {
 
 export const quickly = (page: Document, reach: () => Quick) => {
   let chosen: Omit<Formatting, "open" | "close"> | null = null;
+  // Where the words stood when Alt+F10 took the keyboard to the bar.
+  let stood: Range | null = null;
   const brought = reach().bar;
   const made =
     brought &&
     barOf(page, brought, (open, close) => {
       const asked = chosen;
+      const fromKeys = Boolean(bar?.contains(page.activeElement));
       hide();
       page.getSelection()?.removeAllRanges();
       if (asked) reach().onFormat?.({ ...asked, open, close });
+      if (!fromKeys) return;
+      stood = null;
+      backToWords(null);
     });
   const bar = made ? made.bar : undefined;
   const hide = () => {
@@ -141,6 +147,48 @@ export const quickly = (page: Document, reach: () => Quick) => {
     const widest = (view.innerWidth + view.scrollX) / zoom - bar.offsetWidth - 4;
     bar.style.left = `${Math.max(4, Math.min((box.left + view.scrollX) / zoom, widest))}px`;
   };
+  const pressable = () =>
+    Array.from(bar?.querySelectorAll<HTMLButtonElement>("button") ?? []).filter(
+      (one) => !one.hidden,
+    );
+  // A button pressed from the keyboard holds the focus, so the words take it back, with the place they show.
+  const backToWords = (range: Range | null) => {
+    const selection = page.getSelection();
+    const held = range ?? (selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null);
+    page.querySelector<HTMLElement>(".page")?.focus({ preventScroll: true });
+    if (!held) return;
+    selection?.removeAllRanges();
+    selection?.addRange(held);
+  };
+  // Alt+F10 takes the keyboard to the bar, as in other editors: the arrows walk it and Escape goes back to the words.
+  page.addEventListener("keydown", (event) => {
+    if (event.key !== "F10" || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const selection = page.getSelection();
+    if (!bar || !selection?.rangeCount || selection.isCollapsed) return;
+    show();
+    if (bar.hidden) return;
+    event.preventDefault();
+    stood = selection.getRangeAt(0).cloneRange();
+    pressable()[0]?.focus();
+  });
+  bar?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      const range = stood;
+      stood = null;
+      hide();
+      return backToWords(range);
+    }
+    const buttons = pressable();
+    const at = buttons.indexOf(page.activeElement as HTMLButtonElement);
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const edge = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : null;
+    if (at < 0 || (step === 0 && edge === null)) return;
+    event.preventDefault();
+    buttons[edge ?? (at + step + buttons.length) % buttons.length]?.focus();
+  });
   page.addEventListener("mouseup", (event) => {
     if (event.button !== 0 || bar?.contains(event.target as Node)) return;
     setTimeout(show);

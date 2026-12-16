@@ -694,6 +694,7 @@
   "pickADoc": "Choisis un document, ou crées-en un",
   "opening": "Ouverture…",
   "saving": "Enregistrement…",
+  "docKeptNow": "Enregistré",
   "noSuchDoc": "Ce document n'est pas ici",
   "docComingHere": "Récupération de ce document depuis le dossier partagé",
   "docComing": "Ce document est encore en route. Le dossier partagé l'a et cet ordinateur pas encore — réessaie dans un instant",

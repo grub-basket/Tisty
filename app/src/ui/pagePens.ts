@@ -1,3 +1,4 @@
+import { PENS } from "tisty-editor/edit";
 import { PEN } from "tisty-editor/read";
 import { isHue } from "tisty-sheet";
 import { colonLine } from "./pageColons";
@@ -12,6 +13,25 @@ type Pen = {
 };
 
 const YELLOW = "yellow";
+
+const LAST_PEN = "tisty.lastPen";
+
+// The pen last used is kept, so Ctrl+Shift+H marks again with the same colour, yellow until another is picked.
+export const penKept = (close: string) => {
+  if (!PENS.some(([, , one]) => one === close)) return;
+  try {
+    localStorage.setItem(LAST_PEN, close);
+  } catch {}
+};
+
+export const lastPen = (): string => {
+  try {
+    const kept = localStorage.getItem(LAST_PEN);
+    return PENS.find(([, , one]) => one === kept)?.[2] ?? "==";
+  } catch {
+    return "==";
+  }
+};
 
 export const hueOf = (close: string) => /^==\{([a-z]+)\}$/.exec(close)?.[1] ?? YELLOW;
 

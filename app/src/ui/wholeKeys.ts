@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { platform } from "tisty-platform";
 import { stepText } from "../textSize";
 import { letterOf, modKey } from "./macKeys";
@@ -8,8 +8,11 @@ export const WHOLE_ASKED = "tisty:whole";
 
 export const ALL_ASKED = "tisty:all";
 
+export const KEEP_NOW = "tisty:keep-now";
+
 // Counts a sheet reads as asks: Ctrl+E opens or leaves the whole document, Ctrl+A chooses every word.
-export function useWholeKeys(shown: boolean, wholeable: boolean) {
+// A document also hears Ctrl+S, as in every editor: what is written is kept at once, not when the keys rest.
+export function useWholeKeys(shown: boolean, wholeable: boolean, keepable = false) {
   const [wholeAsked, setWholeAsked] = useState(0);
   const [allAsked, setAllAsked] = useState(0);
   useEffect(() => {
@@ -25,6 +28,10 @@ export function useWholeKeys(shown: boolean, wholeable: boolean) {
       if (event.repeat || field) {
         if (platform.keys.hushedInFields.includes(key)) event.preventDefault();
         return;
+      }
+      if (key === "s" && keepable) {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent(KEEP_NOW));
       }
       if (key === "e" && wholeable) {
         event.preventDefault();
@@ -60,8 +67,36 @@ export function useWholeKeys(shown: boolean, wholeable: boolean) {
       window.removeEventListener(WHOLE_ASKED, asked);
       window.removeEventListener(ALL_ASKED, allHanded);
     };
-  }, [shown, wholeable]);
+  }, [shown, wholeable, keepable]);
   return { wholeAsked, allAsked };
+}
+
+// Long enough to be read after Ctrl+S, short enough not to stand for the page's state.
+const KEPT_SAID_MS = 1500;
+
+// True for a moment once Ctrl+S has kept the document, so its foot can say so.
+export function useKeptNow(flush: () => unknown): boolean {
+  const [keptNow, setKeptNow] = useState(false);
+  const keeping = useRef(flush);
+  keeping.current = flush;
+  useEffect(() => {
+    // The page settles what it holds as the key goes by, so the words are kept a beat after it.
+    const asked = () =>
+      setTimeout(() => {
+        void Promise.resolve(keeping.current()).then(
+          () => setKeptNow(true),
+          () => undefined,
+        );
+      });
+    window.addEventListener(KEEP_NOW, asked);
+    return () => window.removeEventListener(KEEP_NOW, asked);
+  }, []);
+  useEffect(() => {
+    if (!keptNow) return;
+    const gone = setTimeout(() => setKeptNow(false), KEPT_SAID_MS);
+    return () => clearTimeout(gone);
+  }, [keptNow]);
+  return keptNow;
 }
 
 type Sized = Pick<KeyboardEvent, "key" | "code" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;

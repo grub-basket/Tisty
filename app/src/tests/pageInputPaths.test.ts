@@ -236,3 +236,135 @@ describe("a worded key on a line begun under a rule", () => {
     expect(text()).toContain("---\n\nQ");
   });
 });
+
+describe("a caret left on the sheet beside a block drawn whole", () => {
+  const P = '<p data-at="0-3"><span data-src="0-3">Uno</span></p>';
+  const TABLE_END = `${P}<div class="table" data-at="5-22"><table></table></div>`;
+  const BLOCKS: [string, string, string][] = [
+    ["table", "Uno\n\n| a |\n|---|\n| 2 |\n", TABLE_END],
+    [
+      "formula",
+      "Uno\n\n```math\nx\n```\n",
+      `${P}<div class="math" data-at="5-18"><math display="block"><mi>x</mi></math></div>`,
+    ],
+    [
+      "code block",
+      "Uno\n\n```js\nlet a;\n```\n",
+      `${P}<figure class="code" data-at="5-21"><pre><code data-src="11-17">let a;</code></pre></figure>`,
+    ],
+    [
+      "fold",
+      "Uno\n\n<details>\n<summary>Ver</summary>\n\nDentro\n\n</details>\n",
+      `${P}<details data-at="5-57"><summary>Ver</summary><p data-at="42-48"><span data-src="42-48">Dentro</span></p></details>`,
+    ],
+    [
+      "callout",
+      "Uno\n\n> [!tip]\n> Ojo\n",
+      `${P}<blockquote class="callout" data-callout="tip" data-at="5-19"><p data-at="15-20"><span data-src="17-20">Ojo</span></p></blockquote>`,
+    ],
+  ];
+  const MID = "Uno\n\n| a |\n|---|\n| 2 |\n\nDos\n";
+  const TOP = "| a |\n|---|\n| 2 |\n\nDos\n";
+
+  afterEach(() => {
+    document.documentElement.classList.remove("untitled", "shaping");
+  });
+
+  const sheetEl = () => document.querySelector(".page") as Element;
+  const asSheet = () => document.getSelection()?.collapse(sheetEl(), sheetEl().childNodes.length);
+  const asLoose = () => {
+    const loose = document.createTextNode("");
+    sheetEl().appendChild(loose);
+    document.getSelection()?.collapse(loose, 0);
+  };
+  const LAYS: [string, () => void][] = [
+    ["on the sheet itself", asSheet],
+    ["in a loose empty text", asLoose],
+  ];
+
+  describe.each(BLOCKS)("after a %s", (_name, body, html) => {
+    describe.each(LAYS)("with the caret %s", (_how, lay) => {
+      it("opens the blocks menu for a slash and leaves the text alone", () => {
+        const text = opened(body, html);
+        lay();
+        asked("insertText", "/");
+        expect(text()).toBe(body);
+        expect(menus).toEqual([true]);
+      });
+
+      it("writes a letter on a line of its own under the block", () => {
+        const text = opened(body, html);
+        lay();
+        asked("insertText", "Q");
+        expect(text()).toBe(`${body}\nQ\n`);
+      });
+
+      it("begins a line under it for Enter without touching the text", () => {
+        const text = opened(body, html);
+        lay();
+        asked("insertParagraph");
+        expect(text()).toBe(body);
+        expect(document.querySelector("[data-ghost]")).not.toBeNull();
+      });
+
+      it("takes nothing for a delete", () => {
+        const text = opened(body, html);
+        lay();
+        asked("deleteContentBackward");
+        expect(text()).toBe(body);
+      });
+    });
+  });
+
+  it("does not fuse a pasted table into the last row", async () => {
+    const text = opened(BLOCKS[0][1], BLOCKS[0][2]);
+    asSheet();
+    asked("insertFromPaste", null, "x\ty\n1\t2");
+    await settled();
+    expect(text()).toContain("| 2 |\n\nx\ty");
+    expect(text()).not.toContain("| 2 |x");
+  });
+
+  it("writes under the block, not into it, from between it and a paragraph", () => {
+    const text = opened(
+      MID,
+      `${TABLE_END}<p data-at="24-27"><span data-src="24-27">Dos</span></p>`,
+    );
+    document.getSelection()?.collapse(sheetEl(), 2);
+    asked("insertText", "/");
+    expect(text()).toBe(MID);
+    expect(menus).toEqual([true]);
+  });
+
+  it("begins the line above a table that starts the page", () => {
+    const text = opened(
+      TOP,
+      '<div class="table" data-at="0-17"><table></table></div><p data-at="19-22"><span data-src="19-22">Dos</span></p>',
+    );
+    document.getSelection()?.collapse(sheetEl(), 0);
+    asked("insertText", "Q");
+    expect(text()).toBe(`Q\n\n${TOP}`);
+  });
+
+  // Pins the skip: while a task is shaped the guard stays out, so no line is begun.
+  it("leaves a task being shaped to its own handling", () => {
+    document.documentElement.classList.add("untitled", "shaping");
+    opened(BLOCKS[0][1], BLOCKS[0][2]);
+    asSheet();
+    asked("insertParagraph");
+    expect(document.querySelector("[data-ghost]")).toBeNull();
+  });
+
+  it("never writes above the properties that open the file", () => {
+    const body = "---\ntitle: x\n---\n\nUno\n";
+    const text = opened(
+      body,
+      '<div class="front" data-at="0-18">title: x</div><p data-at="20-23"><span data-src="20-23">Uno</span></p>',
+    );
+    document.getSelection()?.collapse(sheetEl(), 0);
+    asked("insertText", "Q");
+    expect(text().startsWith("Q")).toBe(false);
+    expect(text().startsWith("---")).toBe(true);
+    expect(text()).toContain("Q");
+  });
+});
