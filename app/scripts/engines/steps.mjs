@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { hangulSteps } from "./ime.mjs";
 
 export const randomOf = (seed) => {
@@ -237,6 +240,17 @@ const mine = (own) => own.replace(/[*_`#]/g, "");
 
 const KEY_WAIT_MS = 300;
 
+// The column menu's Type row, by its name in every language the app speaks, since its place in the menu moves.
+const LOCALES = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "locales");
+const TYPE_ROW = new RegExp(
+  readdirSync(LOCALES, { withFileTypes: true })
+    .filter((one) => one.isDirectory())
+    .map((one) => JSON.parse(readFileSync(join(LOCALES, one.name, "app", "app.json"), "utf8")).tableType)
+    .filter(Boolean)
+    .map((said) => said.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|"),
+);
+
 // A column's type is changed from its menu: the head's ⋯, then Type, then one of the types.
 const retyped = async (hands, [across, which]) => {
   const { page, frame } = hands;
@@ -250,7 +264,7 @@ const retyped = async (hands, [across, which]) => {
   }
   await heads.nth(Math.min(count - 1, Math.floor(across * count))).click({ force: true });
   await page.waitForTimeout(KEY_WAIT_MS);
-  const typed = page.locator('[role="menuitem"][aria-haspopup="menu"]').last();
+  const typed = page.locator('[role="menuitem"][aria-haspopup="menu"]').filter({ hasText: TYPE_ROW }).last();
   if (!(await typed.count())) throw new Error("the column's menu did not open");
   await typed.click();
   await page.waitForTimeout(KEY_WAIT_MS);

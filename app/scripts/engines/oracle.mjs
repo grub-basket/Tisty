@@ -14,28 +14,14 @@ export const INVARIANT =
   "a table, a fence, a formula or a diagram the caret is not in keeps every byte, or a deleting key takes it whole; " +
   "a paste lands something and takes nothing but the blanks where it joins; " +
   "Esc and Ctrl+C on a chosen block carry it, to be pasted elsewhere; " +
-  "on a task's page the sections' names never change";
+  "on a task's page the sections' names never change, and in Secciones nothing but those names does";
 
 // Written and run with --pending, held out of the walks CI runs until the fix each waits on is in main.
 // Each is named, and each exemption the walks make for it says that name, to go when the fix lands.
 export const PENDING = [
-  "sections-name: in Secciones nothing but the sections' names changes: waits on Enter and a paste in a name keeping their letters in it, " +
-    "which today go to the section's body (--start 'task in sections' --seed 3 --replay '[[\"click\",0.72,0.039],[\"press\",\"Enter\"]]')",
-  "task-bare-mark: on a task's page a typed space grows the Markdown by one space too: waits on `- ` typed on a blank line keeping its space, " +
-    "which today leaves a bare `-`, joins the lines around it and takes the next space with it (--start task --seed 163833 --replay " +
-    "'[[\"click\",0.387,0.126],[\"press\",\"Enter\"],[\"press\",\"Enter\"],[\"mark\",\"- \"],[\"type\",\" \"]]')",
-  "task-paste-chosen: on a task's page a paste over a chosen block lands: waits on it being written, which today it is not, and the page says " +
-    "the key found no place (--start task --seed 9 --replay " +
-    "'[[\"click\",0.199,0.851],[\"all\",1,\"press\",\"Escape\"],[\"paste\",{\"own\":\"## Pegado\\n\\nUn párrafo.\"}]]')",
-  "table-menu-focus: after a column's type is picked from its menu the keys go back to the page: waits on that, as today " +
-    "the focus stays on the window and the next keys are lost (--start 'typed table' --seed 671123 --replay " +
-    "'[[\"click\",0.14,0.984],[\"retype\",0.431,0.044],[\"type\",\" \"]]')",
   "task-caret-lost: on a task's page the caret stays on the page after Delete on the blank line under a pasted fence: " +
     "waits on that, as today it leaves the page and the next key finds no place (--start task --seed 4 --replay " +
     "'[[\"click\",0.924,0.333],[\"press\",\"Escape\"],[\"type\",\"m\"],[\"paste\",{\"plain\":\"```\\ncódigo\\n```\"}],[\"press\",\"Delete\"],[\"menu\"]]')",
-  "task-emptied-section: on a task's page a key typed in a section left empty is written in it: waits on that, as today the first key is lost " +
-    "and the next goes under the next section's name (--start task --seed 633885 --replay " +
-    "'[[\"click\",0.441,0.529],[\"press\",\"Escape\"],[\"press\",\"Backspace\"],[\"type\",\"k\"],[\"type\",\"ü\"]]')",
 ];
 
 const UNDO = ["press", "Meta+z"];
@@ -57,19 +43,9 @@ const toldIn = (key) =>
     return said ? [`sheet: ${JSON.stringify(said)}`] : [];
   });
 const NO_PLACE = toldIn("keyNoPlace");
-const BELOW = toldIn("keysBelowBlock");
-// On a task's page `## ` stays as words, and the page says so once (UX-09): tolerated, never asked for.
-const HEADING = toldIn("headingIsSection");
-const ESCAPED_HEADS = /^[ \t]*\\#{1,6}[ \t]/gm;
-const headingTyped = (step, was, now) =>
-  (step[0] === "mark" && /^#{1,6} $/.test(step[1])) ||
-  (step[0] === "type" &&
-    step[1] === " " &&
-    (now.match(ESCAPED_HEADS) ?? []).length > (was.match(ESCAPED_HEADS) ?? []).length);
 
-// What the page may say and not be broken: in Secciones it turns away keys outside a name and says that nothing
-// was written, which is right, or where the key went instead, which is pending `sections-name`.
-const forgivenOn = ({ shaping }, pending) => (shaping ? [...NO_PLACE, ...(pending ? [] : BELOW)] : []);
+// What the page may say and not be broken: in Secciones it turns away keys outside a name and says nothing was written.
+const forgivenOn = ({ shaping }) => (shaping ? NO_PLACE : []);
 // Per sheet: what it may always say, and each saying spared once, since the page keeps every saying of a walk.
 const FORGIVEN = new WeakMap();
 
@@ -85,43 +61,17 @@ const forgivenOut = (frame, errors) => {
   });
 };
 
-// Pending `task-emptied-section`: a key typed or a paste under a section's name with nothing left in it lands right
-// under the next section's name instead.
-const UNDER_EMPTIED = /(?:^|\n)#{1,6}[ \t][^\n]*\n\n#{1,6}[ \t][^\n]*\n\n$/;
-const landedUnderEmptied = (was, now) => {
-  let from = 0;
-  while (from < was.length && was[from] === now[from]) from++;
-  return now.length > was.length && UNDER_EMPTIED.test(was.slice(0, from));
-};
-
-// On a task's page the page says what it did with a key in two pending findings, each forgiven only in its own
-// shape: `task-paste-chosen`, a paste over a chosen block that wrote nothing and found no place, and
-// `task-emptied-section`, a key or a paste that went on a line under another section's name.
+// Pending `task-caret-lost`: on a task's page a key typed with the caret off the page finds no place, changes
+// nothing, and the page says so; forgiven in that shape only.
 const excused = (frame, held, was, step, state) => {
-  if (!held.start.inline || !state.errors) return state;
-  if (headingTyped(step, was.text, state.text ?? "")) {
-    const told = state.errors.filter((said) => HEADING.includes(said));
-    FORGIVEN.get(frame)?.spared.push(...told);
-    state = { ...state, errors: state.errors.filter((said) => !told.includes(said)) };
-  }
-  if (held.start.shaping || held.pending) return state;
-  const pasted = step[0] === "paste" && was.chosen && state.text === was.text;
-  // Pending `task-caret-lost`: a key typed with the caret off the page finds no place and changes nothing.
+  if (!held.start.inline || held.start.shaping || held.pending || !state.errors) return state;
   const lost = (step[0] === "type" || step[0] === "menu") && was.anchored === false && state.text === was.text;
-  const emptied = (step[0] === "type" || step[0] === "paste") && landedUnderEmptied(was.text, state.text ?? "");
-  if (!pasted && !emptied && !lost) return state;
-  const told = state.errors.filter((said) => (pasted || lost ? NO_PLACE : BELOW).includes(said));
+  if (!lost) return state;
+  const told = state.errors.filter((said) => NO_PLACE.includes(said));
   FORGIVEN.get(frame)?.spared.push(...told);
   return { ...state, errors: state.errors.filter((said) => !told.includes(said)) };
 };
 
-// Pending `task-bare-mark`: on a task's page `- ` typed on a blank line leaves a bare `-` in the caret's block and
-// loses the next space.
-const BARE_MARK = /^[ \t]*(?:[-*+]|\d+[.)])$/m;
-const onBareMark = (was) => {
-  const span = caretSpan(was);
-  return Boolean(span) && BARE_MARK.test(was.text.slice(span[0], span[1]));
-};
 const OPENED_MS = 400;
 const DRAWN_EVERY = 5;
 const SETTLE_MS = 3000;
@@ -234,10 +184,8 @@ const unfenced = (text) => text.replace(BLOCKS, (block) => (/^[`~]/.test(block) 
 const namesOf = (text) => unfenced(text).match(NAMES) ?? [];
 const unnamed = (text) => text.replace(NAMES, "$1");
 
-const taskKept = ({ start, opening, pending }, now) => {
+const taskKept = ({ start, opening }, now) => {
   if (!start.inline) return null;
-  // Pending `sections-name`: in Secciones the names' letters still reach the body.
-  if (start.shaping && !pending) return null;
   if (start.shaping)
     return unnamed(now.text) === unnamed(opening)
       ? null
@@ -277,9 +225,7 @@ const stateOf = async (page, frame) => {
         onBlankLine: Boolean(at?.parentElement?.closest(".page > [data-ghost]")),
         inLine: Boolean(line && !line.closest("[contenteditable='false']") && document.querySelector(".page")?.contains(line)),
         shaping: document.documentElement.classList.contains("shaping"),
-        chosen: Boolean(document.querySelector(".chosen-block")),
         anchored: Boolean(at && document.querySelector(".page")?.contains(at)),
-        focused: document.hasFocus() && Boolean(document.activeElement?.closest?.(".page")),
         here: holder?.closest?.(".page > [data-at]")?.getAttribute("data-at") ?? null,
         inCode: Boolean(holder?.closest?.("figure.code, pre")),
         inName: Boolean(holder?.closest?.(".page > :is(h1, h2, h3, h4, h5, h6)")),
@@ -313,12 +259,9 @@ const faultAfter = async (page, frame, was, step, at, last, held) => {
   const keeps = !was.spread && !deletes(step);
   const lost = keeps && lettersLost(...lettered(step, was.text, now.text));
   if (lost) return { fault: { at, kind: "letters", said: lost } };
-  // Pending `table-menu-focus`: a key typed while the page has not got the focus back from a menu goes nowhere.
-  const unfocused = !held.pending && step[0] === "type" && was.focused === false && now.text === was.text;
-  const bare = held.start.inline && !held.pending && onBareMark(was);
   // Pending `task-caret-lost`: on a task's page a key typed with the caret off the page is not written.
   const offPage = held.start.inline && !held.pending && was.anchored === false && now.text === was.text;
-  const squeezed = unfocused || bare || offPage ? null : spaceCollapsed(was, now, step);
+  const squeezed = offPage ? null : spaceCollapsed(was, now, step);
   if (squeezed) return { fault: { at, kind: "spaces", said: squeezed } };
   const unmade = await blockAdded(page, frame, was, step);
   if (unmade) return { fault: { at, kind: "blocks", said: unmade } };
@@ -377,7 +320,7 @@ const undoneWhole = async (page, frame, hands, opening, at) => {
 
 export const walked = async (page, start, steps, pending = false) => {
   const frame = await sheetOf(page, start.doc, start.inline, start.shaping);
-  FORGIVEN.set(frame, { always: forgivenOn(start, pending), spared: [] });
+  FORGIVEN.set(frame, { always: forgivenOn(start), spared: [] });
   await page.waitForTimeout(OPENED_MS);
   const hands = handsOn(page, frame);
   let was = await stateOf(page, frame);
