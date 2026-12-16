@@ -203,10 +203,31 @@ const open = async (body: string) => {
       if (listening) page.addEventListener("beforeinput", hearing(page), true);
       dressedUp(page);
       writtenIn(page);
+      tracedIn(page);
       ready();
     });
     held.srcdoc = framed(html);
   });
+};
+
+// The last keys and compositions the page heard, in order, so a page that never catches up says which path wrote them.
+const TRAIL_MOST = 16;
+let trail: string[] = [];
+const tracedIn = (page: Document) => {
+  trail = [];
+  const noted = (event: Event) => {
+    const input = event as InputEvent;
+    const said = "data" in event ? JSON.stringify((event as InputEvent).data ?? "") : "";
+    const anchor = page.getSelection()?.anchorNode ?? null;
+    const holder = anchor?.nodeType === Node.ELEMENT_NODE ? (anchor as Element) : anchor?.parentElement;
+    const at = holder?.closest?.("[data-ghost], [data-at]");
+    const where = at?.hasAttribute("data-ghost") ? "ghost" : (at?.getAttribute("data-at") ?? "-");
+    const kind = input.inputType ? `:${input.inputType}` : "";
+    const composing = input.isComposing ? "*" : "";
+    trail = [...trail, `${event.type}${kind}${composing} ${said} @${where}${event.defaultPrevented ? " x" : ""}`].slice(-TRAIL_MOST);
+  };
+  for (const type of ["compositionstart", "compositionupdate", "compositionend", "beforeinput", "input"])
+    page.addEventListener(type, noted, false);
 };
 
 const places = (holder: ParentNode) =>
@@ -230,7 +251,7 @@ const consistent = async () => {
     .map((one) => one.outerHTML.replace(/\s+/g, " ").slice(0, 240))
     .join(" | ");
   const left = `${awaited} drawings on their way, ${answersHeld?.length ?? 0} held`;
-  return `the page shows [${shown}] but the text draws [${drawn}]; it ends ${tail}; ${left}; the text ends ${JSON.stringify(text.slice(-24))}`;
+  return `the page shows [${shown}] but the text draws [${drawn}]; it ends ${tail}; ${left}; the text ends ${JSON.stringify(text.slice(-24))}; it heard ${trail.join(" > ") || "nothing"}`;
 };
 
 const CONTAINERS = "details[data-at], blockquote[data-callout][data-at]";
