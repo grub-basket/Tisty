@@ -891,8 +891,24 @@ export const useTables = (
     const nth = page ? nthOf(page, asked.at) : -1;
     if (nth < 0) return;
     if (now.writing()) {
+      // The block being written is saved first and may turn into a table or stop being one, which moves the count of the
+      // tables under it: a menu asked below that block finds its table again from the end, once the block has left.
+      const tables = tablesIn(page as Document);
+      const editor = page?.querySelector(".cm-editor");
+      const below = editor?.compareDocumentPosition(tables[nth] as Node) ?? 0;
+      const fromEnd = tables.length - nth;
       now.leave();
       if (asked.act !== "menu") return;
+      if (below & Node.DOCUMENT_POSITION_FOLLOWING) {
+        const again = () => {
+          if (editor?.isConnected) return void settling.current.push(again);
+          const drawn = said.current.page();
+          const all = drawn ? tablesIn(drawn) : [];
+          const at = placeOf(all[all.length - fromEnd]);
+          if (at) onTable({ ...asked, at });
+        };
+        return whenSettled(again);
+      }
     }
     const box = now.frame();
     const [left, top] = [box?.left ?? 0, box?.top ?? 0];

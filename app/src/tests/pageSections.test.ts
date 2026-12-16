@@ -225,6 +225,7 @@ describe("a section emptied by taking its blocks", () => {
   const NAMED = "## Pasos\n\nHacer algo\n";
   const HINTED = "## Pasos\n\n<!-- Qué hay que hacer -->\n\nHacer algo\n";
   const STEPPED = "## Pasos\n\n<!-- - [ ] Un paso -->\n\nHacer algo\n";
+  const TWICE = "## Pasos\n\n<!-- Una nota -->\n\n<!-- Qué hay que hacer -->\n\nHacer algo\n";
 
   const empty = async (body: string, how: () => void, sectioned = true) => {
     if (sectioned) document.documentElement.classList.add("untitled");
@@ -248,6 +249,13 @@ describe("a section emptied by taking its blocks", () => {
       expect(ghost()).not.toBeNull();
       type("x");
       expect(text()).toBe("## Pasos\n\n<!-- Qué hay que hacer -->\n\nx\n");
+    });
+
+    it("begins a line after the last of two comments under the name", async () => {
+      await empty(TWICE, how);
+      expect(ghost()).not.toBeNull();
+      type("x");
+      expect(text()).toBe("## Pasos\n\n<!-- Una nota -->\n\n<!-- Qué hay que hacer -->\n\nx\n");
     });
 
     it("begins a line opening with a task box under a step hint", async () => {

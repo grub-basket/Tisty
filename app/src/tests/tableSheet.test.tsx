@@ -306,6 +306,30 @@ describe("a table written in place", () => {
     expect(input.value).toBe("Spotify");
   });
 
+  it("opens a cell's menu on the table clicked when the block being written above it turns into a table", async () => {
+    const table = (at: string) =>
+      HTML.replace('<article class="page">', "")
+        .replace("</article>", "")
+        .replace('data-at="0-80"', `data-at="${at}"`);
+    const { page, ways, seen } = made(
+      `<article class="page"><div class="cm-editor"></div>${table("20-100")}</article>`,
+    );
+    ways.writing = true;
+    ways.leave.mockImplementation(() => {
+      ways.writing = false;
+      page.body.innerHTML = `<article class="page">${table("0-18")}${table("20-100")}</article>`;
+      tabled(page);
+    });
+    seen.onTable(asked("menu", 0, 0, { at: [20, 100] }));
+    await settle();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Write in the cell/ }));
+    await settle();
+    expect(ways.leave).toHaveBeenCalled();
+    expect(page.querySelector(".table-input")?.closest(".table")?.getAttribute("data-at")).toBe(
+      "20-100",
+    );
+  });
+
   it("opens the column's menu from a cell on Alt+Enter, after saving it", async () => {
     const { page, seen } = made();
     seen.onTable(asked("cell", 1, 1));

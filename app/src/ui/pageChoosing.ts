@@ -80,11 +80,13 @@ export const choosingOn = (
       const all = tops();
       const at = all.findIndex((one) => placeOf(one)?.[0] === emptiedAt);
       emptiedAt = null;
-      // The template's hint under a name is part of it, so the line is begun after it, as a press on the hint begins it.
-      const hint = hintOf(all[at + 1]);
-      const near = hint === null ? all[at] : all[at + 1];
+      // The template's hints under a name are part of it, so the line is begun after the last, as a press on it begins it.
+      let last = at;
+      while (at >= 0 && hintOf(all[last + 1]) !== null) last++;
+      const hint = last > at ? hintOf(all[last]) : null;
+      const near = all[last];
       const end = placeOf(near)?.[1];
-      const next = all[at + (hint === null ? 1 : 2)];
+      const next = all[last + 1];
       // Only a section still empty once the page is drawn begins its line: a refused or overtaken take leaves it.
       const still = !next || next.matches(HEADINGS);
       if (at >= 0 && near && still && end !== undefined)
@@ -199,9 +201,10 @@ export const choosingOn = (
     const all = tops();
     const after = placeOf(all[both[1] + 1]);
     const text = hands.text();
-    // A task's section left with nothing under its name and its hint keeps the caret in it, as a line begun there.
-    const hinted = hintOf(all[both[0] - 1]) !== null;
-    const name = all[both[0] - (hinted ? 2 : 1)];
+    // A task's section left with nothing under its name and its hints keeps the caret in it, as a line begun there.
+    let above = both[0] - 1;
+    while (above >= 0 && hintOf(all[above]) !== null) above--;
+    const name = all[above];
     const next = all[both[1] + 1];
     const named = (top: Element | undefined) => Boolean(top?.matches(HEADINGS));
     const emptied = sectioned(page) && named(name) && (!next || named(next));
