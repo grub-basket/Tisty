@@ -145,6 +145,8 @@ export type Writer = {
   lastRange: Range | null;
   leftChosen: Chosen | null;
   composing: Composing | null;
+  /** When the last composition ended, as `performance.now()` reads it. */
+  composedAt: number;
   leftFrom: string | null | undefined;
   reckoned: Reckoned | null;
   /** The words the page is drawn from while a change waits to be laid; null once it shows the words. */
@@ -183,6 +185,7 @@ const writerFor = (page: Document, hands: Hands): Writer => ({
   lastRange: null,
   leftChosen: null,
   composing: null,
+  composedAt: Number.NEGATIVE_INFINITY,
   leftFrom: undefined,
   reckoned: null,
   laidFrom: null,

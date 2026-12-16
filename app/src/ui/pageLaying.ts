@@ -22,6 +22,8 @@ import { recorded, type Writer, wordsLeft } from "./pageWriter";
 const RESTED_MS = 250;
 const NEAR_PATIENCE_MS = 3000;
 const COMPOSING_PATIENCE_MS = 10_000;
+// An input method ends a syllable and opens the next one at once, so a drawing waits this long after an end.
+const CHAINED_MS = 20;
 // A whole drawing that never lands, as one dropped on the way, stops holding the next one back.
 const LANDING_PATIENCE_MS = 2000;
 
@@ -138,14 +140,22 @@ export const layingOn = (
     resting = setTimeout(told, RESTED_MS);
   };
 
+  // A drawing waits until no composition is open, nor one just chained after the last that ended.
   const composed = async () => {
-    const open = writer.composing;
-    if (!open) return;
-    const ended = await answered(
-      open.over.then(() => true),
-      COMPOSING_PATIENCE_MS,
-    );
-    if (!ended && writer.composing === open) writer.composing = null;
+    for (;;) {
+      const open = writer.composing;
+      if (open) {
+        const ended = await answered(
+          open.over.then(() => true),
+          COMPOSING_PATIENCE_MS,
+        );
+        if (!ended && writer.composing === open) writer.composing = null;
+        continue;
+      }
+      const left = writer.composedAt + CHAINED_MS - performance.now();
+      if (left <= 0 || over) return;
+      await new Promise((done) => setTimeout(done, left));
+    }
   };
 
   const layOne = async (was: string, now: string, asked: Edit) => {

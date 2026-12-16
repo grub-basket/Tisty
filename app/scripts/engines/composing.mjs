@@ -8,9 +8,14 @@ const WRITING_DOC = [
   `${WRITTEN}`, "",
 ].join("\n");
 
-const CJK_01 = "Tisty-027 CJK 01: a drawing that lands between two syllables takes the caret off the page";
-
-const FENCE = "found by engines-fuzz --ime, not yet filed: a fence opened right before a composition";
+const CODE_LINE = "const uno = 1;";
+const CODE_DOC = [
+  "# Citas", "",
+  "> una cita larga", "> que sigue aquí", "",
+  "Entre la cita y el código.", "",
+  "```js", CODE_LINE, "const dos = uno + 1;", "```", "",
+  "Fin de las citas.", "",
+].join("\n");
 
 const REAL_GAP_MS = 18;
 
@@ -88,8 +93,6 @@ export const COMPOSING = [
   {
     name: "ime02HangulBurstOnANewPageKeepsEverySyllableWhereItWasTyped",
     doc: "",
-    pending: CJK_01,
-    staleToo: true,
     run: burstOnANewPage,
     want: `# ${TITLE}\n\n${KOREAN}`,
     shows: new RegExp(`${KOREAN}$`),
@@ -97,8 +100,6 @@ export const COMPOSING = [
   {
     name: "ime03KeyAfterAHangulBurstOnANewPageGoesAfterIt",
     doc: "",
-    pending: CJK_01,
-    staleToo: true,
     run: (hands) => burstOnANewPage(hands, "!"),
     want: `# ${TITLE}\n\n${KOREAN}!`,
     shows: new RegExp(`${KOREAN}!$`),
@@ -106,8 +107,6 @@ export const COMPOSING = [
   {
     name: "ime04HangulWordsTypedBackToBackOnANewPageKeepEverySyllable",
     doc: "",
-    pending: CJK_01,
-    staleToo: true,
     run: async (hands) => {
       await onANewPage(hands);
       await hands.hangul(KOREAN.repeat(4), caretBehind(hands));
@@ -251,8 +250,6 @@ export const COMPOSING = [
   {
     name: "ime14HangulInsideAnOpenFenceLeavesThePageAsTheTextDraws",
     doc: WRITING_DOC,
-    pending: FENCE,
-    staleToo: true,
     run: async (hands) => {
       await atTheEnd(hands);
       await hands.press("Enter");
@@ -264,5 +261,18 @@ export const COMPOSING = [
     shows: /가나다$/,
     was: "",
     now: "\n```\n가나다\n```\n",
+  },
+  {
+    name: "ime15HangulAtTheEndOfACodeLineLeavesThePageAsTheTextDraws",
+    doc: CODE_DOC,
+    run: async (hands) => {
+      await hands.clickAt("uno");
+      await hands.press("End");
+      await confirmed(hands, "가나다", "다");
+      await settled(hands.page);
+      await hands.page.waitForTimeout(600);
+    },
+    was: "",
+    now: "가나다",
   },
 ];

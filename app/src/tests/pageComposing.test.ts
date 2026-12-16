@@ -203,6 +203,47 @@ describe("a composition whose end never comes", () => {
   });
 });
 
+describe("compositions chained one right after the other", () => {
+  it("hold a drawing past the gap between them, and lay it once none opens", async () => {
+    // Real time must not leak into the few ms between the two compositions.
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    try {
+      const answers: ((one: PlacedNear) => void)[] = [];
+      const near = vi.fn(
+        () =>
+          new Promise<PlacedNear>((done) => {
+            answers.push(done);
+          }),
+      );
+      opened(near as unknown as Hands["near"]);
+      caretAfter("Qu");
+      composing("compositionstart", "");
+      asked("insertText", "e");
+      await vi.waitFor(() => expect(near).toHaveBeenCalledTimes(1));
+      answers[0]({
+        count: 2,
+        sum: summed([0, 6]),
+        from: 1,
+        to: 2,
+        html: '<p data-at="8-15"><span data-src="8-15">Que tal</span></p>',
+        heads: null,
+        whole: false,
+      });
+      const line = () => document.querySelector(".page > p span")?.firstChild as Text;
+      composing("compositionend", "");
+      await vi.advanceTimersByTimeAsync(5);
+      composing("compositionstart", "");
+      await vi.advanceTimersByTimeAsync(5);
+      expect(line().data).toBe("Qu tal");
+      composing("compositionend", "");
+      await vi.advanceTimersByTimeAsync(100);
+      await vi.waitFor(() => expect(line().data).toBe("Que tal"));
+    } finally {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    }
+  });
+});
+
 describe("a composition given up before it writes anything", () => {
   it("takes away the words it was begun over, as the page no longer shows them", () => {
     const text = opened();
