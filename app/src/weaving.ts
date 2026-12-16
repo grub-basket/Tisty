@@ -4,7 +4,8 @@ import { kept, landedWords, lostTrack, readAgain, turned, unansweredWords } from
 
 const REMEMBERS = 12;
 
-export type Read = { text: string; print?: string; unwoven?: boolean };
+/** `woven`: the body a weave handed the page, which the page may or may not have drawn before its next key. */
+export type Read = { text: string; print?: string; unwoven?: boolean; woven?: string };
 
 export const remembered = (held: Map<string, Read>, file: string, read: Read) => {
   held.delete(file);
@@ -107,9 +108,16 @@ export const savedOnce = (
         drafted(base);
         throw problem;
       });
-      if (wove(merged)) return landed({ fresh: null, woven: merged });
+      // A page that drew the woven words before its next key typed on them, so they are the base it clashed over.
+      const handed = read()?.woven;
+      const again =
+        !wove(merged) && handed !== undefined && handed !== base
+          ? await docMerge(id, handed, text, turn).catch(() => merged)
+          : merged;
+      if (wove(again)) return landed({ fresh: null, woven: again });
       drafted(base);
-      throw { ...refused, torn: merged?.torn, front: merged?.front };
+      const clash = wove(merged) ? null : merged;
+      throw { ...refused, torn: clash?.torn, front: clash?.front };
     }
   });
 };

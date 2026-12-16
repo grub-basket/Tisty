@@ -157,9 +157,19 @@ export function useKeeping(hands: Hands) {
             remembered(lastRead.current, id, { text, print: was, unwoven: true });
             return;
           }
-          remembered(lastRead.current, id, { text: woven.body, print: woven.print });
-          if (onScreen.current === id && woven.body !== text)
+          // Words woven in from outside reach the page only once it draws them, and a key may come first and keep the
+          // words it had: until a save sends them back, the next one is woven again over what this one sent.
+          if (onScreen.current === id && woven.body !== text) {
+            remembered(lastRead.current, id, {
+              text,
+              print: before ?? woven.seen,
+              unwoven: true,
+              woven: woven.body,
+            });
             onWoven(text, woven.body, ownSince(id, before, woven.seen));
+            return;
+          }
+          remembered(lastRead.current, id, { text: woven.body, print: woven.print });
         })
         .catch((e) => {
           const code = codeOf(e);
