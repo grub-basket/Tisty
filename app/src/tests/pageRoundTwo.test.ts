@@ -1658,15 +1658,15 @@ describe("what the second round found on keys and blocks", () => {
     expect(text()).toBe("Uno\n\nx\n\nDos\n");
   });
 
-  it("takes back the key written after leaving a list, then the leaving", async () => {
+  it("takes back the word written after leaving a list in one step, then the leaving", async () => {
     open("- a\n- ", 6);
     enter();
     await settle();
     await typeSlowly("xy");
     ctrl("z");
-    expect(text()).toBe("- a\n\nx");
-    ctrl("z");
     expect(text()).toBe("- a\n");
+    ctrl("z");
+    expect(text()).toBe("- a\n- ");
   });
 
   it("puts a quote on the line begun by leaving a list", async () => {

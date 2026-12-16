@@ -141,9 +141,7 @@ const tailless = (said: string): string => {
 };
 
 const NO_TAGS: readonly string[] = [];
-
 const LANDING_MS = 3000;
-
 const NOTES_ROOM = { maxWidth: "95%" };
 const FREE_ROOM = {};
 
@@ -435,8 +433,7 @@ export default function Docs({
       .then(() => Promise.all([opening(wanted.file), sheetLoaded()]))
       .then(([{ body: text, print, left, base }, ready]) => {
         if (turn.current !== mine) return;
-        // Somebody typed while this was in flight: reading it back over them would lose the
-        // words and drop the caret at the end.
+        // Somebody typed while this was in flight: reading it back over them would lose the words and drop the caret.
         if (typed.current !== wrote_at) return;
         const last = lastRead.current.get(wanted.file);
         const changed = !left && last !== undefined && tailless(last.text) !== tailless(text);
@@ -699,7 +696,6 @@ export default function Docs({
   });
 
   const { told: aboveTold, design: aboveWears } = useToldAbove(above?.file, fresh);
-
   const inOrder = aboveTold
     ? aboveTold
         .map((file) => sisters.find((one) => one.file === file))
@@ -731,8 +727,7 @@ export default function Docs({
   useLayoutEffect(() => onRoom?.(need), [need, onRoom]);
   const [markdownOf, setMarkdownOf] = useState<string | null>(null);
   const plain = agent.writing;
-  // A hook's `hook-` lines and a skill's header change in forms of their own, so they stay out of reach.
-  // Whether the header is apart is settled once per edit, so one mended by typing never leaves under the cursor.
+  // A hook's `hook-` lines and a skill's header stay out of reach; whether the header is apart is settled once per edit.
   const apart = useRef<{ file: string; apart: boolean } | null>(null);
   if (!plain || !open || !agent.doc) apart.current = null;
   else if (apart.current?.file !== open.file)

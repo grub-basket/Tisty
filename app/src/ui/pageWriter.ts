@@ -2,7 +2,7 @@ import type { Asking } from "tisty-editor/edit";
 import type { PlacedNear, Reckoned, Sent } from "../placing";
 import type { Translator } from "./clipboarding";
 import type { Anchor } from "./dressing";
-import { changeOf, type Span } from "./pageEdits";
+import { applied, changeOf, type Span } from "./pageEdits";
 import type { Marks } from "./pageMarks";
 
 /** `lead` and `tail` wrap the first key of a line begun from a hint or a button, written only once a key comes. */
@@ -47,16 +47,44 @@ export const turnOf = (was: string, now: string, at?: number, after?: number): T
   return { from: one.from, removed, added: one.insert, at: at ?? one.from, after };
 };
 
-const TYPED_TOGETHER_MS = 1000;
+const turnEdit = (turn: Turn) => ({
+  from: turn.from,
+  to: turn.from + turn.removed.length,
+  insert: turn.added,
+});
 
-// Keys typed one after another, with no pause and no new line, are walked back as one step.
-const joined = (last: Turn, next: Turn): Turn | null => {
+const TYPED_TOGETHER_MS = 1000;
+const WORDS_AT_MOST = 5;
+const UNSPACED_AT_MOST = 20;
+const WIDE_STOP =
+  /[\u3001\u3002\u3009\u300b\u300d\u300f\u3011\u3015\uff01\uff09\uff0c\uff0e\uff1a\uff1b\uff1f]$/u;
+const STOP = /[.,;:!?\u2026)\]}"'\u00bb\u201d\u2019]$/u;
+
+// A stretch ends after a stop or five words, before the space that follows, so a Ctrl+Z leaves none behind.
+const stretchEnds = (run: string, next: string) => {
+  if (!next) return false;
+  if (WIDE_STOP.test(run)) return true;
+  if (!/^\s/u.test(next)) return !/\s/u.test(run.trim()) && run.trim().length >= UNSPACED_AT_MOST;
+  if (/\s$/u.test(run)) return false;
+  const words = run.trim().split(/\s+/u).filter(Boolean);
+  return STOP.test(run) || words.length >= WORDS_AT_MOST;
+};
+
+// Keys typed one after another, with no pause and no new line, are walked back a short stretch at a time.
+const joined = (last: Turn, next: Turn, stretched = true): Turn | null => {
   if (last.typed === undefined || next.typed === undefined) return null;
   if (next.typed - last.typed > TYPED_TOGETHER_MS) return null;
   const end = last.from + last.added.length;
   const later = { after: next.after, typed: next.typed };
-  const lined = next.added.includes("\n") || last.added.includes("\n");
-  if (!next.removed && next.from === end && !lined)
+  // A line begun under a block comes with its first key, so the rest of that word joins it.
+  const begunWithKey = /\n[^\n]*\S$/.test(last.added);
+  const lined = next.added.includes("\n") || (last.added.includes("\n") && !begunWithKey);
+  if (
+    !next.removed &&
+    next.from === end &&
+    !lined &&
+    !(stretched && stretchEnds(last.added, next.added))
+  )
     return { ...last, ...later, added: last.added + next.added };
   if (last.added || next.added) return null;
   if (next.from + next.removed.length === last.from)
@@ -65,12 +93,45 @@ const joined = (last: Turn, next: Turn): Turn | null => {
   return null;
 };
 
-export const recorded = (turns: Turns, turn: Turn) => {
-  turns.redone.length = 0;
+const stacked = (turns: Turns, turn: Turn) => {
   const last = turns.undone[turns.undone.length - 1];
   const both = last && joined(last, turn);
   if (both) turns.undone[turns.undone.length - 1] = both;
   else turns.undone.push(turn);
+};
+
+/** The words as the keys alone would leave them, and where the last key ends in them. */
+export type Plain = { readonly text: string; readonly at: number };
+
+// A key the page turned into something else is two steps, so one Ctrl+Z leaves the key as it was typed.
+export const recorded = (
+  turns: Turns,
+  turn: Turn,
+  was?: string,
+  given?: Plain,
+  literal?: string,
+) => {
+  turns.redone.length = 0;
+  if (was === undefined || (given === undefined && literal === undefined))
+    return stacked(turns, turn);
+  const now = applied(was, turnEdit(turn));
+  const after = turn.after ?? turn.from + turn.added.length;
+  const plain = given ?? { text: literal ?? now, at: after + (literal ?? now).length - now.length };
+  if (plain.text === now) return stacked(turns, turn);
+  const last = turns.undone[turns.undone.length - 1];
+  const keyed = { ...turnOf(was, plain.text, turn.at, plain.at), typed: turn.typed };
+  if (last && (joined(last, turn, false) || joined(last, keyed, false))) {
+    const before = applied(was, {
+      ...turnEdit(last),
+      to: last.from + last.added.length,
+      insert: last.removed,
+    });
+    turns.undone[turns.undone.length - 1] = {
+      ...turnOf(before, plain.text, last.at, plain.at),
+      typed: turn.typed,
+    };
+  } else turns.undone.push(keyed);
+  turns.undone.push(turnOf(plain.text, now, plain.at, turn.after));
 };
 
 // A line opened only to take a paste comes back with it on one Ctrl+Z, as long as the paste landed inside it.

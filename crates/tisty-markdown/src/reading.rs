@@ -572,7 +572,7 @@ fn code(info: &str) -> Kind {
     }
 }
 
-fn unescaped(raw: &str) -> String {
+pub(crate) fn unescaped(raw: &str) -> String {
     let mut said = String::new();
     let mut chars = raw.chars().peekable();
     while let Some(c) = chars.next() {

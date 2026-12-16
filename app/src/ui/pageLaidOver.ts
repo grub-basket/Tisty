@@ -5,7 +5,7 @@ import type { Laying } from "./pageLaying";
 import { fenceBreakAt } from "./pageLists";
 import { replaced, replacedOverCode } from "./pageMarks";
 import { type Mend, openOf, shutOf } from "./pageMends";
-import type { Writer } from "./pageWriter";
+import type { Plain, Writer } from "./pageWriter";
 
 export const mendedOver = (text: string, one: Span, insert: string, mend: Mend): Laid => {
   const shut = shutOf(text, one, insert, mend);
@@ -37,9 +37,14 @@ export type Putting = ReturnType<typeof puttingOn>;
 export const puttingOn = (writer: Writer, laying: Laying) => {
   const { hands } = writer;
 
-  const put = (wanted: Edit, at = wanted.from + wanted.insert.length, whole = false) => {
+  const put = (
+    wanted: Edit,
+    at = wanted.from + wanted.insert.length,
+    whole = false,
+    plain?: Plain,
+  ) => {
     const asked = colonsKept(hands.text(), wanted);
-    laying.put(asked, landedAfter(wanted, asked, at), whole);
+    laying.put(asked, landedAfter(wanted, asked, at), whole, plain);
   };
 
   const putOver = (one: Span, insert: string, coded: boolean, mend: Mend | null = null) => {

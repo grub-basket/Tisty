@@ -4,6 +4,7 @@ import { bytesIn, unitFrom } from "../placing";
 import type { Caret } from "./pageCaret";
 import { applied, type Edit, lineStart } from "./pageEdits";
 import type { Laying } from "./pageLaying";
+import { literalOf } from "./pageLiterals";
 import { keyWritten, type Place, placeOf } from "./pagePlaces";
 import { recorded, type Writer } from "./pageWriter";
 
@@ -220,14 +221,15 @@ export const nativeOn = (writer: Writer, caret: Caret, laying: Laying, typedAfte
     };
     const next = applied(one.text, edit);
     const after = caretAfter(one, edit);
-    recorded(writer.turns, {
+    const turn = {
       from: edit.from,
       removed: one.text.slice(edit.from, edit.to),
       added: edit.insert,
       at: one.stood,
       after,
       typed: Date.now(),
-    });
+    };
+    recorded(writer.turns, turn, one.text, undefined, literalOf(next, turn));
     const from = one.from + bytesIn(one.text, one.start, edit.from);
     const removed = bytesIn(one.text, edit.from, edit.to);
     const added = bytesIn(edit.insert);

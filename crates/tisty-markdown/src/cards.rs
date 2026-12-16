@@ -332,10 +332,11 @@ pub fn blurb(body: &str) -> String {
         } else {
             line.to_string()
         };
-        let flat = spanless(&shown(&unlinked(&line)))
-            .trim_start_matches(|c: char| "#>*+-".contains(c) || c.is_whitespace())
-            .trim()
-            .to_string();
+        let flat = crate::reading::unescaped(
+            spanless(&shown(&unlinked(&line)))
+                .trim_start_matches(|c: char| "#>*+-".contains(c) || c.is_whitespace())
+                .trim(),
+        );
         if flat.is_empty() {
             continue;
         }

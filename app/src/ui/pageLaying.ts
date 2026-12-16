@@ -12,11 +12,12 @@ import {
 import { type Change, holdingOn } from "./pageHolding";
 import { lateOn } from "./pageLate";
 import { joinedApart } from "./pageLists";
+import { literalOf } from "./pageLiterals";
 import { lockedOut } from "./pageLocked";
 import { opened } from "./pageNodes";
 import { matched, patched } from "./pagePatching";
 import { placesSettled } from "./pagePlaces";
-import { recorded, type Writer, wordsLeft } from "./pageWriter";
+import { type Plain, recorded, type Writer, wordsLeft } from "./pageWriter";
 
 // What the rest of the window reads of the page catches up once the keys rest, not on each one.
 const RESTED_MS = 250;
@@ -306,7 +307,12 @@ export const layingOn = (
     });
   };
 
-  const put = (wanted: Edit, at = wanted.from + wanted.insert.length, drawnWhole = false) => {
+  const put = (
+    wanted: Edit,
+    at = wanted.from + wanted.insert.length,
+    drawnWhole = false,
+    plain?: Plain,
+  ) => {
     const text = hands.text();
     const asked = unsplitPairs(text, wanted);
     const landing = landedAfter(wanted, asked, at);
@@ -317,14 +323,15 @@ export const layingOn = (
       writer.kept && writer.kept.offset < 0
         ? writer.kept.at
         : (caret.caretSpan()?.from ?? one.from);
-    recorded(writer.turns, {
+    const turn = {
       from: one.from,
       removed: text.slice(one.from, one.to),
       added: one.insert,
       at: Math.min(stood, text.length),
       after: landed,
       typed: writer.typing ? Date.now() : undefined,
-    });
+    };
+    recorded(writer.turns, turn, text, plain, writer.typing ? literalOf(next, turn) : undefined);
     const shown = caret.chosen();
     writer.leftChosen =
       shown && !shown.collapsed

@@ -1,6 +1,7 @@
 import type { Caret } from "./pageCaret";
 import { changeOf, type Edit } from "./pageEdits";
 import type { Laying } from "./pageLaying";
+import { tagsPlain } from "./pageLiterals";
 import { recorded, type Turn, type Turns, titleBegun, turnOf, type Writer } from "./pageWriter";
 
 type Stack = Turns["undone"];
@@ -65,7 +66,33 @@ export const historyOn = (writer: Writer, caret: Caret, laying: Laying) => {
   }
   turns.left = undefined;
 
+  // A tag shows as its letters are typed, so the first Ctrl+Z after them leaves it as typed and the next takes the words.
+  const untagged = (back: Turn | undefined) => {
+    if (back?.typed === undefined) return false;
+    const text = hands.text();
+    const end = back.from + back.added.length;
+    const plain = text.slice(back.from, end) === back.added && tagsPlain(text, back.from, end);
+    if (!plain) return false;
+    const one = changeOf(text, plain);
+    const added = plain.slice(back.from, end + plain.length - text.length);
+    const after = back.from + added.length;
+    undone[undone.length - 1] = { ...back, added, after, typed: undefined };
+    redone.push({
+      from: one.from,
+      removed: text.slice(one.from, one.to),
+      added: one.insert,
+      at: after,
+      after: end,
+    });
+    writer.pending = null;
+    writer.kept = { node: page.body, offset: -1, at: after };
+    hands.write(plain);
+    laying.laidOut(text, plain, one);
+    return true;
+  };
+
   const turned = (from: Stack, to: Stack, forward = false) => {
+    if (!forward && untagged(from[from.length - 1])) return;
     const back = from.pop();
     if (!back) return;
     const text = hands.text();

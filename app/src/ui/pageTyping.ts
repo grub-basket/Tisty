@@ -91,12 +91,24 @@ export const typingOn = (
     if (typed === "/" && slashes(text, one, range)) return hands.blocks(caret.caretPoint(), true);
     if (one.from === one.to) {
       const fence = !coded && fenceOpened(text, one.from, typed);
-      if (fence) return put(fence.edit, fence.caret);
+      if (fence) {
+        const mark = one.from - 2;
+        const fenced = `${text.slice(0, mark)}\\${text.slice(mark, one.from)}${typed}`;
+        const plain = { text: `${fenced}${text.slice(one.from)}`, at: fenced.length };
+        return put(fence.edit, fence.caret, false, plain);
+      }
       if (writer.pending?.at === one.from) return formats.pendingKey(one.from, typed);
       const opened = text.slice(text.lastIndexOf("\n", one.from - 1) + 1, one.from);
       if (typed === " " && /^\s*(?:>\s?)*\[ ?\]$/.test(opened)) {
         const box = `${opened.replace(/\[ ?\]$/, "")}- [ ] `;
-        return put({ from: one.from - opened.length, to: one.from, insert: box });
+        const keyed = `${text.slice(0, one.from)}${typed}${text.slice(one.from)}`;
+        const plain = { text: keyed, at: one.from + typed.length };
+        return put(
+          { from: one.from - opened.length, to: one.from, insert: box },
+          undefined,
+          false,
+          plain,
+        );
       }
       // A document's title is a heading already, so its mark typed again at its start is taken, not written.
       const task = page.documentElement.classList.contains("untitled");

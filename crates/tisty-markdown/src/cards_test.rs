@@ -335,7 +335,7 @@ fn a_blurb_drops_an_image_that_is_a_link() {
 
 #[test]
 fn a_blurb_keeps_an_escaped_bracket_literal() {
-    assert_eq!(blurb("t\n\\[x](y)"), "\\[x](y)");
+    assert_eq!(blurb("t\n\\[x](y)"), "[x](y)");
 }
 
 #[test]
@@ -374,12 +374,12 @@ fn a_blurb_reads_deeply_nested_links_without_slowing_down() {
 
 #[test]
 fn a_blurb_reads_a_link_after_an_escaped_backslash() {
-    assert_eq!(blurb("t\nC:\\\\[doc](x) fin"), "C:\\\\doc fin");
+    assert_eq!(blurb("t\nC:\\\\[doc](x) fin"), "C:\\doc fin");
 }
 
 #[test]
-fn a_blurb_keeps_the_backslash_and_the_bang_before_a_link() {
-    assert_eq!(blurb("t\nHola\\![sitio](u)"), "Hola\\!sitio");
+fn a_blurb_keeps_the_bang_before_a_link_as_the_page_shows_it() {
+    assert_eq!(blurb("t\nHola\\![sitio](u)"), "Hola!sitio");
 }
 
 #[test]
@@ -479,6 +479,12 @@ fn every_language_has_every_word_and_one_nearest_when_it_has_none() {
     }
     assert_eq!(words("es-CL").kind_doc, "Documento");
     assert_eq!(words("xx").kind_doc, "Document");
+}
+
+#[test]
+fn a_blurb_shows_marks_left_as_typed_without_their_backslash() {
+    let said = blurb("# T\n\n\\- uno \\#etiqueta \\$x^2$ \\*\\*a** \\`b` \\[c](d)\n\n\\## dos\n");
+    assert_eq!(said, "- uno #etiqueta $x^2$ **a** `b` [c](d) · ## dos");
 }
 
 #[test]
