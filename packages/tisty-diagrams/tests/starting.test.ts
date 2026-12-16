@@ -42,7 +42,8 @@ describe("the example a new diagram begins with", () => {
         const said = `${language} ${kind}`;
         expect(source.endsWith("\n"), said).toBe(true);
         expect(await valid(source), said).toBe(true);
-        expect(kindOf(source), said).toBe(kind === "other" ? "other" : kind);
+        const written = ["other", "bars", "pie", "gantt"].includes(kind);
+        expect(kindOf(source), said).toBe(written ? "other" : kind);
         if (READERS[kind]) expect(READERS[kind]?.(source), said).not.toBeNull();
       }
     }

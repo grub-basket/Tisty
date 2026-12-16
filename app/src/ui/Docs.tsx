@@ -104,7 +104,6 @@ import { clearOfChrome } from "./WindowChrome";
 import { useKeptNow, useWholeKeys } from "./wholeKeys";
 
 const GUTTER = 8;
-
 const READABLE = 520;
 
 const NONE: string[] = [];

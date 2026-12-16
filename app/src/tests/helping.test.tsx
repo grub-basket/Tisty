@@ -95,6 +95,33 @@ describe("asking for the guide", () => {
     await waitFor(() => expect(onHelp).toHaveBeenCalledWith(undefined));
   });
 
+  it("opens the shortcuts on Ctrl+/, also where / is a shifted key", async () => {
+    const onHelp = vi.fn();
+    const onShortcuts = vi.fn();
+    render(<HelpKey onHelp={onHelp} onShortcuts={onShortcuts} />);
+    const press = (init: KeyboardEventInit, on: EventTarget = document.body) => {
+      const event = new KeyboardEvent("keydown", { cancelable: true, bubbles: true, ...init });
+      act(() => {
+        on.dispatchEvent(event);
+      });
+      return event;
+    };
+    expect(press({ key: "/", ctrlKey: true }).defaultPrevented).toBe(true);
+    press({ key: "/", ctrlKey: true, shiftKey: true });
+    expect(onShortcuts).toHaveBeenCalledTimes(2);
+    press({ key: "/" });
+    press({ key: "/", ctrlKey: true, altKey: true });
+    press({ key: "/", ctrlKey: true, repeat: true });
+    expect(onShortcuts).toHaveBeenCalledTimes(2);
+    // Keys from a page being written come up at the window itself, and a field keeps its own.
+    expect(press({ key: "/", ctrlKey: true }, window).defaultPrevented).toBe(false);
+    const field = document.body.appendChild(document.createElement("input"));
+    expect(press({ key: "/", ctrlKey: true }, field).defaultPrevented).toBe(false);
+    field.remove();
+    expect(onShortcuts).toHaveBeenCalledTimes(2);
+    expect(onHelp).not.toHaveBeenCalled();
+  });
+
   it("opens it on what the block being written is made of", async () => {
     const frame = document.createElement("iframe");
     document.body.append(frame);

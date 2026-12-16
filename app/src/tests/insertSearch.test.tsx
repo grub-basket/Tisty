@@ -54,3 +54,22 @@ describe("a callout variant found by its own words in the Insert menu", () => {
     expect(pick).toHaveBeenLastCalledWith(expect.objectContaining({ key: "callout-tip" }));
   });
 });
+
+describe("a chart found by the words of its kind in the Insert menu", () => {
+  it.each([
+    ["es", "graf"],
+    ["es", "torta"],
+    ["es", "gantt"],
+    ["en", "pie"],
+    ["en", "bar"],
+    ["fr", "camembert"],
+  ])("reaches the diagram family in %s for «%s»", async (lang, word) => {
+    adopt(lang as "es" | "en" | "fr");
+    const pick = vi.fn();
+    shown(pick);
+
+    await userEvent.type(screen.getByRole("searchbox"), `${word}{Enter}{Enter}`);
+
+    expect(pick).toHaveBeenCalledWith(expect.objectContaining({ key: "mermaid" }));
+  });
+});

@@ -34,6 +34,8 @@ export type PageWriting = {
   readonly drawn: () => void;
   readonly stop: () => boolean;
   readonly format: (open: string, close: string) => void;
+  readonly undo: () => void;
+  readonly redo: () => void;
   readonly formattable: () => boolean;
   readonly caretAt: () => number | null;
   readonly placeAt: (at: number, stays?: number) => void;
@@ -163,6 +165,12 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
     input.pressed(deleting && "repeat" in event && Boolean(event.repeat));
     if (key === null || !BESIDE_BEHIND.has(key)) input.behindLeft();
   };
+  const walked = (step: () => void) => {
+    writer.leftFrom = undefined;
+    writer.pending = null;
+    writer.carried = null;
+    step();
+  };
   const fromHost =
     <Asked extends unknown[], Answer>(act: (...asked: Asked) => Answer) =>
     (...asked: Asked) => {
@@ -262,6 +270,9 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   return {
     drawn,
     format: fromHost(formats.format),
+    // The same walk back as the keys: a step it puts back empty stays, and nothing waits on the old caret.
+    undo: fromHost(() => walked(history.undo)),
+    redo: fromHost(() => walked(history.redo)),
     formattable: () => !unformattable(page),
     caretAt: () => caret.caretSpan()?.from ?? null,
     placeAt: fromHost((at: number, stays?: number) => {

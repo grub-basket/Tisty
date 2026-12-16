@@ -43,7 +43,7 @@ export const besideOn = (
   plus.type = "button";
   plus.className = "page-plus";
   plus.textContent = "+";
-  plus.title = t("blocksOf");
+  plus.title = `${t("blocksOf")} · /`;
   plus.setAttribute("aria-label", t("blocksOf"));
   plus.hidden = true;
   let over: Element | null = null;

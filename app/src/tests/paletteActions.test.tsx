@@ -62,6 +62,8 @@ const page: PageReach = {
   formattable: true,
   limited: false,
   format,
+  undo: vi.fn(),
+  redo: vi.fn(),
   formats: () => formatChoices(format),
   inserts: () => insertChoices({ kinds: [], steps: [], sections: false, pick: inserted }).choices,
 };

@@ -35,6 +35,8 @@ const pageOf = (more: Partial<PageReach> = {}) => {
     formattable: true,
     limited: false,
     format,
+    undo: vi.fn(),
+    redo: vi.fn(),
     formats: () => formatChoices(format),
     inserts: () =>
       insertChoices({ kinds: [...ALL], steps: ["Pan"], sections: false, pick }).choices,

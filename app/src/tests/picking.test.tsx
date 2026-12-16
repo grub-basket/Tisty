@@ -252,6 +252,18 @@ describe("a new diagram asked for from the / menu", () => {
     expect(put).toHaveBeenCalledWith(`\`\`\`mermaid\n${startOf("classDiagram", "en")}\`\`\``);
   });
 
+  it.each([
+    ["bars", "Bar chart", "xychart-beta"],
+    ["pie", "Pie chart", "pie title"],
+    ["gantt", "Gantt", "gantt\n"],
+  ] as const)("offers the %s chart with its own template", async (kind, name, header) => {
+    const put = drawn();
+    await userEvent.click(screen.getByRole("menuitem", { name }));
+
+    expect(startOf(kind, "en").startsWith(header)).toBe(true);
+    expect(put).toHaveBeenCalledWith(`\`\`\`mermaid\n${startOf(kind, "en")}\`\`\``);
+  });
+
   it("focuses the first start and walks the menu with the arrows", async () => {
     drawn();
     const items = screen.getAllByRole("menuitem");

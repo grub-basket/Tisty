@@ -33,6 +33,8 @@ const acting = (): PageMenuActs => ({
   blockActed: vi.fn(),
 });
 
+const walking = (): PageMenuActs => ({ ...acting(), undo: vi.fn(), redo: vi.fn() });
+
 const keysOf = (asked: PageMenuAsked) => pageChoices(asked, acting()).map((one) => one.key);
 
 const pick = (key: string, asked: PageMenuAsked, acts: PageMenuActs) =>
@@ -307,5 +309,24 @@ describe("the block rows of the menu with a callout", () => {
       "callout-kind",
     );
     expect(keysOf(asking({ block: true, callout: "note", limited: true }))).toEqual([]);
+  });
+});
+
+describe("undo and redo in the menu of a page", () => {
+  it("come first, with their keys, only for a page that keeps its steps", () => {
+    const rows = pageChoices(asking({ words: "hola", pasting: true }), walking());
+    expect(rows.slice(0, 3).map((one) => one.key)).toEqual(["undo", "redo", "cut"]);
+    expect(rows[0].keys).toMatch(/Z$/);
+    expect(rows[1].keys).toMatch(/Shift Z$/);
+    expect(rows.filter((one) => one.apart).map((one) => one.key)).toEqual(["cut", "format-bold"]);
+    expect(keysOf(asking())).toEqual([]);
+  });
+
+  it("act when picked", () => {
+    const acts = walking();
+    pick("undo", asking(), acts);
+    pick("redo", asking(), acts);
+    expect(acts.undo).toHaveBeenCalledTimes(1);
+    expect(acts.redo).toHaveBeenCalledTimes(1);
   });
 });

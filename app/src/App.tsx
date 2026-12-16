@@ -163,7 +163,12 @@ export default function App() {
         <NewDocKey onNew={acts.newDoc} />
         <TextSizeKeys />
         <Calendars />
-        <HelpKey onHelp={(topic) => choose({ named: "help", topic, from: cameFrom(chosen) })} />
+        <HelpKey
+          onHelp={(topic) => choose({ named: "help", topic, from: cameFrom(chosen) })}
+          onShortcuts={() =>
+            choose({ named: "help", article: t("helpSlugShortcuts"), from: cameFrom(chosen) })
+          }
+        />
         <Palette />
 
         <Sidebar

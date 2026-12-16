@@ -8,6 +8,13 @@ import { framed as dressedPage } from "../ui/framed";
 import { PageMore, TitleRow } from "../ui/liveSheet";
 import { unnavigated } from "../unnavigated";
 
+const reached = vi.hoisted(() => ({ page: null as null | { undo: () => void; redo: () => void } }));
+
+vi.mock("../ui/editorReach", async (original) => ({
+  ...(await original<typeof import("../ui/editorReach")>()),
+  pageReach: () => reached.page,
+}));
+
 const opened = async (markdown: boolean, onTurn = vi.fn()) => {
   render(<PageMore markdown={markdown} onTurn={onTurn} />);
   const button = screen.getByRole("button", { name: t("pageMore") });
@@ -58,6 +65,31 @@ describe("the page's own choices", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(t("viewMarkdown")) }));
 
     expect(onTurn).not.toHaveBeenCalled();
+  });
+});
+
+describe("undo and redo in the page's own choices", () => {
+  it("are offered with their keys and walk the page of the sheet that was written in", async () => {
+    const page = { undo: vi.fn(), redo: vi.fn() };
+    reached.page = page;
+    await opened(false);
+
+    const undo = screen.getByRole("menuitem", { name: new RegExp(t("undoIt")) });
+    expect(undo.textContent).toMatch(/Z/);
+    await userEvent.click(undo);
+    expect(page.undo).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: t("pageMore") }));
+    await userEvent.click(screen.getByRole("menuitem", { name: new RegExp(t("redoIt")) }));
+    expect(page.redo).toHaveBeenCalledTimes(1);
+    reached.page = null;
+  });
+
+  it("are left out of the Markdown view and of a page with no sheet written in", async () => {
+    reached.page = { undo: vi.fn(), redo: vi.fn() };
+    await opened(true);
+    expect(screen.queryByRole("menuitem", { name: new RegExp(t("undoIt")) })).toBeNull();
+    reached.page = null;
   });
 });
 

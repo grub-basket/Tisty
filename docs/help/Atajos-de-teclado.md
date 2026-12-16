@@ -26,6 +26,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `Ctrl`/`⌘` + `B` (fuera de lo que escribes) | Plegar la barra lateral a sus iconos, o desplegarla. Para cambiar el ancho, arrastra su borde. Si la columna de la derecha no cabe a su lado, o la ventana mide menos de 880 píxeles de ancho, la barra lateral se pliega sola a sus iconos. Si la abres a mano, queda abierta hasta que cambias de vista o de tamaño de ventana |
 | `Ctrl`/`⌘` + `+` · `-` · `0` | Agrandar · achicar · devolver el texto de los documentos y las tareas a su tamaño. También sirve `=` en lugar de `+`, y las teclas del teclado numérico. Tisty lo recuerda en este equipo, y lo cambias también en **Configuración › Aspecto y ventana** |
 | `F1` | Abrir la ayuda de Tisty, también sin conexión. En la vista Markdown, sobre una tabla, un enlace u otra marca, abre esa parte de la guía de Markdown |
+| `Ctrl`/`⌘` + `/` | Abrir esta lista de atajos (fuera de lo que escribes: al escribir un documento abre el menú de bloques) |
 | `Enter` · `Esc` (en una pregunta) | Seguir · cancelar |
 | `Esc` | Cerrar lo que esté abierto. Escribiendo un documento, elige el bloque |
 

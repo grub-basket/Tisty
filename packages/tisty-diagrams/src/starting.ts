@@ -1,13 +1,24 @@
 import { type DiagramKind, headerAt } from "./framing";
 import { dictionaryOf, sayIn, type Word } from "./words";
 
-export type Start = "mindmap" | "erDiagram" | "flowchart" | "classDiagram" | "other";
+export type Start =
+  | "mindmap"
+  | "erDiagram"
+  | "flowchart"
+  | "classDiagram"
+  | "bars"
+  | "pie"
+  | "gantt"
+  | "other";
 
 export const STARTS: readonly Start[] = [
   "mindmap",
   "erDiagram",
   "flowchart",
   "classDiagram",
+  "bars",
+  "pie",
+  "gantt",
   "other",
 ];
 
@@ -16,6 +27,9 @@ const WORDS: Record<Start, { name: Word; source: Word }> = {
   erDiagram: { name: "diagramSchema", source: "diagramStartSchema" },
   flowchart: { name: "diagramFlow", source: "diagramStartFlow" },
   classDiagram: { name: "diagramClasses", source: "diagramStartClasses" },
+  bars: { name: "diagramKindBars", source: "diagramStartBars" },
+  pie: { name: "diagramKindPie", source: "diagramStartPie" },
+  gantt: { name: "diagramKindGantt", source: "diagramStartGantt" },
   other: { name: "diagramKindOther", source: "diagramStartOther" },
 };
 

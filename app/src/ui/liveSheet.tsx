@@ -2,7 +2,8 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import { platform } from "tisty-platform";
 import { t } from "../locales";
-import Menu from "./Menu";
+import { pageReach } from "./editorReach";
+import Menu, { type Choice } from "./Menu";
 
 type Framing = {
   readonly lively: boolean;
@@ -115,6 +116,27 @@ export function TitleRow({ frame, children }: Row) {
   return row && row.ownerDocument === page ? createPortal(children, row) : null;
 }
 
+// The mouse reaches undo and redo here too; the Markdown view is a field with its own history.
+const historyOf = (markdown: boolean): Choice[] => {
+  const page = markdown ? null : pageReach();
+  if (!page) return [];
+  return [
+    {
+      key: "undo",
+      label: t("undoIt"),
+      keys: `${platform.keys.command} Z`,
+      apart: true,
+      onPick: page.undo,
+    },
+    {
+      key: "redo",
+      label: t("redoIt"),
+      keys: `${platform.keys.command} Shift Z`,
+      onPick: page.redo,
+    },
+  ];
+};
+
 // The page's own choices wait behind one quiet button on the ribbon, first how its words are seen.
 export function PageMore({ markdown, onTurn }: Viewing) {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -182,6 +204,7 @@ export function PageMore({ markdown, onTurn }: Viewing) {
               keys: markdown ? undefined : `${platform.keys.command} E`,
               onPick: seen(true),
             },
+            ...historyOf(markdown),
           ]}
           onClose={() => setAt(null)}
         />

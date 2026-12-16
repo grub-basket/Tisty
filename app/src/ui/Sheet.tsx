@@ -70,7 +70,7 @@ import PastedNotice from "./PastedNotice";
 import { calloutIn } from "./pageCallouts";
 import { rebasedOver } from "./pageHistory";
 import { seatedNow } from "./pageLate";
-import { blockChoices, pageChoices, pasteHeard } from "./pageMenu";
+import { blockChoices, pageChoices, pasteHeard, walkedBy } from "./pageMenu";
 import type { Act } from "./pageMoving";
 import { placedAt, placeOf } from "./pagePlaces";
 import type { Seat } from "./pageWriter";
@@ -670,6 +670,7 @@ export default function Sheet(props: Readonly<Props>) {
       formattable: writer.formattable(),
       limited: Boolean(props.agent),
       format: (mark, close) => liveWriter(writer).format(mark, close),
+      history: liveWriter(writer),
       inserts: (back) => insertsOf(writer, sections, back).choices,
     });
   };
@@ -841,6 +842,7 @@ export default function Sheet(props: Readonly<Props>) {
               const sheet = page?.querySelector<HTMLElement>(".page");
               void learnedWord(word.said, tongue).then((kept) => kept && spelledAgain(sheet));
             },
+            ...walkedBy(back, () => pageWriter.current?.hands),
             cut: carried(() => {
               if (liveWriter(writer) === writer) held?.cut?.();
               back();
