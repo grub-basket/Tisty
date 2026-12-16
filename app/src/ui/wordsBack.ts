@@ -13,12 +13,19 @@ export const wordsBackAfter = (done: () => void) => () => {
   wordsBack();
 };
 
+// A control that held the keys inside the page and was drawn away leaves them on the page's body.
+export const frameBodyHeld = (page: Window | null): boolean => {
+  const at = page?.document.activeElement;
+  return !at || at === page?.document.body || at === page?.document.documentElement;
+};
+
 export const keysAdrift = (room: Element | null, page: Window | null): boolean => {
   const at = document.activeElement;
   if (!at || at === document.body || at === document.documentElement || at === room) return true;
   // The window's own buttons only hide or shrink it, so the keys they hold belong to the words.
   if (at.closest("[data-chrome]")) return true;
-  return Boolean(page && at === page.frameElement && !page.document.hasFocus());
+  if (!page || at !== page.frameElement) return false;
+  return !page.document.hasFocus() || frameBodyHeld(page);
 };
 
 // Pressing a notice's button keeps the caret in the page, so the next key still writes.

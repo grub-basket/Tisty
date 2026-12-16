@@ -1362,6 +1362,34 @@ describe("blocks chosen with Escape", () => {
     notice.remove();
   });
 
+  it("gives a key that lands on the page's body, once a control there was drawn away, back to the words", () => {
+    writer();
+    const sheet = document.querySelector<HTMLElement>(".page") as HTMLElement;
+    sheet.focus();
+    caretIn("Uno ", 1);
+    const at = writing?.caretAt();
+    const menu = document.createElement("button");
+    document.body.append(menu);
+    menu.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    menu.focus();
+    menu.remove();
+    expect(document.activeElement).toBe(document.body);
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(sheet);
+    expect(writing?.caretAt()).toBe(at);
+  });
+
+  it("leaves a key that only holds, like Shift, where it landed", () => {
+    writer();
+    (document.activeElement as HTMLElement | null)?.blur();
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Shift", bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("takes the chosen blocks away in one step, which Ctrl+Z brings back", () => {
     const said = writer();
     caretIn("Uno ", 1);

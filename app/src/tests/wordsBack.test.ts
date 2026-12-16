@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { brimmingWeight } from "../ui/footSaid";
-import { keepsWords, keysAdrift, WORDS_BACK, wordsBack } from "../ui/wordsBack";
+import { frameBodyHeld, keepsWords, keysAdrift, WORDS_BACK, wordsBack } from "../ui/wordsBack";
 
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({}) }));
 
@@ -61,8 +61,33 @@ describe("keys adrift", () => {
     frame.focus();
     const page = { frameElement: frame, document: { hasFocus: () => false } } as unknown as Window;
     expect(keysAdrift(null, page)).toBe(true);
-    const held = { frameElement: frame, document: { hasFocus: () => true } } as unknown as Window;
+    const sheet = document.createElement("div");
+    const held = {
+      frameElement: frame,
+      document: {
+        hasFocus: () => true,
+        activeElement: sheet,
+        body: document.createElement("body"),
+      },
+    } as unknown as Window;
     expect(keysAdrift(null, held)).toBe(false);
+  });
+
+  it("are adrift when what held them inside the page was drawn away, leaving its body", () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const inner = frame.contentDocument as Document;
+    const menu = inner.createElement("button");
+    inner.body.append(menu);
+    frame.focus();
+    menu.focus();
+    const page = frame.contentWindow as Window;
+    expect(keysAdrift(null, page)).toBe(false);
+    menu.remove();
+    expect(inner.activeElement).toBe(inner.body);
+    expect(frameBodyHeld(page)).toBe(true);
+    expect(keysAdrift(null, page)).toBe(true);
+    frame.remove();
   });
 });
 

@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { escapesFrom } from "./noticeFoot";
 import type { PageWriting } from "./pageWriting";
-import { keysAdrift, WORDS_BACK } from "./wordsBack";
+import { frameBodyHeld, keysAdrift, WORDS_BACK } from "./wordsBack";
 
 const CARET_RESTS = 400;
 
@@ -46,6 +46,10 @@ export function useWordsBackHere(inline: boolean | undefined, reach: Reach) {
       if (open) return open.focus();
       const hands = reach.pageWriter.current?.hands;
       const stood = hands?.caretAt() ?? null;
+      if (shown && stood === null && frameBodyHeld(shown)) {
+        shown.focus();
+        return shown.document.querySelector<HTMLElement>(".page")?.focus({ preventScroll: true });
+      }
       if (!shown || !hands || stood === null) return;
       shown.focus();
       hands.placeAt(stood);
