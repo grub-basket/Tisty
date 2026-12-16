@@ -1,20 +1,31 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { platform } from "tisty-platform";
 import { flipFold, useBreadth } from "../breadth";
-import { ACTIONS, actions, sifted } from "../commanding";
+import { ACTIONS, actions, asksWords, sifted } from "../commanding";
 import { type Found, sow, type Task } from "../core";
 import { seeing, useDesk } from "../desk";
 import { jumps } from "../jumping";
 import { t } from "../locales";
 import { tipUsed } from "../tipCalls";
+import { docReach, pageReach } from "./editorReach";
 import { covered, findNow } from "./finding";
 import { useHeldFocus } from "./heldFocus";
 import { letterOf, modKey, shortcut } from "./macKeys";
+import { finderAsked } from "./PageFinder";
 import { optionOf, PickList, usePicker } from "./Picker";
 import { useSearch } from "./Search";
 
 export const PALETTE_KEY = shortcut("P");
 export const ACTIONS_KEY = platform.keys.shiftedShortcut("P");
+const ACTIONS_BESIDE_PAPERS = 5;
+
+const once = <T,>(made: () => T): (() => T) => {
+  let kept: { value: T } | null = null;
+  return () => {
+    kept ??= { value: made() };
+    return kept.value;
+  };
+};
 
 export function usePaletteKey(open: boolean, onOpen: (asked: string) => void) {
   const now = useRef(onOpen);
@@ -62,6 +73,18 @@ function Opened({
   const heard = useCallback((found: Found | null) => setAnswer({ sought, found }), [sought]);
   useSearch(sought, "either", heard, desk.setError);
   const found = answer?.sought === sought ? answer.found : null;
+  // The page loses its focus to the palette's field, so what it can do is read before that.
+  const [reach] = useState(() => {
+    const finder = finderAsked();
+    const page = pageReach();
+    // The page's blocks are read once: every letter typed would otherwise read the whole page again.
+    const inserts = page && once(page.inserts);
+    return {
+      page: page && inserts && { ...page, inserts },
+      doc: docReach(),
+      findPage: finder ? finder.open : null,
+    };
+  });
 
   // The palette goes before the act, so whatever the act opens takes the focus after it.
   const after =
@@ -70,40 +93,52 @@ function Opened({
       onClose();
       act(...given);
     };
+  // An act on the page waits for the palette to give the focus back, or the page's own focus is taken from it.
+  const later = (act: () => void) => () => {
+    onClose();
+    setTimeout(act);
+  };
+  const acting = () =>
+    actions({
+      chosen,
+      here,
+      hands,
+      board,
+      folded,
+      choose,
+      library: () => {
+        choose({ named: "docs" });
+        setHere(null);
+      },
+      diary: desk.toDiary,
+      capture: () => void sow().catch(() => {}),
+      find: () => {
+        if (chosen.named === "keeping") choose({ named: "tasks" });
+        findNow(folded);
+      },
+      fold: flipFold,
+      ...reach,
+    }).map((one) => ({ ...one, onPick: (one.onPage ? later : after)(one.onPick) }));
   const rows = commanding
-    ? sifted(
-        actions({
-          chosen,
-          here,
-          hands,
-          board,
-          folded,
-          choose,
-          library: () => {
+    ? sifted(acting(), words)
+    : [
+        ...jumps(papers, data.every ?? data.lists, words, found, {
+          doc: after(openDoc),
+          folder: after((id: string) => {
             choose({ named: "docs" });
-            setHere(null);
-          },
-          diary: desk.toDiary,
-          capture: () => void sow().catch(() => {}),
-          find: () => {
-            if (chosen.named === "keeping") choose({ named: "tasks" });
-            findNow(folded);
-          },
-          fold: flipFold,
-        }).map((one) => ({ ...one, onPick: after(one.onPick) })),
-        words,
-      )
-    : jumps(papers, data.every ?? data.lists, words, found, {
-        doc: after(openDoc),
-        folder: after((id: string) => {
-          choose({ named: "docs" });
-          setHere(id);
+            setHere(id);
+          }),
+          task: after((one: Task) => {
+            choose(seeing(one));
+            opening(one);
+          }),
         }),
-        task: after((one: Task) => {
-          choose(seeing(one));
-          opening(one);
-        }),
-      });
+        ...(asksWords(words)
+          ? sifted(acting(), words)
+              .slice(0, ACTIONS_BESIDE_PAPERS)
+              .map((one) => ({ ...one, group: t("paletteActions") }))
+          : []),
+      ];
 
   const list = useId();
   const { on, setAt, keyed } = usePicker(rows, asked, onClose);

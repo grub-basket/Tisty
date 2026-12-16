@@ -1,12 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { t } from "../locales";
+import Glyph from "./Glyph";
 
 export interface Pickable {
   key: string;
   label: string;
   glyph?: string;
+  figure?: string;
   detail?: string;
   keys?: string;
+  mark?: string;
+  on?: boolean;
   group?: string;
+  words?: string;
+  /** Acts on the page, so it waits until the focus is back there. */
+  onPage?: boolean;
   onPick: () => void;
 }
 
@@ -89,10 +97,14 @@ export function PickList({
                   at === on ? "bg-accent-soft" : ""
                 }`}
               >
-                {row.glyph && (
-                  <span aria-hidden="true" className="w-[15px] shrink-0 text-center text-soft">
-                    {row.glyph}
-                  </span>
+                {row.figure ? (
+                  <Glyph name={row.figure} className="h-[15px] w-[15px] shrink-0 text-soft" />
+                ) : (
+                  row.glyph && (
+                    <span aria-hidden="true" className="w-[15px] shrink-0 text-center text-soft">
+                      {row.glyph}
+                    </span>
+                  )
                 )}
                 <span className="min-w-0 truncate text-ink">{row.label}</span>
                 {row.detail && (
@@ -100,9 +112,17 @@ export function PickList({
                     {row.detail}
                   </span>
                 )}
-                {row.keys && (
-                  <kbd className="ml-auto shrink-0 font-sans text-[11.5px] text-faint">
-                    {row.keys}
+                {row.on && (
+                  <span className="shrink-0 text-[11.5px] text-faint">
+                    <span aria-hidden="true">✓</span>
+                    <span className="sr-only">{t("pickedNow")}</span>
+                  </span>
+                )}
+                {(row.keys || row.mark) && (
+                  <kbd
+                    className={`ml-auto shrink-0 text-[11.5px] text-faint ${row.keys ? "font-sans" : "font-mono"}`}
+                  >
+                    {row.keys ?? row.mark}
                   </kbd>
                 )}
               </button>

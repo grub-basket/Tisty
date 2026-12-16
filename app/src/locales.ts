@@ -142,6 +142,15 @@ export const perCount = (key: Counted, count: number, holes?: Group): string =>
 
 export const t = (key: Word): string => said(key, spokenOf);
 
+const SOUGHT_IN = ["es", "en"] as const;
+
+/** A text as it is said here and in the languages every search also understands. */
+export const saidInEach = (key: Word): string[] => [
+  ...new Set([t(key), ...SOUGHT_IN.map((lng) => String(words.t(key, { lng })))]),
+];
+
+export const soughtBy = (key: Word): string => saidInEach(key).join(" ");
+
 export const told = (key: Word, holes: Group): string => say(key, spokenOf, holes);
 
 export const cloudNamed = (provider?: string | null): string =>

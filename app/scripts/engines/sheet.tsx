@@ -42,6 +42,9 @@ Object.assign(window, {
 const { default: Sheet } = await import("/src/ui/Sheet.tsx");
 const { useWholeKeys } = await import("/src/ui/wholeKeys.ts");
 const { unnavigated } = await import("/src/unnavigated.ts");
+const { pageReach } = await import("/src/ui/editorReach.ts");
+const { pageActions } = await import("/src/editorActions.ts");
+const { sifted } = await import("/src/paletteSearch.ts");
 window.addEventListener("keydown", unnavigated);
 
 let text = "";
@@ -90,9 +93,40 @@ const open = async (doc: string, inline = false) => {
   }
 };
 
+const reached = () => pageActions(pageReach());
+
 Object.assign(window, {
   engines: {
     open,
+    reached: () => reached().map((one) => one.key),
+    reachedFromAField: () => {
+      const field = document.createElement("input");
+      document.body.append(field);
+      field.focus();
+      const keys = reached().map((one) => one.key);
+      field.remove();
+      return keys;
+    },
+    reachedBy: (asked: string) => sifted(reached(), asked).map((one) => one.key),
+    act: (key: string) => {
+      const row = reached().find((one) => one.key === key);
+      if (!row) throw new Error(`no action ${key} reaches the page`);
+      row.onPick();
+    },
+    // As the palette does: the rows are read while the page holds the focus, a field of the window takes it, then the act runs.
+    actAway: (key: string) =>
+      new Promise<void>((done, failed) => {
+        const row = reached().find((one) => one.key === key);
+        if (!row) return failed(new Error(`no action ${key} reaches the page`));
+        const field = document.createElement("input");
+        document.body.append(field);
+        field.focus();
+        setTimeout(() => {
+          field.remove();
+          row.onPick();
+          done();
+        }, 80);
+      }),
     drawn: () => awaited === 0,
     text: () => text,
     errors: () => [...errors],

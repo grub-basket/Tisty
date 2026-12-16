@@ -1,5 +1,5 @@
 import { type Asked, pressed, SLASHED, type Slashed } from "tisty-editor/edit";
-import { t, type Word } from "../locales";
+import { saidInEach, soughtBy, t, type Word } from "../locales";
 import type { Choice } from "./Menu";
 
 /** What the page asking for the menu holds and allows, which decides the rows it is offered. */
@@ -107,11 +107,17 @@ const blockOf = (key: string): Slashed | undefined =>
 
 // More words each row is found by, one line in each language: `key: words; key: words`.
 const wordsOf = (key: string): string | undefined =>
-  t("insertWords")
-    .split(";")
-    .map((pair) => pair.split(":"))
-    .find(([named]) => named.trim() === key)?.[1]
-    ?.trim();
+  saidInEach("insertWords")
+    .map(
+      (line) =>
+        line
+          .split(";")
+          .map((pair) => pair.split(":"))
+          .find(([named]) => named.trim() === key)?.[1]
+          ?.trim() ?? "",
+    )
+    .filter(Boolean)
+    .join(" ") || undefined;
 
 const offeredHere = (one: Slashed, asked: InsertAsked) =>
   !("wrap" in one.put) &&
@@ -122,7 +128,7 @@ const leafOf = (one: Slashed, asked: InsertAsked): Choice => ({
   key: one.key,
   label: t(one.label),
   glyph: one.icon,
-  words: wordsOf(one.key),
+  words: [soughtBy(one.label), wordsOf(one.key)].filter(Boolean).join(" "),
   onPick: () => asked.pick(one),
 });
 
@@ -148,10 +154,14 @@ const insideOf = (entry: Entry, asked: InsertAsked): Choice[] => {
     .map((one) => leafOf(one, asked));
 };
 
+const joined = (...all: (string | undefined)[]): string | undefined =>
+  all.filter(Boolean).join(" ") || undefined;
+
 const rowOf = (entry: Entry, asked: InsertAsked): Choice | null => {
+  const named = entry.label && soughtBy(entry.label);
   const dressed = {
     group: t(GROUPS[entry.group]),
-    words: wordsOf(entry.key),
+    words: joined(named, wordsOf(entry.key)),
     mark: entry.mark,
     keys: entry.keys,
   };
@@ -159,17 +169,23 @@ const rowOf = (entry: Entry, asked: InsertAsked): Choice | null => {
     const one = blockOf(entry.key);
     if (!one || !offeredHere(one, asked)) return null;
     const leaf = leafOf(one, asked);
-    if (!entry.label) return { ...leaf, glyph: entry.glyph ?? one.icon, ...dressed };
+    const label = entry.label ? t(entry.label) : leaf.label;
     // Renamed in the menu, it is still found by the name the block goes by.
-    const words = [dressed.words, leaf.label].filter(Boolean).join(" ");
-    return { ...leaf, label: t(entry.label), glyph: entry.glyph ?? one.icon, ...dressed, words };
+    const words = joined(named, leaf.words);
+    return { ...leaf, label, glyph: entry.glyph ?? one.icon, ...dressed, words };
   }
   const inside = insideOf(entry, asked);
   if (inside.length === 0) return null;
   const label = entry.label ? t(entry.label) : "";
   // A list left with one row is that row, still found by the words of the list it stood in.
   if (inside.length === 1 && entry.into !== "steps")
-    return { ...inside[0], key: entry.key, glyph: entry.glyph, ...dressed };
+    return {
+      ...inside[0],
+      key: entry.key,
+      glyph: entry.glyph,
+      ...dressed,
+      words: joined(dressed.words, inside[0].words),
+    };
   return {
     key: entry.key,
     label,

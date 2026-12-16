@@ -252,6 +252,48 @@ describe("a new diagram asked for from the / menu", () => {
     expect(put).toHaveBeenCalledWith(`\`\`\`mermaid\n${startOf("classDiagram", "en")}\`\`\``);
   });
 
+  it("focuses the first start and walks the menu with the arrows", async () => {
+    drawn();
+    const items = screen.getAllByRole("menuitem");
+
+    expect(document.activeElement).toBe(items[0]);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(items[1]);
+    await userEvent.keyboard("{End}");
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(items[0]);
+    await userEvent.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    await userEvent.keyboard("{Home}");
+    expect(document.activeElement).toBe(items[0]);
+  });
+
+  it("gives the focus back to where it came from when it goes away", () => {
+    const came = document.createElement("button");
+    document.body.append(came);
+    came.focus();
+    const { unmount } = render(
+      <Picking
+        picked={{ kind: "diagram", at: { x: 40, y: 40 }, put: vi.fn() }}
+        own={book}
+        pages={[]}
+        others={[]}
+        onMade={vi.fn()}
+        onLost={vi.fn()}
+        onError={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    expect(document.activeElement).not.toBe(came);
+    (document.activeElement as HTMLElement).blur();
+
+    unmount();
+
+    expect(document.activeElement).toBe(came);
+    came.remove();
+  });
+
   it("only writes the block where nothing opens the window", async () => {
     const put = drawn();
     await userEvent.click(screen.getByRole("menuitem", { name: nameOf("mindmap", "en") }));
