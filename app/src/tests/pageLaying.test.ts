@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkAfter, checkOf, type PlacedNear, type Sent, summed, type Typed } from "../placing";
 import { changeOf, inWholeChars } from "../ui/pageEdits";
+import { shownAcross } from "../ui/pageLaying";
 import { placeOf } from "../ui/pagePlaces";
 import { type PageWriting, writtenOn } from "../ui/pageWriting";
 
@@ -258,5 +259,43 @@ describe("the blocks the core draws beside a laid key", () => {
     expect(words?.textContent).toContain("ñandúñ");
     expect(list?.getAttribute("data-at")).toBe("31-41");
     expect(placeOf(list)).toEqual([33, 43]);
+  });
+});
+
+describe("a change laid over one the page never showed", () => {
+  it("is itself when nothing came before it", () => {
+    expect(shownAcross(null, 14, 16, 3)).toEqual({ from: 14, to: 16, by: 3 });
+  });
+
+  it("reads a place past the earlier words back by what they added", () => {
+    expect(shownAcross({ from: 14, to: 14, by: 3 }, 17, 17, 3)).toEqual({
+      from: 14,
+      to: 14,
+      by: 6,
+    });
+  });
+
+  it("keeps a place before the earlier change where it is", () => {
+    expect(shownAcross({ from: 20, to: 22, by: 1 }, 10, 12, -2)).toEqual({
+      from: 10,
+      to: 22,
+      by: -1,
+    });
+  });
+
+  it("takes a place inside the earlier words as the earlier change's own", () => {
+    expect(shownAcross({ from: 14, to: 15, by: 4 }, 16, 18, 0)).toEqual({
+      from: 14,
+      to: 15,
+      by: 4,
+    });
+  });
+
+  it("reads a place past an earlier deletion forward by what it took", () => {
+    expect(shownAcross({ from: 10, to: 14, by: -4 }, 12, 12, 1)).toEqual({
+      from: 10,
+      to: 16,
+      by: -3,
+    });
   });
 });

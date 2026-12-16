@@ -47,6 +47,29 @@ const reported = (error: unknown) =>
     }),
   );
 
+export type Unshown = { readonly from: number; readonly to: number; readonly by: number };
+
+// A change read in the places of blocks still drawn from before an earlier change the page never showed.
+export const shownAcross = (
+  earlier: Unshown | null,
+  from: number,
+  to: number,
+  by: number,
+): Unshown => {
+  if (!earlier) return { from, to, by };
+  const wroteTo = earlier.to + earlier.by;
+  const placedBefore = (at: number, end: boolean) => {
+    if (at <= earlier.from) return at;
+    if (at >= wroteTo) return at - earlier.by;
+    return end ? earlier.to : earlier.from;
+  };
+  return {
+    from: Math.min(earlier.from, placedBefore(from, false)),
+    to: Math.max(earlier.to, placedBefore(to, true)),
+    by: earlier.by + by,
+  };
+};
+
 export type Laying = ReturnType<typeof layingOn>;
 
 export const layingOn = (
@@ -69,6 +92,7 @@ export const layingOn = (
   // When the whole drawing on its way was asked; keys meanwhile wait for it and are drawn after it, once.
   let wholeAt: number | null = null;
   let patching = false;
+  let unshown: Unshown | null = null;
   const holding = holdingOn(page);
 
   // A task's hints and buttons are laid again across its page with each block, so the page opens them all again.
@@ -84,6 +108,7 @@ export const layingOn = (
   const wholeOnItsWay = () => wholeAt !== null && performance.now() - wholeAt < LANDING_PATIENCE_MS;
 
   const wholeAsked = (forced = false) => {
+    unshown = null;
     if (!forced && wholeOnItsWay()) return;
     wholeAt = performance.now();
     asked = hands.text();
@@ -107,6 +132,7 @@ export const layingOn = (
 
   // The page that lands shows the words asked for then, so what changed meanwhile is held across when drawn after it.
   const redrawn = (change: Change) => {
+    unshown = null;
     writer.reckoned = null;
     writer.whole = true;
     if (wholeOnItsWay()) return;
@@ -160,7 +186,7 @@ export const layingOn = (
     }
   };
 
-  const layOne = async (was: string, now: string, asked: Edit) => {
+  const layOne = async (was: string, now: string, asked: Edit, endedBefore: number) => {
     if (over) return;
     unsaid = null;
     clearTimeout(resting);
@@ -189,9 +215,18 @@ export const layingOn = (
     const near = await answered(hands.near(sent, from, from + added), NEAR_PATIENCE_MS);
     await composed();
     if (over) return;
+    // Laid now, this older drawing would take away the words an input method wrote since, and the caret in them.
+    const outrun = hands.text() !== now && writer.compositionsEnded > endedBefore && drawing > 1;
+    if (near && outrun) {
+      unshown = shownAcross(unshown, edit.from, edit.to, by);
+      return;
+    }
+    const span = shownAcross(unshown, edit.from, edit.to, by);
+    unshown = null;
     const sheet = page.querySelector(".page");
-    const laid = sheet && near && patched(sheet, near, by, [edit.from, edit.to]);
-    if (!sheet || !laid) return redrawn({ from, removed, by });
+    const laid = sheet && near && patched(sheet, near, span.by, [span.from, span.to]);
+    if (!sheet || !laid)
+      return redrawn({ from: span.from, removed: span.to - span.from, by: span.by });
     writer.laidFrom = hands.text() === now ? null : now;
     hands.dressed(sheet, laid);
     openedWith(laid);
@@ -224,7 +259,7 @@ export const layingOn = (
     if (sheet) placesSettled(page);
     // Blocks taken over lose the caret's nodes, so where it stood, or what was chosen, is laid again after.
     const stood = caret.caretSpan();
-    const taken = sheet && near && matched(sheet, near);
+    const taken = sheet && near && !unshown && matched(sheet, near);
     if (!sheet || !taken) {
       writer.kept = { node: page.body, offset: -1, at: caret.caretSpan()?.from ?? held.unit };
       return redrawn({ from, removed, by: added - removed });
@@ -301,7 +336,8 @@ export const layingOn = (
     caughtUp(was);
     unlaid += 1;
     drawing += 1;
-    const step = laying.then(() => layOne(was, now, asked)).catch(recovered);
+    const endedBefore = writer.compositionsEnded;
+    const step = laying.then(() => layOne(was, now, asked, endedBefore)).catch(recovered);
     laying = step.finally(() => {
       unlaid -= 1;
       drawing -= 1;

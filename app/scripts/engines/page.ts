@@ -287,6 +287,8 @@ Object.assign(window, {
       told.push(said);
     },
     told: () => [...told],
+    lately: () =>
+      `${awaited} drawings on their way, ${answersHeld?.length ?? 0} held; it heard ${trail.join(" > ") || "nothing"}`,
     hear: () => {
       listening = true;
     },

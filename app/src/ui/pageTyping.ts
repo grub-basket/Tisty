@@ -219,6 +219,7 @@ export const typingOn = (
     composing = null;
     if (!onSheet(page, event)) return;
     writer.composedAt = performance.now();
+    writer.compositionsEnded += 1;
     writer.typing = true;
     const typed = event.data ?? "";
     if (!held) return;

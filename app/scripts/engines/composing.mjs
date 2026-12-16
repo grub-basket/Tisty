@@ -54,7 +54,9 @@ const caretBehind = ({ page, frame }) => {
     }, wanted);
     if (!stood || told) return;
     told = true;
-    await page.evaluate((said) => window.engines.tell(said), `after step ${at} (${JSON.stringify(wanted)}) ${stood}`);
+    const lately = await page.evaluate(() => window.engines.lately?.());
+    const said = `after step ${at} (${JSON.stringify(wanted)}) ${stood}${lately ? `; ${lately}` : ""}`;
+    await page.evaluate((one) => window.engines.tell(one), said);
   };
 };
 
@@ -274,5 +276,35 @@ export const COMPOSING = [
     },
     was: "",
     now: "가나다",
+  },
+  {
+    name: "ime16DrawingThatLandsBetweenTwoSyllablesLeavesTheCaretAfterThem",
+    doc: "",
+    run: async (hands) => {
+      const { page } = hands;
+      await onANewPage(hands);
+      const ime = await hands.ime();
+      const keyed = async (step) => {
+        await ime.key("Process");
+        await ime.stepped(step);
+      };
+      await page.evaluate(() => window.engines.hold());
+      for (const set of ["ㅇ", "아", "안"]) await keyed({ set });
+      await keyed({ commit: "안", set: "ㄴ" });
+      for (const set of ["녀", "녕"]) await keyed({ set });
+      await keyed({ commit: "녕" });
+      // The first syllable's drawing lands with no composition open, past the gap one chained right after would leave.
+      await page.evaluate(() => window.engines.letOne());
+      await page.waitForFunction(() => window.engines.holding() > 0);
+      await keyed({ set: "ㅎ" });
+      await caretBehind(hands)({ commit: "안녕", set: "ㅎ" }, 8);
+      await keyed({ set: "하" });
+      await ime.commit("하");
+      await page.evaluate(() => window.engines.letGo());
+      await settled(page);
+      await page.waitForTimeout(600);
+    },
+    want: `# ${TITLE}\n\n안녕하`,
+    shows: /안녕하$/,
   },
 ];
