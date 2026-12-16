@@ -52,6 +52,20 @@ const onDisk = async (marker, { gone, still = 1500 } = {}) => {
   throw new Error(`no page held "${marker}"${gone ? ` without "${gone}"` : ""} and stayed still`);
 };
 
+// A wait that runs out says what the disk holds against what the page shows, so a flake on CI tells which one fell behind.
+const shownOrTold = async (words, marker) => {
+  try {
+    await written(run.browser, words);
+  } catch (error) {
+    const disk = livePages(kept(run.home))
+      .map((file) => readFileSync(file, "utf8"))
+      .filter((text) => text.includes(marker));
+    const page = await inSheet(run.browser, () => run.browser.execute(() => document.querySelector(".page")?.innerText ?? ""));
+    error.message += `\nthe disk holds:\n${disk.join("\n----\n") || "no page"}\nthe page shows:\n${page}`;
+    throw error;
+  }
+};
+
 const found = async (title) => {
   await pressed(run.browser, "nav-tasks");
   await run.browser.keys(["Control", "k"]);
@@ -118,7 +132,7 @@ describe("Ctrl+Z after an agent wrote in the same page", { concurrency: false },
       if (at === 2) await agent.call("doc_edit", { doc: id, mode: "patch", old: "Segundo vivo", content: "Segundo vivo, con lo del agente vivo" });
     }
     await onDisk(LIVE[LIVE.length - 1]);
-    await written(run.browser, "lo del agente vivo");
+    await shownOrTold("lo del agente vivo", "Primero vivo");
     await undone(8);
 
     const saved = await onDisk("lo del agente vivo", { gone: LIVE[0] });
