@@ -236,18 +236,22 @@ const readable = (file) => {
 /**
  * The .md the app saved that holds `marker`, read once it stopped changing for `still` ms.
  * Words typed after the marker may still be on their way, so a single read is never enough.
+ * A key typed into a file already saved is waited for with `held`: the file counts once its text passes it,
+ * as a save that lands later than `still` would otherwise leave the file as it was before the key.
  */
-export const savedMarkdown = async (home, marker, { still = 2500, timeout = SLOW } = {}) => {
+export const savedMarkdown = async (home, marker, { still = 2500, timeout = SLOW, held = () => true } = {}) => {
   const root = kept(home);
   const until = Date.now() + timeout;
   let last = null;
   let since = 0;
+  let seenLast = null;
   while (Date.now() < until) {
     const found = markdownIn(root)
       .map((file) => ({ file, text: readable(file) }))
       .filter((one) => one.text?.includes(marker));
     if (found.length > 1) throw new Error(`more than one saved file holds "${marker}": ${found.map((one) => relative(root, one.file)).join(", ")}`);
-    const now = found[0] ?? null;
+    seenLast = found[0]?.text ?? seenLast;
+    const now = found[0] && held(found[0].text) ? found[0] : null;
     if (now && last && now.file === last.file && now.text === last.text) {
       if (Date.now() - since >= still) return now;
     } else {
@@ -257,7 +261,8 @@ export const savedMarkdown = async (home, marker, { still = 2500, timeout = SLOW
     await new Promise((wait) => setTimeout(wait, 250));
   }
   const files = markdownIn(root).map((file) => relative(root, file));
-  throw new Error(`no saved file held "${marker}" and stayed still for ${still} ms; the store has ${files.length ? files.join(", ") : "no .md"}`);
+  const lastly = seenLast === null ? "" : `; the file with it last read:\n${seenLast}`;
+  throw new Error(`no saved file held "${marker}" as asked and stayed still for ${still} ms; the store has ${files.length ? files.join(", ") : "no .md"}${lastly}`);
 };
 
 // One app on a profile of its own for a whole file: opened before its cases, shot when one fails, thrown away after.

@@ -52,7 +52,7 @@ describe("keys typed right after leaving the Markdown view", { concurrency: fals
     await toggled();
     await toggled();
     await keyed(run.browser, "Q");
-    const saved = await savedMarkdown(run.home, FIRST);
+    const saved = await savedMarkdown(run.home, FIRST, { held: (text) => text.includes("Q") });
     const title = lines(saved.text).find((line) => line.includes(TITLE.slice(1)));
     assert.match(title ?? "", /^# /, `the title lost its "# " start:\n${saved.text}`);
     assert.ok(saved.text.includes("Q"), `the key typed after Ctrl+E is not in the file:\n${saved.text}`);
@@ -74,7 +74,7 @@ describe("keys typed right after leaving the Markdown view", { concurrency: fals
 
   it("writes where the caret was after pasting a document in the Markdown view", async () => {
     await keyed(run.browser, "Z");
-    const saved = await savedMarkdown(run.home, LAST);
+    const saved = await savedMarkdown(run.home, LAST, { held: (text) => text.includes("Z") });
     assert.ok(lines(saved.text).includes(`${LAST}Z`), `the key did not land at the end of "${LAST}":\n${saved.text}`);
   });
 
@@ -92,7 +92,8 @@ describe("keys typed right after leaving the Markdown view", { concurrency: fals
       await toggled();
       await written(run.browser, marker);
       await keyed(run.browser, "W");
-      const saved = await savedMarkdown(run.home, marker);
+      // The marker was saved with the paste, so the save the key brings is waited for, not just a still file.
+      const saved = await savedMarkdown(run.home, marker, { held: (text) => text.includes("W") });
       const all = lines(saved.text);
       const closed = inside ? all.includes(`${last}W`) : all.slice(all.lastIndexOf(last) + 1).some((line) => line.includes("W"));
       assert.ok(closed, `the key did not land right after ${name}:\n${saved.text}`);

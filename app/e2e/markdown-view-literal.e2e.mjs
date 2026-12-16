@@ -112,7 +112,8 @@ describe("leaving the Markdown view tidies nothing", { concurrency: false }, () 
     await keyed(run.browser, "Q");
     await toggled();
     await run.browser.pause(1000);
-    const saved = eol((await savedMarkdown(run.home, TASK_LAST)).text);
+    // The task's file was saved with the paste, so the save the letter brings is waited for, not just a still file.
+    const saved = eol((await savedMarkdown(run.home, TASK_LAST, { held: (text) => eol(text) !== task })).text);
     // Wherever the end of the view falls, the file differs from the one before by that one letter and nothing else.
     let at = 0;
     while (at < task.length && saved[at] === task[at]) at += 1;
