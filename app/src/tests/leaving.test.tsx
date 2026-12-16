@@ -31,6 +31,7 @@ vi.mock("../core", async (original) => ({
     sent.word.push({ bodies, at, dateline });
     return Promise.resolve();
   },
+  docDrawn: () => Promise.resolve(""),
   docFacts: () => (sent.facts ? Promise.resolve(sent.facts) : Promise.reject(new Error("gone"))),
   pagePdf: (html: string, paper: string) => {
     sent.pdf.push({ html, paper });

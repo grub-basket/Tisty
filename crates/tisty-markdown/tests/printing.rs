@@ -102,3 +102,19 @@ fn an_entity_prints_as_the_letter_it_stands_for_and_a_kept_break_breaks() {
     assert!(!said.contains("&amp;"));
     assert!(said.contains("hardBreak"));
 }
+
+#[test]
+fn a_fence_a_window_draws_says_so_and_any_other_says_nothing() {
+    for (fence, drawn) in [
+        ("mermaid", Some("diagram")),
+        ("mmd", Some("diagram")),
+        ("widget", Some("widget")),
+        ("js", None),
+        ("math", None),
+    ] {
+        let code = first(&format!("```{fence}\nx\n```"));
+        assert_eq!(code["type"], "codeBlock", "{fence}");
+        assert_eq!(code["attrs"]["language"], fence);
+        assert_eq!(code["attrs"]["drawn"].as_str(), drawn, "{fence}");
+    }
+}

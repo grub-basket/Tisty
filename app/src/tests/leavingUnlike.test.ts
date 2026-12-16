@@ -64,23 +64,23 @@ describe("what a document says before leaving as code", () => {
     expect(unlikeSaid([])).toBeUndefined();
   });
 
-  it("counts diagrams, widgets and formulas for Word, and only widgets for HTML", () => {
+  it("counts widgets and formulas for Word, and only widgets for HTML", () => {
     const said = unlikeSaid([`${diagram()}\n${widget()}\n${math}`]);
 
-    expect(said).toContain("in Word, 1 diagram, 1 widget, 1 formula");
+    expect(said).toContain("in Word, 1 widget, 1 formula");
     expect(said).toContain("in HTML, 1 widget");
-    expect(said).not.toContain("in HTML, 1 diagram");
+    expect(said).not.toContain("diagram");
   });
 
   it("leaves HTML out when only diagrams or formulas are there", () => {
     const said = unlikeSaid([`${diagram("mmd")}\n${math}`]);
 
-    expect(said).toContain("in Word, 1 diagram, 1 formula");
+    expect(said).toContain("in Word, 1 formula");
     expect(said).not.toContain("HTML");
   });
 
-  it("counts mermaid and mmd alike", () => {
-    expect(unlikeSaid([`${diagram("mermaid")}\n${diagram("mmd")}`])).toContain("2 diagrams");
+  it("says nothing of diagrams, which Word takes as their pictures", () => {
+    expect(unlikeSaid([`${diagram("mermaid")}\n${diagram("mmd")}`])).toBeUndefined();
   });
 
   it("does not count a widget the page refuses or one that is empty", () => {
@@ -94,17 +94,17 @@ describe("what a document says before leaving as code", () => {
       "````mmd\na\n````",
     ]);
 
-    expect(said).toContain("in Word, 2 diagrams, 1 formula");
+    expect(said).toContain("in Word, 1 formula");
   });
 
   it("counts a block never closed", () => {
-    expect(unlikeSaid(["```mermaid\ngraph TD"])).toContain("in Word, 1 diagram");
+    expect(unlikeSaid(["```math\nx^2"])).toContain("in Word, 1 formula");
   });
 
   it("adds up the blocks of every page of the book", () => {
     const said = unlikeSaid([diagram(), `${diagram()}\n${widget()}`, widget()]);
 
-    expect(said).toContain("in Word, 2 diagrams, 2 widgets");
+    expect(said).toContain("in Word, 2 widgets");
     expect(said).toContain("in HTML, 2 widgets");
   });
 });

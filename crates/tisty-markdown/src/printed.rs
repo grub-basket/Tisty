@@ -44,9 +44,21 @@ fn node(block: &Block, text: &str) -> Option<Value> {
                 .iter()
                 .map(|one| &text[one.at.clone()])
                 .collect();
+            let drawn = tongue
+                .as_deref()
+                .and_then(crate::diagrams::Held::of_fence)
+                .and_then(|held| match held {
+                    crate::diagrams::Held::Diagram => Some("diagram"),
+                    crate::diagrams::Held::Widget => Some("widget"),
+                    _ => None,
+                });
+            let mut attrs = json!({ "language": tongue });
+            if let Some(drawn) = drawn {
+                attrs["drawn"] = json!(drawn);
+            }
             json!({
                 "type": "codeBlock",
-                "attrs": { "language": tongue },
+                "attrs": attrs,
                 "content": [{ "type": "text", "text": said }],
             })
         }

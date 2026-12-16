@@ -1248,7 +1248,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         answers::citing::doc_heads,
         answers::citing::doc_glance,
         answers::papers::keep_file,
-        answers::papers::doc_word,
+        answers::papers_word::doc_word,
         answers::printing::page_pdf,
         answers::sharing::doc_sealed,
         answers::folio::folio_sharing_now,

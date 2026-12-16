@@ -588,3 +588,118 @@ fn east_asian_styles_keep_every_other_style_and_stay_well_formed_for_word() {
     assert!(styles.contains(r#"w:styleId="Dateline""#));
     assert_eq!(styles.matches("<w:docDefaults>").count(), 1);
 }
+
+// A PNG whose header says `wide` by `high`: all `measured` reads.
+fn png_of(wide: u32, high: u32) -> Vec<u8> {
+    let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+    bytes.extend(wide.to_be_bytes());
+    bytes.extend(high.to_be_bytes());
+    bytes.extend(b"\x08\x02\0\0\0");
+    bytes
+}
+
+const GRAPH: &str = "graph TD\nA-->B";
+
+fn word_drawn(body: &str, drawn: &dyn Fn(&str) -> Option<Vec<u8>>) -> Vec<u8> {
+    tisty_core::leaving_word::to_word_drawn(&[body.to_string()], None, &mut |_| None, drawn)
+        .unwrap()
+}
+
+fn has_part(bytes: &[u8], name: &str) -> bool {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    zip.by_name(name).is_ok()
+}
+
+#[test]
+fn a_drawn_diagram_goes_in_as_a_picture_at_half_its_pixels_and_not_as_code() {
+    let body = format!("```mermaid\n{GRAPH}\n```");
+    let bytes = tisty_core::leaving_word::to_word_drawn(&[body], None, &mut |_| None, &|key| {
+        assert_eq!(key, GRAPH);
+        Some(png_of(400, 200))
+    })
+    .unwrap();
+    let doc = part(&bytes, "word/document.xml");
+
+    assert!(doc.contains("<w:drawing>"), "{doc}");
+    assert!(!doc.contains("A--&gt;B") && !doc.contains("<w:t"), "{doc}");
+    assert!(
+        doc.contains(&format!(r#"cx="{}""#, 400 * 9525 / 2)),
+        "{doc}"
+    );
+    assert!(
+        doc.contains(&format!(r#"cy="{}""#, 200 * 9525 / 2)),
+        "{doc}"
+    );
+    assert!(has_part(&bytes, "word/media/image1.png"));
+    assert!(part(&bytes, "[Content_Types].xml").contains("png"));
+    assert!(part(&bytes, "word/_rels/document.xml.rels").contains("media/image1.png"));
+}
+
+#[test]
+fn a_diagram_key_ignores_crlf_and_trailing_blanks() {
+    let body = "```mermaid\r\ngraph TD\r\nA-->B\r\n\r\n```";
+    let bytes = word_drawn(body, &|key| (key == GRAPH).then(|| png_of(10, 10)));
+    assert!(part(&bytes, "word/document.xml").contains("<w:drawing>"));
+    assert_eq!(tisty_core::leaving_word::drawn_key("a\r\nb  \n\n"), "a\nb");
+}
+
+#[test]
+fn a_diagram_nobody_drew_or_with_unreadable_bytes_stays_as_its_code() {
+    let body = format!("```mermaid\n{GRAPH}\n```");
+    for drawn in [
+        (&|_: &str| None) as &dyn Fn(&str) -> Option<Vec<u8>>,
+        &|_| Some(b"not a picture at all".to_vec()),
+        &|_| Some(vec![]),
+    ] {
+        let bytes = word_drawn(&body, drawn);
+        let doc = part(&bytes, "word/document.xml");
+        assert!(!doc.contains("<w:drawing>"), "{doc}");
+        assert!(
+            doc.contains("graph TD") && doc.contains("A--&gt;B"),
+            "{doc}"
+        );
+        assert!(!has_part(&bytes, "word/media/image1.png"));
+    }
+}
+
+#[test]
+fn a_widget_stays_as_code_even_if_bytes_are_given_for_it() {
+    let body = "```widget\nhello\n```";
+    let bytes = word_drawn(body, &|_| Some(png_of(10, 10)));
+    let doc = part(&bytes, "word/document.xml");
+    assert!(!doc.contains("<w:drawing>"), "{doc}");
+    assert!(doc.contains("hello"), "{doc}");
+}
+
+#[test]
+fn a_diagram_inside_a_quote_or_a_list_is_drawn_too() {
+    for body in [
+        format!("> ```mermaid\n> {}\n> ```", GRAPH.replace('\n', "\n> ")),
+        format!("- ```mermaid\n  {}\n  ```", GRAPH.replace('\n', "\n  ")),
+    ] {
+        let bytes = word_drawn(&body, &|key| (key == GRAPH).then(|| png_of(20, 20)));
+        let doc = part(&bytes, "word/document.xml");
+        assert!(doc.contains("<w:drawing>"), "{body}\n{doc}");
+    }
+}
+
+#[test]
+fn a_wide_drawing_is_capped_to_the_page_width() {
+    let body = format!("```mermaid\n{GRAPH}\n```");
+    let bytes = word_drawn(&body, &|_| Some(png_of(4000, 2000)));
+    let doc = part(&bytes, "word/document.xml");
+    assert!(doc.contains(r#"cx="5486400""#), "{doc}");
+    assert!(doc.contains(r#"cy="2743200""#), "{doc}");
+}
+
+#[test]
+fn to_word_leaves_a_diagram_as_its_code() {
+    let body = format!("```mermaid\n{GRAPH}\n```");
+    let plain = to_word(std::slice::from_ref(&body), None, &mut |_| None).unwrap();
+    let drawn = word_drawn(&body, &|_| None);
+    assert_eq!(
+        part(&plain, "word/document.xml"),
+        part(&drawn, "word/document.xml")
+    );
+    assert!(part(&plain, "word/document.xml").contains("graph TD"));
+}

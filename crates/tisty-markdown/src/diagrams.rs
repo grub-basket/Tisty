@@ -23,6 +23,13 @@ pub enum Held {
 }
 
 impl Held {
+    /// The piece a fence of this language holds, when a window of its own draws it.
+    pub fn of_fence(tongue: &str) -> Option<Self> {
+        [Self::Diagram, Self::Widget, Self::Formula]
+            .into_iter()
+            .find(|one| one.fences(tongue))
+    }
+
     fn fences(self, tongue: &str) -> bool {
         match self {
             Self::Diagram => matches!(tongue, "mermaid" | "mmd"),

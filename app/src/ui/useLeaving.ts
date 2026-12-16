@@ -5,6 +5,7 @@ import { docWord, keepFile } from "../core";
 import { unlikeSaid } from "../leaving";
 import { saidPlainly } from "../refusal";
 import { type Dateline, webPage } from "./webPage";
+import { drawingsForWord } from "./wordDrawings";
 
 type Leaving = {
   readonly book: () => Promise<string[] | null>;
@@ -27,12 +28,14 @@ const leaveAsHtml = async (bodies: string[], { called, design, dateline }: Leavi
 };
 
 const leaveAsWord = async (bodies: string[], { called, dateline }: Leaving) => {
+  // The diagrams are drawn while the dialog is open, so the file is written as soon as it closes.
+  const drawings = drawingsForWord(bodies);
   const where = await intoFile({
     title: unlikeSaid(bodies, "Word"),
     defaultPath: `${called}.docx`,
     filters: [{ name: "Word", extensions: ["docx"] }],
   });
-  if (where) await docWord(bodies, where, dateline);
+  if (where) await docWord(bodies, where, dateline, await drawings);
 };
 
 const read = (made: typeof leaveAsHtml) => async (leaving: Leaving) => {

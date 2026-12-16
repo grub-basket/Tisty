@@ -66,10 +66,9 @@ export const fencedIn = (body: string): Fenced[] => {
   return found;
 };
 
-type Unlike = { readonly diagrams?: number; readonly widgets?: number; readonly formulas?: number };
+type Unlike = { readonly widgets?: number; readonly formulas?: number };
 
 const KINDS: [keyof Unlike, Counted][] = [
-  ["diagrams", "unlikeDiagrams"],
   ["widgets", "unlikeWidgets"],
   ["formulas", "unlikeFormulas"],
 ];
@@ -87,7 +86,7 @@ export const unlikeSaid = (bodies: readonly string[], only?: Unlikely): string |
     (one) => one.tongue === "widget" && one.source.trim() && !notWidget(one.source),
   ).length;
   const formats: [Unlikely, Unlike][] = [
-    ["Word", { diagrams: many("mermaid", "mmd"), widgets, formulas: many("math") }],
+    ["Word", { widgets, formulas: many("math") }],
     ["HTML", { widgets }],
   ];
   const said = formats.flatMap(([name, unlike]) => {

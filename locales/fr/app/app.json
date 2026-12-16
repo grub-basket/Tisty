@@ -1438,8 +1438,6 @@
   "toWord": "Exporter en Word…",
   "unlikeOut": "Sortiront sous forme de code : {{name}}.",
   "unlikeIn": "en {{name}}, {{other}}",
-  "unlikeDiagrams_one": "{{count}} diagramme",
-  "unlikeDiagrams_other": "{{count}} diagrammes",
   "unlikeWidgets_one": "{{count}} widget",
   "unlikeWidgets_other": "{{count}} widgets",
   "unlikeFormulas_one": "{{count}} formule",

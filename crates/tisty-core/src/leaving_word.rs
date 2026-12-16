@@ -9,6 +9,8 @@ const NAMESPACES: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordproce
 // Six inches, the width of a page's writing between its margins.
 const WIDEST: u64 = 6 * 914_400;
 const EMU_PER_PIXEL: u64 = 9_525;
+// The window draws a diagram at twice its size, so it stays sharp when Word zooms in.
+const DRAWN_SCALE: u64 = 2;
 
 /// The day a document speaks of: said in words under its title, and kept as `YYYY-MM-DD` so an
 /// import of the file reads it back as the document's `date`.
@@ -38,12 +40,24 @@ pub fn to_word(
     dateline: Option<&Dateline>,
     picture: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> std::io::Result<Vec<u8>> {
+    to_word_drawn(bodies, dateline, picture, &|_| None)
+}
+
+/// As `to_word`, with each diagram the window drew put in as its picture, found by its source as
+/// `drawn_key` says it; one it did not draw stays as its code.
+pub fn to_word_drawn(
+    bodies: &[String],
+    dateline: Option<&Dateline>,
+    picture: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+    drawn: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> std::io::Result<Vec<u8>> {
     let mut writing = Writing {
         out: String::new(),
         links: Vec::new(),
         media: Vec::new(),
         numbered: Vec::new(),
         picture,
+        drawn,
         left: WORD_AT_MOST,
     };
     for (at, body) in bodies.iter().enumerate() {
@@ -63,6 +77,11 @@ pub fn to_word(
         }
     }
     writing.packed()
+}
+
+/// A diagram's source as both the window and the file name it: line ends and trailing blanks aside.
+pub fn drawn_key(source: &str) -> String {
+    source.replace('\r', "").trim_end().to_string()
 }
 
 // A page has a title as the sheet's TITLED says: its first block after the properties, a paragraph
@@ -107,6 +126,7 @@ struct Writing<'a> {
     media: Vec<(String, Vec<u8>, &'static str)>,
     numbered: Vec<u64>,
     picture: &'a mut dyn FnMut(&str) -> Option<Vec<u8>>,
+    drawn: &'a dyn Fn(&str) -> Option<Vec<u8>>,
     left: u64,
 }
 
@@ -202,6 +222,15 @@ impl Writing<'_> {
             .iter()
             .filter_map(|one| one["text"].as_str())
             .collect();
+        if node["attrs"]["drawn"].as_str() == Some("diagram") {
+            let key = drawn_key(&said);
+            let alt = key.lines().next().unwrap_or_default().to_string();
+            let run = (self.drawn)(&key).and_then(|bytes| self.embedded(bytes, &alt, DRAWN_SCALE));
+            if let Some(run) = run {
+                self.paragraph("", place, &run);
+                return;
+            }
+        }
         for line in said.trim_end_matches('\n').split('\n') {
             let run = format!(
                 r#"<w:r><w:t xml:space="preserve">{}</w:t></w:r>"#,
@@ -347,24 +376,33 @@ impl Writing<'_> {
                 escaped(alt)
             )
         };
-        let Some(bytes) = (self.picture)(src).filter(|one| one.len() as u64 <= self.left) else {
-            return said();
-        };
-        let Some((wide, high, ext)) = measured(&bytes) else {
-            return said();
-        };
+        match (self.picture)(src).and_then(|bytes| self.embedded(bytes, alt, 1)) {
+            Some(run) => run,
+            None => said(),
+        }
+    }
+
+    // A picture within what the file has left to carry and of a kind Word shows, drawn `scale` times its size.
+    fn embedded(&mut self, bytes: Vec<u8>, alt: &str, scale: u64) -> Option<String> {
+        if bytes.len() as u64 > self.left {
+            return None;
+        }
+        let (wide, high, ext) = measured(&bytes)?;
         self.left -= bytes.len() as u64;
         let n = self.media.len() + 1;
         self.media.push((format!("image{n}.{ext}"), bytes, ext));
-        let (mut cx, mut cy) = (wide * EMU_PER_PIXEL, high * EMU_PER_PIXEL);
+        let (mut cx, mut cy) = (
+            wide * EMU_PER_PIXEL / scale.max(1),
+            high * EMU_PER_PIXEL / scale.max(1),
+        );
         if cx > WIDEST {
             cy = cy * WIDEST / cx;
             cx = WIDEST;
         }
         let alt = escaped(alt);
-        format!(
+        Some(format!(
             r#"<w:r><w:drawing><wp:inline><wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="{n}" name="image{n}" descr="{alt}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="{n}" name="image{n}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rM{n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"#
-        )
+        ))
     }
 
     fn packed(self) -> std::io::Result<Vec<u8>> {

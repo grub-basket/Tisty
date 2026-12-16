@@ -259,40 +259,6 @@ pub fn keep_file(at: String, bytes: Vec<u8>) -> Answer<()> {
     })
 }
 
-// The pictures come from the store and its sync folder alike, read whole since Word carries them inside.
-#[tauri::command(async)]
-pub fn doc_word(
-    session: tauri::State<'_, Mutex<Session>>,
-    bodies: Vec<String>,
-    at: String,
-    dateline: Option<tisty_core::leaving_word::Dateline>,
-) -> Answer<()> {
-    let (data, beside) = {
-        let session = held(&session);
-        (session.paths.data().to_path_buf(), session.dest())
-    };
-    let mut picture = |src: &str| {
-        let found = tisty_core::attach::found(src, &data, beside.as_deref()).ok()?;
-        let file = std::fs::File::open(found).ok()?;
-        let mut bytes = Vec::new();
-        std::io::Read::read_to_end(
-            &mut std::io::Read::take(file, tisty_core::arriving::WORD_AT_MOST),
-            &mut bytes,
-        )
-        .ok()?;
-        Some(bytes)
-    };
-    let made = tisty_core::leaving_word::to_word(&bodies, dateline.as_ref(), &mut picture)
-        .map_err(|e| {
-            blamed(
-                channel::WINDOW,
-                "a Word file could not be made",
-                tisty_core::Error::Io(e),
-            )
-        })?;
-    keep_file(at, made)
-}
-
 // On paper my own documents carry the name I sign with, or else the alias I use now.
 fn signed_on_paper(state: &State, kept: &tisty_core::model::Kept) -> Option<String> {
     let mine = !kept.guest && state.mine(kept);
