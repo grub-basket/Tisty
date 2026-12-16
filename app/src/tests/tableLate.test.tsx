@@ -815,3 +815,34 @@ describe("keys held for a next cell written by picking from a list", () => {
     expect(passed).not.toHaveBeenCalled();
   });
 });
+
+describe("a row's menu choice made after the page was redrawn with the table shifted", () => {
+  const shift = (page: Document) => {
+    (page.querySelector(".table") as HTMLElement).dataset.at = "5-125";
+  };
+
+  it("asks the change at the table's place now, not where the menu was opened", async () => {
+    const { held: room, page } = made();
+    room.onTable(asked("row", 0, -1));
+    await settle();
+
+    shift(page);
+    fireEvent.click(screen.getByRole("menuitem", { name: t("tableRowCopy") }));
+    await settle();
+
+    expect(core.edit).toHaveBeenCalledTimes(1);
+    expect(core.edit.mock.calls[0][1]).toEqual([5, 125]);
+  });
+
+  it("keeps the place the menu was opened on when the table cannot be found now", async () => {
+    const { held: room, page } = made();
+    room.onTable(asked("row", 0, -1));
+    await settle();
+
+    page.querySelector(".table")?.removeAttribute("data-at");
+    fireEvent.click(screen.getByRole("menuitem", { name: t("tableRowCopy") }));
+    await settle();
+
+    expect(core.edit.mock.calls[0][1]).toEqual([0, 120]);
+  });
+});

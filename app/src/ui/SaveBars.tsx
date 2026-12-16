@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { perCount, t } from "../locales";
 import { MILD } from "./Tidied";
+import { keepsWords } from "./wordsBack";
 
 export const BAR =
   "mx-auto mb-2 flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-10 text-[11.5px]";
@@ -28,7 +29,7 @@ export function StuckBar({
   onAgain,
 }: Readonly<{ style: CSSProperties; said?: string; now?: string; onAgain: () => void }>) {
   return (
-    <div role="status" style={style} className={BAR}>
+    <div role="status" onMouseDown={keepsWords} style={style} className={BAR}>
       <span className="text-soft">{said ?? t("saveStuck")}</span>
       <button type="button" onClick={onAgain} className={MILD}>
         {now ?? t("tryAgain")}
@@ -66,7 +67,7 @@ export function ClashBar({
   onTheirs: () => void;
 }>) {
   return (
-    <div role="status" style={style} className={BAR}>
+    <div role="status" onMouseDown={keepsWords} style={style} className={BAR}>
       <span className="text-soft">{clashSaid(torn, front)}</span>
       <button type="button" onClick={onMine} className={MILD}>
         {t("clashSave")}

@@ -21,4 +21,31 @@ describe("files kept together", () => {
     expect(await keptAll([Promise.resolve("x")], (said) => told.push(said))).toBe("x");
     expect(told).toEqual([]);
   });
+
+  it("names every distinct refusal once, joined, and still returns the ones kept", async () => {
+    const told: string[] = [];
+    const kept = await keptAll(
+      [
+        Promise.reject({ code: "cannotRead", name: "b.png" }),
+        Promise.resolve("![a](a.png)"),
+        Promise.reject(new Error("too big")),
+        Promise.reject({ code: "cannotRead", name: "b.png" }),
+      ],
+      (said) => told.push(said),
+    );
+    expect(kept).toBe("![a](a.png)");
+    expect(told).toHaveLength(1);
+    const parts = told[0].split(" · ");
+    expect(parts).toHaveLength(2);
+    expect(new Set(parts).size).toBe(2);
+  });
+
+  it("tells a repeated refusal as one message", async () => {
+    const told: string[] = [];
+    await keptAll([Promise.reject(new Error("nope")), Promise.reject(new Error("nope"))], (said) =>
+      told.push(said),
+    );
+    expect(told).toHaveLength(1);
+    expect(told[0]).not.toContain(" · ");
+  });
 });

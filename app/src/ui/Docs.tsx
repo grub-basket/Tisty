@@ -38,7 +38,6 @@ import {
   keepFile,
   opened,
   type Paper,
-  roomy,
   type Task,
   taskOf,
   viewDoc,
@@ -56,13 +55,14 @@ import {
   withSheets,
 } from "../front";
 import { setAside } from "../keptAside";
+import { caretFor, caretLeft } from "../lastDoc";
 import { ASIDE_ROOM, DOC_FROM } from "../layout";
 import { fill, perCount, t } from "../locales";
 import { widens } from "../measureMenu";
 import { ownSince } from "../ownWrites";
 import { filed, inTextOrder, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
-import { crowd, MANY, weighed } from "../previews";
+import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
 import { busy, cut, holds, stalledOn, turned, unansweredWords } from "../saving";
 import { steady } from "../steady";
@@ -80,6 +80,7 @@ import KeptAside from "./KeptAside";
 import { PageMore, type Viewing } from "./liveSheet";
 import Modal from "./Modal";
 import Notes from "./Notes";
+import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
 import PdfTicks from "./PdfTicks";
 import Picking, { type Picked } from "./Picking";
 import { usePreviewing } from "./previewing";
@@ -102,6 +103,7 @@ import { useLinkable } from "./useLinkable";
 import { useToldAbove } from "./useToldAbove";
 import { clearOfChrome } from "./WindowChrome";
 import { useKeptNow, useWholeKeys } from "./wholeKeys";
+import { useWordsBackOnReturn, wordsBackAfter } from "./wordsBack";
 
 const GUTTER = 8;
 const READABLE = 520;
@@ -116,6 +118,7 @@ interface Props {
   onKept: (doc: { id: string; title: string }) => void;
   onPaging?: (put: ((page: Filed) => boolean) | null) => void;
   onError: (problem: unknown) => void;
+  notices?: Notices;
   onNote?: (text: string) => void;
   onDoc?: (id: string) => void;
   onTag?: (tag: string) => void;
@@ -152,7 +155,8 @@ export default function Docs({
   onFolder,
   onKept,
   onPaging,
-  onError,
+  onError: tell,
+  notices,
   onNote,
   onDoc,
   onTag,
@@ -225,6 +229,8 @@ export default function Docs({
   const held = useRef<Held | null>(null);
   const missed = useRef(false);
   const [clashed, setClashed] = useState<Clash | null>(null);
+  const looked = open?.file ?? null;
+  const { onError, onUnsaved, onSaved } = useOwnedNotices({ tell, ...notices, onScreen, looked });
   const {
     saving,
     waiting,
@@ -239,8 +245,7 @@ export default function Docs({
     mineStands,
   } = useKeeping({
     ...{ shaped, typed, lastRead, onScreen, held, missed, setClashed, onKept, onError },
-    onSent: sent,
-    onWoven: wovenIn,
+    ...{ onUnsaved, onSaved, onSent: sent, onWoven: wovenIn },
   });
   const turn = useRef(0);
   const [room, setRoom] = useState(() => window.innerWidth);
@@ -488,13 +493,7 @@ export default function Docs({
     onShown?.(open?.file ?? null);
   }, [open, onShown]);
 
-  const [ceiling, setCeiling] = useState(0);
-  useEffect(() => {
-    roomy()
-      .then(setCeiling)
-      .catch(() => {});
-  }, []);
-  const brimming = ceiling > 0 && body.length > ceiling;
+  const footSaid = useFootSaid(body, packed);
 
   const wrote = (text: string) => {
     if (!open || bolted) return;
@@ -573,6 +572,7 @@ export default function Docs({
   const { wholeAsked, allAsked } = useWholeKeys(Boolean(open), !bolted, !bolted);
   // Ctrl+S keeps what is written at once, and the foot of the page says so for a moment.
   const keptNow = useKeptNow(flush);
+  useWordsBackOnReturn(Boolean(open));
   const stood = useRef(new Map<string, number>());
   const from = useRef<{ doc: string; page: string } | null>(null);
   const seek = own?.file ? stood.current.get(own.file) : undefined;
@@ -997,6 +997,7 @@ export default function Docs({
         }
       : null;
   useDocReach(docReachNow);
+  const keptHere = keptNow && open && !clashed && heldOpen !== open.file && !stalledOn(open.file);
   return (
     <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-desk">
       <div data-tauri-drag-region className="h-9 shrink-0" />
@@ -1084,6 +1085,7 @@ export default function Docs({
                   file={open.file}
                   place={place}
                   wholeable
+                  left={{ caret: caretFor(open.file), onCaret: caretLeft }}
                   view={viewing}
                   more={!ribboned && pageMore}
                   wholeAsked={wholeAsked}
@@ -1198,24 +1200,13 @@ export default function Docs({
               <span className="sliding block h-full w-1/3 rounded-full bg-soft" />
             </span>
           </div>
-        ) : asked && unopened !== asked ? null : (
+        ) : asked && (unopened !== asked || !known.length) ? null : (
           <p style={wall} className="mx-auto w-full px-10 text-[12.5px] text-faint">
             {t("pickADoc")}
           </p>
         )}
-        <SaveLine
-          style={wall}
-          saving={saving}
-          said={
-            keptNow && open && !clashed && heldOpen !== open.file && !stalledOn(open.file)
-              ? t("docKeptNow")
-              : brimming
-                ? fill("docBrimming", weighed(body.length))
-                : packed > MANY
-                  ? fill("docCrowded", String(packed))
-                  : ""
-          }
-        />
+        <SaveLine style={wall} saving={saving} said={keptHere ? t("docKeptNow") : footSaid} />
+        <div ref={lendFoot} style={wall} className="mx-auto w-full px-10 empty:hidden" />
         {open && !clashed && heldOpen === open.file ? (
           <StuckBar
             style={wall}
@@ -1274,6 +1265,7 @@ export default function Docs({
         )}
         {shelved && open && (
           <div
+            role="status"
             style={wall}
             className="mx-auto mb-2 flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-10 text-[11.5px]"
           >
@@ -1334,6 +1326,7 @@ export default function Docs({
         )}
         {bolted && !shelved && open && (
           <div
+            role="status"
             style={wall}
             className="mx-auto mb-2 flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-10 text-[11.5px]"
           >
@@ -1404,7 +1397,7 @@ export default function Docs({
           onMade={onKept}
           onLost={(doc) => picked.file === open?.file && putting.current?.(doc) === true}
           onError={(problem) => onError(saidPlainly(problem))}
-          onDone={() => setPicked(null)}
+          onDone={wordsBackAfter(() => setPicked(null))}
           onDrawn={drawNew}
         />
       )}

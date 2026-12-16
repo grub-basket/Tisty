@@ -34,6 +34,8 @@ interface Hands {
   setClashed: Dispatch<SetStateAction<Clash | null>>;
   onKept: (doc: { id: string; title: string }) => void;
   onError: (problem: unknown) => void;
+  onUnsaved?: (id: string, said: string) => void;
+  onSaved?: (id: string) => void;
   onSent: (body: string) => void;
   onWoven: (sent: string, woven: string, own: boolean) => void;
 }
@@ -48,6 +50,7 @@ const lateFromCore = (problem: unknown) =>
 export function useKeeping(hands: Hands) {
   const { shaped, typed, lastRead, onScreen, held, missed, setClashed } = hands;
   const { onKept, onError, onSent, onWoven } = hands;
+  const { onUnsaved, onSaved } = hands;
   const [saving, setSaving] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [heldOpen, setHeldOpen] = useState<string | null>(null);
@@ -138,6 +141,7 @@ export function useKeeping(hands: Hands) {
           setHeldOpen((was) => (was === id ? null : was));
           setClashed(null);
           setSaved((many) => many + 1);
+          onSaved?.(id);
           if (fresh) {
             remembered(lastRead.current, id, { text, print: fresh.print });
             tellKept(fresh, id);
@@ -180,7 +184,8 @@ export function useKeeping(hands: Hands) {
             // Each refused autosave tells the same clash again: the bar stays put and only its words move.
             const now = { torn: (e as Clash).torn, front: (e as Clash).front };
             setClashed((was) => (sameClash(was, now) ? was : now));
-          } else onError(saidPlainly(e));
+          } else if (onUnsaved) onUnsaved(id, saidPlainly(e));
+          else onError(saidPlainly(e));
         })
         .finally(() => {
           setSaving(false);
@@ -200,6 +205,8 @@ export function useKeeping(hands: Hands) {
       missed,
       setClashed,
       onError,
+      onUnsaved,
+      onSaved,
       tellKept,
       onWoven,
       stalled,
@@ -212,7 +219,8 @@ export function useKeeping(hands: Hands) {
     if (onScreen.current === id && !held.current) held.current = { id, body: text };
     if (retaken.current.has(id)) {
       noteTrouble("saveLate", id).catch(() => {});
-      onError(t("saveTurnLost"));
+      if (onUnsaved) onUnsaved(id, t("saveTurnLost"));
+      else onError(t("saveTurnLost"));
       return;
     }
     retaken.current.add(id);

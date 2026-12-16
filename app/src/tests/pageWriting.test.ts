@@ -1351,6 +1351,17 @@ describe("blocks chosen with Escape", () => {
     expect(chosenNow()).toEqual([]);
   });
 
+  it("leaves the caret alone while a notice stands, since that Esc is the notice's", () => {
+    writer();
+    caretIn("Uno ", 1);
+    const notice = document.createElement("div");
+    notice.setAttribute("data-notice", "");
+    document.body.append(notice);
+    expect(press("Escape").defaultPrevented).toBe(false);
+    expect(chosenNow()).toEqual([]);
+    notice.remove();
+  });
+
   it("takes the chosen blocks away in one step, which Ctrl+Z brings back", () => {
     const said = writer();
     caretIn("Uno ", 1);

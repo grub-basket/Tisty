@@ -14,10 +14,11 @@ import {
 import { decidesByBlock, decidesWhole } from "./deciding";
 import { freshness } from "./freshness";
 import { useNote } from "./glance";
+import { chosenAtStart, useLeftDoc } from "./lastDoc";
 import { DOC_ASIDE_FROM } from "./layout";
 import { useListening } from "./listening";
 import { useMarking } from "./marking";
-import { onlyKept, useOnly, useOnlyAlive, useWholesAlive } from "./only";
+import { useOnly, useOnlyAlive, useWholesAlive } from "./only";
 import { saidPlainly } from "./refusal";
 import { useCalledTasks, useWakeOffer } from "./reminding";
 import { asksShape, type ShapeChoice } from "./reshaping";
@@ -28,7 +29,7 @@ import type { Asked, MenuOpen, Shaping, Torn } from "./ui/Layers";
 import { useParcels } from "./ui/Parcels";
 import { SETTLING_MS } from "./ui/Sure";
 import { usePapers } from "./usePapers";
-import { type Chosen, type Slice, useReach } from "./views";
+import { type Chosen, useReach } from "./views";
 import { useAloneOffer, useAloud, useTight, useUpdates } from "./watching";
 
 export type Mode = "columns" | "sheet";
@@ -38,6 +39,7 @@ export function useWindow() {
   const tight = useTight();
   const { aloud, say } = useAloud();
   const [error, setError] = useState<string | null>(null);
+  const [loss, setLoss] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | undefined>();
   const [captured, setCaptured] = useState<Task | undefined>();
   const [cheered, setCheered] = useState<Task | undefined>();
@@ -53,11 +55,8 @@ export function useWindow() {
       return "columns";
     }
   });
-  const [chosen, setChosen] = useState<Chosen>(() => ({
-    named: "tasks",
-    slice: (localStorage.getItem("tisty.slice") as Slice) ?? "today",
-    lists: onlyKept(),
-  }));
+  const [chosen, setChosen] = useState<Chosen>(chosenAtStart);
+  useLeftDoc(chosen, setChosen);
   const [found, setFound] = useState<Found | null>(null);
   const [query, setQuery] = useState("");
   const settingsDesk = useSettingsDesk();
@@ -122,6 +121,11 @@ export function useWindow() {
     (problem: unknown) => setError(typeof problem === "string" ? problem : saidPlainly(problem)),
     [],
   );
+  const hush = useCallback((said: string) => {
+    const gone = (was: string | null) => (was === said ? null : was);
+    setError(gone);
+    setLoss(gone);
+  }, []);
 
   const [held, setHeld] = useState<Task | undefined>();
   const acted = useRef<string | null>(null);
@@ -208,6 +212,8 @@ export function useWindow() {
     say,
     error,
     setError,
+    loss,
+    setLoss,
     selected,
     setSelected,
     captured,
@@ -275,6 +281,7 @@ export function useWindow() {
     carried,
     lookForAStar,
     told,
+    hush,
     held,
     setHeld,
     acted,

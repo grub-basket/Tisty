@@ -129,7 +129,7 @@ describe("Ideas in a library that holds nothing yet", () => {
 
     await user.click(row);
 
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[data-notice]")).not.toBeNull());
   });
 
   it("hides from its own menu before it holds anything", async () => {

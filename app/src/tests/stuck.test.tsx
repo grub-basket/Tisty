@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -69,6 +69,13 @@ beforeEach(() => {
   };
 });
 
+const quietLine = () =>
+  waitFor(() => {
+    const line = document.querySelector<HTMLElement>("[data-notice]");
+    expect(line).not.toBeNull();
+    return line as HTMLElement;
+  });
+
 describe("a shared folder that belongs to another history", () => {
   it("says so on opening instead of leaving the machine quietly alone", async () => {
     settling = {
@@ -79,7 +86,7 @@ describe("a shared folder that belongs to another history", () => {
     };
     render(<App />);
 
-    const said = await screen.findByRole("alert");
+    const said = await quietLine();
     expect(said.textContent).toMatch(/nothing is syncing/i);
   });
 
@@ -92,7 +99,7 @@ describe("a shared folder that belongs to another history", () => {
     };
     render(<App />);
 
-    const said = await screen.findByRole("alert");
+    const said = await quietLine();
     expect(said.textContent).not.toContain("01M01PS9GC");
   });
 
@@ -105,7 +112,7 @@ describe("a shared folder that belongs to another history", () => {
     };
     render(<App />);
 
-    const said = await screen.findByRole("alert");
+    const said = await quietLine();
     expect(said.textContent).toMatch(/settings/i);
     expect(said.textContent).toMatch(/backed up/i);
   });
@@ -119,7 +126,7 @@ describe("a shared folder that belongs to another history", () => {
     };
     render(<App />);
 
-    const said = await screen.findByRole("alert");
+    const said = await quietLine();
     expect(said.textContent).toMatch(/nothing is syncing/i);
     expect(said.textContent).not.toContain("01M01PS9GC");
   });
@@ -133,13 +140,14 @@ describe("a shared folder that belongs to another history", () => {
     };
     render(<App />);
 
-    expect((await screen.findByRole("alert")).textContent).toBeTruthy();
+    expect((await quietLine()).textContent).toBeTruthy();
   });
 
   it("stays quiet when the carry went through", async () => {
     render(<App />);
     await screen.findByText("call the bank");
 
+    expect(document.querySelector("[data-notice]")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
@@ -151,7 +159,7 @@ describe("a store written by a newer Tisty", () => {
       cmd === "settle_in" ? Promise.reject({ code: "storeNewer" }) : was(cmd, args);
     render(<App />);
 
-    const said = await screen.findByRole("alert");
+    const said = await quietLine();
     expect(said.textContent).toMatch(/newer Tisty/i);
     expect(said.textContent).not.toMatch(/schema/i);
   });
@@ -184,7 +192,7 @@ describe("a store written by a newer Tisty", () => {
     };
     render(<App />);
 
-    const said = await screen.findByRole("alert");
+    const said = await quietLine();
     await userEvent.click(within(said).getByRole("button", { name: /^update$/i }));
 
     expect(asked).toContain("update_install");

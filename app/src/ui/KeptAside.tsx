@@ -6,6 +6,7 @@ import { sure } from "../sure";
 import Modal from "./Modal";
 import { BAR } from "./SaveBars";
 import { MILD } from "./Tidied";
+import { keepsWords } from "./wordsBack";
 
 interface Props {
   file: string;
@@ -32,7 +33,7 @@ export default function KeptAside({ file, style, writable, onPutBack, onError }:
   };
   return (
     <>
-      <div role="status" style={style} className={BAR}>
+      <div role="status" onMouseDown={keepsWords} style={style} className={BAR}>
         <span className="text-soft">{t("asideKept")}</span>
         <button type="button" onClick={() => setShown(true)} className={MILD}>
           {t("asideRecover")}

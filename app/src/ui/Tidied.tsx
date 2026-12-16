@@ -14,6 +14,7 @@ import {
   pointedWord,
 } from "../tidying";
 import { clientNamed } from "../who";
+import { keepsWords } from "./wordsBack";
 
 const INLINE = "mb-2 flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px]";
 const BAR = `mx-auto px-10 ${INLINE}`;
@@ -139,7 +140,7 @@ export function MarkBar({
       .catch((e) => onError(saidPlainly(e)));
   };
   return (
-    <div style={style} className={BAR}>
+    <div role="status" onMouseDown={keepsWords} style={style} className={BAR}>
       <span className="font-medium text-hue-teal">
         <span aria-hidden="true">◆ </span>
         {said ? <Reason mark={mark} known={known} onDoc={onDoc} onTask={onTask} /> : who}
@@ -194,7 +195,7 @@ interface CompactProps {
 export function CompactBar({ own, style, last, backable, onUndo, onKeep }: CompactProps) {
   if (!own.compacted) return null;
   return (
-    <div style={style} className={BAR}>
+    <div role="status" onMouseDown={keepsWords} style={style} className={BAR}>
       <span className="font-medium text-hue-teal">
         <span aria-hidden="true">◇ </span>
         {compactedBy(own, last)}
@@ -221,7 +222,7 @@ interface StirredProps {
 
 export function StirredBar({ style, said, see, onBack, onGone }: StirredProps) {
   return (
-    <div style={style} className={style ? BAR : INLINE}>
+    <div role="status" onMouseDown={keepsWords} style={style} className={style ? BAR : INLINE}>
       <span className="text-soft">{said}</span>
       {see && (
         <button type="button" onClick={see.onPick} className={MILD}>

@@ -14,6 +14,7 @@ import {
   pageJump,
   pageReach,
 } from "./macKeys";
+import { noticeWaiting } from "./noticeFoot";
 import type { Begun } from "./pageBegun";
 import type { Beside } from "./pageBeside";
 import type { Caret, Taken } from "./pageCaret";
@@ -597,7 +598,12 @@ export const keysOn = (
     if (jump && (loose || onSheet(page, event))) return jumped(event, jump === "start");
     if (!onSheet(page, event)) return;
     if (event.key === "Escape") {
-      if (!event.defaultPrevented && !leftHere() && writer.kept?.lead === undefined)
+      if (
+        !event.defaultPrevented &&
+        !leftHere() &&
+        writer.kept?.lead === undefined &&
+        !noticeWaiting()
+      )
         choosing.choose(event);
       return;
     }

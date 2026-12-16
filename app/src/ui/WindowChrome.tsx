@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { platform } from "tisty-platform";
 import { t } from "../locales";
+import { keepsWords } from "./wordsBack";
 
 const { chrome } = platform;
 
@@ -109,6 +110,7 @@ export default function WindowChrome({ flush = false }: { flush?: boolean }) {
         {lights.map((one) => (
           <button
             type="button"
+            onMouseDown={keepsWords}
             key={one.key}
             onClick={acts[one.key]}
             aria-label={t(one.key)}
@@ -139,6 +141,7 @@ export default function WindowChrome({ flush = false }: { flush?: boolean }) {
       {buttons.map((button) => (
         <button
           type="button"
+          onMouseDown={keepsWords}
           key={button.key}
           onClick={acts[button.key]}
           aria-label={t(button.key)}

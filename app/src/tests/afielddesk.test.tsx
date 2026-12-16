@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -87,6 +87,8 @@ describe("a part the view leaves out, opened from the list", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: /0 of 1 parts closed/ }));
 
-    expect(await screen.findByText(/the history is locked/)).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector("[data-notice]")?.textContent).toMatch(/the history is locked/),
+    );
   });
 });

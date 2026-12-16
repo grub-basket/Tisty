@@ -3,8 +3,10 @@ import { saidPlainly } from "./refusal";
 
 export const keptAll = async (tries: Promise<string>[], onError: (said: string) => void) => {
   const done = await Promise.allSettled(tries);
-  const failed = done.find((one) => one.status === "rejected");
-  if (failed) onError(saidPlainly(failed.reason));
+  const failed = done.flatMap((one) =>
+    one.status === "rejected" ? [saidPlainly(one.reason)] : [],
+  );
+  if (failed.length) onError([...new Set(failed)].join(" · "));
   return done.flatMap((one) => (one.status === "fulfilled" ? [one.value] : [])).join("\n\n");
 };
 
