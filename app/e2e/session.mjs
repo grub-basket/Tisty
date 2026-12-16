@@ -92,7 +92,16 @@ const inTheMainWindow = async (browser) => {
   for (let tries = 0; tries < 50; tries += 1) {
     for (const handle of await browser.getWindowHandles()) {
       await browser.switchToWindow(handle);
-      if (await browser.execute(() => document.visibilityState === "visible" && innerWidth > 700)) return;
+      // Right after a launch the window can still show a blank document, which refuses the storage a case reads next.
+      const ready = () => {
+        try {
+          localStorage.length;
+          return document.visibilityState === "visible" && innerWidth > 700 && document.readyState === "complete";
+        } catch {
+          return false;
+        }
+      };
+      if (await browser.execute(ready)) return;
     }
     await new Promise((wait) => setTimeout(wait, 200));
   }
