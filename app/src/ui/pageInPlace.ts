@@ -64,6 +64,8 @@ export const inPlaceOn = (
   let looking: ReturnType<typeof setTimeout> | undefined;
   let drawing: ReturnType<typeof setTimeout> | undefined;
   let closing: Promise<void> = Promise.resolve();
+  // The block a press fell on while another was open, found again by its place if that one's writing draws it anew.
+  let pressedOn: { block: Element; held: InPlace; nth: number } | null = null;
   let walking: (() => void) | null = null;
   let live = true;
 
@@ -223,13 +225,29 @@ export const inPlaceOn = (
   // A press on the block being written would take the focus from its words before the click reaches it.
   const pressed = (event: MouseEvent) => {
     const target = event.target as Element | null;
+    // Only a press that closes another block's words moves the blocks before its click.
+    const block = open ? (target?.closest?.(HELD) ?? null) : null;
+    const held = block ? heldOf(block) : null;
+    const nth = block && held ? placeIn(page, block, held)?.nth : undefined;
+    pressedOn = block && held && nth !== undefined ? { block, held, nth } : null;
     if (open && target?.closest && open.block.contains(target) && !target.closest(".diagram-bar"))
       event.preventDefault();
   };
 
+  // Writing the block left open moves the blocks under it, or draws them anew, between the press and the click:
+  // a click that then lands beside every block goes to the one pressed.
+  const pressedAgain = (target: Element, pressing: boolean) => {
+    const was = pressedOn;
+    pressedOn = null;
+    // A click made with keys comes with no press of its own.
+    if (!was || !pressing || target.closest(HELD)) return target;
+    return was.block.isConnected ? was.block : (nthOf(was.held, was.nth) ?? target);
+  };
+
   const clicked = (event: MouseEvent) => {
-    const target = event.target as Element | null;
-    if (event.button !== 0 || modKey(event) || !onSheet(page, event) || !target?.closest) return;
+    const hit = event.target as Element | null;
+    if (event.button !== 0 || modKey(event) || !onSheet(page, event) || !hit?.closest) return;
+    const target = pressedAgain(hit, event.detail > 0);
     const formula = target.closest(SELECTOR.formula);
     if (formula && (!target.closest(".math-bar") || target.closest('[data-asked="code"]'))) {
       event.stopPropagation();

@@ -637,3 +637,77 @@ describe("walking over a drawn block with the arrow keys", () => {
     expect(formula()?.classList.contains("chosen-block")).toBe(false);
   });
 });
+
+describe("a formula pressed while another one is open", () => {
+  const TWO = "# T\n\n```math\nx\n```\n\n```math\ny\n```\n\nFin\n";
+
+  const openFirst = async () => {
+    open(TWO);
+    press(document.querySelectorAll("div.math")[0].querySelector("math"));
+    await flush();
+    expect(area()?.value).toBe("x");
+  };
+
+  const second = () => document.querySelectorAll("div.math")[1];
+
+  it("opens the pressed formula when the click lands on the page beside it", async () => {
+    await openFirst();
+
+    press(second().querySelector("math"), 1, "mousedown");
+    await flush();
+    press(sheet());
+    await flush();
+
+    expect(area()?.value).toBe("y");
+    expect(second().nextElementSibling?.classList.contains("in-place")).toBe(true);
+  });
+
+  it("opens the pressed formula's fresh copy when its block was drawn anew before the click", async () => {
+    await openFirst();
+
+    const old = second();
+    press(old.querySelector("math"), 1, "mousedown");
+    const fresh = old.cloneNode(true) as Element;
+    old.replaceWith(fresh);
+    press(sheet());
+    await flush();
+
+    expect(old.isConnected).toBe(false);
+    expect(area()?.value).toBe("y");
+    expect(fresh.nextElementSibling?.classList.contains("in-place")).toBe(true);
+  });
+
+  it("opens the pressed formula when the click lands on it", async () => {
+    await openFirst();
+
+    press(second().querySelector("math"), 1, "mousedown");
+    await flush();
+    press(second().querySelector("math"));
+    await flush();
+
+    expect(area()?.value).toBe("y");
+    expect(second().nextElementSibling?.classList.contains("in-place")).toBe(true);
+  });
+
+  it("opens nothing when a formula is pressed with no editor open and released on the page", async () => {
+    open(TWO);
+
+    press(second().querySelector("math"), 1, "mousedown");
+    press(sheet());
+    await flush();
+
+    expect(area()).toBeNull();
+    expect(calls("piece_in_place")).toHaveLength(0);
+  });
+
+  it("leaves a click made with keys to the page, not to the formula last pressed", async () => {
+    await openFirst();
+
+    press(second().querySelector("math"), 1, "mousedown");
+    await flush();
+    press(sheet(), 0);
+    await flush();
+
+    expect(area()?.value).not.toBe("y");
+  });
+});
