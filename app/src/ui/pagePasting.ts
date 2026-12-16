@@ -62,13 +62,15 @@ export const landedWords = (coming: Arrival, by: Translator): Promise<string> =>
   });
 };
 
-const HELD = String.raw`(?:[ \t]*>[ \t]?)*(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)?`;
+// Each `>` closes its own turn, so the blanks between quote marks have one way to be read and a long quote cannot stall the page.
+const QUOTED = String.raw`(?:(?:[ \t]*>)+[ \t]?)?`;
+const HELD = String.raw`${QUOTED}(?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)?`;
 const HEADING = new RegExp(String.raw`^(${HELD} {0,3})#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$`);
 const FENCE = new RegExp(String.raw`^${HELD}[ \t]*(\`{3,}|~{3,})(.*)$`);
 const UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
 const NOT_PROSE =
   /^(?:[ \t]*$| {4}|[ \t]*(?:(?:[-*+]|#{1,6}|\d{1,9}[.)])(?:[ \t]|$)|[>|]|`{3}|~{3}))/;
-const SPLIT = /^((?:[ \t]*>[ \t]?)*)((?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)?)(.*)$/;
+const SPLIT = new RegExp(String.raw`^(${QUOTED})((?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)?)(.*)$`);
 const UNBOLDABLE = /\*\*|\\$|^[-*_=\s]+$/;
 
 const closes = (fence: string, line: RegExpExecArray | null) =>

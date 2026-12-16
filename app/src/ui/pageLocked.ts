@@ -2,12 +2,17 @@ import { applied, type Edit } from "./pageEdits";
 
 const LABEL = /^#{1,6}(?:[ \t]|$)/;
 
-const HINT = /^<!--.*-->$/;
+// A hint is one whole line read as `<!-- ... -->`, a line break inside it being words.
+const hinted = (line: string) =>
+  line.length >= 7 &&
+  line.startsWith("<!--") &&
+  line.endsWith("-->") &&
+  !/[\r\u2028\u2029]/.test(line);
 
 type Kind = "label" | "hint" | "words";
 
 const kindOf = (line: string): Kind =>
-  LABEL.test(line) ? "label" : HINT.test(line) ? "hint" : "words";
+  LABEL.test(line) ? "label" : hinted(line) ? "hint" : "words";
 
 const counted = (text: string) => {
   const many = new Map<string, number>();

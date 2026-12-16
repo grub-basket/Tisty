@@ -100,4 +100,26 @@ describe("a diagram written on its opening line", () => {
     expect(headerAlone("classDiagram; class A", /^\s*classDiagram\b/)).toBe(false);
     expect(headerAlone("erDiagram; A ||--o{ B : has", /^\s*erDiagram\b/)).toBe(false);
   });
+
+  it("keeps a note and a semicolon after the header as part of it", () => {
+    const head = /^\s*graph\s+TD/;
+    for (const line of [
+      "graph TD",
+      "graph TD;",
+      "graph TD ; %% nota",
+      "graph TD %% x",
+      "graph TD;%%x",
+    ]) {
+      expect(headerAlone(line, head), line).toBe(true);
+    }
+    for (const line of ["graph TD; A-->B", "graph TD A-->B", "graph TD ;; %% x"]) {
+      expect(headerAlone(line, head), line).toBe(false);
+    }
+  });
+
+  it("answers at once to a header followed by a long run of blanks", () => {
+    const head = /^\s*graph\s+TD/;
+    expect(headerAlone(`graph TD${"\t".repeat(100000)}x`, head)).toBe(false);
+    expect(headerAlone(`graph TD${"\t".repeat(100000)};${" ".repeat(100000)}x`, head)).toBe(false);
+  }, 2000);
 });

@@ -43,3 +43,30 @@ describe("the words a task's page keeps around its section names", () => {
     expect(refused(MOVED)).toBe(false);
   });
 });
+
+describe("what a task's page reads as a hint", () => {
+  const withHint = (hint: string) => `## Notas\n${hint}\n\nalgo\n`;
+  const hintChanged = (hint: string) => {
+    const before = withHint(hint);
+    return lockedOut(document, before, changeOf(before, before.replace(hint, "x")));
+  };
+
+  it("lets a hint be changed while sections are edited and refuses what is not one", () => {
+    as("untitled", "shaping");
+    expect(hintChanged("<!-- Lo que haces -->")).toBe(false);
+    expect(hintChanged("<!---->")).toBe(false);
+    expect(hintChanged("<!-->")).toBe(true);
+    expect(hintChanged("<!--->")).toBe(true);
+    expect(hintChanged("<!-- a")).toBe(true);
+  });
+
+  it("does not take a line broken inside as a hint", () => {
+    as("untitled", "shaping");
+    expect(hintChanged("<!-- a\u2028b -->")).toBe(true);
+  });
+
+  it("reads a very long hint at once", () => {
+    as("untitled", "shaping");
+    expect(hintChanged(`<!-- ${"a ".repeat(100000)}-->`)).toBe(false);
+  }, 2000);
+});

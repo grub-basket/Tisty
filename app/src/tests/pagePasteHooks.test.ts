@@ -800,6 +800,15 @@ describe("unsectioned", () => {
     ["#tag y", "#tag y"],
     ["# a\ntexto\n### b", "**a**\ntexto\n**b**"],
     ["# a **b**", "\\# a **b**"],
+    ["> # Título", "> **Título**"],
+    [">  # x", ">  **x**"],
+    ["> > ## y", "> > **y**"],
+    [">> ## y", ">> **y**"],
+    ["> - # x", "> - **x**"],
+    ["  > # x", "  > **x**"],
+    ["> ```\n> # a\n> ```\n> # b", "> ```\n> # a\n> ```\n> **b**"],
+    ["- # x", "- **x**"],
+    ["> texto\n> ---", "> texto\n> \\---"],
   ])("turns %j into %j", (said, expected) => {
     expect(unsectioned(said, false)).toBe(expected);
   });
@@ -808,6 +817,16 @@ describe("unsectioned", () => {
     expect(unsectioned("# a\n## b ##\n#", true)).toBe("\\# a\n\\## b ##\n\\#");
     expect(unsectioned("> # a\n# T\n---", true)).toBe("> \\# a\n\\# T\n\n---");
   });
+
+  it.each(["> ", ">\t", "> >", " > "])(
+    "returns a quote nested forty deep of %j as it came, and fast",
+    (mark) => {
+      const said = `${mark.repeat(40)}texto`;
+      expect(unsectioned(said, false)).toBe(said);
+      expect(unsectioned(`${said}\n${said}`, true)).toBe(`${said}\n${said}`);
+    },
+    2000,
+  );
 });
 
 describe("landedWords", () => {
