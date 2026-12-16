@@ -1,0 +1,211 @@
+{
+  "jobs": [
+    {
+      "conclusion": "success",
+      "name": "what the branch touched",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "fmt",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / paced",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / windowed",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "frontend",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "advisories + licences",
+      "steps": []
+    },
+    {
+      "conclusion": null,
+      "name": "test / windows-latest 1/2",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "test / ubuntu-24.04 crates",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run ./.github/actions/toolchain"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo clippy --workspace --exclude tisty-gui --all-targets -- -D warnings"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo nextest run --workspace --exclude tisty-gui --no-tests=pass"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo test --doc --workspace --exclude tisty-gui"
+        },
+        {
+          "conclusion": "success",
+          "name": "The relay flag still passes its tests"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "news.json parses and matches version rules"
+        },
+        {
+          "conclusion": "skipped",
+          "name": "Locales compile and define the same keys"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job"
+        }
+      ]
+    },
+    {
+      "conclusion": null,
+      "name": "the page writes as it should in Edge on Windows",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "test / macos-latest",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "test / windows-latest 2/2",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "test / windows-latest clippy",
+      "steps": []
+    },
+    {
+      "conclusion": null,
+      "name": "the desktop window works when driven like a person",
+      "steps": []
+    },
+    {
+      "conclusion": null,
+      "name": "the installer installs, the program works and it uninstalls",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "markdown",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "coverage",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / same 4/4",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the Markdown guide draws",
+      "steps": []
+    },
+    {
+      "conclusion": "failure",
+      "name": "the page in WebKit and Chromium / macos native 3/4",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / same 2/4",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "npm advisories",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / macos native 2/4",
+      "steps": []
+    },
+    {
+      "conclusion": "failure",
+      "name": "the page in WebKit and Chromium / same 3/4",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / same 1/4",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / macos native 4/4",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / macos native fuzz",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / macos native 1/4",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / paper",
+      "steps": []
+    },
+    {
+      "conclusion": "failure",
+      "name": "the page writes the same in WebKit and Chromium",
+      "steps": []
+    },
+    {
+      "conclusion": null,
+      "name": "sonarcloud",
+      "steps": []
+    }
+  ]
+}

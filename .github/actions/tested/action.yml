@@ -1,5 +1,5 @@
 name: Tested when it landed
-description: Waits for CI on the tagged main commit and verifies the latest Rust and frontend ancestors passed real tests.
+description: Waits for CI on the tagged main commit and verifies the latest Rust and frontend ancestors passed real tests, on their own run or on the tagged commit's.
 
 inputs:
   token:
@@ -9,98 +9,9 @@ inputs:
 runs:
   using: composite
   steps:
-    # A tag can be placed on any commit; require ancestry on origin/main, CI green on HEAD,
-    # and real (non-skipped) test runs on the latest ancestors touching Rust/Tauri and frontend code.
     - name: This commit and its latest code ancestors were tested when they landed
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
         GH_REPO: ${{ github.repository }}
-      run: |
-        set -euo pipefail
-
-        git fetch --quiet origin main
-        if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-          echo "::error::${GITHUB_SHA:0:8} is not on origin/main, so this tag ships nothing"
-          exit 1
-        fi
-
-        # strict: the whole run must be green (the tagged commit). finished: an ancestor's run can fail
-        # on a job unrelated to its code (sonar, a flaky shard), so require_job_success reads the jobs
-        # that matter for it instead.
-        wait_for_run() {
-          local sha=$1 label=$2 strict=$3 attempt said
-          for attempt in $(seq 1 100); do
-            if ! said=$(gh run list --workflow ci.yml --commit "$sha" --event push \
-              --limit 1 --json databaseId,status,conclusion \
-              --jq 'if length == 0 then "" else .[0] | "\(.databaseId) \(.status) \(.conclusion)" end' \
-              2>"$RUNNER_TEMP/gh.err"); then
-              echo "::error::the run history could not be read: $(cat "$RUNNER_TEMP/gh.err")" >&2
-              exit 1
-            fi
-            case "$said" in
-              *" completed success")
-                echo "${said%% *}"
-                return 0
-                ;;
-              *" completed "*)
-                if [ "$strict" = "finished" ]; then
-                  echo "${said%% *}"
-                  return 0
-                fi
-                echo "::error::CI on $label (${sha:0:8}) ended ${said##*completed }, so this tag ships nothing" >&2
-                exit 1
-                ;;
-              "")
-                echo "no CI run for $label (${sha:0:8}) yet (${attempt}/100)" >&2
-                sleep 30
-                ;;
-              *)
-                echo "CI on $label (${sha:0:8}) is still running (${attempt}/100)" >&2
-                sleep 30
-                ;;
-            esac
-          done
-          echo "::error::fifty minutes and CI on $label (${sha:0:8}) has not finished, or never ran" >&2
-          exit 1
-        }
-
-        require_job_success() {
-          local run_id=$1 job_name=$2 label=$3 conclusion
-          # gh refuses --slurp with --jq, so the filter runs on each page and the last match wins.
-          if ! conclusion=$(gh api --paginate "repos/$GH_REPO/actions/runs/$run_id/jobs?per_page=100" \
-            --jq ".jobs[] | select(.name == \"$job_name\") | .conclusion // \"\"" \
-            2>"$RUNNER_TEMP/gh.err"); then
-            echo "::error::could not read jobs for run $run_id: $(cat "$RUNNER_TEMP/gh.err")"
-            exit 1
-          fi
-          conclusion=$(printf '%s\n' "$conclusion" | tail -n 1)
-          if [ "$conclusion" != "success" ]; then
-            echo "::error::$label requires '$job_name' in success on run $run_id, got '${conclusion:-missing}'"
-            exit 1
-          fi
-          echo "verified '$job_name' = success on run $run_id ($label)"
-        }
-
-        head_run=$(wait_for_run "$GITHUB_SHA" "HEAD" strict)
-        echo "the commit this tag names passed CI on main (run $head_run)"
-
-        rust_sha=$(git log --first-parent -n 1 --format=%H "$GITHUB_SHA" -- \
-          crates app/src-tauri docs/help locales Cargo.toml Cargo.lock rust-toolchain.toml features.toml contracts \
-          ':(exclude)app/src-tauri/resources/guide' ':(exclude)contracts/*.md' ':(exclude)locales/*.md')
-        if [ -n "$rust_sha" ]; then
-          rust_run=$(wait_for_run "$rust_sha" "latest Rust/Tauri ancestor" finished)
-          require_job_success "$rust_run" "test / ubuntu-24.04 crates" "Rust/Tauri"
-          require_job_success "$rust_run" "the installer installs, the program works and it uninstalls" "Rust/Tauri"
-        fi
-
-        front_sha=$(git log --first-parent -n 1 --format=%H "$GITHUB_SHA" -- \
-          app/src packages locales app/package.json app/index.html package.json package-lock.json contracts \
-          ':(exclude)app/src/news.json' ':(exclude)*.md')
-        if [ -n "$front_sha" ]; then
-          front_run=$(wait_for_run "$front_sha" "latest frontend ancestor" finished)
-          require_job_success "$front_run" "frontend" "frontend"
-          require_job_success "$front_run" "the page writes the same in WebKit and Chromium" "frontend"
-          require_job_success "$front_run" "the installer installs, the program works and it uninstalls" "frontend"
-          require_job_success "$front_run" "the desktop window works when driven like a person" "frontend"
-        fi
+      run: bash "$GITHUB_ACTION_PATH/tested.sh"

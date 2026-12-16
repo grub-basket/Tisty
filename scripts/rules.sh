@@ -885,6 +885,18 @@ the_ci_scope_holds() {
   fi
 }
 
+the_tested_gate_holds() {
+  if ! command -v jq > /dev/null; then
+    went_well "jq is not here, so the release's tested gate was not looked at"
+    return
+  fi
+  if bash .github/actions/tested/tested.test.sh > /dev/null 2>&1; then
+    went_well "the release's tested gate does what its tests say"
+  else
+    amiss ".github/actions/tested/tested.sh does not do what tested.test.sh says"
+  fi
+}
+
 # With --touched, only the rules that read a kind of path the commit touches run; a path of no kind runs them all, as CI does.
 touched=" other "
 everything=yes
@@ -900,6 +912,7 @@ case ${1:-} in
         scripts/mentions.mjs | scripts/mentions.test.mjs) touched+="mentions other " ;;
         scripts/generations.py | scripts/generations_test.py) touched+="caches other " ;;
         scripts/ci_scope.py | scripts/ci_scope_test.py) touched+="scope other " ;;
+        .github/actions/tested/* | .github/workflows/ci.yml) touched+="tested other " ;;
         crates/*/Cargo.toml) touched+="other " ;;
         crates/* | app/src-tauri/src/*) touched+="rust " ;;
         app/src/* | packages/*/src/* | packages/*/tests/*) touched+="front " ;;
@@ -946,6 +959,7 @@ only_when commits the_commit_check_holds
 only_when mentions the_mentions_check_holds
 only_when caches the_cache_sweep_holds
 only_when scope the_ci_scope_holds
+only_when tested the_tested_gate_holds
 when other every_package_says_its_licence
 when other the_contracts_hold
 when other the_floating_promises_check_holds

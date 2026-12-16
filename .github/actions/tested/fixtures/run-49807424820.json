@@ -1,0 +1,109 @@
+{
+  "jobs": [
+    {
+      "conclusion": "cancelled",
+      "name": "the page in WebKit and Chromium / macos native",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the installer installs, the program works and it uninstalls",
+      "steps": []
+    },
+    {
+      "conclusion": "skipped",
+      "name": "fmt",
+      "steps": []
+    },
+    {
+      "conclusion": "skipped",
+      "name": "npm advisories",
+      "steps": []
+    },
+    {
+      "conclusion": "skipped",
+      "name": "markdown",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "coverage",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "tests",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "sonarcloud",
+      "steps": []
+    },
+    {
+      "conclusion": "skipped",
+      "name": "test / ubuntu-24.04 crates",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "what the branch touched",
+      "steps": []
+    },
+    {
+      "conclusion": "skipped",
+      "name": "advisories + licences",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the Markdown guide draws",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / same",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / paced",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "frontend",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page writes as it should in Edge on Windows",
+      "steps": []
+    },
+    {
+      "conclusion": "skipped",
+      "name": "test / ${{ matrix.os }}${{ ((matrix.part && format(' {0}', matrix.part)) || '') }}",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the page in WebKit and Chromium / windowed",
+      "steps": []
+    },
+    {
+      "conclusion": "success",
+      "name": "the desktop window works when driven like a person",
+      "steps": []
+    },
+    {
+      "conclusion": "failure",
+      "name": "the page writes the same in WebKit and Chromium",
+      "steps": []
+    },
+    {
+      "conclusion": "failure",
+      "name": "CI / gate",
+      "steps": []
+    }
+  ]
+}
