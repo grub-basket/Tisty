@@ -18,11 +18,7 @@ export const INVARIANT =
 
 // Written and run with --pending, held out of the walks CI runs until the fix each waits on is in main.
 // Each is named, and each exemption the walks make for it says that name, to go when the fix lands.
-export const PENDING = [
-  "task-caret-lost: on a task's page the caret stays on the page after Delete on the blank line under a pasted fence: " +
-    "waits on that, as today it leaves the page and the next key finds no place (--start task --seed 4 --replay " +
-    "'[[\"click\",0.924,0.333],[\"press\",\"Escape\"],[\"type\",\"m\"],[\"paste\",{\"plain\":\"```\\ncódigo\\n```\"}],[\"press\",\"Delete\"],[\"menu\"]]')",
-];
+export const PENDING = [];
 
 const UNDO = ["press", "Meta+z"];
 const REDO = ["press", "Meta+Shift+z"];
@@ -59,17 +55,6 @@ const forgivenOut = (frame, errors) => {
     left.splice(at, 1);
     return false;
   });
-};
-
-// Pending `task-caret-lost`: on a task's page a key typed with the caret off the page finds no place, changes
-// nothing, and the page says so; forgiven in that shape only.
-const excused = (frame, held, was, step, state) => {
-  if (!held.start.inline || held.start.shaping || held.pending || !state.errors) return state;
-  const lost = (step[0] === "type" || step[0] === "menu") && was.anchored === false && state.text === was.text;
-  if (!lost) return state;
-  const told = state.errors.filter((said) => NO_PLACE.includes(said));
-  FORGIVEN.get(frame)?.spared.push(...told);
-  return { ...state, errors: state.errors.filter((said) => !told.includes(said)) };
 };
 
 const OPENED_MS = 400;
@@ -253,15 +238,13 @@ const brokenIn = (now, at) => {
 };
 
 const faultAfter = async (page, frame, was, step, at, last, held) => {
-  const now = excused(frame, held, was, step, await stateOf(page, frame));
+  const now = await stateOf(page, frame);
   const broken = brokenIn(now, at);
   if (broken) return { fault: broken };
   const keeps = !was.spread && !deletes(step);
   const lost = keeps && lettersLost(...lettered(step, was.text, now.text));
   if (lost) return { fault: { at, kind: "letters", said: lost } };
-  // Pending `task-caret-lost`: on a task's page a key typed with the caret off the page is not written.
-  const offPage = held.start.inline && !held.pending && was.anchored === false && now.text === was.text;
-  const squeezed = offPage ? null : spaceCollapsed(was, now, step);
+  const squeezed = spaceCollapsed(was, now, step);
   if (squeezed) return { fault: { at, kind: "spaces", said: squeezed } };
   const unmade = await blockAdded(page, frame, was, step);
   if (unmade) return { fault: { at, kind: "blocks", said: unmade } };
@@ -274,7 +257,7 @@ const faultAfter = async (page, frame, was, step, at, last, held) => {
     if (said) return { fault: { at, kind, said } };
   if ((at + 1) % DRAWN_EVERY !== 0 && !last) return { now };
   const fits = await settled(page);
-  const after = excused(frame, held, was, step, await stateOf(page, frame));
+  const after = await stateOf(page, frame);
   const late = brokenIn(after, at);
   if (late) return { fault: late };
   const lostLate = keeps && lettersLost(...lettered(step, was.text, after.text));

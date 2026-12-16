@@ -54,7 +54,7 @@ export type Standing = { readonly range: AbstractRange | null; readonly lagging:
 
 const FENCED = "figure.code[data-at]";
 export const FRONT = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
-const FENCE_LINE = /^[ \t]*(?:`{3,}|~{3,})[ \t]*\r?$/;
+const FENCE_LINE = /^[ \t]*(?:>[ \t]?)*[ \t]*(?:`{3,}|~{3,})[ \t]*\r?$/;
 const LINE_MARKS =
   /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/;
 
@@ -307,7 +307,13 @@ export const caretOn = (writer: Writer) => {
   const pastFence = (text: string, at: number): Kept | null => {
     const sheet = page.querySelector(".page");
     const byte = byteFrom(writer.reckoned, text, at);
-    const fence = (sheet ? topsAt(sheet, byte) : []).find((one) => one.matches(FENCED));
+    // A fence in a quote is drawn inside it, so it is looked for under the page's blocks too.
+    const fence = (sheet ? topsAt(sheet, byte) : [])
+      .flatMap((top) => [top, ...top.querySelectorAll(FENCED)])
+      .find((one) => {
+        const span = one.matches(FENCED) ? placeOf(one) : null;
+        return span !== null && span[0] <= byte && byte <= span[1];
+      });
     const span = placeOf(fence);
     if (!span) return null;
     const start = unitFrom(writer.reckoned, text, span[0]);
