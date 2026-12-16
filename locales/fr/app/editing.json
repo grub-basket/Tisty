@@ -1,4 +1,5 @@
 {
+  "headingIsSection": "Dans une tâche, les titres sont ses sections, donc les marques que tu as tapées restent des mots",
   "keyNoPlace": "Cette touche n'a trouvé aucun endroit où s'écrire dans la page, donc rien n'a été écrit",
   "keysBelowBlock": "Cette partie ne s'écrit pas ici, donc ce que tu as tapé est sur une ligne en dessous",
   "textSize": "Taille du texte",

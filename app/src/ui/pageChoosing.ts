@@ -1,5 +1,6 @@
 import { charsAt } from "tisty-editor/read";
 import { letterOf, modKey, moveKey } from "./macKeys";
+import type { Begun } from "./pageBegun";
 import type { Beside } from "./pageBeside";
 import type { Caret } from "./pageCaret";
 import type { Span } from "./pageEdits";
@@ -13,6 +14,8 @@ import { unbroken } from "./tails";
 
 export const CHOSEN = "chosen-block";
 
+const HEADINGS = "h1, h2, h3, h4, h5, h6";
+
 // A list item's opening: its indent, its number if any, and its marker.
 const MARK = /^([ \t]*)(\d*)([-*+.)])(?=[ \t]|$)/;
 
@@ -20,8 +23,21 @@ export type Choosing = ReturnType<typeof choosingOn>;
 
 // Escape chooses the list item or else the block the caret stands in, and Escape again or Shift with an arrow takes in more.
 // Ctrl+C, Ctrl+X and Ctrl+D copy, cut and duplicate them whole, and letting go with Escape leaves the caret where it stood.
-export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside: Beside) => {
+export const choosingOn = (
+  writer: Writer,
+  caret: Caret,
+  laying: Laying,
+  beside: Beside,
+  begun: Begun,
+) => {
   const { page, hands } = writer;
+  // Where the name of a section emptied by taking its blocks starts, to begin a line under it once the page is drawn.
+  let emptiedAt: number | null = null;
+  // The words before that take: a drawing of them is older than the take, so the mark waits for the next one.
+  let emptiedFrom = "";
+  // The blocks the take removed, and the words just after it, seen while the page still draws them.
+  let emptiedTaken: readonly Element[] = [];
+  let emptiedTo: string | null = null;
   let chosen: { anchor: number; head: number } | null = null;
   let item: Element | null = null;
   // Where the chosen item starts, so the item drawn anew in its place is chosen again.
@@ -40,8 +56,40 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
     return [Math.min(chosen.anchor, chosen.head), Math.max(chosen.anchor, chosen.head)] as const;
   };
 
+  // A template's comment under a section's name is its hint: what a line begun after it opens with, or null for no hint.
+  const hintOf = (one: Element | undefined): string | null => {
+    const at = one?.matches("div[data-at]") ? placeOf(one) : null;
+    if (!at) return null;
+    const text = hands.text();
+    const said = /^<!--([\s\S]*?)-->$/.exec(
+      text.slice(charsAt(text, at[0]), charsAt(text, at[1])).trim(),
+    );
+    if (!said) return null;
+    return /^-\s*\[ \]/.test(said[1].trim()) ? "- [ ] " : "";
+  };
+
   const shown = () => {
     for (const one of page.querySelectorAll(`.${CHOSEN}`)) one.classList.remove(CHOSEN);
+    // The words change before the page draws them: a drawing that still shows the taken blocks waits for the
+    // one that drops them, unless other words came in between.
+    const early = emptiedAt !== null && emptiedTaken.some((one) => one.isConnected);
+    if (early && hands.text() !== emptiedFrom) {
+      emptiedTo ??= hands.text();
+      if (emptiedTo !== hands.text()) emptiedAt = null;
+    } else if (emptiedAt !== null && hands.text() !== emptiedFrom) {
+      const all = tops();
+      const at = all.findIndex((one) => placeOf(one)?.[0] === emptiedAt);
+      emptiedAt = null;
+      // The template's hint under a name is part of it, so the line is begun after it, as a press on the hint begins it.
+      const hint = hintOf(all[at + 1]);
+      const near = hint === null ? all[at] : all[at + 1];
+      const end = placeOf(near)?.[1];
+      const next = all[at + (hint === null ? 1 : 2)];
+      // Only a section still empty once the page is drawn begins its line: a refused or overtaken take leaves it.
+      const still = !next || next.matches(HEADINGS);
+      if (at >= 0 && near && still && end !== undefined)
+        begun.begin(charsAt(hands.text(), end), hint ?? "", near);
+    }
     if (item && !item.isConnected) {
       const items = Array.from(page.querySelectorAll(".page li[data-at]"));
       held(items.find((one) => itemAt !== null && placeOf(one)?.[0] === itemAt) ?? null);
@@ -97,8 +145,7 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
     shown();
     if (laid && writable) caret.laidAt(endIn(writable));
   };
-  const fixed = (one: Element | undefined) =>
-    Boolean(one?.matches("h1, h2, h3, h4, h5, h6")) && sectioned(page);
+  const fixed = (one: Element | undefined) => Boolean(one?.matches(HEADINGS)) && sectioned(page);
 
   const choose = (event: KeyboardEvent) => {
     const block = caret.blockOfCaret();
@@ -149,13 +196,24 @@ export const choosingOn = (writer: Writer, caret: Caret, laying: Laying, beside:
     const both = ends();
     const one = span();
     if (!both || !one) return;
-    const after = placeOf(tops()[both[1] + 1]);
+    const all = tops();
+    const after = placeOf(all[both[1] + 1]);
     const text = hands.text();
+    // A task's section left with nothing under its name and its hint keeps the caret in it, as a line begun there.
+    const hinted = hintOf(all[both[0] - 1]) !== null;
+    const name = all[both[0] - (hinted ? 2 : 1)];
+    const next = all[both[1] + 1];
+    const named = (top: Element | undefined) => Boolean(top?.matches(HEADINGS));
+    const emptied = sectioned(page) && named(name) && (!next || named(next));
     let from = one.from;
     if (!after) while (text[from - 1] === "\n" && text[from - 2] === "\n") from--;
     const to = after ? charsAt(text, after[0]) : text.length;
     chosen = null;
     shown();
+    emptiedAt = emptied ? (placeOf(name)?.[0] ?? null) : null;
+    emptiedFrom = text;
+    emptiedTaken = emptied ? all.slice(both[0], both[1] + 1) : [];
+    emptiedTo = null;
     laying.put({ from, to, insert: "" }, from);
   };
 

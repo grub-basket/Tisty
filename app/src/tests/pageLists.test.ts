@@ -106,6 +106,45 @@ describe("words pasted that open with a block of their own", () => {
   });
 });
 
+describe("words pasted under a table", () => {
+  const pasted = (text: string, at: number, said: string) =>
+    text.slice(0, at) + pastedAround(text, at, at, said) + text.slice(at);
+  const TABLE = "| a | b |\n|---|---|\n| 1 | 2 |\n";
+  const NEW = "| c | d |\n|---|---|\n| 3 | 4 |";
+
+  it.each([
+    ["a table starts after a blank line", TABLE, TABLE.length, NEW, `${TABLE}\n${NEW}`],
+    ["plain words start after a blank line", TABLE, TABLE.length, "hola", `${TABLE}\nhola`],
+    [
+      "words under a table in a note stay in the note",
+      "> | a |\n> ",
+      10,
+      "hola",
+      "> | a |\n> \n> hola",
+    ],
+    [
+      "a table under a table in a note stays in the note",
+      "> | a |\n> ",
+      10,
+      "| c |\n|---|",
+      "> | a |\n> \n> | c |\n> |---|",
+    ],
+    ["words not under a table are left as they are", "uno\n", 4, "hola", "uno\nhola"],
+    ["a table not under a table is left as it is", "uno\n", 4, NEW, `uno\n${NEW}`],
+    ["a line with words is left as it is", "| a |\nuno", 9, "hola", "| a |\nunohola"],
+  ])("%s", (_, text, at, said, expected) => {
+    expect(pasted(text, at, said)).toBe(expected);
+  });
+});
+
+describe("words pasted under a table row inside code", () => {
+  it("add no lead, as a row there is only letters", () => {
+    expect(pastedAround("| a |\n", 6, 6, "hola", true)).toBe("hola");
+    expect(pastedAround("| a |\n", 6, 6, "| c |\n|---|", true)).toBe("| c |\n|---|");
+    expect(pastedAround("| a |\n", 6, 6, "hola", false)).toBe("\nhola");
+  });
+});
+
 describe("a format over words chosen across blocks", () => {
   const wrapped = (text: string, chosen: string, open: string, close = open) => {
     const from = text.indexOf(chosen);

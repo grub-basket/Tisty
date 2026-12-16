@@ -4,8 +4,6 @@ import { dragged } from "./battery.mjs";
 
 const BOLD_ENDS = "BF-07: a second Ctrl+B keeps the bold for a letter or a period after it";
 const UNDO_IN_STRETCHES = "Ctrl+Z takes everything typed without a 1 s pause (approved: undo by stretches)";
-const BREAK_BACK = "BF-16: Backspace after a page break does not take it away";
-const TASK_HEADING = "UX-09: a typed ## in a task stays as words and nothing says titles are its sections";
 const SHORTCUTS = "Ctrl+/ shows no list of shortcuts (approved)";
 const NEW_KEY = "new: no shortcut yet";
 const PDF_ASKED = "new: Ctrl+P should open the PDF preview";
@@ -178,7 +176,7 @@ export const GESTURES = [
       await hands.press("Backspace");
     },
     want: /^# T\n\nAntes\n*$/,
-    pending: BREAK_BACK,
+    
   },
   {
     name: "g8_07HeadingMarkInATaskSaysTitlesAreSections",
@@ -193,7 +191,7 @@ export const GESTURES = [
       if (!(await windowSays(page, /secci[oó]n|section/))) await told(page, "nothing said a task's titles are its sections");
     },
     want: "## Descripción\n\nAntes\n\n\\## Sub\n\n## Para estar lista\n\n- [ ] paso\n",
-    pending: TASK_HEADING,
+    
   },
   {
     name: "g8_08CtrlSlashShowsTheShortcuts",

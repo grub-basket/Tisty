@@ -980,21 +980,19 @@ describe("Cmd as the command key on a Mac, where Control is the text's", () => {
       });
     });
 
-    it("lays the caret at the end of the last block, with no line begun, when a task's hint ends the page", async () => {
+    it("begins the section a task's hint ends the page with, as a press on the hint does", async () => {
       on(WINDOWS);
       const body = "## Al cerrarla\n\n<!-- Que queda hecho -->\n";
       const said = await written(
         body,
         '<h2 data-at="0-14"><span data-src="3-14">Al cerrarla</span></h2>' +
-          '<div class="hint" data-hint="Que queda hecho" data-at="16-39" contenteditable="false"></div>',
+          '<div class="hint" data-hint="Que queda hecho" data-at="16-40" contenteditable="false"></div>',
       );
       caretIn("Al cerrarla", 1);
       expect(keyOn(sheet(), "End", { ctrlKey: true }).defaultPrevented).toBe(true);
-      expect(document.querySelector("[data-ghost]")).toBeNull();
-      const held = document.getSelection();
-      expect([held?.anchorNode, held?.anchorOffset]).toEqual([piece("Al cerrarla"), 11]);
-      expect(typed("Q")).toBe(true);
-      expect(said).toEqual([]);
+      expect(document.querySelector("[data-ghost]")).not.toBeNull();
+      typed("Q");
+      expect(said[said.length - 1]).toBe("## Al cerrarla\n\n<!-- Que queda hecho -->\n\nQ\n");
     });
 
     it("lays the caret at the start of the first block, with no line begun, when a hint opens the page", async () => {

@@ -1,5 +1,6 @@
 import { SLASHED, type Slashed } from "tisty-editor/edit";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../locales";
 import { type Hands, type PageWriting, writtenOn } from "../ui/pageWriting";
 
 const escaped = (said: string) => said.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -518,13 +519,63 @@ describe("a line just begun, left with Backspace", () => {
     expect(text()).toBe("- a\n");
   });
 
-  it("is cancelled when a break was laid and nothing was written under it", async () => {
+  it("takes the break away with the line begun under it when nothing was written there", async () => {
     open("Uno\n", 3);
     ctrl("Enter");
     await settle();
     back();
     expect(document.querySelector("[data-ghost]")).toBeNull();
-    expect(text()).toBe("Uno\n\n---\n");
+    expect(text()).toBe("Uno\n");
+  });
+
+  it("takes the break away when its place runs over the line end after it, as the core draws it", async () => {
+    open("Uno\n", 3);
+    ctrl("Enter");
+    await settle();
+    const rule = document.querySelector("hr[data-at]") as HTMLElement;
+    const [from, to] = (rule.dataset.at ?? "").split("-").map(Number);
+    rule.dataset.at = `${from}-${(to ?? 0) + 1}`;
+    back();
+    expect(document.querySelector("[data-ghost]")).toBeNull();
+    expect(text()).toBe("Uno\n");
+  });
+
+  it("takes a break laid mid-document away with the line begun under it, and undo follows", async () => {
+    open("Uno\n\nDos\n", 3);
+    ctrl("Enter");
+    await settle();
+    expect(text()).toContain("---");
+    back();
+    expect(document.querySelector("[data-ghost]")).toBeNull();
+    expect(text()).toBe("Uno\n\nDos\n");
+    ctrl("z");
+    const undone = text();
+    ctrl("z");
+    expect(undone).toBe("Uno\n\n---\n\nDos\n");
+    expect(text()).toBe("Uno\n\nDos\n");
+  });
+
+  it("keeps the break laid when Delete drops the line begun under it", async () => {
+    open("Uno\n\nDos\n", 3);
+    ctrl("Enter");
+    await settle();
+    const laid = text();
+    expect(laid).toContain("---");
+    forward();
+    expect(document.querySelector("[data-ghost]")).toBeNull();
+    expect(text()).toBe(laid);
+  });
+
+  it("does not take the break once a letter was typed under it (documented)", async () => {
+    open("Uno\n", 3);
+    ctrl("Enter");
+    await settle();
+    type("x");
+    const typed = text();
+    expect(typed).toContain("---");
+    back();
+    back();
+    expect(text()).toContain("---");
   });
 
   it("joins the block above when a paragraph begun with Enter gets a Backspace", async () => {
@@ -1775,5 +1826,85 @@ describe("a page break laid after a line broken inside a paragraph", () => {
     ctrl("Enter");
     await settle();
     expect(text()).not.toMatch(/é\n---/);
+  });
+});
+
+describe("a heading typed on a task's page", () => {
+  afterEach(() => document.documentElement.classList.remove("untitled", "shaping"));
+
+  // The words "##" alone on a line, drawn as a paragraph, as a page that kept them as words shows them.
+  const bare = (body: string, more: Partial<Hands>) => {
+    const one = writer(body, more);
+    const lines = linesOf(body);
+    sheet().innerHTML = lines
+      .filter((line) => line.text)
+      .map(
+        (line) =>
+          `<p data-at="${line.from}-${line.end}">${span(line.from, line.end, line.text)}</p>`,
+      )
+      .join("");
+    writing?.drawn();
+    return one;
+  };
+
+  it("stays words and the page says why once, however many times it is typed", () => {
+    document.documentElement.classList.add("untitled");
+    const lost = vi.fn();
+    bare("##\n\n##\n", { lost });
+    at(2);
+    type(" ");
+    expect(text()).toBe("\\## \n\n##\n");
+    expect(lost).toHaveBeenCalledTimes(1);
+    expect(lost).toHaveBeenCalledWith(t("headingIsSection"));
+    at(text().lastIndexOf("##") + 2);
+    type(" ");
+    expect(text()).toBe("\\## \n\n\\## \n");
+    expect(lost).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing in a document", () => {
+    const lost = vi.fn();
+    bare("##\n", { lost });
+    at(2);
+    type(" ");
+    expect(text()).not.toContain("\\");
+    expect(lost).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ctrl+End and Ctrl+Home over a section still empty", () => {
+  const HINTED =
+    '<h2 data-at="0-9"><span data-src="3-8">Pasos</span></h2><div class="hint" data-at="10-32" contenteditable="false"></div>';
+  const BODY = "## Pasos\n\n<!-- Lo que haces -->\n";
+
+  const hinted = () => {
+    open(BODY, 3);
+    sheet().innerHTML = HINTED;
+    writing?.drawn();
+  };
+
+  afterEach(() => document.documentElement.classList.remove("untitled", "shaping"));
+
+  it("begins a line in the section with Ctrl+End, as a press on its hint does", async () => {
+    hinted();
+    const event = ctrl("End");
+    await settle();
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.querySelector("[data-ghost]")).not.toBeNull();
+  });
+
+  it("leaves Ctrl+Home alone", async () => {
+    hinted();
+    ctrl("Home");
+    await settle();
+    expect(document.querySelector("[data-ghost]")).toBeNull();
+  });
+
+  it("leaves Ctrl+End alone while the page is being shaped", async () => {
+    hinted();
+    document.documentElement.classList.add("shaping");
+    ctrl("End");
+    await settle();
+    expect(document.querySelector("[data-ghost]")).toBeNull();
   });
 });

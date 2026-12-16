@@ -108,8 +108,24 @@ describe("leaving the Markdown view tidies nothing", { concurrency: false }, () 
 
   it("changes only the letter written when the task's page is edited in the Markdown view", async () => {
     await toggled();
-    await run.browser.keys(["Control", "End"]);
-    await keyed(run.browser, "Q");
+    // Ctrl+End on a task's page begins its last section when only a hint holds it, a line of its own: the letter goes at
+    // the end of the last line written instead, wherever the view falls.
+    await inSheet(run.browser, async () => {
+      const found = await run.browser.execute((said) => {
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const one = walk.currentNode;
+          if (one.data.includes(said)) {
+            document.querySelector(".page")?.focus();
+            document.getSelection()?.collapse(one, one.data.length);
+            return true;
+          }
+        }
+        return false;
+      }, TASK_LAST);
+      assert.ok(found, `the task's page shows no "${TASK_LAST}"`);
+      await keyed(run.browser, "Q");
+    });
     await toggled();
     await run.browser.pause(1000);
     // The task's file was saved with the paste, so the save the letter brings is waited for, not just a still file.

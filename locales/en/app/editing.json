@@ -1,4 +1,5 @@
 {
+  "headingIsSection": "On a task, titles are its sections, so the marks you typed stay as words",
   "keyNoPlace": "That key found no place on the page to be written, so nothing was written",
   "keysBelowBlock": "This part is not written in place, so what you typed went on a line under it",
   "textSize": "Text size",

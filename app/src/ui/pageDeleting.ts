@@ -47,7 +47,7 @@ import {
   wordsStartAt,
 } from "./pageNodes";
 import { placeOf } from "./pagePlaces";
-import { startIn } from "./pageSpots";
+import { GHOST, startIn } from "./pageSpots";
 import { wholeReach } from "./pageWholes";
 import { choiceKept, keptUnlaid, titleBegun, type Writer } from "./pageWriter";
 
@@ -109,14 +109,39 @@ export const deletingOn = (
     const beside = placedBeside(top, back);
     const shown = beside && aloneOnLine(beside) ? beside.querySelector(EMBED) : null;
     if (shown) return embedGone(hands.text(), shown);
-    const at = beside && goesWhole(beside) ? placeOf(beside) : null;
-    if (!beside || !at) return null;
+    return beside && goesWhole(beside) ? pieceSpan(beside) : null;
+  };
+
+  const pieceSpan = (beside: Element): Span | null => {
+    const at = placeOf(beside);
+    if (!at) return null;
     const text = hands.text();
     const after = placeOf(placedBeside(beside, false));
     if (after) return { from: charsAt(text, at[0]), to: charsAt(text, after[0]) };
     // The last piece of a page takes the blank line above it too, so the page ends at its last words.
     const from = charsAt(text, at[0]);
     return { from: text.slice(0, from).trimEnd().length, to: charsAt(text, at[1]) };
+  };
+
+  // A line begun under a break just laid is the new sheet's start, so Backspace there takes the break with the line.
+  // A break that was already on the page stays: the line begun under it goes alone.
+  const breakBehind = (kind: string): Span | null => {
+    if (!backward(kind)) return null;
+    const ghost = page.querySelector(GHOST);
+    const beside = ghost && placedBeside(ghost, true);
+    const at = beside?.matches("hr") ? placeOf(beside) : null;
+    const last = writer.turns.undone[writer.turns.undone.length - 1];
+    if (!beside || !at || !last) return null;
+    const text = hands.text();
+    // The break's place runs over the line end after it, which the turn that laid it may not have written.
+    const from = charsAt(text, at[0]);
+    const to = from + text.slice(from, charsAt(text, at[1])).trimEnd().length;
+    const laid = last.from <= from && last.from + last.added.length >= to;
+    const span = laid ? pieceSpan(beside) : null;
+    // The page's last line end stays, as a break taken from the end leaves the words above it closed as before.
+    return span && span.to === text.length && text.endsWith("\n") && span.from > 0
+      ? { ...span, to: span.to - 1 }
+      : span;
   };
 
   // A picture or a file among words is drawn whole, so the browser's reach misses it; the key beside it takes it away.
@@ -360,6 +385,7 @@ export const deletingOn = (
 
   return {
     besideGone,
+    breakBehind,
     edgeHeld,
     tookBeside,
     caretFreed,

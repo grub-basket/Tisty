@@ -161,13 +161,40 @@ export const inputOn = (
     return wrote;
   };
 
-  const inputTaken = (
+  // While a task's sections are shaped a name is one line: Enter keeps it whole, and what is pasted in it
+  // lands as words of that line, never in the section's body.
+  const nameKept = (
     kind: string,
-    named: StaticRange | undefined,
+    standing: Standing,
     data: string | null,
     carried: DataTransfer | null,
+  ) => {
+    const look = page.documentElement.classList;
+    if (!look.contains("untitled") || !look.contains("shaping")) return null;
+    const range = standing.range;
+    if (!range || !elementOf(range.startContainer)?.closest(".page > :is(h1, h2, h3, h4, h5, h6)"))
+      return null;
+    if (kind === "insertParagraph" || kind === "insertLineBreak") return "";
+    if (kind !== "insertFromPaste" && kind !== "insertFromDrop") return null;
+    const said = data ?? carried?.getData("text/plain") ?? "";
+    return said
+      .replace(/^\s*#{1,6}[ \t]+/, "")
+      .replace(/\s*\r?\n\s*/g, " ")
+      .trim();
+  };
+
+  const inputTaken = (
+    asked: string,
+    named: StaticRange | undefined,
+    given: string | null,
+    brought: DataTransfer | null,
     standing: Standing,
   ) => {
+    const name = nameKept(asked, standing, given, brought);
+    if (name === "") return;
+    const kind = name === null ? asked : "insertText";
+    const data = name ?? given;
+    const carried = name === null ? brought : null;
     const broken = deleting.besideGone(kind, standing.range);
     if (!broken && deleting.edgeHeld(kind, standing.range)) return;
     writer.leftFrom = undefined;
@@ -202,7 +229,11 @@ export const inputOn = (
       writer.kept?.lead !== undefined &&
       ((writer.kept.offset < 0 && kind !== "insertFromDrop") ||
         Boolean(held && atGhost(held.startContainer, held.startOffset)));
-    if (begunNow && kind.startsWith("delete")) return begun.dropBegun();
+    if (begunNow && kind.startsWith("delete")) {
+      const broken = deleting.breakBehind(kind);
+      begun.dropBegun();
+      return broken ? deleting.tookBeside(kind, broken) : undefined;
+    }
     const reached = reachedOf(kind, standing, aim, held);
     if (!range || !reached) return noPlace(kind);
     const text = hands.text();

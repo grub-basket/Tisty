@@ -1,4 +1,5 @@
 import { charsAt } from "tisty-editor/read";
+import { t } from "../locales";
 import type { Begun } from "./pageBegun";
 import { blank } from "./pageBlocks";
 import { type Caret, FRONT } from "./pageCaret";
@@ -47,6 +48,11 @@ export const typingOn = (
   { put, putOver }: Putting,
 ) => {
   const { page, hands } = writer;
+  let headingTold = false;
+  const headingSaid = () => {
+    if (!headingTold) hands.lost?.(t("headingIsSection"));
+    headingTold = true;
+  };
   let composing: Composing | null = null;
 
   const blankAround = (range: AbstractRange): Span | null => {
@@ -117,11 +123,14 @@ export const typingOn = (
         const from = one.from - (marks[1]?.length ?? 0);
         return put({ from, to: one.from, insert: "" }, from);
       }
-      // On a task's page a heading is a section of its own, so marks typed for one stay words.
+      // On a task's page a heading is a section of its own, so marks typed for one stay words, and the page says why once.
       if (typed === " " && /^#{1,6}$/.test(opened) && sectioned(page)) {
         const from = one.from - opened.length;
+        headingSaid();
         return put({ from, to: one.from, insert: `\\${opened} ` }, one.from + 2);
       }
+      // Its first `#` was kept a word as it was typed, so the space after the marks is when the page says why.
+      if (typed === " " && /^\\#{1,6}$/.test(opened) && sectioned(page)) headingSaid();
       if (formats.carriedKey(text, one, typed)) return;
     }
     writer.carried = null;

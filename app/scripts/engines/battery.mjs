@@ -506,7 +506,8 @@ const undoing = [
       await hands.press("End");
       await hands.typed(" tres");
       await hands.command("Enter");
-      await hands.press("Backspace");
+      // Backspace on the line begun under a break just laid takes the break too (BF-16), so the break is taken back by undo
+      // alone, the line begun under it with it.
       await altered(hands, "# T\n\n- uno\n- dos\n");
       await hands.command("z");
     },

@@ -672,7 +672,7 @@ function Settled({
               ) : (
                 <>
                   {owing && (
-                    <span className="shrink-0 px-2">{fill("partsLeft", String(left))}</span>
+                    <span className="shrink-0 px-2">{perCount("partsLeft", left ?? 0)}</span>
                   )}
                   {stillOpen && (
                     <span

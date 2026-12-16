@@ -126,19 +126,37 @@ const FENCED = /^[ \t]*(`{3,}|~{3,})[^\n]*\n([\s\S]*?)\n?[ \t]*\1[ \t]*$/;
 /** Words copied as a whole fenced block are its lines when they land inside code, which is fenced already. */
 export const unfenced = (said: string): string => FENCED.exec(said.trim())?.[2] ?? said;
 
+const TABLE_ROW = /^[ \t]*(?:>[ \t]?)*\|.*\|[ \t]*\r?$/;
+
 // Words pasted that open with a heading, a list, a quote, code or a table start a block of their own, never mid-line,
 // and words pasted in a quote or a note stay in it, line after line.
-export const pastedAround = (text: string, from: number, to: number, said: string): string => {
+export const pastedAround = (
+  text: string,
+  from: number,
+  to: number,
+  said: string,
+  coded = false,
+): string => {
   const start = lineStart(text, from);
   const before = text.slice(start, from);
   const quote = QUOTED.exec(before)?.[0] ?? "";
   const quoted = (words: string) =>
     quote ? words.replace(/\r?\n/g, (one) => `${one}${quote}`) : words;
-  if (!BLOCK_START.test(said)) return quoted(said);
+  // A line right under a table's last row would take what is pasted as more rows, so a blank line sets it apart.
+  const above = start > 0 ? text.slice(lineStart(text, start - 1), start - 1) : "";
+  // Inside code a row is only letters, so nothing is set apart there.
+  const underTable = !coded && !before.slice(quote.length).trim() && TABLE_ROW.test(above);
+  if (!BLOCK_START.test(said)) return quoted(underTable ? `\n${said}` : said);
   const ends = text.indexOf("\n", to);
   const after = text.slice(to, ends < 0 ? text.length : ends).replace(/\r$/, "");
   const listed = ITEM_START.test(before) && ITEM_START.test(said);
-  const lead = before.slice(quote.length).trim() ? (listed ? "\n" : "\n\n") : "";
+  const lead = before.slice(quote.length).trim()
+    ? listed
+      ? "\n"
+      : "\n\n"
+    : underTable
+      ? "\n"
+      : "";
   const tail = after.trim() ? "\n\n" : "";
   return quoted(`${lead}${tail ? said.trimEnd() : said}${tail}`);
 };

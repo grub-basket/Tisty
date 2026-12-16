@@ -464,6 +464,13 @@ export const keysOn = (
       !hinted &&
       holdsNoCaret(top) &&
       !(edge && (top === edge || top.contains(edge)));
+    // Ctrl+End on a section still empty begins it, as a press on its hint does.
+    const empty = !toStart && !shaping && top?.matches(".hint") ? placeOf(top) : null;
+    if (empty && top) {
+      event.preventDefault();
+      const seed = (top as HTMLElement).dataset.seed ?? "";
+      return begun.begin(charsAt(hands.text(), empty[1]), seed, top);
+    }
     if (!beyond && !edge) return;
     event.preventDefault();
     if (beyond && (toStart ? leftOver(top) : leftUnder(top))) return;
@@ -615,6 +622,7 @@ export const keysOn = (
     }
     const reach = pageReach(event);
     if (reach) return reachedPage(event, reach === "start");
+    if (edgeOfBegun(event)) return event.preventDefault();
     if (event.key === "End" && !event.altKey) return toEnd(event);
     const edge = edgeWalk(event);
     if (edge) return toLineEdge(edge);
@@ -736,10 +744,28 @@ export const keysOn = (
     return Boolean(block && at?.collapsed && block.contains(at.startContainer));
   };
 
+  // A line begun and not written is empty, so a key for its start or its end finds the caret there already,
+  // and the line stays begun: its blank lines are kept for the first key written in it.
+  const edgeOfBegun = (event: KeyboardEvent) =>
+    // A line is begun while its node still stands where it was laid: a ghost a hint or a name opened,
+    // or the empty line Enter opened, which the caret stands on. A line dropped by Backspace is left to other keys.
+    writer.kept !== null &&
+    writer.kept.offset >= 0 &&
+    writer.kept.node.isConnected &&
+    (writer.kept.lead !== undefined || atGhost(writer.kept.node, writer.kept.offset)) &&
+    !event.shiftKey &&
+    (Boolean(edgeWalk(event)) ||
+      (!event.ctrlKey &&
+        !event.altKey &&
+        (event.key === "Home" ||
+          event.key === "End" ||
+          (event.metaKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")))));
+
   // The page's events come from its own window, so a key is told by what it carries, not by its class.
   const moved = (event: Event) => {
     const key = "key" in event ? String(event.key) : null;
     const held = event as KeyboardEvent;
+    if (key !== null && edgeOfBegun(held)) return;
     const chosenAgain =
       key !== null && (HELD_ALONE.has(key) || (modKey(held) && letterOf(held) === "a"));
     if (!chosenAgain) ladder = null;

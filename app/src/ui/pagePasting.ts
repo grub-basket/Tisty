@@ -242,7 +242,13 @@ export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: B
       coded || mend || at.from !== at.to ? null : markedLanding(now, at.from, at.to, said);
     if (marked?.kept) return laidOver(now, at, said, false);
     const from = marked?.from ?? at.from;
-    return laidOver(now, { from, to: at.to }, pastedAround(now, from, at.to, said), coded, mend);
+    return laidOver(
+      now,
+      { from, to: at.to },
+      pastedAround(now, from, at.to, said, coded),
+      coded,
+      mend,
+    );
   };
 
   const pasted = (one: Span, data: DataTransfer | null, coded: boolean, mend: Mend | null) => {

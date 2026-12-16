@@ -1,4 +1,5 @@
 {
+  "headingIsSection": "En una tarea, los títulos son sus secciones, así que las marcas que tecleaste quedan como palabras",
   "keyNoPlace": "Esa tecla no encontró dónde escribirse en la página, así que no se escribió nada",
   "keysBelowBlock": "Esta parte no se escribe aquí, así que lo que tecleaste quedó en una línea debajo",
   "textSize": "Tamaño del texto",

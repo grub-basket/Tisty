@@ -166,7 +166,7 @@ describe("the detail of a task with parts", () => {
 
     await waitFor(() => expect(screen.getByText("pack")).not.toBeNull());
     expect(screen.getByText(t("parts"))).not.toBeNull();
-    expect(screen.getByText(fill("partsLeft", "1"))).not.toBeNull();
+    expect(screen.getByText(perCount("partsLeft", 1))).not.toBeNull();
     expect(screen.getByRole("button", { name: new RegExp(t("closeLettingGo")) })).not.toBeNull();
   });
 
@@ -372,7 +372,7 @@ describe("what the review asked of parts", () => {
       onAddPart: vi.fn(),
     });
 
-    expect(screen.getByText(fill("partsLeft", "2"))).not.toBeNull();
+    expect(screen.getByText(perCount("partsLeft", 2))).not.toBeNull();
   });
 });
 
@@ -384,5 +384,15 @@ describe("moving through a whole's parts with the keyboard", () => {
     fireEvent.focus(part);
 
     expect(part.tabIndex).toBe(0);
+  });
+});
+
+describe("the parts left, said in the singular and the plural", () => {
+  it("tells one part from several", () => {
+    const one = perCount("partsLeft", 1);
+    const many = perCount("partsLeft", 3);
+    expect(one).toContain("1");
+    expect(many).toContain("3");
+    expect(one.replace("1", "#")).not.toBe(many.replace("3", "#"));
   });
 });
