@@ -251,9 +251,12 @@ export const inPlaceOn = (
 
   const entered = (event: KeyboardEvent) => {
     caughtUp();
-    const one = choosing.only();
+    const chosen = choosing.only();
     const plain = !event.shiftKey && !event.altKey && !modKey(event) && !composingKey(event);
-    if (event.key !== "Enter" || !plain || !one?.matches(HELD)) return false;
+    // A quote or an item chosen opens the drawing it holds, when it holds only one.
+    const inside = chosen?.matches("blockquote, ul, ol, li") ? chosen.querySelectorAll(HELD) : [];
+    const one = chosen?.matches(HELD) ? chosen : inside.length === 1 ? inside[0] : null;
+    if (event.key !== "Enter" || !plain || !one) return false;
     event.preventDefault();
     void opening(one);
     return true;

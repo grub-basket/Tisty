@@ -736,7 +736,7 @@ dosis = \frac{peso \times 0.5}{2}
 
 Una fórmula también cabe dentro de una frase, entre signos de dólar: Rina pesa 12 kilos, así que su dosis es $\frac{12 \times 0.5}{2} = 3$ mililitros.
 Un dólar seguido de una cifra es un precio, así que `$5` sigue siendo cinco dólares.
-Para cambiar una fórmula, haz clic en la que va dentro de una frase, o usa **Ver código** en la que tiene su propio bloque.
+Para cambiar una fórmula, haz clic en ella o presiona `Enter` con su bloque elegido: su código se abre debajo y `Esc` vuelve al bloque; en una cita o un ítem elegido con una sola fórmula, `Enter` también la abre.
 Todo se dibuja sin conexión.
 
 #### Widgets

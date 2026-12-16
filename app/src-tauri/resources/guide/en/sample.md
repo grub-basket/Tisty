@@ -816,7 +816,7 @@ kanban
 ## Formulas
 
 **Formula**, in the `/` menu: a block whose language is `math` typesets the formula, offline.
-**Show code**, over it, opens it in its window, with the code on one side and what it draws on the other.
+A click on it opens its code underneath, and the drawing changes as you type; `Esc` goes back to the block.
 A formula inside a sentence opens the same way with a click.
 
 ```math

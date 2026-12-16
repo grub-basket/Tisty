@@ -816,7 +816,7 @@ kanban
 ## Fórmulas
 
 **Fórmula**, en el menú `/`: un bloque cuyo lenguaje es `math` compone la fórmula, sin conexión.
-**Ver código**, sobre ella, la abre en su ventana, con el código a un lado y lo que dibuja al otro.
+Un clic sobre ella abre su código debajo, y el dibujo cambia mientras escribes; `Esc` vuelve al bloque.
 Una fórmula dentro de una frase se abre igual con un clic.
 
 ```math

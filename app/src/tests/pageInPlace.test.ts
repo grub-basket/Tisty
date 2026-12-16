@@ -72,11 +72,11 @@ let writing: PageWriting | null = null;
 let said: string[] = [];
 let text = "";
 
-const open = (body: string, drawn: "formula" | "diagram" = "formula") => {
+const open = (body: string, drawn: "formula" | "diagram" = "formula", html?: string) => {
   writing?.stop();
   said = [];
   text = body;
-  document.body.innerHTML = `<article class="page" tabindex="0">${sheetOf(body, drawn)}</article>`;
+  document.body.innerHTML = `<article class="page" tabindex="0">${html ?? sheetOf(body, drawn)}</article>`;
   writing = writtenOn(document, {
     text: () => text,
     write: (next) => {
@@ -408,6 +408,50 @@ describe("writing a formula in its place on the page", () => {
     await flush();
 
     expect(area()).toBeNull();
+  });
+});
+
+// A quote drawn around its formulas, as the core draws a fence inside one.
+const quoted = (body: string) => {
+  const inner = Array.from(body.matchAll(FENCE), (one) => {
+    const span = `${one.index}-${(one.index ?? 0) + one[0].length}`;
+    return `<div class="math" data-at="${span}"><math><mi>x</mi></math></div>`;
+  });
+  const fin = body.indexOf("Fin");
+  return (
+    `<h1 data-at="0-3"><span data-src="2-3">T</span></h1>` +
+    `<blockquote data-at="5-${fin - 2}">${inner.join("")}</blockquote>` +
+    `<p data-at="${fin}-${fin + 3}"><span data-src="${fin}-${fin + 3}">Fin</span></p>`
+  );
+};
+
+describe("a formula inside a quote, from the keyboard", () => {
+  it("opens again with Enter once Escape left its quote chosen", async () => {
+    open(FORMULA, "formula", quoted(FORMULA));
+    await opened();
+    key(area(), "Escape");
+    await flush();
+    expect(document.querySelector("blockquote")?.classList.contains("chosen-block")).toBe(true);
+
+    key(sheet(), "Enter");
+    await flush();
+
+    expect(area()?.value).toBe("x^2");
+  });
+
+  it("opens nothing with Enter when the chosen quote holds two formulas", async () => {
+    const two = "# T\n\n```math\nx^2\n```\n```math\ny^2\n```\n\nFin\n";
+    open(two, "formula", quoted(two));
+    await opened();
+    key(area(), "Escape");
+    await flush();
+    const before = calls("piece_in_place").length;
+
+    key(sheet(), "Enter");
+    await flush();
+
+    expect(area()).toBeNull();
+    expect(calls("piece_in_place")).toHaveLength(before);
   });
 });
 

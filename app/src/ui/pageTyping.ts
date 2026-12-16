@@ -147,11 +147,13 @@ export const typingOn = (
   ) => {
     const shut = one.from === one.to && fenceShutOnBreak(text, one.from);
     if (shut) return put(shut.edit, shut.caret);
+    // A key may come before the drawing that shows the fence as code, so the words say whether the line is fenced.
+    const fenced = coded || fencedAt(text, one.from);
     const blankLine =
       text[one.from - 1] === "\n" &&
       /\r?\n$/.test(text.slice(0, one.from - 1)) &&
       (one.from >= text.length || /[\r\n]/.test(text[one.from] ?? ""));
-    if (kind === "insertParagraph" && one.from === one.to && blankLine) {
+    if (kind === "insertParagraph" && one.from === one.to && blankLine && !fenced) {
       // Another Enter on a blank line keeps that line: a paragraph of its own holds it, but never inside a list, a quote or a table.
       if (elementOf(range.startContainer)?.closest(NESTED)) return;
       const end = text.includes("\r\n") ? "\r\n" : "\n";
@@ -161,7 +163,12 @@ export const typingOn = (
     const fold = elementOf(range.startContainer)?.closest(".page details[data-at] > summary")
       ?.parentElement as HTMLDetailsElement | null | undefined;
     if (kind === "insertParagraph" && fold) return begun.intoFold(fold);
-    if (kind === "insertParagraph" && one.from === one.to && !inCode(range.startContainer)) {
+    if (
+      kind === "insertParagraph" &&
+      one.from === one.to &&
+      !fenced &&
+      !inCode(range.startContainer)
+    ) {
       const above = openedAbove(text, one.from);
       const block = elementOf(range.startContainer)?.closest("li[data-at], .page > [data-at]");
       if (above && block) return begun.beginAbove(above.at, above.seed, above.tail, block);
@@ -181,8 +188,6 @@ export const typingOn = (
         return;
       }
     }
-    // A key may come before the drawing that shows the fence as code, so the words say whether the line is fenced.
-    const fenced = coded || fencedAt(text, one.from);
     const named =
       kind === "insertParagraph" && fenced && one.from === one.to && fenceNamed(text, one.from);
     if (named) return put(named.edit, named.caret);

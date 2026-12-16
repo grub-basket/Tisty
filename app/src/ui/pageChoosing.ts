@@ -349,7 +349,7 @@ export const choosingOn = (
   return {
     choose,
     pick,
-    only: () => (!item && chosen && chosen.anchor === chosen.head ? tops()[chosen.anchor] : null),
+    only: () => item ?? (chosen && chosen.anchor === chosen.head ? tops()[chosen.anchor] : null),
     keyed,
     span,
     shown,

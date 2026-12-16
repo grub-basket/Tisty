@@ -13,7 +13,7 @@
     "en/card.png": "65e096a3246e72ad7add18270a860ddc145385d492faf0132e20790167ab1087",
     "en/code.md": "13dd8c039f7a7b33f34ca3985cba91f83119e768eb3f065f2cbaa942a6402f27",
     "en/diagrams.png": "bea8968b3015e570d6334bcfcc977e050b2f92323e16fc0440f33d615d7cb5d0",
-    "en/guide.md": "197c3484bcdff580b1e30e9a640de4d38bb114f4c098d8efb408b9fbb71a1e9e",
+    "en/guide.md": "93bc1599a139053fab24e0a32314c29e8f5dfc7381ff8ab8588b82dbd8b3500a",
     "en/hill.jpg": "c20714d2eec225eb61b9f56f0bf1e3b0cb72c486514ea73d418a8e2d32851417",
     "en/languages.png": "fa03a73d5bb1ad7b6d4b8dbfda66d8b329bf72fc2d734a8c37235ed0d9fbed24",
     "en/network-near.png": "f8e7a4c4e35dbe78d1a62bd306888090710f45e24e638ab3780abe6630786505",
@@ -22,7 +22,7 @@
     "en/priorities.png": "990a66d4251da53debd3df36cea44b19f82581358e9fa78a4b78110d7364be84",
     "en/rina.jpg": "acce9605109bd0e6e43bbe7b3cafb6765fa6cc95269b3759f4fd8d4ad47ffc7a",
     "en/roger.jpg": "6e00cc22cadb538b5d89c080eb12f2f8d50fd9de22169d1eb6bcb99128bac35f",
-    "en/sample.md": "e984a0c6b623512f3d7003b94e61b6b8c704f6a16d050b4868dc8eae373fa2c3",
+    "en/sample.md": "860a310416ee042d46ecd489e2fae785263db4c51455b936cf333f5318535d5d",
     "en/vet-card.pdf": "5902c26d194fcc5580c036ce56fcb98ef54154d214b3f5e989f1f2b0705393ed",
     "en/walk.mp4": "b5520ec4438714b02a612d7e108333c74cf46a9ed785a282dd740c1b475d0565",
     "en/walks.csv": "a3ed6dec159496854234fbd70110fcde8831f637b0dff3a0b7de2504dda4195d",
@@ -39,11 +39,11 @@
     "es/codigo.md": "0e0b78f29e9130ab4115c90750239d6474b79814992171059fd8ad9cd5fc996b",
     "es/diagramas.png": "84846168283d57087a4eca4b141bfc87351e2dc5dc7db779a895ee9ac228beeb",
     "es/enlazar.png": "478097af63a0f4bdac5e518f418db18c9002aac51594480817ee2ebfce918f16",
-    "es/guia.md": "a456aec76702d51fc2991a2e8060b5f6ecda27a52271d0e0b70fbf023e91f29b",
+    "es/guia.md": "bc405432d3d60881fb36bb6f939d7c15aef75513a87c882a9f9fb278273cdc8a",
     "es/hill.jpg": "c20714d2eec225eb61b9f56f0bf1e3b0cb72c486514ea73d418a8e2d32851417",
     "es/ideas.png": "a15785d11ea2336c296e1900bc66feed9378797a815f68d2f9591ab1e8e07c19",
     "es/idiomas.png": "f6fab049744a51a6055b5dd092f7a2bbede6b26f58537ecacf5806d8533b7702",
-    "es/muestra.md": "c60ba9f0fb19fa5344a766e0a536978b914af2a30fcb4b2c5f694755f40b4889",
+    "es/muestra.md": "a70349227b88072b85dc3251eb5c6f3fead46c26057f6f77b0730c682b888f5a",
     "es/pagina.md": "7f7b3f28a6399677ce40c2cec4198522b49c90c74bfc4d79811571484f096cae",
     "es/paseos.csv": "f997f09d292d415f3c74e9ed8f2ef21fa2b4e945cd7f9e2541afd2ecb002e2c4",
     "es/paseos.html": "2d78e2bf0fe8444537fdcad2a80d216fbb5ad7341116eeb2f4e91f38e12c69f0",
@@ -62,6 +62,6 @@
       "since": "2026-11-10T00:52:29Z",
       "sig": "HdUTmQ2TmV6_6AMUyB3IHv_ryzoPlDnBc7AFW1OnuKvbZ4cwp3pOe0WRwnII-W-kDgVSYOWKgiVKxEyrl2R8Bg"
     },
-    "sig": "0B3JmTrx_cmyDoXcmlDKauE5PHVxQ4XwsIRKdcFNJVM1XWPVBnP-N-BE5Ewd4ZJQBQT5wZWz1nIm4PwrIVqFBQ"
+    "sig": "cdFWG6SlwWpRYcXXBW3rgUdNPBKe9I5f6xxsYDv9iqesae7ZnJacY-KoGVlkUkkFzzV4kQibV4pLcG0dRupRDw"
   }
 }

@@ -500,6 +500,24 @@ describe("Enter on a list item or a quote line with nothing written", () => {
   });
 });
 
+describe("Enter in a fence the page has not drawn as code yet", () => {
+  it("keeps a blank line in the fence as the words, never as a held blank paragraph", async () => {
+    open("```\na\n", 5);
+    for (let time = 0; time < 3; time++) {
+      enter();
+      await settle();
+    }
+    expect(text()).toBe("```\na\n\n\n\n");
+  });
+
+  it("leaves a dash line in the fence as it is, never as a list item to carry or leave", async () => {
+    open("```\n- a\n- \n", 10);
+    enter();
+    await settle();
+    expect(text()).toBe("```\n- a\n- \n\n");
+  });
+});
+
 describe("a line just begun, left with Backspace", () => {
   it("is cancelled by Backspace and nothing else is deleted", async () => {
     open("- a\n- ", 6);
@@ -553,6 +571,21 @@ describe("a line just begun, left with Backspace", () => {
     ctrl("z");
     expect(undone).toBe("Uno\n\n---\n\nDos\n");
     expect(text()).toBe("Uno\n\nDos\n");
+  });
+
+  it("keeps a break that was there when the last step rewrote the whole page around it", async () => {
+    open("Uno\n\n---\n\nDos\n", 3);
+    writing?.rewrite("Una\n\n---\n\nDos tres\n");
+    await settle();
+    await flush();
+    const rule = document.querySelector("hr[data-at]") as HTMLElement;
+    const end = Number((rule.dataset.at ?? "").split("-")[1]);
+    writing?.begin(end, "", rule);
+    await settle();
+    expect(document.querySelector("[data-ghost]")).not.toBeNull();
+    back();
+    expect(document.querySelector("[data-ghost]")).toBeNull();
+    expect(text()).toBe("Una\n\n---\n\nDos tres\n");
   });
 
   it("keeps the break laid when Delete drops the line begun under it", async () => {

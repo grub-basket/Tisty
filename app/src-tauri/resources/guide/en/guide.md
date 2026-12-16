@@ -736,7 +736,7 @@ dose = \frac{weight \times 0.5}{2}
 
 A formula also fits inside a sentence, between dollar signs: Rina weighs 12 kilos, so her dose is $\frac{12 \times 0.5}{2} = 3$ millilitres.
 A dollar followed by a digit is a price, so `$5` stays five dollars.
-To change a formula, click the one inside a sentence, or use **Show code** on the one in a block of its own.
+To change a formula, click it or press `Enter` with its block chosen: its code opens underneath and `Esc` goes back to the block; in a chosen quote or item with a single formula, `Enter` opens it too.
 All of it is drawn offline.
 
 #### Widgets

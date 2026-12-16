@@ -136,7 +136,8 @@ export const deletingOn = (
     // The break's place runs over the line end after it, which the turn that laid it may not have written.
     const from = charsAt(text, at[0]);
     const to = from + text.slice(from, charsAt(text, at[1])).trimEnd().length;
-    const laid = last.from <= from && last.from + last.added.length >= to;
+    // Only the step that laid the break ends with it; a whole page written anew covers a break that was already there.
+    const laid = last.from <= from && last.from + last.added.trimEnd().length === to;
     const span = laid ? pieceSpan(beside) : null;
     // The page's last line end stays, as a break taken from the end leaves the words above it closed as before.
     return span && span.to === text.length && text.endsWith("\n") && span.from > 0
