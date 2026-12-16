@@ -3,9 +3,10 @@ import type { AgentsState } from "../agentsSync";
 import type { Filed, Folded, Papers } from "../core";
 import { docChoices, folderChoices, type Hands, hereChoices, stageFor } from "../docMenus";
 import { AGENTS, hide, isHidden, showAll } from "../hiding";
-import { t } from "../locales";
+import { fill, t } from "../locales";
 import { placesRules, type Ruling } from "../places";
 import { asksSure } from "../sure";
+import { TRASH_OPEN } from "../trashing";
 import type { Choice } from "../ui/Menu";
 
 const calls: { cmd: string; args: Record<string, unknown> }[] = [];
@@ -163,6 +164,31 @@ describe("the menu of the documents themselves", () => {
     expect(h.makeFolderIn.mock.calls).toEqual([["f1"], [undefined]]);
     expect(h.parcels.takeParcel).toHaveBeenCalled();
     expect(h.parcels.packUp).toHaveBeenCalledWith([], "tisty");
+  });
+
+  it("offers the trash only when something waits in it", () => {
+    const h = hands();
+
+    expect(hereChoices(h).some((one) => one.key === "trash")).toBe(false);
+
+    h.papers = { ...papers, trashed: 0 };
+    expect(hereChoices(h).some((one) => one.key === "trash")).toBe(false);
+
+    h.papers = { ...papers, trashed: 3 };
+    const trash = pick(hereChoices(h), "trash");
+    expect(trash.label).toBe(fill("trashOpen", "3"));
+  });
+
+  it("opens the trash window when the choice is picked", () => {
+    const h = hands();
+    h.papers = { ...papers, trashed: 1 };
+    const opened = vi.fn();
+    window.addEventListener(TRASH_OPEN, opened);
+
+    pick(hereChoices(h), "trash").onPick?.();
+    window.removeEventListener(TRASH_OPEN, opened);
+
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 });
 

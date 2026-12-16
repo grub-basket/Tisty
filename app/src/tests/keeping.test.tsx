@@ -3784,12 +3784,12 @@ describe("documents the log names with no file", () => {
     await opened();
 
     await userEvent.click(await screen.findByRole("button", { name: /delete on every computer/i }));
-    expect((await screen.findByRole("dialog")).textContent).toMatch(/for good/i);
+    expect((await screen.findByRole("dialog")).textContent).toMatch(/trash/i);
     await careful(t("cancel"));
     expect(sent("doc_drop")).toHaveLength(0);
 
     await userEvent.click(screen.getByRole("button", { name: /delete on every computer/i }));
-    await careful(t("carefulDocGo"));
+    await careful(t("carefulTrashGo"));
     await waitFor(() => expect(sent("doc_drop")).toHaveLength(1));
     expect(sent("doc_drop")[0]?.args.id).toBe("01M1ER4WK1E6BZJF2S9H9V0KYB");
   });

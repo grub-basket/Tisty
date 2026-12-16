@@ -582,6 +582,11 @@ impl State {
     }
 
     pub(crate) fn doc_deleted(&mut self, id: &DocId) {
+        // A word that never heard of the trash still reaches what waits there.
+        if self.trash.contains_key(id) {
+            self.purge_row(*id);
+            return;
+        }
         // A task's words go with it or not at all, so a story that kept its task keeps them too.
         let task = self.docs.get(id).and_then(|one| one.task_of);
         if task.is_some_and(|task| {
@@ -785,6 +790,9 @@ impl State {
     }
 
     pub(crate) fn doc_added(&mut self, event: &Event, id: &DocId, d: &crate::event::DocAdd) {
+        if self.trash.contains_key(id) {
+            return;
+        }
         // Every machine names a task's document and its steps' pages alike, so the second making must not undo the first.
         if (d.task_of.is_some() || d.step_of.is_some()) && self.docs.contains_key(id) {
             return;

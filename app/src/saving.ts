@@ -57,7 +57,7 @@ export const stuck = (problem: unknown): boolean => codeOf(problem) === "saveStu
 const mayHaveWritten = (problem: unknown): boolean =>
   stuck(problem) || codeOf(problem) === "internal";
 
-const SET_ASIDE = new Set(["documentTooLong", "documentLocked"]);
+const SET_ASIDE = new Set(["documentTooLong", "documentLocked", "inTrash"]);
 
 const FOR_GOOD = new Set([...SET_ASIDE, "noSuchDoc"]);
 

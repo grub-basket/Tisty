@@ -45,7 +45,8 @@ The arrow beside **+ New** has **New diagram**, **New folder** and the rest.
 
 **Deleting**
 
-- A document deleted alone comes back with **Undo** for 10 seconds.
+- A deleted document comes back with **Undo** for 10 seconds. Then it waits 30 days in the **Trash**, on every computer: open it from the Library's **+** menu or the palette, and restore it or delete it now.
+- After the 30 days, each computer waits to hear from the others on the list before deleting it, so a restore made offline is never lost; remove a computer you no longer use from the list in **Keeping**.
 - If you delete a folder that holds something, Tisty asks what happens to it:
   - **Move it to «…»**: to the folder above.
   - **Move it to Unfiled**.
@@ -813,7 +814,7 @@ And it prunes them with its own limit.
 
 ### Edge cases
 
-- **Deleting a document** deletes its versions too, on every computer. To keep one, go back to it or copy it first.
+- **Deleting a document for good**, by emptying the trash or after its 30 days, deletes its versions too, on every computer. To keep one, go back to it or copy it first.
 - **A task's page** has versions of its own, under **Versions of this page**. Going back to one brings its words and never removes steps (above).
 - **The [Diary](#diary)** keeps versions on this computer too, which count toward what your computer and your backups hold, but its view has no **History** row: they are not listed from the window.
 - **An archived or locked document, and a closed task's page,** show their versions but do not offer **Go back to this version**. To go back to one:

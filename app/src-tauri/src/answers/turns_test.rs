@@ -406,7 +406,24 @@ fn a_save_that_reaches_a_deleted_document_never_writes_it_back() {
         turn("a", 1),
     );
 
-    assert_eq!(late.unwrap_err().code, "noSuchDoc");
+    assert_eq!(late.unwrap_err().code, "inTrash");
+    assert_eq!(
+        tisty_core::docs::read(&session.paths.docs(), &file).unwrap(),
+        opened,
+        "a document in the trash was written to"
+    );
+
+    session.purge_doc(&id.to_string()).unwrap();
+    let later = saved(
+        &mut session,
+        &file,
+        "# Compras\n\nleche y pan\n",
+        &print(opened),
+        false,
+        turn("a", 2),
+    );
+
+    assert_eq!(later.unwrap_err().code, "noSuchDoc");
     assert!(
         tisty_core::docs::read(&session.paths.docs(), &file).is_err(),
         "the deleted document came back on the disk"

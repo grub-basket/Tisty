@@ -260,6 +260,8 @@ const KNOWN = [
   "deleteRefused",
   "alreadyKept",
   "shedAlready",
+  "inTrash",
+  "notInTrash",
   "stillKept",
   "noSuchIcon",
   "noSuchColour",

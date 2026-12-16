@@ -1072,6 +1072,7 @@ pub(crate) async fn carried_round(
             &[("why", Fact::Why(e.to_string()))],
         );
     }
+    session.purge_due(jiff::Timestamp::now());
     crate::identity::after_a_round(&mut session, seed.as_ref());
     let owed = session.writes() != since;
     let unsettled = done.undecided.len()

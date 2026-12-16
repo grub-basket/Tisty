@@ -367,6 +367,7 @@ pub(crate) fn unclaimed_leaning_on(dest: &Path, told: &tisty_core::State) -> Hol
         .values()
         .map(|one| one.file.clone())
         .chain(told.shed.iter().cloned())
+        .chain(tisty_core::trash::files(told).map(str::to_owned))
         .collect();
     match here.difference(&named).count() {
         0 => Holding::Whole,

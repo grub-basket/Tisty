@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { type Acting, actions, sifted } from "../commanding";
 import type { Hands } from "../docMenus";
+import { t } from "../locales";
+import { TRASH_OPEN } from "../trashing";
 import { WHOLE_ASKED } from "../ui/wholeKeys";
 
 vi.mock("../featureFlags", () => ({ PICK_UP_AND_RELAY: true }));
@@ -42,7 +44,7 @@ describe("the window's own actions", () => {
     const all = actions(acting());
 
     expect(all.length).toBeGreaterThanOrEqual(18);
-    expect(all.length).toBeLessThanOrEqual(25);
+    expect(all.length).toBeLessThanOrEqual(26);
     expect(new Set(all.map((one) => one.key)).size).toBe(all.length);
   });
 
@@ -77,6 +79,21 @@ describe("the window's own actions", () => {
     named(actions(a), "New document").onPick();
 
     expect(a.hands.newDoc).toHaveBeenCalledWith("F1");
+  });
+
+  it("open the trash by its own entry, and list it once even when the library offers it", () => {
+    const a = acting({
+      hands: { ...hands(), papers: { folders: [], docs: [], trashed: 2 } } as Hands,
+    });
+    const opened = vi.fn();
+    window.addEventListener(TRASH_OPEN, opened);
+
+    const all = actions(a);
+    named(all, t("trashTitle")).onPick();
+    window.removeEventListener(TRASH_OPEN, opened);
+
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(all.filter((one) => one.key === "trash")).toHaveLength(1);
   });
 
   it("offer to unfold a folded sidebar", () => {

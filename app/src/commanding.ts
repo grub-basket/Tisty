@@ -5,6 +5,7 @@ import { FOCUS_ASKED, focused, focusOffered } from "./focusing";
 import { waysOut } from "./leaving";
 import { soughtBy, t } from "./locales";
 import { READER_ASKED, readerHere, readerOffered } from "./readerMode";
+import { openTrash } from "./trashing";
 import type { DocReach, PageReach } from "./ui/editorReach";
 import { FOCUS_KEY } from "./ui/Focusing";
 import { FIND_KEY } from "./ui/finding";
@@ -115,6 +116,7 @@ export function actions(a: Acting): Pickable[] {
       go("lists", t("lists"), () => a.choose({ named: "lists" })),
       go("tags", t("tags"), () => a.choose({ named: "tags" })),
       go("archive", t("archive"), () => a.choose({ named: "archive" })),
+      go("trash", t("trashTitle"), openTrash),
       go("weekly", t("weekly"), () => a.choose({ named: "weekly" })),
       ...(PICK_UP_AND_RELAY
         ? [go("pickup", t("pickup"), () => a.choose({ named: "pickup" }))]
@@ -129,7 +131,7 @@ export function actions(a: Acting): Pickable[] {
     ]),
     ...choices(t("paletteMake"), [
       { key: "capture", icon: "+", label: t("captureNew"), onPick: a.capture },
-      ...hereChoices(a.hands, a.here ?? undefined),
+      ...hereChoices(a.hands, a.here ?? undefined).filter((one) => one.key !== "trash"),
     ]),
     ...choices(t("paletteWindow"), [
       { key: "find", icon: "⌕", label: t("sideSearch"), keys: FIND_KEY, onPick: a.find },

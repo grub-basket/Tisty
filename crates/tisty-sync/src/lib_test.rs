@@ -9764,3 +9764,57 @@ fn a_trouble_and_a_reason_are_told_by_codes_that_name_nothing_of_the_person() {
     assert_eq!(Trouble::Broke("x".into()).code(), "broke");
     assert_eq!(Reason::Troubled.code(), "troubled");
 }
+
+#[test]
+fn a_trashed_document_keeps_its_file_in_the_folder_and_comes_back_with_the_words_written_meanwhile()
+{
+    let one = machine("uno");
+    keyed(&one);
+    let shared = tempfile::tempdir().unwrap();
+    let base = "# Kit\n\nla introduccion\n\nel cuerpo\n";
+    filed(&one, "uno-0001", base);
+    edited(&one, "uno-0001", base);
+    round(&one, shared.path(), Way::Both);
+    let two = blank("dos");
+    round(&two, shared.path(), Way::Both);
+    keyed(&two);
+    round(&two, shared.path(), Way::Both);
+    let id = doc_named(&one, "uno-0001");
+
+    let words = "# Kit\n\nla introduccion\n\nel cuerpo\n\nlo de dos\n";
+    edited(&two, "uno-0001", words);
+    round(&two, shared.path(), Way::Both);
+
+    says(&one, Op::DocTrash { id, with: None });
+    for who in [&one, &two, &one, &two] {
+        round(who, shared.path(), Way::Both);
+    }
+
+    assert!(
+        shared.path().join(PAPERS).join("uno-0001.md").is_file(),
+        "the folder lost the file of a trashed document"
+    );
+    assert!(
+        two.data.join(PAPERS).join("uno-0001.md").is_file(),
+        "the other machine lost the file of a trashed document"
+    );
+    let seen_by_two = tisty_core::State::replay(&tisty_core::store::read_all(&two.store).unwrap());
+    assert!(
+        seen_by_two.trash.contains_key(&id),
+        "it never reached the other machine"
+    );
+    assert!(!seen_by_two.docs.contains_key(&id));
+
+    says(&one, Op::DocRestore { id });
+    for who in [&one, &two, &one, &two] {
+        let moved = round(who, shared.path(), Way::Both);
+        answered(who, &moved.to_answer());
+    }
+
+    let mine = body(&one.data, "uno-0001");
+    assert!(
+        mine.contains("lo de dos"),
+        "the words written while it was trashed were lost: {mine}"
+    );
+    assert_eq!(mine, body(&two.data, "uno-0001"));
+}

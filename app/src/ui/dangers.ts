@@ -81,10 +81,9 @@ export const DANGERS = {
     go: t("carefulLooseGo"),
   }),
   missing: (name: string): Danger => ({
-    title: fill("carefulDocTitle", name),
+    title: fill("carefulTrashTitle", name),
     lead: t("carefulDocMissingLead"),
-    points: [t("carefulDocOne")],
-    go: t("carefulDocGo"),
-    undone: true,
+    points: [t("carefulTrashOne")],
+    go: t("carefulTrashGo"),
   }),
 };

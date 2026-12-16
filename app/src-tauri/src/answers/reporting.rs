@@ -66,7 +66,14 @@ pub fn checked(session: tauri::State<'_, Mutex<Session>>) -> Answer<Reviewed> {
         astray: adrift.items,
         came,
         unread,
-        stranded: tisty_core::docs::strayed(&session.paths.docs(), &alive),
+        stranded: tisty_core::docs::strayed(
+            &session.paths.docs(),
+            &alive
+                .iter()
+                .cloned()
+                .chain(tisty_core::trash::files(&session.state).map(str::to_owned))
+                .collect::<Vec<_>>(),
+        ),
         missing: tisty_core::docs::missing(&session.paths.docs(), &alive)
             .into_iter()
             .filter_map(|file| {

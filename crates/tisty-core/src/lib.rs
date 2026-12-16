@@ -100,6 +100,7 @@ pub mod text;
 pub mod tidy;
 pub mod tips;
 pub mod tongues;
+pub mod trash;
 pub mod turned;
 pub mod undo;
 pub mod untouched;

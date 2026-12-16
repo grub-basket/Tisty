@@ -19,6 +19,20 @@ describe("words a save refused for good", () => {
     letAsideGo("aparte");
   });
 
+  it("are kept aside for a document that went to the trash, never sent again", async () => {
+    let sent = 0;
+    await kept("papelera", "leche", () => {
+      sent += 1;
+      return Promise.reject({ code: "inTrash" });
+    }).catch(() => {});
+
+    expect(asideWords("papelera")).toBe("leche");
+    expect(unansweredWords("papelera")).toBeUndefined();
+    expect(await leftUnsaved()).toBe(false);
+    expect(sent).toBe(1);
+    letAsideGo("papelera");
+  });
+
   it("are not kept for a document that is gone", async () => {
     await kept("borrado", "leche", () => Promise.reject({ code: "noSuchDoc" })).catch(() => {});
 

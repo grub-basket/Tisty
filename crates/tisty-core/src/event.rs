@@ -161,6 +161,9 @@ impl Event {
             | Op::DocSigned { id, .. }
             | Op::DocArchive { id }
             | Op::DocUnarchive { id }
+            | Op::DocTrash { id, .. }
+            | Op::DocRestore { id }
+            | Op::DocPurge { id, .. }
             | Op::DocFlag { id, .. }
             | Op::DocUnflag { id }
             | Op::IdeaFlag { id, .. }

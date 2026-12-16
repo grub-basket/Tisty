@@ -84,6 +84,7 @@ pub mod tasks;
 pub mod tips;
 pub mod tisty_skills;
 pub mod tongues;
+pub mod trashing;
 pub mod turns;
 pub mod twinning;
 pub mod updating;

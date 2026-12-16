@@ -145,6 +145,9 @@ impl Session {
             headed: std::sync::Arc::default(),
             set_aside,
         };
+        if session.config.sync.is_none() {
+            session.purge_due(jiff::Timestamp::now());
+        }
         session.tidy_up(true);
         session.dress_if_due();
         crate::answers::guiding::spoken_again(&mut session);
@@ -649,6 +652,9 @@ impl Session {
         if self.state.shed.contains(file) {
             return Err(Refusal::of("shedAlready"));
         }
+        if tisty_core::trash::holds_file(&self.state, file) {
+            return Err(Refusal::of("inTrash"));
+        }
         let body = tisty_core::docs::read(&self.paths.docs(), file)
             .map_err(|_| Refusal::of("noSuchDoc"))?;
 
@@ -695,7 +701,9 @@ impl Session {
 
     pub fn let_go_of(&mut self, file: &str) -> Answer<()> {
         let _ = self.reload();
-        if self.state.docs.values().any(|one| one.file == file) {
+        if self.state.docs.values().any(|one| one.file == file)
+            || tisty_core::trash::holds_file(&self.state, file)
+        {
             return Err(Refusal::of("stillKept"));
         }
         tisty_core::docs::remove(&self.paths.docs(), file)
@@ -882,13 +890,104 @@ impl Session {
     pub fn drop_doc(&mut self, id: &str) -> Answer<()> {
         let id = id.parse().map_err(|_| Refusal::of("noSuchDoc"))?;
         // The languages beside it are the same row, so they go with it, and none goes unless all can.
-        let all: Vec<_> = self.state.kin(id).into_iter().chain([id]).collect();
-        for one in &all {
+        let kin = self.state.kin(id);
+        for one in kin.iter().chain([&id]) {
             self.droppable(*one)?;
         }
-        for one in all {
-            self.drop_one(one)?;
+        let thrown = std::iter::once(Op::DocTrash { id, with: None })
+            .chain(kin.into_iter().map(|one| Op::DocTrash {
+                id: one,
+                with: Some(id),
+            }))
+            .collect();
+        self.commit_all(thrown)?;
+        if self.state.docs.contains_key(&id) {
+            return Err(Refusal::of("deleteRefused"));
         }
+        Ok(())
+    }
+
+    pub fn restore_doc(&mut self, id: &str) -> Answer<()> {
+        let id = id.parse().map_err(|_| Refusal::of("noSuchDoc"))?;
+        let now = jiff::Timestamp::now();
+        if !self
+            .state
+            .trash
+            .get(&id)
+            .is_some_and(|row| row.until() > now)
+        {
+            return Err(Refusal::of("notInTrash"));
+        }
+        self.commit(Op::DocRestore { id })?;
+        if !self.state.docs.contains_key(&id) {
+            return Err(Refusal::of("notInTrash"));
+        }
+        Ok(())
+    }
+
+    pub fn purge_doc(&mut self, id: &str) -> Answer<()> {
+        let id: tisty_core::model::DocId = id.parse().map_err(|_| Refusal::of("noSuchDoc"))?;
+        let thrown = self
+            .state
+            .trash
+            .get(&id)
+            .map(|row| row.at)
+            .ok_or_else(|| Refusal::of("notInTrash"))?;
+        self.purge(vec![Op::DocPurge { id, thrown }])
+    }
+
+    pub fn empty_trash(&mut self) -> Answer<usize> {
+        let all: Vec<Op> = tisty_core::trash::thrown(&self.state)
+            .into_iter()
+            .map(|row| Op::DocPurge {
+                id: row.kept.id,
+                thrown: row.at,
+            })
+            .collect();
+        let many = all.len();
+        self.purge(all)?;
+        Ok(many)
+    }
+
+    /// With a cloud the trash is judged after a round, so a restore another machine made is heard first.
+    pub fn purge_due(&mut self, now: jiff::Timestamp) {
+        let due = tisty_core::trash::due(&self.state, now, &self.config.device_id);
+        if let Err(e) = self.purge(due) {
+            witness::warn(
+                channel::STORE,
+                "the trash could not let go of what waited thirty days",
+                &[("why", Fact::Word(e.code))],
+            );
+        }
+    }
+
+    fn purge(&mut self, ops: Vec<Op>) -> Answer<()> {
+        if ops.is_empty() {
+            return Ok(());
+        }
+        let files: Vec<String> = ops
+            .iter()
+            .filter_map(|op| match op {
+                Op::DocPurge { id, .. } => Some(*id),
+                _ => None,
+            })
+            .flat_map(|id| {
+                let along = tisty_core::trash::along(&self.state, id);
+                self.state
+                    .trash
+                    .get(&id)
+                    .into_iter()
+                    .chain(along)
+                    .map(|row| row.kept.file.clone())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        self.commit_all(ops)?;
+        let gone: Vec<String> = files
+            .into_iter()
+            .filter(|file| !tisty_core::trash::holds_file(&self.state, file))
+            .collect();
+        self.forget_files(&gone);
         Ok(())
     }
 
@@ -912,23 +1011,6 @@ impl Session {
                 false => "folderIsAway",
             }));
         }
-        Ok(())
-    }
-
-    fn drop_one(&mut self, id: tisty_core::model::DocId) -> Answer<()> {
-        self.droppable(id)?;
-        let kept = self
-            .state
-            .docs
-            .get(&id)
-            .ok_or_else(|| Refusal::of("noSuchDoc"))?;
-        let mut files = vec![kept.file.clone()];
-        files.extend(self.state.pages_of(id).iter().map(|one| one.file.clone()));
-        self.commit(Op::DocDelete { id })?;
-        if self.state.docs.contains_key(&id) {
-            return Err(Refusal::of("deleteRefused"));
-        }
-        self.forget_files(&files);
         Ok(())
     }
 
@@ -959,6 +1041,7 @@ impl Session {
             said.forget(file);
             tisty_core::docs::forget_carried(self.paths.data(), file);
             tisty_core::history::forget(self.paths.data(), file);
+            let _ = crate::answers::drafting::dropped_in(&self.paths.drafts(), file);
         }
         let _ = said.save(self.paths.data());
     }

@@ -82,6 +82,9 @@ pub const KNOWN_OPS: &[&str] = &[
     "doc.delete",
     "doc.archive",
     "doc.unarchive",
+    "doc.trash",
+    "doc.restore",
+    "doc.purge",
     "doc.flag",
     "doc.unflag",
     "doc.compacted",
@@ -298,6 +301,17 @@ pub enum Op {
     DocArchive { id: DocId },
     #[serde(rename = "doc.unarchive")]
     DocUnarchive { id: DocId },
+    #[serde(rename = "doc.trash")]
+    DocTrash {
+        id: DocId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        with: Option<DocId>,
+    },
+    #[serde(rename = "doc.restore")]
+    DocRestore { id: DocId },
+    /// Only the throw it names: a restore since, or a later throw, outlives it.
+    #[serde(rename = "doc.purge")]
+    DocPurge { id: DocId, thrown: jiff::Timestamp },
     #[serde(rename = "doc.flag")]
     DocFlag { id: DocId, d: Flag },
     #[serde(rename = "doc.unflag")]
@@ -506,6 +520,7 @@ impl Op {
                 | Op::ListDelete { .. }
                 | Op::FolderDelete { .. }
                 | Op::DocDelete { .. }
+                | Op::DocPurge { .. }
                 | Op::DeviceRemove { .. }
                 | Op::AttachRetire { .. }
         )
@@ -579,6 +594,9 @@ impl Op {
                 | Op::DocGist { .. }
                 | Op::DocProposal { .. }
                 | Op::DocTongue { .. }
+                | Op::DocTrash { .. }
+                | Op::DocRestore { .. }
+                | Op::DocPurge { .. }
                 | Op::DiaryAgents { .. }
                 | Op::RelayPass { .. }
                 | Op::RelayShow { .. }
@@ -656,6 +674,9 @@ impl Op {
             Op::DocGist { d, .. } => Op::DocGist { id, d },
             Op::DocProposal { d, .. } => Op::DocProposal { id, d },
             Op::DocUnarchive { .. } => Op::DocUnarchive { id },
+            Op::DocTrash { with, .. } => Op::DocTrash { id, with },
+            Op::DocRestore { .. } => Op::DocRestore { id },
+            Op::DocPurge { thrown, .. } => Op::DocPurge { id, thrown },
             Op::DocLock { .. } => Op::DocLock { id },
             Op::DocUnlock { .. } => Op::DocUnlock { id },
             Op::DocTongue { d, .. } => Op::DocTongue { id, d },
@@ -838,6 +859,9 @@ impl Op {
             | Op::DocProposal { id, .. }
             | Op::DocLock { id }
             | Op::DocUnlock { id }
+            | Op::DocTrash { id, .. }
+            | Op::DocRestore { id }
+            | Op::DocPurge { id, .. }
             | Op::DocTongue { id, .. } => Some(*id),
             Op::DeviceJoin { .. }
             | Op::DeviceHost { .. }

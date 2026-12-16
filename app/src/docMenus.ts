@@ -38,6 +38,7 @@ import { fill, perCount, t, type Word } from "./locales";
 import { measureChoice, widens } from "./measureMenu";
 import { folderPlace, type Place, placeOf, rulesOf } from "./places";
 import { tongueChoices } from "./tongueMenus";
+import { openTrash } from "./trashing";
 import type { Choice } from "./ui/Menu";
 import { shortcut } from "./ui/macKeys";
 
@@ -158,6 +159,17 @@ export const hereChoices = (h: Hands, folder?: string): Choice[] => {
       apart: true,
       onPick: () => h.parcels.packUp([], "tisty"),
     },
+    ...(h.papers.trashed
+      ? [
+          {
+            key: "trash",
+            icon: "⌫",
+            label: fill("trashOpen", String(h.papers.trashed)),
+            apart: true,
+            onPick: openTrash,
+          },
+        ]
+      : []),
   ];
 };
 

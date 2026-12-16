@@ -450,9 +450,17 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
         | Op::DocGist { .. } => None,
         Op::DocArchive { id } => Some(Op::DocUnarchive { id: *id }),
         Op::DocUnarchive { id } => Some(Op::DocArchive { id: *id }),
+        Op::DocTrash { id, .. } => Some(Op::DocRestore { id: *id }),
+        Op::DocRestore { id } => Some(Op::DocTrash {
+            id: *id,
+            with: before.trash.get(id).and_then(|one| one.with),
+        }),
         Op::FolderArchive { id } => Some(Op::FolderUnarchive { id: *id }),
         Op::FolderUnarchive { id } => Some(Op::FolderArchive { id: *id }),
-        Op::FolderDelete { .. } | Op::DocDelete { .. } | Op::DocProposal { .. } => None,
+        Op::FolderDelete { .. }
+        | Op::DocDelete { .. }
+        | Op::DocPurge { .. }
+        | Op::DocProposal { .. } => None,
 
         Op::DocLock { .. }
         | Op::DocUnlock { .. }

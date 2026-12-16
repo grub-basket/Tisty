@@ -1216,6 +1216,7 @@ export interface Filed {
 export interface Papers {
   folders: Folded[];
   docs: Filed[];
+  trashed?: number;
 }
 
 export interface DocFacts {

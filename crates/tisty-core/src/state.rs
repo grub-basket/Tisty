@@ -46,6 +46,10 @@ pub struct State {
     pub keys: BTreeMap<DeviceId, String>,
     pub retired: BTreeSet<String>,
     pub shed: BTreeSet<String>,
+    /// Thrown away and not yet gone: each row whole, its file still on the disk and in the cloud.
+    pub trash: BTreeMap<DocId, crate::trash::Trashed>,
+    /// Pages restored while their document was still thrown away: the document they hang from again when it returns, and the folder they were left in.
+    pub unhung: BTreeMap<DocId, (DocId, Option<crate::model::FolderId>)>,
     pub forebears: BTreeSet<String>,
     pub persons: crate::person::Persons,
     pub diary_open: bool,
@@ -285,7 +289,10 @@ impl State {
             return;
         }
         let before = self.placement(event);
-        self.applied(event);
+        match self.held_in_trash(event) {
+            Some(id) => self.through_the_trash(id, |state| state.applied(event)),
+            None => self.applied(event),
+        }
         self.placed(event, before);
     }
 
@@ -494,6 +501,7 @@ impl State {
             Op::DocLock { id } => self.bolt(*id, true),
             Op::DocUnlock { id } => self.bolt(*id, false),
             Op::DocUnarchive { id } => self.shelve(*id, false, true),
+            Op::DocTrash { .. } | Op::DocRestore { .. } | Op::DocPurge { .. } => self.binned(event),
             Op::DocFlag { id, d } => self.doc_flagged(event, id, d),
             Op::DocUnflag { id } => self.doc_marked(id, |doc| doc.flagged = None),
             Op::IdeaFlag { id, idea, d } => self.idea_flagged(event, id, idea, d),

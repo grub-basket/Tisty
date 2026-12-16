@@ -45,7 +45,8 @@ La flecha junto a **+ Nuevo** trae **Diagrama nuevo**, **Carpeta nueva** y lo de
 
 **Borrar**
 
-- Un documento borrado solo vuelve con **Deshacer** durante 10 segundos.
+- Un documento borrado vuelve con **Deshacer** durante 10 segundos. Después espera 30 días en la **Papelera**, en todos tus equipos: la abres desde el menú **+** de la Biblioteca o desde la paleta, y ahí lo restauras o lo borras ya.
+- Pasados los 30 días, cada equipo espera a oír a los demás de la lista antes de borrarlo, para que no se pierda una restauración hecha sin conexión; si un equipo ya no lo usas, quítalo de la lista en **Almacén**.
 - Si borras una carpeta que tiene algo, Tisty te pregunta qué pasa con eso:
   - **Moverlo a «…»**: a la carpeta de arriba.
   - **Moverlo a Sin carpeta**.
@@ -813,7 +814,7 @@ Y las poda con su propio plazo.
 
 ### Casos especiales
 
-- **Borrar un documento** borra también sus versiones, en cada equipo. Si quieres conservar una, vuelve a ella o cópiala antes.
+- **Borrar un documento para siempre**, al vaciar la papelera o pasados sus 30 días, borra también sus versiones, en cada equipo. Si quieres conservar una, vuelve a ella o cópiala antes.
 - **Una página de tarea** tiene sus propias versiones, en **Versiones de esta página**. Volver a una trae sus palabras, nunca quita pasos (más arriba).
 - **El [Diario](#diario)** también guarda versiones en este equipo, que cuentan para lo que guarda tu equipo y tus respaldos, pero su vista no tiene la fila **Historial**: no se listan desde la ventana.
 - **Un documento archivado o bloqueado, y la página de una tarea cerrada,** muestran sus versiones pero no ofrecen **Volver a esta versión**. Para volver a una:

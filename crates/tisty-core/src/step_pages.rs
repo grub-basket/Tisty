@@ -127,6 +127,7 @@ fn turn(state: &crate::State, task: TaskId, words: &Words, step: StepId) -> u32 
         .shed
         .contains(&step_file_at(task, words.turn, step, at))
         || state.is_erased(step_id_at(words.id, step, at))
+        || state.trash.contains_key(&step_id_at(words.id, step, at))
     {
         at += 1;
     }
