@@ -1,45 +1,23 @@
 import { save as intoFile } from "@tauri-apps/plugin-dialog";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  type CSSProperties,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  type Asking,
   BAR_CSS,
   type Editing,
   formatButtons,
   MARKED_FOR,
   markLately,
   penLit,
-  pressed,
   putBlock,
   stagesIn,
   type Widths,
   widened,
 } from "tisty-editor/edit";
-import type { Design, Head, Sheet as SheetSize } from "tisty-editor/read";
 import { BOXES, bytesAt, charsAt, heads, stepLine, steppedTitle } from "tisty-editor/read";
-import { platform } from "tisty-platform";
-import {
-  copied,
-  copyAttached,
-  learnedWord,
-  type Mend,
-  menuPasted,
-  opened,
-  spelledWord,
-} from "../core";
-import type { Signing } from "../crediting";
+import { copied, copyAttached, type Mend, opened } from "../core";
 import { viewDiagram } from "../drawing";
 import { CATCHES, takesFiles } from "../dropped";
 import { fill, t } from "../locales";
 import { DOC, taskCard } from "../markdown";
-import type { Moved } from "../paging";
 import { type Held, type PiecePlace, viewPiece } from "../pieceWindow";
 import { docPlaced, docPlacedNear } from "../placing";
 import { named } from "../previews";
@@ -47,22 +25,18 @@ import { settled as savedAll } from "../saving";
 import { inEditor, reanchored, touches } from "./anchoring";
 import { cardedAt, movedCard, putCard } from "./carded";
 import { LANGUAGES, languageAt, spokenIn } from "./codeLanguages";
-import { copiedWords } from "./copying";
-import Dateline, { type Dated } from "./Dateline";
+import Dateline from "./Dateline";
 import { exportChoices, fileName } from "./drawing/exporting";
-import { type Anchor, nthAt, type StepsSeen } from "./dressing";
+import { type Anchor, nthAt } from "./dressing";
 import { type PageReach, useSheetReach } from "./editorReach";
-import { embedGone } from "./embeds";
 import { reachOf } from "./formatChoices";
 import { FrameThumb } from "./frameThumb";
 import { useKeptHeight } from "./heights";
 import { edited, HOST } from "./hosting";
 import { insertChoices } from "./InsertMenu";
-import type { CardsShown } from "./liveCards";
 import { livelyChoices } from "./livelyMenu";
-import { LivelyBelow, TitleRow, useFrameScroll, type Viewing } from "./liveSheet";
+import { LivelyBelow, TitleRow, useFrameScroll } from "./liveSheet";
 import Menu, { type Choice } from "./Menu";
-import { PASTE_PLAIN } from "./macKeys";
 import { mended as mendedText } from "./mending";
 import type { MenuShown } from "./menuShown";
 import { toldInPassing } from "./noticeFoot";
@@ -72,10 +46,9 @@ import PastedNotice from "./PastedNotice";
 import { calloutIn } from "./pageCallouts";
 import { rebasedOver } from "./pageHistory";
 import { seatedNow } from "./pageLate";
-import { blockChoices, pageChoices, pasteHeard, walkedBy } from "./pageMenu";
+import { blockChoices } from "./pageMenu";
 import type { Act } from "./pageMoving";
 import { placedAt, placeOf } from "./pagePlaces";
-import type { Seat } from "./pageWriter";
 import {
   type Hands,
   type PageWriting,
@@ -94,79 +67,19 @@ import Skeleton from "./Skeleton";
 import { seatedChoices, useSeated } from "./seated";
 import { ASIDE_MARGIN, settles } from "./seeking";
 import { editorAsking } from "./sheetAsking";
-import { caretPlaced, type Left, pageHeard, useCaretWish, useWordsBackHere } from "./sheetCaret";
+import { caretPlaced, pageHeard, useCaretWish, useWordsBackHere } from "./sheetCaret";
 import { cameInto, cameTo, caretHeadIn, caretTopIn, openedAt } from "./sheetMarkdown";
+import { pageMenuOf } from "./sheetPageMenu";
+import type { SheetProps as Props } from "./sheetProps";
 import { carried, firstInSight } from "./sighted";
-import { spelledAgain } from "./spelledAgain";
 import { movedBlock } from "./sticking";
 import { useTables } from "./tableSheet";
 import { feedsFrom } from "./tails";
 import { darkNow } from "./theming";
 import { usePictures } from "./usePictures";
+import { useSheetSeek } from "./useSheetSeek";
 
 const BAR = { buttons: formatButtons, css: BAR_CSS, lit: penLit };
-type Props = {
-  readonly file?: string;
-  readonly fileNow?: () => string | null | undefined;
-  readonly seat?: Seat;
-  readonly value: string;
-  readonly label: string;
-  readonly reading?: boolean;
-  readonly seek?: number;
-  readonly anchor?: string;
-  readonly above?: ReactNode;
-  readonly below?: ReactNode;
-  readonly belowFolds?: boolean;
-  readonly onSeen?: (at: number) => void;
-  readonly onWrite: (text: string) => void;
-  readonly onSettle?: (before: string, now: string, renamed?: readonly [string, string][]) => void;
-  readonly onOwn?: (file: string) => void;
-  readonly onFail?: (problem: unknown) => void;
-  readonly onAside?: (file: string, words: string) => void;
-  readonly onNote?: (text: string) => void;
-  readonly onDoc?: (file: string, heading?: string) => void;
-  readonly onTag?: (tag: string) => void;
-  readonly onDesign?: (design: Design) => void;
-  readonly onOpen?: (reference: string) => void;
-  readonly onOutline?: (heads: Head[]) => void;
-  readonly cardsShown?: CardsShown;
-  readonly onTask?: (id: string) => void;
-  readonly onTaskDone?: (id: string, title: string) => void;
-  readonly onTaskStep?: (id: string, step: string, done: boolean) => void;
-  readonly draw?: (body: string, placed: boolean) => Promise<string>;
-  readonly onPart?: (title: string) => Promise<string | null>;
-  readonly again?: string;
-  readonly onInsert?: (put: ((file: string, title: string) => boolean) | null) => void;
-  readonly onOrder?: (move: ((file: string, before: string | null) => Moved) | null) => void;
-  readonly asking?: Asking;
-  readonly stepDates?: StepsSeen;
-  readonly signing?: Signing;
-  readonly kept?: boolean;
-  readonly inline?: boolean;
-  readonly shaping?: boolean;
-  /** An agent's file: the middle of its card, with no paper of its own. */
-  readonly agent?: boolean;
-  // Whoever holds the page turns its view; left out, only Ctrl+E turns it.
-  readonly view?: Viewing;
-  readonly more?: ReactNode;
-  readonly sheet?: SheetSize;
-  readonly design?: Design;
-  readonly lang?: string | null;
-  /** The page as it is drawn, for whoever prints it the way it is seen. */
-  readonly onPage?: (page: Window | null) => void;
-  readonly lately?: readonly [number, number] | null;
-  readonly looking?: number;
-  // Only a document is written whole; a task's page keeps the sections of its template.
-  readonly wholeable?: boolean;
-  // The folder the document sits in, for the windows it opens.
-  readonly place?: string;
-  // Each new count opens the whole document, or leaves it when it is open.
-  readonly wholeAsked?: number;
-  // Each new count chooses every word: the block being written, or the page as read.
-  readonly allAsked?: number;
-  readonly dated?: Dated;
-  readonly left?: Left;
-};
 
 // A block named by its first byte in the new words, and where on the window's screen it should stand.
 type Landing = { bytes: number; y: number; turn: number };
@@ -766,101 +679,6 @@ export default function Sheet(props: Readonly<Props>) {
   const pageFormat = (asked: Formatting) =>
     pageWriter.current?.hands.format(asked.open, asked.close);
 
-  // On the page written in place, cutting and copying carry the Tisty Markdown of the words chosen.
-  const pageMenu = async (at: { x: number; y: number }, asked: Menued) => {
-    const writer = pageWriter.current?.hands;
-    // The menu takes the focus, and with it the selection, so what it carries is held as it opens.
-    const held = writer?.choiceHeld() ?? null;
-    // A line begun and not yet written lives only in the writer, so its caret is held to land a paste there.
-    const resume = held ? null : writer?.held();
-    const page = shown.current?.document;
-    const back = () => shown.current?.focus();
-    const { word, block } = asked;
-    const tongue = page?.documentElement.lang || document.documentElement.lang;
-    const asking = ++menuAsked.current;
-    const spelled = writer && word ? await spelledWord(word.said, tongue) : null;
-    // A later right-click, or a page put away, while the speller answered leaves this menu unasked.
-    if (asking !== menuAsked.current || pageWriter.current?.hands !== writer) return;
-    const choices: Choice[] = [...pictures.offered(page, asked.picture)];
-    const embed = asked.embed;
-    const gone =
-      embed && showing.current === latest.current ? embedGone(latest.current, embed) : null;
-    if (writer && gone)
-      choices.push({
-        key: "pictureDrop",
-        label: t(embed?.matches("img") ? "pictureDrop" : "cardRemove"),
-        danger: true,
-        apart: true,
-        onPick: () => {
-          const now = latest.current;
-          if (now === showing.current) rewritten(now.slice(0, gone.from) + now.slice(gone.to));
-          back();
-        },
-      });
-    const carried = (then: () => void) => () =>
-      held && void copiedWords(held.words, held.shown).then(then);
-    const offered = writer
-      ? pageChoices(
-          {
-            words: held?.words ?? null,
-            cuttable: Boolean(held?.cut),
-            said: word?.said ?? null,
-            spelled,
-            formattable: writer.formattable(),
-            limited: Boolean(props.agent),
-            block: block !== null,
-            callout: block ? calloutIn(block.element) : null,
-            pasting: true,
-            pasteByKeys: platform.abilities.pasteByKeys,
-          },
-          {
-            guessed: (guess) => {
-              back();
-              const now = latest.current;
-              if (!word || now.slice(...word.at) !== word.said) return;
-              rewritten(now.slice(0, word.at[0]) + guess + now.slice(word.at[1]));
-              liveWriter(writer).placeAt(word.at[0] + guess.length);
-            },
-            learned: () => {
-              back();
-              if (!word) return;
-              const sheet = page?.querySelector<HTMLElement>(".page");
-              void learnedWord(word.said, tongue).then((kept) => kept && spelledAgain(sheet));
-            },
-            ...walkedBy(back, () => pageWriter.current?.hands),
-            cut: carried(() => {
-              if (liveWriter(writer) === writer) held?.cut?.();
-              back();
-            }),
-            copy: carried(back),
-            paste: (plain) => {
-              back();
-              // The menu took the frame's focus, and a paste lands only on the sheet that holds it again.
-              const sheet = shown.current?.document.querySelector<HTMLElement>(".page");
-              sheet?.focus({ preventScroll: true });
-              resume?.();
-              const byKeys = () => lost(fill("pasteByKeys", pressed(plain ? PASTE_PLAIN : "V")));
-              if (!sheet || sheet.ownerDocument.activeElement !== sheet) return byKeys();
-              if (plain) liveWriter(writer).plainNext();
-              void pasteHeard(sheet, menuPasted(plain)).then((heard) => heard || byKeys());
-            },
-            format: (mark, close) => {
-              back();
-              liveWriter(writer).format(mark, close);
-            },
-            insert: () => blockMenu(at, false),
-            blockActed: (act) => {
-              back();
-              if (block) liveWriter(writer).unitActed(block.element, act);
-            },
-          },
-        )
-      : [];
-    const [first, ...rest] = offered;
-    if (first) choices.push({ ...first, apart: choices.length > 0 }, ...rest);
-    if (choices.length > 0) shownOn({ ...at, choices });
-  };
-
   const menued = (asked: Menued) => {
     const frame = shown.current?.frameElement?.getBoundingClientRect();
     const at = { x: (frame?.left ?? 0) + asked.x, y: (frame?.top ?? 0) + asked.y };
@@ -1134,6 +952,12 @@ export default function Sheet(props: Readonly<Props>) {
     open: (kept) => void openKept(kept),
   });
 
+  // On the page written in place, cutting and copying carry the Tisty Markdown of the words chosen.
+  const pageMenu = pageMenuOf({
+    ...{ pageWriter, shown, menuAsked, showing, latest, rewritten, lost, blockMenu, shownOn },
+    ...{ limited: Boolean(props.agent), offered: pictures.offered },
+  });
+
   const offered = (one: Extract<Went, { kind: "more" }>): Choice[] => {
     const file = one.target.startsWith(DOC) ? one.target.slice(DOC.length) : null;
     const plain = [
@@ -1201,52 +1025,10 @@ export default function Sheet(props: Readonly<Props>) {
     if (props.shaping !== undefined) left();
   }, [props.shaping, left]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `scroller` reads only refs and the props of this render, so readiness alone decides.
-  useEffect(() => {
-    const want = wanted.current;
-    const mark = marked.current;
-    const rolled = scroller();
-    if (!ready || !rolled) return;
-    const inside = rolled !== room.current;
-    if (!want && !mark) {
-      if (putting.current < 0) return;
-      rolled.scrollTop = 0;
-      putting.current = -1;
-      return;
-    }
-    const spot = () => {
-      const sheet = scroller();
-      if (!sheet) return null;
-      const page = shown.current?.document;
-      const found = mark
-        ? (page?.querySelector<HTMLElement>(`[data-doc="${mark}"]`) ?? page?.getElementById(mark))
-        : null;
-      const box = found?.getBoundingClientRect();
-      if (!box || (!box.height && !box.top)) return want ?? null;
-      const frame = shown.current?.frameElement as HTMLElement | null | undefined;
-      const above = inside ? box.top : box.top + (frame?.getBoundingClientRect().top ?? 0);
-      const top = inside ? 0 : sheet.getBoundingClientRect().top;
-      return Math.max(0, Math.round(above - top + sheet.scrollTop - ASIDE_MARGIN));
-    };
-    putting.current = 0;
-    return settles({
-      at: scroller,
-      want: spot,
-      done: () => {
-        putting.current = -1;
-        const sheet = scroller();
-        if (!sheet || sheet.scrollHeight <= sheet.clientHeight) return;
-        said.current.onSeen?.(sheet.scrollTop);
-      },
-      put: (down) => {
-        putting.current = down;
-      },
-      watch: () =>
-        (inside
-          ? shown.current?.document.querySelector<HTMLElement>(".page")
-          : room.current?.querySelector<HTMLElement>("iframe, .page")) ?? null,
-    });
-  }, [ready]);
+  useSheetSeek({
+    ...{ ready, wanted, marked, scroller, room, shown, putting },
+    onSeen: (at) => said.current.onSeen?.(at),
+  });
 
   useFrameScroll({
     lively,

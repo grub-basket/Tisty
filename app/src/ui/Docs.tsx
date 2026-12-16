@@ -1,8 +1,8 @@
-import { save as intoFile, open as pick } from "@tauri-apps/plugin-dialog";
+import { open as pick } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { freshFence } from "tisty-diagrams/read";
 import type { Design } from "tisty-editor/read";
-import { acrossOf, type Head, laidIn, sheetFor, writtenAcrossOf } from "tisty-editor/read";
+import { acrossOf, type Head, laidIn, sheetFor } from "tisty-editor/read";
 import { agentHead } from "../agentDocs";
 import { frontsFor, keptApart } from "../agentFronts";
 import { agentsTree } from "../agentsSync";
@@ -19,22 +19,17 @@ import type { Citing } from "../citing";
 import { docBackToLibrary, docWithTaskAgreed } from "../closing";
 import { asPlain } from "../copying";
 import {
-  type DocFacts,
   docAway,
   docBack,
   docBackable,
-  docDrawn,
   docExport,
-  docFacts,
   docKeepCompacted,
   docLock,
   docOpened,
   docOrder,
   docPage,
-  docRead,
   type Filed,
   type Folded,
-  keepFile,
   opened,
   type Paper,
   type Task,
@@ -59,7 +54,7 @@ import { ASIDE_ROOM, DOC_FROM } from "../layout";
 import { fill, perCount, t } from "../locales";
 import { widens } from "../measureMenu";
 import { ownSince } from "../ownWrites";
-import { filed, inTextOrder, type Moved, namesIn, pagesOf, under } from "../paging";
+import { filed, type Moved, namesIn, pagesOf, under } from "../paging";
 import { placeOf } from "../places";
 import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
@@ -79,13 +74,9 @@ import { type DocReach, useDocReach } from "./editorReach";
 import { Focused, useFocusMode } from "./Focusing";
 import KeptAside from "./KeptAside";
 import { PageMore, type Viewing } from "./liveSheet";
-import Modal from "./Modal";
 import Notes from "./Notes";
 import { lendFoot, type Notices, useFootSaid, useOwnedNotices } from "./noticeFoot";
-import PdfTicks from "./PdfTicks";
 import Picking, { type Picked } from "./Picking";
-import { usePreviewing } from "./previewing";
-import { pdfOf, STAMPING, type Stamp, type Stamping, seenNow, stampOf } from "./printing";
 import { QuietBar } from "./QuietBar";
 import { Reader, useStill } from "./ReaderMode";
 import Ribbon, { Onward } from "./Ribbon";
@@ -100,12 +91,14 @@ import Tongues, { standingHead } from "./Tongues";
 import { tailless } from "./tails";
 import { cardFor, useAgentShelf } from "./useAgentCard";
 import { useAgentDoc } from "./useAgentDoc";
+import { useCardsShown } from "./useCardsShown";
+import { useDocFacts } from "./useDocFacts";
 import { useEarlier } from "./useEarlier";
 import { type Held, useKeeping } from "./useKeeping";
 import { useLeaving } from "./useLeaving";
 import { useLinkable } from "./useLinkable";
+import { usePdfOut } from "./usePdfOut";
 import { useToldAbove } from "./useToldAbove";
-import { clearOfChrome } from "./WindowChrome";
 import { useKeptNow, useWholeKeys } from "./wholeKeys";
 import { useWordsBackOnReturn, wordsBackAfter } from "./wordsBack";
 
@@ -254,10 +247,6 @@ export default function Docs({
   const spareChosen = room - sideWidth(useChosenBreadth(), wide) - GUTTER;
   const [heads, setHeads] = useState<Head[]>([]);
   const sized = sizedPapers.use();
-  const [making, setMaking] = useState(false);
-  const [seeing, setSeeing] = useState<string | null>(null);
-  const [pdfAsked, setPdfAsked] = useState(false);
-  const [stamping, setStamping] = useState<Stamping>(STAMPING);
   const drawn = useRef<Window | null>(null);
   const [pageNow, setPageNow] = useState<Document | null>(null);
   const putting = useRef<((page: Filed) => boolean) | null>(null);
@@ -507,23 +496,7 @@ export default function Docs({
   const bolted = Boolean(own?.locked) || shelved;
   const agent = useAgentDoc(open?.file ?? null, body);
   const { reader, still } = useStill(open?.file, bolted, inDiary, agent);
-  const [facts, setFacts] = useState<(Partial<DocFacts> & { file: string }) | null>(null);
-  const factsOf = open?.file;
-  useEffect(() => {
-    if (!factsOf) return;
-    let gone = false;
-    docFacts(factsOf)
-      .then((now) => {
-        if (!gone) setFacts({ ...now, file: factsOf });
-      })
-      // Facts that cannot be read are known to be none, so the title stops keeping room for a day.
-      .catch(() => {
-        if (!gone) setFacts({ file: factsOf });
-      });
-    return () => {
-      gone = true;
-    };
-  }, [factsOf, saved]);
+  const facts = useDocFacts(open?.file, saved);
   // An agent's file is kept byte for byte, so the paper it is shown on stays on this computer.
   const laidHere = still || agent.held || agent.doc !== null;
   // An agent's file has its own card and no column: what the column told is on the card.
@@ -632,26 +605,7 @@ export default function Docs({
     <Tongues tongues={tongues} here={(above ?? own)?.id ?? ""} onOpen={toTongue} />
   );
   const told = useMemo(() => (pages.length > 0 ? namesIn(body) : NONE), [body, pages.length]);
-  const named = useMemo(() => namesIn(body), [body]);
-  // A card says what its document is now: new words, a rename, an archive, a deletion or a new page draws it again.
-  const docsHeard = useMemo(
-    () =>
-      named
-        .map((file) => {
-          const one = known.find((doc) => doc.file === file);
-          const wrote = one?.wrote ?? one?.bytes ?? "";
-          return one
-            ? `${file}:${one.title}:${one.archived}:${one.away}:${one.gone}:${one.pageOf ?? ""}:${wrote}`
-            : `${file}:-`;
-        })
-        .concat(pages.map((one) => `${one.file}:${one.archived}:${one.away}`))
-        .join("|"),
-    [known, named, pages],
-  );
-  const cardsShown = useMemo(
-    () => ({ docs: true, tasks: true, here: open?.file, heard: { heard, docsHeard } }),
-    [open?.file, heard, docsHeard],
-  );
+  const cardsShown = useCardsShown(known, body, pages, open?.file, heard);
   const past = useEarlier({
     file: open?.file,
     fenced: true,
@@ -790,116 +744,11 @@ export default function Docs({
 
   useEffect(() => pageFor(leaf, landscape), [leaf, landscape]);
 
-  // What leaves is the book as it reads, not as the log last settled it.
-  const book = async () => {
-    if (!open) return null;
-    const pages = inTextOrder(
-      known.filter((one) => one.pageOf === open.id),
-      told,
-    );
-    return { pages, written: await Promise.all(pages.map((one) => docRead(one.file))) };
-  };
+  const pdf = usePdfOut({
+    ...{ open, known, told, body, drawn, leaf, landscape, design, dateline, called, onError },
+  });
 
-  const bodies = () => book().then((read) => read && [body, ...read.written]);
-
-  useLeaving({ book: bodies, called: called || t("untitledDoc"), design, dateline, onError });
-
-  const blobOf = async (stamp: Stamp): Promise<Blob | null> => {
-    const read = await book();
-    if (!read) return null;
-    await drawn.current?.document.fonts?.ready;
-    const seen = await seenNow(
-      drawn.current?.document,
-      body,
-      docDrawn,
-      writtenAcrossOf(leaf, landscape),
-    );
-    return pdfOf([body, ...read.written], { leaf, landscape, stamp, design, ...seen, dateline });
-  };
-
-  const see = async (chosen: Stamping) => {
-    if (!open || making) return;
-    setMaking(true);
-    try {
-      const blob = await blobOf(await stampOf(open.file, body, chosen));
-      if (blob) setSeeing(URL.createObjectURL(blob));
-    } catch (e) {
-      onError(saidPlainly(e));
-    } finally {
-      setMaking(false);
-    }
-  };
-
-  // What the preview shows is what the export dialog then offers, so the two never disagree.
-  const restamp = (chosen: Stamping) => {
-    setStamping(chosen);
-    void see(chosen);
-  };
-
-  const preview = () => see(stamping);
-  const asking = useRef({ preview: () => {}, toPdf: () => {} });
-
-  useEffect(() => {
-    const see = () => asking.current.preview();
-    const keep = () => asking.current.toPdf();
-    window.addEventListener("tisty:see-pdf", see);
-    window.addEventListener("tisty:to-pdf", keep);
-    return () => {
-      window.removeEventListener("tisty:see-pdf", see);
-      window.removeEventListener("tisty:to-pdf", keep);
-    };
-  }, []);
-
-  const shut = () => {
-    if (seeing) URL.revokeObjectURL(seeing);
-    setSeeing(null);
-  };
-
-  const toPdf = () => {
-    if (!open || making) return;
-    setPdfAsked(true);
-  };
-
-  const madePdf = async (chosen: Stamping) => {
-    if (!open || making) return;
-    setPdfAsked(false);
-    setMaking(true);
-    try {
-      const blob = await blobOf(await stampOf(open.file, body, chosen));
-      if (!blob) return;
-      const where = await intoFile({
-        defaultPath: `${called || t("untitledDoc")}.pdf`,
-        filters: [{ name: "PDF", extensions: ["pdf"] }],
-      });
-      if (!where) return;
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      await keepFile(where, Array.from(bytes));
-    } catch (e) {
-      onError(saidPlainly(e));
-    } finally {
-      setMaking(false);
-    }
-  };
-
-  asking.current = { preview, toPdf };
-  usePreviewing(Boolean(seeing));
-  const showing = seeing;
-  useEffect(() => {
-    return () => {
-      if (showing) URL.revokeObjectURL(showing);
-    };
-  }, [showing]);
-
-  const nowAt = open?.file;
-  const wasAt = useRef(nowAt);
-  useEffect(() => {
-    if (wasAt.current === nowAt) return;
-    wasAt.current = nowAt;
-    setSeeing((was) => {
-      if (was) URL.revokeObjectURL(was);
-      return null;
-    });
-  }, [nowAt]);
+  useLeaving({ book: pdf.bodies, called: called || t("untitledDoc"), design, dateline, onError });
 
   // How a document is laid out is the same in all its languages, so a change goes to each.
   const dressAlike = (now: string, design?: Design) =>
@@ -1334,44 +1183,7 @@ export default function Docs({
       {open && <Focused body={body} page={pageNow} />}
       {open && <Reader doc={open.file} on={reader} page={pageNow} />}
       {open && <QuietBar page={pageNow} still={reader} />}
-      {seeing && (
-        <div className="absolute inset-0 z-40 flex flex-col bg-veil">
-          <div className={`flex h-9 shrink-0 items-center gap-2 pl-3 ${clearOfChrome}`}>
-            <button
-              type="button"
-              onClick={shut}
-              className="rounded-md bg-bg px-2.5 py-1 text-[11.5px] text-soft hover:text-ink"
-            >
-              {t("previewBack")}
-            </button>
-            <div className="flex-1" />
-            <PdfTicks barred stamping={stamping} disabled={making} onStamp={restamp} />
-          </div>
-          <iframe src={seeing} title={t("seePdf")} className="min-h-0 flex-1 border-0 bg-bg" />
-        </div>
-      )}
-      {pdfAsked && open && (
-        <Modal title={t("toPdf")} onClose={() => setPdfAsked(false)}>
-          <p className="mt-3 text-[12.5px] leading-relaxed text-soft">{t("pdfSignWhy")}</p>
-          <PdfTicks stamping={stamping} onStamp={setStamping} />
-          <div className="mt-5 flex items-center justify-end gap-2 text-[12.5px]">
-            <button
-              type="button"
-              onClick={() => setPdfAsked(false)}
-              className="rounded-[10px] px-3 py-1.5 text-faint hover:text-ink"
-            >
-              {t("cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={() => madePdf(stamping)}
-              className="cursor-pointer rounded-[10px] bg-accent px-3.5 py-1.5 text-bg"
-            >
-              {t("toPdfDo")}
-            </button>
-          </div>
-        </Modal>
-      )}
+      {pdf.view}
 
       {picked && (
         <Picking
@@ -1421,7 +1233,7 @@ export default function Docs({
               .catch(onError);
           }}
           body={body}
-          bodies={bodies}
+          bodies={pdf.bodies}
           tags={known.find((one) => one.file === open.file)?.tags ?? NO_TAGS}
           kept={saved}
           heads={heads}
@@ -1439,7 +1251,7 @@ export default function Docs({
           onDesign={dressIn}
           measure={measure}
           onMeasure={widensHere ? (one) => measureFor(open.id, one) : undefined}
-          making={making}
+          making={pdf.making}
           trail={trailed(folders, known.find((one) => one.file === open.file)?.folder ?? null)}
           tongues={tongues}
           onTongue={toTongue}
