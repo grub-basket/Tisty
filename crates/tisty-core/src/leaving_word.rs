@@ -85,8 +85,8 @@ pub fn drawn_key(source: &str) -> String {
 }
 
 // A page has a title as the sheet's TITLED says: its first block after the properties, a paragraph
-// or a heading up to the third. Read from the document, not the printed tree, which leaves out
-// blocks such as an aligned one that still stand first on the page.
+// or a heading up to the third. Read from the document, not the printed tree, where an aligned
+// block standing first is no longer itself but the blocks it holds.
 fn titled(doc: &tisty_markdown::Doc) -> bool {
     use tisty_markdown::Kind;
     doc.blocks()

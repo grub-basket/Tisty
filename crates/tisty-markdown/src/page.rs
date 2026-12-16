@@ -688,7 +688,7 @@ fn celled(
 }
 
 // Inside a quote the block still carries each line's marker, which is not part of its html.
-fn unquoted_lines(source: &str) -> String {
+pub(crate) fn unquoted_lines(source: &str) -> String {
     source
         .lines()
         .map(|line| match line.trim_start().strip_prefix('>') {

@@ -138,6 +138,21 @@ export const handsOn = (page, frame) => {
   };
   const cut = () => clipped("cut");
   const copied = () => clipped("copy");
+  // Every face a copy leaves, as another app or another page of Tisty would take them.
+  const faces = async () => {
+    const said = await frame.evaluate(() => {
+      const held = new DataTransfer();
+      const sheet = document.querySelector(".page");
+      sheet.dispatchEvent(new ClipboardEvent("copy", { clipboardData: held, bubbles: true, cancelable: true }));
+      return {
+        "text/x-tisty-markdown": held.getData("text/x-tisty-markdown"),
+        "text/html": held.getData("text/html"),
+        "text/plain": held.getData("text/plain"),
+      };
+    });
+    await page.waitForTimeout(KEY_MS);
+    return said;
+  };
   let method;
   const ime = async () => (method ??= await imeOn(page, frame));
   const hangul = async (word, after) => (await ime()).run(hangulSteps(word), after);
@@ -154,6 +169,7 @@ export const handsOn = (page, frame) => {
     command,
     cut,
     copied,
+    faces,
     wordBack,
     wordForward,
     onMac,

@@ -8,9 +8,25 @@ pub fn printed(doc: &Doc) -> Value {
     let content: Vec<Value> = doc
         .blocks()
         .iter()
-        .filter_map(|one| node(one, doc.text()))
+        .flat_map(|one| nodes(one, doc.text()))
         .collect();
     json!({ "type": "doc", "content": content })
+}
+
+// What the page shows of a block with no shape of its own on paper still reaches it, as its words.
+fn nodes(block: &Block, text: &str) -> Vec<Value> {
+    match &block.kind {
+        Kind::Aligned { .. } => block
+            .inner
+            .iter()
+            .flat_map(|one| nodes(one, text))
+            .collect(),
+        Kind::Html => html_words(&crate::page::unquoted_lines(&text[block.at.clone()]))
+            .iter()
+            .map(|said| json!({ "type": "paragraph", "content": worded(said) }))
+            .collect(),
+        _ => node(block, text).into_iter().collect(),
+    }
 }
 
 fn node(block: &Block, text: &str) -> Option<Value> {
@@ -18,7 +34,7 @@ fn node(block: &Block, text: &str) -> Option<Value> {
         block
             .inner
             .iter()
-            .filter_map(|one| node(one, text))
+            .flat_map(|one| nodes(one, text))
             .collect()
     };
     Some(match &block.kind {
@@ -80,12 +96,11 @@ fn node(block: &Block, text: &str) -> Option<Value> {
             content.extend(inner(block));
             json!({ "type": "blockquote", "content": content })
         }
-        Kind::Aligned { .. }
-        | Kind::Html
-        | Kind::Front
-        | Kind::Definition { .. }
-        | Kind::Row { .. }
-        | Kind::Cell => {
+        Kind::Definition { label, to } => json!({
+            "type": "paragraph",
+            "content": worded(&format!("[{label}] {to}")),
+        }),
+        Kind::Aligned { .. } | Kind::Html | Kind::Front | Kind::Row { .. } | Kind::Cell => {
             return None;
         }
     })
@@ -119,7 +134,7 @@ fn listed(block: &Block, start: Option<u64>, text: &str) -> Value {
             if !item.spans.is_empty() {
                 content.push(json!({ "type": "paragraph", "content": runs(&item.spans, text) }));
             }
-            content.extend(item.inner.iter().filter_map(|one| node(one, text)));
+            content.extend(item.inner.iter().flat_map(|one| nodes(one, text)));
             if ticked {
                 json!({ "type": "taskItem", "attrs": { "checked": done == Some(true) }, "content": content })
             } else {
@@ -316,4 +331,107 @@ fn decoded(said: &str) -> String {
         _ => said,
     }
     .to_string()
+}
+
+const UNSAID: [&str; 2] = ["script", "style"];
+const BREAKS: [&str; 19] = [
+    "br",
+    "p",
+    "div",
+    "li",
+    "tr",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "blockquote",
+    "hr",
+    "ul",
+    "ol",
+    "table",
+    "pre",
+    "summary",
+    "details",
+];
+const APART: [&str; 2] = ["td", "th"];
+
+// The words of written html, a line for each of its breaks, with no tag, comment or script left in them.
+fn html_words(html: &str) -> Vec<String> {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(at) = rest.find('<') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        if let Some(after) = rest.strip_prefix("<!--") {
+            rest = after.find("-->").map_or("", |end| &after[end + 3..]);
+            continue;
+        }
+        let opens_tag = rest[1..]
+            .chars()
+            .next()
+            .is_some_and(|one| one.is_ascii_alphabetic() || one == '/' || one == '!');
+        let end = rest.find('>').filter(|_| opens_tag);
+        let Some(end) = end else {
+            out.push('<');
+            rest = &rest[1..];
+            continue;
+        };
+        let shuts = rest[1..].starts_with('/');
+        let tag = rest[1..end].trim_start_matches('/').trim();
+        let name: String = tag
+            .chars()
+            .take_while(char::is_ascii_alphanumeric)
+            .collect::<String>()
+            .to_ascii_lowercase();
+        rest = &rest[end + 1..];
+        if UNSAID.contains(&name.as_str()) && !shuts && !tag.ends_with('/') {
+            let shut = format!("</{name}");
+            rest = rest
+                .to_ascii_lowercase()
+                .find(&shut)
+                .and_then(|from| {
+                    rest[from..]
+                        .find('>')
+                        .map(|close| &rest[from + close + 1..])
+                })
+                .unwrap_or("");
+        } else if BREAKS.contains(&name.as_str()) {
+            out.push('\n');
+        } else if APART.contains(&name.as_str()) {
+            out.push(' ');
+        }
+    }
+    out.push_str(rest);
+    out.lines()
+        .map(|line| {
+            entities(line)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+fn entities(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        match rest.find(';').filter(|end| *end <= 10) {
+            Some(end) => {
+                out.push_str(&decoded(&rest[..=end]));
+                rest = &rest[end + 1..];
+            }
+            None => {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
