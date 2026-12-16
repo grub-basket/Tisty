@@ -7,6 +7,11 @@ export const runFrom = (text: string, chars: string) => {
 
 export const breaksFrom = (text: string) => runFrom(text, "\r\n");
 
+export const tailless = (said: string): string => {
+  const even = said.replace(/\r\n/g, "\n");
+  return even.slice(0, runFrom(even, "\n"));
+};
+
 export const unbroken = (text: string) => text.slice(0, breaksFrom(text));
 
 export const feedsFrom = (text: string) => {

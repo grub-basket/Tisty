@@ -93,7 +93,7 @@ import { sizedPapers } from "./sizedPapers";
 import { useSlashAsks } from "./slashAsks";
 import { CompactBar, MarkBar, StirredBar } from "./Tidied";
 import Tongues, { standingHead } from "./Tongues";
-import { runFrom } from "./tails";
+import { tailless } from "./tails";
 import { cardFor, useAgentShelf } from "./useAgentCard";
 import { useAgentDoc } from "./useAgentDoc";
 import { useEarlier } from "./useEarlier";
@@ -107,7 +107,6 @@ import { useWordsBackOnReturn, wordsBackAfter } from "./wordsBack";
 
 const GUTTER = 8;
 const READABLE = 520;
-
 const NONE: string[] = [];
 
 interface Props {
@@ -137,11 +136,6 @@ interface Props {
   fresh?: number;
   visit?: object;
 }
-
-const tailless = (said: string): string => {
-  const even = said.replace(/\r\n/g, "\n");
-  return even.slice(0, runFrom(even, "\n"));
-};
 
 const NO_TAGS: readonly string[] = [];
 const LANDING_MS = 3000;
