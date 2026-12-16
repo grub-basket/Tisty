@@ -573,6 +573,93 @@ describe("a line just begun, left with Backspace", () => {
     expect(text()).toBe("Uno\n\nDos\n");
   });
 
+  it("takes the break away when Backspace comes before the page is drawn again", () => {
+    open("Uno\n", 3);
+    ctrl("Enter");
+    expect(text()).toContain("---");
+    back();
+    expect(text()).toBe("Uno\n");
+  });
+
+  it("takes a break laid mid-document away when Backspace comes before the page is drawn again", () => {
+    open("Uno\n\nDos\n", 3);
+    ctrl("Enter");
+    expect(text()).toBe("Uno\n\n---\n\nDos\n");
+    back();
+    expect(text()).toBe("Uno\n\nDos\n");
+  });
+
+  it("keeps the page's own line ends when Backspace takes a last break before the page is drawn again", () => {
+    open("Uno\r\n", 3);
+    ctrl("Enter");
+    expect(text()).toContain("---");
+    back();
+    expect(text()).toBe("Uno\r\n");
+  });
+
+  it("keeps an old break when a line begun under it after another step gets Backspace before the page is drawn again", () => {
+    open("Uno\n\n---\n\nDos\n", 3);
+    type("x");
+    const rule = document.querySelector("hr[data-at]") as HTMLElement;
+    const end = Number((rule.dataset.at ?? "").split("-")[1]);
+    writing?.begin(end, "", rule);
+    back();
+    expect(text()).toContain("---");
+  });
+
+  it("leaves the break alone when Delete comes before the page is drawn again", () => {
+    open("Uno\n\nDos\n", 3);
+    ctrl("Enter");
+    const laid = text();
+    expect(laid).toContain("---");
+    forward();
+    expect(text()).toBe(laid);
+  });
+
+  it("follows undo after Backspace came before the page is drawn again", () => {
+    open("Uno\n\nDos\n", 3);
+    ctrl("Enter");
+    back();
+    ctrl("z");
+    const undone = text();
+    ctrl("z");
+    expect(undone).toBe("Uno\n\n---\n\nDos\n");
+    expect(text()).toBe("Uno\n\nDos\n");
+  });
+
+  it("draws the page late without a line begun and writes the next key in place", async () => {
+    open("Uno\n", 3);
+    ctrl("Enter");
+    back();
+    await settle();
+    expect(document.querySelector("[data-ghost]")).toBeNull();
+    type("x");
+    expect(text()).toBe("Unox\n");
+  });
+
+  it("takes only the break when the browser follows the keydown with its own delete before the page is drawn again", () => {
+    open("Uno\n", 3);
+    ctrl("Enter");
+    expect(key("Backspace").defaultPrevented).toBe(false);
+    const start = spotAt(2);
+    const end = spotAt(3);
+    if (!start || !end) throw new Error("no place to choose");
+    const range = new StaticRange({
+      startContainer: start[0],
+      startOffset: start[1],
+      endContainer: end[0],
+      endOffset: end[1],
+    });
+    const event = new InputEvent("beforeinput", {
+      inputType: "deleteContentBackward",
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(event, "getTargetRanges", { value: () => [range] });
+    sheet().dispatchEvent(event);
+    expect(text()).toBe("Uno\n");
+  });
+
   it("keeps a break that was there when the last step rewrote the whole page around it", async () => {
     open("Uno\n\n---\n\nDos\n", 3);
     writing?.rewrite("Una\n\n---\n\nDos tres\n");

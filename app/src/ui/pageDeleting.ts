@@ -8,6 +8,8 @@ import {
   breakKept,
   hardBroken,
   lineEnd,
+  lineStart,
+  pastFeeds,
   reachIn,
   type Span,
   unsplit,
@@ -47,7 +49,7 @@ import {
   wordsStartAt,
 } from "./pageNodes";
 import { placeOf } from "./pagePlaces";
-import { GHOST, startIn } from "./pageSpots";
+import { startIn } from "./pageSpots";
 import { wholeReach } from "./pageWholes";
 import { choiceKept, keptUnlaid, titleBegun, type Writer } from "./pageWriter";
 
@@ -56,6 +58,9 @@ const GOES_WHOLE =
   ".table, figure:not(.code), .math, details, hr, blockquote[data-callout='idea'], p.blank";
 // A line of only a card or a formula set apart is a piece of its own; tags, icons and inline pieces are words.
 const ALONE = "a.card, .doc-card, math[display='block']";
+const BREAK_LINE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const BLANK_ABOVE = /\n[ \t]*\r?\n$/;
+const BLANK_LINES = /^(?:[ \t]*\r?\n)+/;
 
 const aloneAsPiece = (line: Element) =>
   line.matches("p") &&
@@ -124,25 +129,26 @@ export const deletingOn = (
   };
 
   // A line begun under a break just laid is the new sheet's start, so Backspace there takes the break with the line.
-  // A break that was already on the page stays: the line begun under it goes alone.
+  // The key may come before the break is drawn, so the words say where it is; a break already there stays.
   const breakBehind = (kind: string): Span | null => {
-    if (!backward(kind)) return null;
-    const ghost = page.querySelector(GHOST);
-    const beside = ghost && placedBeside(ghost, true);
-    const at = beside?.matches("hr") ? placeOf(beside) : null;
+    const begunAt = writer.kept?.lead !== undefined ? writer.kept.at : undefined;
     const last = writer.turns.undone[writer.turns.undone.length - 1];
-    if (!beside || !at || !last) return null;
+    if (!backward(kind) || begunAt === undefined || !last) return null;
     const text = hands.text();
-    // The break's place runs over the line end after it, which the turn that laid it may not have written.
-    const from = charsAt(text, at[0]);
-    const to = from + text.slice(from, charsAt(text, at[1])).trimEnd().length;
+    const lineTo = pastFeeds(text, begunAt, true);
+    const from = lineStart(text, lineTo);
+    const line = text.slice(from, lineTo);
+    const above = text.slice(0, from);
+    const standsApart = above.trim() === "" || BLANK_ABOVE.test(above);
+    if (!BREAK_LINE.test(line) || !standsApart) return null;
+    const to = from + line.trimEnd().length;
     // Only the step that laid the break ends with it; a whole page written anew covers a break that was already there.
-    const laid = last.from <= from && last.from + last.added.trimEnd().length === to;
-    const span = laid ? pieceSpan(beside) : null;
-    // The page's last line end stays, as a break taken from the end leaves the words above it closed as before.
-    return span && span.to === text.length && text.endsWith("\n") && span.from > 0
-      ? { ...span, to: span.to - 1 }
-      : span;
+    if (last.from > from || last.from + last.added.trimEnd().length !== to) return null;
+    const next = lineTo + (BLANK_LINES.exec(text.slice(lineTo))?.[0].length ?? 0);
+    if (next < text.length) return { from, to: next };
+    const start = above.trimEnd().length;
+    const closing = start > 0 ? (/\r?\n$/.exec(text)?.[0].length ?? 0) : 0;
+    return { from: start, to: text.length - closing };
   };
 
   // A picture or a file among words is drawn whole, so the browser's reach misses it; the key beside it takes it away.
