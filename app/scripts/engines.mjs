@@ -8,6 +8,7 @@ import { RESTS } from "./engines/rests.mjs";
 import { ROUNDTRIP } from "./engines/roundtrip.mjs";
 import { changeOf, handsOn, launched, macIn, opened, sheetOf } from "./engines/hands.mjs";
 import { served } from "./engines/served.mjs";
+import { shardAsked, shardOf } from "./engines/shard.mjs";
 
 const SETTLED_MS = 600;
 const DRAWN_PATIENCE_MS = 10_000;
@@ -25,9 +26,10 @@ const battery = process.argv.includes("--battery");
 const onlyAt = process.argv.indexOf("--only");
 const only = onlyAt > 0 ? process.argv[onlyAt + 1] : null;
 const named = (name) => (only.endsWith("*") ? name.startsWith(only.slice(0, -1)) : name === only);
+const WITH_VALUE = ["--only", "--shard"];
 const asked = process.argv
   .slice(2)
-  .filter((one, at, all) => !["--native", "--battery", "--only"].includes(one) && all[at - 1] !== "--only");
+  .filter((one, at, all) => !["--native", "--battery", ...WITH_VALUE].includes(one) && !WITH_VALUE.includes(all[at - 1]));
 const unknown = asked.filter((one) => !Object.hasOwn(ENGINES, one));
 if (unknown.length > 0) {
   console.error(`no engine called ${unknown.join(", ")}: the engines are ${Object.keys(ENGINES).join(", ")}`);
@@ -35,7 +37,7 @@ if (unknown.length > 0) {
 }
 const chosen = (asked.length > 0 ? asked : ["webkit", "chromium"]).map((one) => ENGINES[one]);
 
-const CASES = [
+const BANK = [
   ...(battery ? [] : PAGE_CASES),
   ...(battery ? [] : COMPOSING),
   ...(battery ? [] : RESTS),
@@ -44,6 +46,28 @@ const CASES = [
   ...PAGE_BATTERY,
   ...SHEET_BATTERY.map((one) => ({ ...one, entry: "sheet.tsx" })),
 ];
+const shard = (() => {
+  try {
+    return shardAsked(process.argv);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+})();
+const sliced = shard ? shardOf(BANK, shard) : { from: 0, to: BANK.length, cases: BANK };
+const CASES = sliced.cases;
+if (shard && CASES.length === 0) {
+  console.error(`shard ${shard.index}/${shard.total} has no case: the bank has ${BANK.length}`);
+  process.exit(2);
+}
+if (shard && only && !CASES.some((one) => named(one.name))) {
+  console.error(`no case called ${only} in shard ${shard.index}/${shard.total}`);
+  process.exit(2);
+}
+if (shard)
+  console.log(
+    `shard ${shard.index}/${shard.total}: cases ${sliced.from + 1}-${sliced.to} of ${BANK.length}, ${CASES[0].name} to ${CASES.at(-1).name}`,
+  );
 
 const listening = (page) => page.evaluate(() => window.engines.hear());
 

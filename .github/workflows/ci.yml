@@ -4,13 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   # A pull request's run created after its merge carries main's ref, and would cancel main's own run.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A run by hand gets a group of its own, so it never cancels a push run on main that the release waits for.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -59,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A Windows job builds for five minutes whatever share of the tests it then runs, so two parts take them and clippy has a job of its own; macOS does it all in one.
+        # A Windows job builds for five minutes whatever share of the tests it then runs, so two parts take them and clippy has a job of its own.
         include:
           - os: windows-latest
             part: clippy
@@ -67,7 +69,6 @@ jobs:
             part: 1/2
           - os: windows-latest
             part: 2/2
-          - os: macos-latest
     env:
       # A failing test needs a file and a line, not the whole debug info, which is most of what a build writes.
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -85,27 +86,61 @@ jobs:
           prefix-key: v1-rust
           shared-key: workspace-${{ runner.os }}
           # One job per system writes the cache: it builds the tests, and on main runs clippy too, for the clippy job to find its own there.
-          save-if: ${{ github.ref == 'refs/heads/main' && (!matrix.part || matrix.part == '1/2') }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.part == '1/2' }}
           workspaces: ${{ runner.os == 'Windows' && '. -> ../dev-drive/target' || '. -> target' }}
       - uses: ./.github/actions/sidecar
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest
-      - if: ${{ !matrix.part || matrix.part == 'clippy' || (github.ref == 'refs/heads/main' && matrix.part == '1/2') }}
+      - if: ${{ matrix.part == 'clippy' || (github.ref == 'refs/heads/main' && matrix.part == '1/2') }}
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: The contracts hold in Rust too
-        if: ${{ !matrix.part || matrix.part == 'clippy' }}
+        if: matrix.part == 'clippy'
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
       - if: matrix.part != 'clippy'
         run: cargo nextest run --workspace --no-tests=pass ${{ matrix.part && format('--partition count:{0}', matrix.part) || '' }}
       # features.toml keeps relay off in every shipped build; TISTY_FLAGS turns it on here so it does not rot while off.
       - name: The relay flag still builds
-        if: ${{ !matrix.part || matrix.part == 'clippy' }}
+        if: matrix.part == 'clippy'
+        env:
+          TISTY_FLAGS: relay
+        run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
+
+  # A macOS runner can keep a pull request waiting for hours, so macOS runs on main and by hand, and the release requires it.
+  test-mac:
+    name: test / macos-latest
+    needs: changes
+    if: github.event_name != 'pull_request' && needs.changes.outputs.rust_os == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v1-rust
+          shared-key: workspace-macOS
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          workspaces: ". -> target"
+      - uses: ./.github/actions/sidecar
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: nextest
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: The contracts hold in Rust too
+        run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
+      - run: cargo nextest run --workspace --no-tests=pass
+      - name: The relay flag still builds
         env:
           TISTY_FLAGS: relay
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
       - name: The relay flag still passes its GUI tests
-        if: runner.os == 'macOS'
         env:
           TISTY_FLAGS: relay
         run: cargo nextest run -p tisty-gui -E 'test(/relay/)'
@@ -161,12 +196,13 @@ jobs:
   tests:
     name: tests
     if: always()
-    needs: [changes, test, crates-on-linux, installer, desktop]
+    needs: [changes, test, test-mac, crates-on-linux, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Every part of the tests passed, or the branch never touched what it tests
         env:
+          EVENT: ${{ github.event_name }}
           LOOKED: ${{ needs.changes.result }}
           RUST: ${{ needs.changes.outputs.rust }}
           RUST_OS: ${{ needs.changes.outputs.rust_os }}
@@ -174,6 +210,7 @@ jobs:
           LOCALES_DATA: ${{ needs.changes.outputs.locales_data }}
           NEED_INSTALLER: ${{ needs.changes.outputs.installer }}
           RESULT: ${{ needs.test.result }}
+          ON_MAC: ${{ needs.test-mac.result }}
           ON_LINUX: ${{ needs.crates-on-linux.result }}
           INSTALLER: ${{ needs.installer.result }}
           WINDOW: ${{ needs.changes.outputs.window }}
@@ -182,6 +219,13 @@ jobs:
           [ "$LOOKED" = "success" ] || { echo "::error::what the branch touched could not be read ($LOOKED)"; exit 1; }
           [ "$RESULT" = "success" ] || { [ "$RUST_OS" = "false" ] && [ "$RESULT" = "skipped" ]; } \
             || { echo "::error::the OS tests ended as $RESULT"; exit 1; }
+          if [ "$EVENT" = "pull_request" ]; then
+            [ "$ON_MAC" = "skipped" ] || [ "$ON_MAC" = "success" ] \
+              || { echo "::error::the macOS tests ended as $ON_MAC"; exit 1; }
+          else
+            [ "$ON_MAC" = "success" ] || { [ "$RUST_OS" = "false" ] && [ "$ON_MAC" = "skipped" ]; } \
+              || { echo "::error::the macOS tests ended as $ON_MAC"; exit 1; }
+          fi
           [ "$ON_LINUX" = "success" ] || { [ "$RUST" = "false" ] && [ "$NEWS_DATA" = "false" ] && [ "$LOCALES_DATA" = "false" ] && [ "$ON_LINUX" = "skipped" ]; } \
             || { echo "::error::the Linux crate tests ended as $ON_LINUX"; exit 1; }
           [ "$INSTALLER" = "success" ] || { [ "$NEED_INSTALLER" = "false" ] && [ "$INSTALLER" = "skipped" ]; } \
@@ -242,23 +286,15 @@ jobs:
     name: the page in WebKit and Chromium / ${{ matrix.part }}
     needs: changes
     if: needs.changes.outputs.engines == 'true'
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          # engines.mjs asks WebKit for Mac keys (Option and Cmd with Backspace, Control+A/E), which only WebKit on macOS honours.
-          - part: same
-            os: macos-latest
-            cache: workspace-macOS
           - part: paced
-            os: ubuntu-24.04
-            cache: crates-on-linux
           # The same keys inside the real Docs window, held to this runner's baseline in app/scripts/engines/pace-baseline.json.
           - part: windowed
-            os: ubuntu-24.04
-            cache: crates-on-linux
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
@@ -269,7 +305,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           prefix-key: v1-rust
-          shared-key: ${{ matrix.cache }}
+          shared-key: crates-on-linux
           save-if: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -277,13 +313,9 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} webkit chromium
+      - run: npx playwright install --with-deps webkit chromium
         working-directory: app
       - run: cargo build -q -p tisty-markdown --example placing
-      - if: matrix.part == 'same'
-        run: node app/scripts/engines.mjs
-      - if: matrix.part == 'same'
-        run: node app/scripts/engines-paper.mjs
       - if: matrix.part == 'paced'
         run: node app/scripts/engines-pace.mjs
       - if: matrix.part == 'paced'
@@ -295,16 +327,43 @@ jobs:
       - if: matrix.part == 'paced'
         run: node app/scripts/engines-a11y.mjs
       - if: matrix.part == 'windowed'
-        run: node --test app/scripts/engines/budgets.test.mjs
+        run: node --test app/scripts/engines/budgets.test.mjs app/scripts/engines/shard.test.mjs
       - if: matrix.part == 'windowed'
         run: node app/scripts/engines-pace.mjs --docs
 
+  # engines.mjs asks WebKit for Mac keys (Option and Cmd with Backspace, Control+A/E), which only WebKit on macOS honours.
+  # A macOS runner can keep a pull request waiting for hours, so macOS runs on main and by hand, and the release requires it.
   engines-mac:
-    name: the page in WebKit and Chromium / macos native
+    name: the page in WebKit and Chromium / ${{ matrix.part }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }}
     needs: changes
-    if: needs.changes.outputs.window_native == 'true'
+    if: >-
+      github.event_name != 'pull_request'
+      && (needs.changes.outputs.engines == 'true' || needs.changes.outputs.window_native == 'true')
     runs-on: macos-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each part of the bank runs in four slices at once; app/scripts/engines/shard.test.mjs holds each set whole.
+        include:
+          - part: same
+            shard: "1/4"
+          - part: same
+            shard: "2/4"
+          - part: same
+            shard: "3/4"
+          - part: same
+            shard: "4/4"
+          - part: paper
+          - part: macos native
+            shard: "1/4"
+          - part: macos native
+            shard: "2/4"
+          - part: macos native
+            shard: "3/4"
+          - part: macos native
+            shard: "4/4"
+          - part: macos native fuzz
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
@@ -326,8 +385,12 @@ jobs:
       - run: npx playwright install webkit chromium
         working-directory: app
       - run: cargo build -q -p tisty-markdown --example placing
-      - run: node app/scripts/engines.mjs --native
-      - run: node app/scripts/engines-fuzz.mjs --native --seeds 8
+      - if: matrix.shard
+        run: node app/scripts/engines.mjs ${{ matrix.part == 'macos native' && '--native' || '' }} --shard ${{ matrix.shard }}
+      - if: matrix.part == 'paper'
+        run: node app/scripts/engines-paper.mjs
+      - if: matrix.part == 'macos native fuzz'
+        run: node app/scripts/engines-fuzz.mjs --native --seeds 8
 
   engines-summed:
     name: the page writes the same in WebKit and Chromium
@@ -338,6 +401,7 @@ jobs:
     steps:
       - name: Every part ran in both engines, or the branch never touched the window
         env:
+          EVENT: ${{ github.event_name }}
           LOOKED: ${{ needs.changes.result }}
           ENGINES: ${{ needs.changes.outputs.engines }}
           NATIVE: ${{ needs.changes.outputs.window_native }}
@@ -347,8 +411,14 @@ jobs:
           [ "$LOOKED" = "success" ] || { echo "::error::what the branch touched could not be read ($LOOKED)"; exit 1; }
           [ "$RESULT" = "success" ] || { [ "$ENGINES" = "false" ] && [ "$RESULT" = "skipped" ]; } \
             || { echo "::error::the page in WebKit and Chromium ended as $RESULT"; exit 1; }
-          [ "$MAC" = "success" ] || { [ "$NATIVE" = "false" ] && [ "$MAC" = "skipped" ]; } \
-            || { echo "::error::the macOS native engine check ended as $MAC"; exit 1; }
+          if [ "$EVENT" = "pull_request" ]; then
+            [ "$MAC" = "skipped" ] || [ "$MAC" = "success" ] \
+              || { echo "::error::the page in WebKit and Chromium on macOS ended as $MAC"; exit 1; }
+            [ "$MAC" = "success" ] || echo "::notice::macOS runs once this lands on main, and the release requires it"
+          else
+            [ "$MAC" = "success" ] || { [ "$ENGINES" = "false" ] && [ "$NATIVE" = "false" ] && [ "$MAC" = "skipped" ]; } \
+              || { echo "::error::the page in WebKit and Chromium on macOS ended as $MAC"; exit 1; }
+          fi
 
   engines-edge:
     name: the page writes as it should in Edge on Windows

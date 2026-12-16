@@ -2739,5 +2739,139 @@
         "said": "seule la session qui mène une tâche coche ses étapes et la dit faite ; les autres laissent des notes sur leur étape. Un dommage dans l'historique est nommé en mots simples, sans le chemin d'un dossier. Et la ligne de l'accueil dans Réglages dit ce qu'il redemande : la langue, où vont tes copies, ton alias et tes agents."
       }
     ]
+  },
+  {
+    "version": "1.59.0",
+    "headline": {
+      "es": "El editor en el que escribes cada día: papelera, versiones, modo enfoque y una barra discreta",
+      "en": "The editor you write in every day: a trash, versions, focus mode and a quiet toolbar",
+      "fr": "L'éditeur où tu écris chaque jour : corbeille, versions, mode concentration et une barre discrète"
+    },
+    "es": [
+      {
+        "title": "Nada se pierde",
+        "said": "un documento que borras espera 30 días en una papelera que se sincroniza, desde donde lo restauras o la vacías. Tisty guarda una versión antes de un guardado que quita mucho y cada 10 minutos de escritura, y lo que escribes llega al disco al instante, así que vuelve después de un cierre inesperado."
+      },
+      {
+        "title": "Solo la página",
+        "said": "el modo enfoque oculta todo menos la página, y el modo lector abre un documento bloqueado solo para leer. Una barra discreta aparece sobre la hoja cuando dejas quieto el ratón o con Ctrl+F1, y se va cuando escribes."
+      },
+      {
+        "title": "Todo a mano",
+        "said": "la paleta tiene cada acción del editor por su nombre, con su atajo al lado, Ctrl+/ muestra todos los atajos y los menús ofrecen deshacer y rehacer."
+      },
+      {
+        "title": "Deshacer a tu medida",
+        "said": "deshacer quita un tramo corto de escritura cada vez, un formato automático vuelve a las teclas que escribiste, y un cambio que se lleva mucho te ofrece una línea discreta para recuperarlo."
+      },
+      {
+        "title": "Fórmulas, diagramas y tablas",
+        "said": "las fórmulas y los diagramas se escriben en su lugar, bajo su dibujo, y se deshacen de una vez. Las tablas abren los menús de columna y de celda desde el teclado, fijan un ancho, proponen una moneda y se convierten en gráfico."
+      },
+      {
+        "title": "Bloques enteros",
+        "said": "copia, corta y duplica los bloques que elijas con Ctrl+C, Ctrl+X y Ctrl+D. Lo que copias y vuelves a pegar conserva sus tareas, avisos, alineación, lenguaje del código y fórmulas, y al exportar a Word cada diagrama va como imagen."
+      },
+      {
+        "title": "Lo de cada día",
+        "said": "pega como texto, busca en la página con Ctrl+F, cambia el tamaño del texto y abre tus documentos al ancho de lectura, con sus pliegues como los dejaste."
+      },
+      {
+        "title": "Para tu agente",
+        "said": "workspace_catch_up y workspace_guide ahora se llaman workspace_resume y workspace_help. Los nombres viejos siguen respondiendo y llevan a los nuevos."
+      },
+      {
+        "title": "Arreglos",
+        "said": "al escribir en coreano, japonés o chino, el orden se mantiene mientras llega un dibujo, y la búsqueda no distingue el ancho de los caracteres ni el dakuten. Los avisos ya no tapan la página, y el teclado vuelve a tus palabras después de un aviso, un menú o un reinicio."
+      },
+      {
+        "title": "Más arreglos",
+        "said": "el código impreso se ajusta al ancho, los gráficos circulares y de barras se leen bien con el tema claro, una tabla ancha mantiene su barra a la vista y un diagrama Mermaid escrito en una sola línea ya no sale en blanco. Una tarea se da por hecha solo cuando todo su trabajo está hecho, y cerrar una tarea que soltó sus partes abiertas se puede deshacer junto con esas partes."
+      }
+    ],
+    "en": [
+      {
+        "title": "Nothing gets lost",
+        "said": "a document you delete waits 30 days in a trash that syncs, where you restore it or empty it. Tisty keeps a version before a save that takes much away and every ten minutes of writing, and what you type reaches the disk as you go, so it comes back after a crash."
+      },
+      {
+        "title": "Just the page",
+        "said": "focus mode hides everything but the page, and reader mode opens a locked document read-only. A quiet toolbar shows over the sheet when the mouse rests or on Ctrl+F1, and leaves when you type."
+      },
+      {
+        "title": "Everything at hand",
+        "said": "the palette holds every editor action by name with its shortcut beside it, Ctrl+/ shows every shortcut, and the menus offer undo and redo."
+      },
+      {
+        "title": "Undo that fits",
+        "said": "undo takes back a short stretch of typing at a time, an autoformat goes back to the keys you typed, and a change that sweeps much away offers a quiet line to take it back."
+      },
+      {
+        "title": "Formulas, diagrams and tables",
+        "said": "formulas and diagrams are written in place under their drawing, and undo in one step. Tables open their column and cell menus from the keys, set a width, propose a currency and turn into a chart."
+      },
+      {
+        "title": "Whole blocks",
+        "said": "copy, cut and duplicate the blocks you choose with Ctrl+C, Ctrl+X and Ctrl+D. What you copy and paste back keeps its tasks, callouts, alignment, code language and formulas, and a Word export puts each diagram in as a picture."
+      },
+      {
+        "title": "Everyday things",
+        "said": "paste as text, search the page with Ctrl+F, size the text, and open documents at the narrow reading width with their folds as you left them."
+      },
+      {
+        "title": "For your agent",
+        "said": "workspace_catch_up and workspace_guide are now workspace_resume and workspace_help. The old names still answer and point to the new ones."
+      },
+      {
+        "title": "Fixes",
+        "said": "Korean, Japanese and Chinese typing keep their order while a drawing comes in, and search folds character width and dakuten. Notices stay off the page, and the keys come back to the words after a notice, a menu or a relaunch."
+      },
+      {
+        "title": "More fixes",
+        "said": "printed code wraps, light pie and bar charts read clearly, a wide table keeps its bar in sight, and a Mermaid diagram written on one line is no longer blank. A task is said done only once the whole task is done, and closing a task that let its open parts go can be undone with its parts."
+      }
+    ],
+    "fr": [
+      {
+        "title": "Rien ne se perd",
+        "said": "un document que tu supprimes attend 30 jours dans une corbeille qui se synchronise, d'où tu le restaures ou la vides. Tisty garde une version avant un enregistrement qui enlève beaucoup et toutes les dix minutes d'écriture, et ce que tu tapes arrive sur le disque au fur et à mesure, donc il revient après un plantage."
+      },
+      {
+        "title": "Rien que la page",
+        "said": "le mode concentration cache tout sauf la page, et le mode lecture ouvre un document verrouillé en lecture seule. Une barre discrète apparaît sur la feuille quand la souris s'arrête ou avec Ctrl+F1, et s'en va quand tu tapes."
+      },
+      {
+        "title": "Tout sous la main",
+        "said": "la palette contient chaque action de l'éditeur par son nom, avec son raccourci à côté, Ctrl+/ montre tous les raccourcis et les menus proposent annuler et rétablir."
+      },
+      {
+        "title": "Annuler à ta mesure",
+        "said": "annuler reprend un court passage de frappe à la fois, une mise en forme automatique revient aux touches que tu as tapées, et un changement qui emporte beaucoup te propose une ligne discrète pour le récupérer."
+      },
+      {
+        "title": "Formules, diagrammes et tableaux",
+        "said": "les formules et les diagrammes s'écrivent sur place, sous leur dessin, et s'annulent d'un coup. Les tableaux ouvrent leurs menus de colonne et de cellule au clavier, fixent une largeur, proposent une devise et deviennent un graphique."
+      },
+      {
+        "title": "Des blocs entiers",
+        "said": "copie, coupe et duplique les blocs que tu choisis avec Ctrl+C, Ctrl+X et Ctrl+D. Ce que tu copies puis recolles garde ses tâches, encadrés, alignement, langage du code et formules, et un export Word met chaque diagramme en image."
+      },
+      {
+        "title": "Au quotidien",
+        "said": "colle en texte brut, cherche dans la page avec Ctrl+F, change la taille du texte et ouvre tes documents à la largeur de lecture, avec leurs replis comme tu les as laissés."
+      },
+      {
+        "title": "Pour ton agent",
+        "said": "workspace_catch_up et workspace_guide s'appellent maintenant workspace_resume et workspace_help. Les anciens noms répondent toujours et renvoient aux nouveaux."
+      },
+      {
+        "title": "Corrections",
+        "said": "en coréen, en japonais ou en chinois, l'ordre de la frappe tient pendant qu'un dessin arrive, et la recherche ne distingue ni la largeur des caractères ni le dakuten. Les avis ne couvrent plus la page, et le clavier revient à tes mots après un avis, un menu ou un redémarrage."
+      },
+      {
+        "title": "Autres corrections",
+        "said": "le code imprimé passe à la ligne, les graphiques en secteurs et en barres se lisent bien avec le thème clair, un tableau large garde sa barre en vue et un diagramme Mermaid écrit sur une seule ligne n'est plus vide. Une tâche n'est dite faite que lorsque tout son travail l'est, et fermer une tâche qui a lâché ses parties ouvertes peut s'annuler avec ses parties."
+      }
+    ]
   }
 ]
