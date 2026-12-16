@@ -25,6 +25,7 @@ pub mod carrying;
 pub mod choosing;
 pub mod cited_tasks;
 pub mod citing;
+pub mod closing_undo;
 pub mod clouding;
 pub mod comparing;
 pub mod cursor_copies;

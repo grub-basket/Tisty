@@ -1131,6 +1131,8 @@ export const weighs = (reference: string): Promise<number> => invoke("weighs", {
 
 export const roomy = (): Promise<number> => invoke("roomy");
 export const reopen = (id: string): Promise<Task> => invoke("reopen", { id });
+export const letGo = (id: string): Promise<string[]> => invoke("let_go", { id });
+export const undoClose = (id: string): Promise<Task> => invoke("undo_close", { id });
 // The last words typed on its page have to land before letting it go puts the page away.
 export const discard = (id: string): Promise<Task> =>
   closed(id, true, (staying) => invoke("discard", { id, staying }));

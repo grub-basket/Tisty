@@ -200,6 +200,7 @@ pub fn complete(
             .state
             .covering(id, jiff::ZonedDateTime::now(), &also),
     };
+    super::closing_undo::remember(&session.state, id, &ops);
     session.commit_all(ops)?;
     if let Some(said) = &closing.said {
         super::task_docs::round_cleared(&mut session, id, said);

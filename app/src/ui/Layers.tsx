@@ -9,7 +9,7 @@ import {
   type Pick,
   RELEASES,
   type Rift,
-  reopen,
+  undoClose,
   updateInstall,
   viewWelcomed,
 } from "../core";
@@ -381,7 +381,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
           key={`cheer:${cheered.id}`}
           task={cheered}
           onUndo={() => {
-            act(reopen(cheered.id));
+            act(undoClose(cheered.id));
             setCheered(undefined);
           }}
           onDismiss={() => setCheered(undefined)}

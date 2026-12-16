@@ -25,6 +25,7 @@ import { asksShape, type ShapeChoice } from "./reshaping";
 import { useSettingsDesk } from "./settingsDesk";
 import { useSnapshot } from "./snapshotting";
 import { asksSure } from "./sure";
+import type { Cheered } from "./ui/Cheer";
 import type { Asked, MenuOpen, Shaping, Torn } from "./ui/Layers";
 import { useParcels } from "./ui/Parcels";
 import { SETTLING_MS } from "./ui/Sure";
@@ -42,7 +43,7 @@ export function useWindow() {
   const [loss, setLoss] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | undefined>();
   const [captured, setCaptured] = useState<Task | undefined>();
-  const [cheered, setCheered] = useState<Task | undefined>();
+  const [cheered, setCheered] = useState<Cheered | undefined>();
 
   const [dealing, setDealing] = useState(false);
 

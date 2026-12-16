@@ -92,6 +92,19 @@ pub fn inverse(event: &Event, before: &State) -> Option<Vec<Op>> {
     Some(back)
 }
 
+/// A run of operations taken back as one step, the last first; nothing when one cannot be.
+pub fn inverse_all(before: &State, ops: &[Op]) -> Option<Vec<Op>> {
+    let mut now = before.clone();
+    let mut back = Vec::with_capacity(ops.len());
+    let at = jiff::Timestamp::now();
+    for op in ops {
+        let event = Event::new(crate::event::DeviceId("undoing".into()), at, op.clone());
+        back.push(inverse(&event, &now)?);
+        now.apply(&event);
+    }
+    Some(back.into_iter().rev().flatten().collect())
+}
+
 pub fn unhung(events: &[Event], now: &State, id: crate::model::DocId) -> crate::event::Filed {
     let hung = |op: &Op| {
         matches!(op, Op::DocMove { id: which, d }
@@ -490,3 +503,7 @@ mod dropping;
 #[cfg(test)]
 #[path = "undo_hanging.rs"]
 mod hanging;
+
+#[cfg(test)]
+#[path = "undo_closing.rs"]
+mod closing;

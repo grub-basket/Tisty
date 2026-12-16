@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { complete, owed, type Task, taskOf } from "./core";
+import { complete, letGo, owed, type Task, taskOf } from "./core";
 import { fill } from "./locales";
 import { saidPlainly } from "./refusal";
+import type { Cheered } from "./ui/Cheer";
 import Owed from "./ui/Owed";
 import type { Chosen } from "./views";
 
@@ -11,7 +12,7 @@ interface Hands {
   say: (words: string) => void;
   setError: (text: string | null) => void;
   lookForAStar: () => void;
-  cheer?: (task: Task) => void;
+  cheer?: (task: Cheered) => void;
 }
 
 export function useMarking({ chosen, act, say, setError, lookForAStar, cheer }: Hands) {
@@ -38,7 +39,12 @@ export function useMarking({ chosen, act, say, setError, lookForAStar, cheer }: 
         // Called off at the question, the task is still open and nothing is said.
         if (task.status === "open") return;
         say(fill("saidDone", title));
-        if (!task.part_of && !task.repeat) cheer?.(task);
+        if (task.repeat) return;
+        // A part closing alone is said aloud; one that let its own parts go can still take them back.
+        letGo(task.id)
+          .catch(() => [])
+          .then((parts) => (!task.part_of || parts.length) && cheer?.({ ...task, letGo: parts }))
+          .catch(() => {});
       })
       .catch(() => {});
     lookForAStar();

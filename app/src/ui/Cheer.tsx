@@ -2,22 +2,35 @@ import { useEffect, useRef } from "react";
 import type { Task } from "../core";
 import { fill, t } from "../locales";
 
+export type Cheered = Task & { readonly letGo?: readonly string[] };
+
 interface Props {
-  readonly task: Task;
+  readonly task: Cheered;
   readonly onUndo: () => void;
   readonly onDismiss: () => void;
 }
 
 const LINGERS = 5000;
+const NAMED = 3;
+
+const letGoSaid = (parts: readonly string[]) => {
+  const named = parts.slice(0, NAMED).join(", ");
+  const said =
+    parts.length > NAMED ? fill("cheerLetGoMore", named, String(parts.length - NAMED)) : named;
+  return fill("cheerLetGo", said);
+};
 
 export default function Cheer({ task, onUndo, onDismiss }: Props) {
   const dropped = task.status === "dropped";
+  const letGo = task.letGo?.length ? letGoSaid(task.letGo) : undefined;
+  const lingers = letGo ? LINGERS * 2 : LINGERS;
+  const undoSaid = fill(letGo ? "cheerUndoWithParts" : "cheerUndoWhich", task.title);
   const leave = useRef(onDismiss);
   leave.current = onDismiss;
   useEffect(() => {
-    const timer = setTimeout(() => leave.current(), LINGERS);
+    const timer = setTimeout(() => leave.current(), lingers);
     return () => clearTimeout(timer);
-  }, []);
+  }, [lingers]);
 
   return (
     <div className="cheer">
@@ -37,11 +50,16 @@ export default function Cheer({ task, onUndo, onDismiss }: Props) {
           <span title={task.title} className="block truncate text-[11.5px] text-faint">
             {fill("cheerKept", task.title)}
           </span>
+          {letGo && (
+            <span title={letGo} className="line-clamp-2 text-[11.5px] text-faint">
+              {letGo}
+            </span>
+          )}
         </span>
         <button
           type="button"
-          aria-label={fill("cheerUndoWhich", task.title)}
-          title={fill("cheerUndoWhich", task.title)}
+          aria-label={undoSaid}
+          title={undoSaid}
           onClick={onUndo}
           className="rounded-md px-2 py-1 text-[12.5px] text-accent hover:bg-hover"
         >

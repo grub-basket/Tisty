@@ -116,7 +116,9 @@ beforeEach(() => {
         return Promise.resolve(held);
       case "relay_card":
         return Promise.resolve({ rows: relayRows, older: 0 });
-      case "reopen":
+      case "let_go":
+        return Promise.resolve([]);
+      case "undo_close":
         if (held) held.status = "open";
         return Promise.resolve(held);
       default:
@@ -134,7 +136,7 @@ describe("the notice after closing a task", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Reopen «buy bread»" }));
 
     await waitFor(() =>
-      expect(ipc.calls.some((one) => one.cmd === "reopen" && one.args.id === "01A")).toBe(true),
+      expect(ipc.calls.some((one) => one.cmd === "undo_close" && one.args.id === "01A")).toBe(true),
     );
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Reopen «buy bread»" })).toBeNull(),
@@ -171,7 +173,7 @@ describe("the notice after setting a task aside", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reopen «buy bread»" }));
 
     await waitFor(() =>
-      expect(ipc.calls.some((one) => one.cmd === "reopen" && one.args.id === "01A")).toBe(true),
+      expect(ipc.calls.some((one) => one.cmd === "undo_close" && one.args.id === "01A")).toBe(true),
     );
   });
 

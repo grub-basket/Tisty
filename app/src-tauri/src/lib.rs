@@ -1068,6 +1068,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         answers::tasks::read,
         answers::searching::search,
         answers::attaching::complete,
+        answers::closing_undo::let_go,
+        answers::closing_undo::undo_close,
         answers::attaching::owed,
         answers::tasks::reopen,
         answers::tasks::leave_closed,

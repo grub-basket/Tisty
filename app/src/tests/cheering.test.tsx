@@ -2,22 +2,29 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Task } from "../core";
 
-const ipc = vi.hoisted(() => ({ owed: [] as string[], done: {} as Partial<Task>, asked: 0 }));
+const ipc = vi.hoisted(() => ({
+  owed: [] as string[],
+  done: {} as Partial<Task>,
+  asked: 0,
+  letGo: [] as string[],
+}));
 
 vi.mock("../core", () => ({
   owed: () => {
     ipc.asked += 1;
     return Promise.resolve(ipc.owed);
   },
+  letGo: () => Promise.resolve(ipc.letGo),
   complete: (id: string) => Promise.resolve({ id, title: "x", ...ipc.done }),
   taskOf: (id: string) => Promise.resolve({ id, title: "x", list: "01L" }),
 }));
 
 import { useMarking } from "../marking";
 
-const finished = async (done: Partial<Task>, owed: string[] = []) => {
+const finished = async (done: Partial<Task>, owed: string[] = [], letGo: string[] = []) => {
   ipc.done = done;
   ipc.owed = owed;
+  ipc.letGo = letGo;
   const cheered: string[] = [];
   const { result } = renderHook(() =>
     useMarking({
@@ -44,6 +51,35 @@ describe("who gets a thumbs up when it is done", () => {
   it("does not cheer a part of another task, nor one that repeats", async () => {
     expect(await finished({ part_of: "01W" })).toEqual([]);
     expect(await finished({ repeat: {} as unknown as Task["repeat"] })).toEqual([]);
+  });
+
+  it("cheers a part that let its own parts go, with their names, so they can come back", async () => {
+    const heard: unknown[] = [];
+    ipc.done = { part_of: "01W" };
+    ipc.owed = [];
+    ipc.letGo = ["Reservar", "Empacar"];
+    const { result } = renderHook(() =>
+      useMarking({
+        chosen: { named: "tasks" },
+        act: () => {},
+        say: () => {},
+        setError: () => {},
+        lookForAStar: () => {},
+        cheer: (task) => heard.push(task),
+      }),
+    );
+    await act(async () => {
+      result.current.marking("01T", "Vacuna");
+    });
+    await act(async () => {});
+    expect(heard).toEqual([expect.objectContaining({ id: "01T", letGo: ["Reservar", "Empacar"] })]);
+  });
+
+  it("does not cheer a plain part, nor a repeat even when parts were let go", async () => {
+    expect(await finished({ part_of: "01W" }, [], [])).toEqual([]);
+    expect(await finished({ repeat: {} as unknown as Task["repeat"] }, [], ["Reservar"])).toEqual(
+      [],
+    );
   });
 
   it("does not cheer a routine that still owes days, which asks first", async () => {
