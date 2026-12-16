@@ -9,6 +9,7 @@ import { stepsFor } from "./engines/steps.mjs";
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 const REPLAYS = [
   { seed: 7, steps: [["click", 0.5, 0.5], ["mark", "#ab "], ["beside", 0], ["press", "Backspace"]] },
+  { seed: 11, steps: [["click", 0.512, 0.53], ["type", " "]] },
 ];
 const STEPS = 80;
 const SHRINK_MS = 240_000;

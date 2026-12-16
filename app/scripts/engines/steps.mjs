@@ -94,7 +94,7 @@ export const deletes = ([kind, key]) => kind === "choose" || (kind === "press" &
 const spotOf = ([across, along, beside]) => {
   const sheet = document.querySelector(".page");
   if (!sheet) return null;
-  const shown = (node) => node.data.trim() && node.parentElement.checkVisibility?.() !== false;
+  const shown = (node) => node.data.replace(/\u200B/g, "").trim() && node.parentElement.checkVisibility?.() !== false;
   const chips = () =>
     [...sheet.querySelectorAll("span.tag[data-src], :not(pre) > code[data-src]")]
       .map((one) => one.firstChild)
@@ -112,20 +112,33 @@ const spotOf = ([across, along, beside]) => {
   const all = beside ? chips() : words();
   if (!all.length) return null;
   const node = all[Math.min(all.length - 1, Math.floor(across * all.length))];
-  const at = beside ? 0 : Math.min(node.data.length - 1, Math.floor(along * node.data.length));
-  const range = document.createRange();
-  range.setStart(node, at);
-  range.setEnd(node, at + 1);
-  const seen = range.getBoundingClientRect();
+  const aimed = beside ? 0 : Math.min(node.data.length - 1, Math.floor(along * node.data.length));
+  const boxAt = (at) => {
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + 1);
+    return range.getBoundingClientRect();
+  };
+  const drawn = (box) => box.width && box.height;
+  // A line's end in a code block draws no box, so the click goes to the nearest letter that does.
+  const nearest = () => {
+    for (let off = 0; off < node.data.length; off++)
+      for (const at of off ? [aimed - off, aimed + off] : [aimed])
+        if (at >= 0 && at < node.data.length && drawn(boxAt(at))) return at;
+    return null;
+  };
+  const at = nearest();
+  if (at === null) return { missed: `no letter of ${JSON.stringify(node.data)} draws a box` };
+  const seen = boxAt(at);
   if (seen.top < 0 || seen.bottom > innerHeight) node.parentElement.scrollIntoView({ block: "center" });
-  const box = range.getBoundingClientRect();
-  if (!box.width || !box.height) return null;
+  const box = boxAt(at);
   return { x: beside ? box.left + 0.5 : box.left + box.width / 2, y: box.top + box.height / 2 };
 };
 
 const clickedAt = async (page, frame, where) => {
   const spot = await frame.evaluate(spotOf, where);
   if (!spot) return;
+  if (spot.missed) throw new Error(`the click found nowhere to land: ${spot.missed}`);
   const sheet = await (await frame.frameElement()).boundingBox();
   await page.mouse.click(sheet.x + spot.x, sheet.y + spot.y);
   await page.waitForTimeout(150);
