@@ -1249,3 +1249,19 @@ button.table-row {
     animation: none;
   }
 }
+
+html.under-camera,
+html.under-camera body,
+html.under-camera .phone {
+  background: transparent;
+}
+
+html.under-camera .join h1,
+html.under-camera .join p {
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+}
+
+html.under-camera .viewfinder {
+  background: transparent;
+}

@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { type Bridge, type Name, SCAN, SCAN_ASK, SCAN_CANCEL, use } from "../bridge";
 import { simulate } from "../simulated";
@@ -53,7 +53,15 @@ const later = (ms: number) =>
     await new Promise((done) => setTimeout(done, ms));
   });
 
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)";
+const UNDER = "under-camera";
+
 describe("Join", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.classList.remove(UNDER);
+  });
+
   it("offers to authorize this device when it has no cloud", async () => {
     boot();
     render(<App />);
@@ -367,6 +375,39 @@ describe("Join", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(t("mobileJoinGone"));
     expect(screen.getByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
     expect(count(seen, "phone_join_cancel")).toBe(1);
+  });
+
+  it("scans in its own window and never dims the page on a device that is not an iPhone", async () => {
+    const { seen, user } = boot({ [SCAN]: () => new Promise(() => {}) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
+    expect(await screen.findByRole("heading", { name: t("mobileScanTitle") })).toBeTruthy();
+
+    expect(seen.find((one) => one.name === SCAN)?.args).toEqual({
+      formats: ["QR_CODE"],
+      windowed: false,
+    });
+    expect(document.documentElement.classList.contains(UNDER)).toBe(false);
+  });
+
+  it("scans under the page on an iPhone and clears the page again on Cancel", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(IPHONE);
+    const { seen, user } = boot({ [SCAN]: () => new Promise(() => {}) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
+    expect(await screen.findByRole("heading", { name: t("mobileScanTitle") })).toBeTruthy();
+
+    expect(seen.find((one) => one.name === SCAN)?.args).toEqual({
+      formats: ["QR_CODE"],
+      windowed: true,
+    });
+    expect(document.documentElement.classList.contains(UNDER)).toBe(true);
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
+    expect(document.documentElement.classList.contains(UNDER)).toBe(false);
   });
 
   it("shows the sign-in stage with the cloud and the email for a OneDrive code and no password field", async () => {

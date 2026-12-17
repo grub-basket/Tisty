@@ -88,6 +88,11 @@ type Bare = Record<string, never>;
 export const SCAN = "plugin:barcode-scanner|scan";
 export const SCAN_ASK = "plugin:barcode-scanner|request_permissions";
 export const SCAN_CANCEL = "plugin:barcode-scanner|cancel";
+// An iPhone has no back button: its camera goes under the page, whose own cancel stays on top.
+// An iPad's webview says Macintosh, so it is told apart from a Mac by its touch.
+export const cameraUnderPage = (): boolean =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 export interface Commands {
   phone_standing: Command<Bare, Standing>;

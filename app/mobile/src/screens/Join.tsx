@@ -1,5 +1,13 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { call, refusalOf, SCAN, SCAN_ASK, SCAN_CANCEL, type Scanned } from "../bridge";
+import {
+  call,
+  cameraUnderPage,
+  refusalOf,
+  SCAN,
+  SCAN_ASK,
+  SCAN_CANCEL,
+  type Scanned,
+} from "../bridge";
 import { Tick } from "../icons";
 import { t, type Word } from "../words";
 
@@ -107,13 +115,20 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
     };
   }, [asking]);
 
+  const scanning = stage.at === "scan" && cameraUnderPage();
+  useEffect(() => {
+    if (!scanning) return;
+    document.documentElement.classList.add("under-camera");
+    return () => document.documentElement.classList.remove("under-camera");
+  }, [scanning]);
+
   const scan = async () => {
     const { go } = begun();
     go({ at: "scan" });
     try {
       const asked = await call(SCAN_ASK, {});
       if (asked.camera !== "granted") return void go({ at: "intro", said: "mobileCameraDenied" });
-      const seen = await call(SCAN, { formats: ["QR_CODE"], windowed: false });
+      const seen = await call(SCAN, { formats: ["QR_CODE"], windowed: cameraUnderPage() });
       const scanned = await call("phone_scan", { said: seen.content });
       go({ at: signsInOnItsPage(scanned) ? "signin" : "password", scanned });
     } catch (thrown) {
