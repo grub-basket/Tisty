@@ -690,6 +690,7 @@ fn nothing_else_in_the_project_is_allowed_to_be_unsafe() {
         "src-tauri/src/platform/macos/pdf.rs",
         "src-tauri/src/platform/macos/spelling.rs",
         "src-tauri/src/platform/macos/updates.rs",
+        "src-tauri/src/platform/windows/chimes.rs",
         "src-tauri/src/platform/windows/command_reach.rs",
         "src-tauri/src/platform/windows/file_stamp.rs",
         "src-tauri/src/platform/windows/lifecycle.rs",

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Task } from "./core";
-import { settled } from "./saving";
+import { settled, settledFor } from "./saving";
 
 /** A document that would leave the library with the task being closed. */
 export interface Leaving {
@@ -18,10 +18,16 @@ export const askWith = (one: Asker | null): void => {
   asker = one;
 };
 
+interface Answer {
+  staying: string[] | null;
+  theirs: number;
+}
+
 interface Waiting {
   id: string;
-  answer: (staying: string[] | null) => void;
+  answer: (answer: Answer) => void;
   fail: (problem: unknown) => void;
+  asking?: () => void;
 }
 
 // One question at a time: a second asked while the first shows waits for its answer.
@@ -43,6 +49,7 @@ const asked = async (drop: boolean, waiting: Waiting[]): Promise<void> => {
     });
     // A window without the answer, as a test's stand-in, asks nothing.
     const leaving: Leaving[] = Array.isArray(raw) ? raw : [];
+    if (leaving.length && asker) for (const one of waiting) one.asking?.();
     // With no one to ask, nothing is taken from the library.
     const staying = !leaving.length
       ? []
@@ -50,11 +57,11 @@ const asked = async (drop: boolean, waiting: Waiting[]): Promise<void> => {
         ? await inTurn(leaving, asker)
         : leaving.map((doc) => doc.file);
     for (const one of waiting) {
-      if (staying === null) one.answer(null);
-      else {
-        const its = new Set(leaving.filter((doc) => doc.task === one.id).map((doc) => doc.file));
-        one.answer(staying.filter((file) => its.has(file)));
-      }
+      const its = new Set(leaving.filter((doc) => doc.task === one.id).map((doc) => doc.file));
+      one.answer({
+        staying: staying === null ? null : staying.filter((file) => its.has(file)),
+        theirs: its.size,
+      });
     }
   } catch (problem) {
     for (const one of waiting) one.fail(problem);
@@ -63,9 +70,12 @@ const asked = async (drop: boolean, waiting: Waiting[]): Promise<void> => {
 
 /** The documents of this task that stay in the library, or null when the closing is called off. */
 export const stayingFor = (id: string, drop: boolean): Promise<string[] | null> =>
+  answerFor(id, drop).then((one) => one.staying);
+
+const answerFor = (id: string, drop: boolean, asking?: () => void): Promise<Answer> =>
   new Promise((answer, fail) => {
     const batch = batches[drop ? "dropped" : "done"];
-    batch.push({ id, answer, fail });
+    batch.push({ id, answer, fail, asking });
     if (batch.length > 1) return;
     setTimeout(() => {
       const waiting = batch.splice(0);
@@ -79,12 +89,17 @@ export const docWithTaskAgreed = (doc: string): Promise<void> =>
   invoke("doc_with_task_agreed", { doc });
 
 /// Called off by the person, the task comes back as it was, still open.
+// A document leaving with the task is settled before it moves; other saves land behind the closing.
 export const closed = async (
   id: string,
   drop: boolean,
   closing: (staying: string[]) => Promise<Task>,
+  asking?: () => void,
 ): Promise<Task> => {
-  await settled();
-  const staying = await stayingFor(id, drop);
-  return staying === null ? invoke<Task>("task_of", { id }) : closing(staying);
+  await settledFor(id);
+  const { staying, theirs } = await answerFor(id, drop, asking);
+  if (staying === null) return invoke<Task>("task_of", { id });
+  // A page closed with the task settles on leaving, after the first wait.
+  await (theirs ? settled() : settledFor(id, false));
+  return closing(staying);
 };

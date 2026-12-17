@@ -18,7 +18,7 @@ describe("letting a task go", () => {
       land = done;
     });
     const flushed = vi.fn(() => {
-      queued("words:t1", async () => {
+      queued("task:t1", async () => {
         await landed;
         ipc.calls.push("doc_write");
       });

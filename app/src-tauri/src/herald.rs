@@ -2,7 +2,7 @@ use tauri::{Emitter, Manager};
 use tisty_core::herald::{Channel, Due, Happening, Heralds, Told, Trouble};
 use tisty_core::witness::{self, Fact, channel};
 
-use crate::platform::{Current, Notices};
+use crate::platform::{Chimes, Current, Notices};
 use crate::surviving::survived;
 
 pub struct Screen {
@@ -65,6 +65,9 @@ impl Channel for Chime {
         let Some(tone) = chimed(what, noticed) else {
             return Ok(());
         };
+        if Current.rang(tone) {
+            return Ok(());
+        }
         self.app.emit("chime", tone).map_err(|why| Trouble {
             channel: "chime",
             why: why.to_string(),
@@ -191,6 +194,7 @@ fn built(app: &tauri::AppHandle, words: &Words, quiet: &[String]) -> Heralds {
         noticed: shown && Current::SOUNDS,
     };
     if heard {
+        Current.ready();
         heralds = heralds.with(Box::new(chime));
     }
     heralds

@@ -1,4 +1,4 @@
-import { draftSetAside, letDraftGo, ofTask } from "./drafts";
+import { draftSetAside, letDraftGo, ofTask, taskKey } from "./drafts";
 import { setAside } from "./keptAside";
 
 export const PATIENCE = 30_000;
@@ -161,6 +161,13 @@ const landed = async (): Promise<void> => {
 export const settled = async (): Promise<void> => {
   for (const one of holders) one.flush();
   await landed();
+};
+
+export const settledFor = async (task: string, flush = true): Promise<void> => {
+  if (flush) for (const one of holders) one.flush();
+  const its = [taskKey(task), `settle:${task}`];
+  for (let round = 0; round < 2; round += 1)
+    await Promise.allSettled(its.map((key) => lines.get(key)?.last));
 };
 
 export const settledThen = (then: () => Promise<void>) => (): void => {

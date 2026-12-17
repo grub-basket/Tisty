@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { heed } from "./chime";
 import { closed } from "./closing";
 import type { Dated } from "./deadlines";
 import { speakOf } from "./locales";
@@ -356,9 +357,25 @@ export const stepsSaid = (id: string, keep: boolean, steps: string[]): Promise<T
   invoke("steps_said", { id, steps, keep });
 export const unmark = (id: string, target: string): Promise<Task> =>
   invoke("unmark", { id, target });
+export interface Closing {
+  rung?: boolean;
+  asking?: () => void;
+}
+
 // What this round wrote has to reach the page before closing reads it.
-export const complete = (id: string, also?: string[], summary?: string): Promise<Task> =>
-  closed(id, false, (staying) => invoke("complete", { id, also, summary, staying }));
+export const complete = (
+  id: string,
+  also?: string[],
+  summary?: string,
+  how: Closing = {},
+): Promise<Task> =>
+  closed(
+    id,
+    false,
+    (staying) =>
+      invoke("complete", { id, also, summary, staying, ...(how.rung ? { rung: true } : {}) }),
+    how.asking,
+  );
 export const owed = (id: string): Promise<string[]> => invoke("owed", { id });
 
 export interface Trace {
@@ -721,7 +738,10 @@ export const noteBreak = (
 ): Promise<void> => invoke("note_break", { kind, said, frames, stopped });
 export const settings = (): Promise<Settings> => invoke("settings");
 export const keepSettings = (settings: Settings): Promise<Settings> =>
-  invoke("keep_settings", { settings });
+  invoke<Settings>("keep_settings", { settings }).then((kept) => {
+    if (Array.isArray(kept?.quiet)) heed(kept.quiet);
+    return kept;
+  });
 
 export const about = (): Promise<About> => invoke("about");
 

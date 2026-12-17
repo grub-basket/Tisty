@@ -3,6 +3,7 @@ import { type Snapshot, settleIn, snapshot } from "./core";
 import { adopt, t } from "./locales";
 import { saidPlainly } from "./refusal";
 import { steady } from "./steady";
+import { useTicked } from "./ticking";
 import { asView, type Chosen } from "./views";
 import { knowAgents } from "./who";
 
@@ -59,5 +60,7 @@ export function useSnapshot({ seen, reach, acted, setError }: Hands) {
     load();
   }, [load]);
 
-  return { data, load, latest, settling, stuck, setStuck };
+  const shown = useTicked(data);
+
+  return { data: shown, load, latest, settling, stuck, setStuck };
 }

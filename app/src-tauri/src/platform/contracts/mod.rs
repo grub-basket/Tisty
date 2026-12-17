@@ -1,4 +1,5 @@
 pub mod autostart;
+pub mod chimes;
 pub mod command_reach;
 pub mod distros;
 pub mod file_stamp;

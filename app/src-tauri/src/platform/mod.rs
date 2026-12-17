@@ -6,6 +6,7 @@ mod contracts;
 mod conformance;
 
 pub use contracts::autostart::Autostart;
+pub use contracts::chimes::Chimes;
 pub use contracts::command_reach::CommandReach;
 pub use contracts::distros::Distros;
 pub use contracts::file_stamp::FileStamp;

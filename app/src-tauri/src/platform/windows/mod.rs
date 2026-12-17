@@ -1,6 +1,7 @@
 //! The window's contracts on Windows, kept on `tisty_platform::Current` so there is one `Current` to name.
 
 mod autostart;
+mod chimes;
 mod command_reach;
 mod distros;
 mod file_stamp;

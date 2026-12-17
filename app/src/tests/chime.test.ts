@@ -1,4 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ipc = vi.hoisted(() => ({
+  calls: [] as string[],
+  settings: { quiet: [] as unknown } as unknown,
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (cmd: string) => {
+    ipc.calls.push(cmd);
+    return ipc.settings instanceof Error
+      ? Promise.reject(ipc.settings)
+      : Promise.resolve(ipc.settings);
+  },
+}));
 
 const started: number[] = [];
 const stopped: number[] = [];
@@ -142,5 +156,134 @@ describe("the chime", () => {
     const rings = stopped[0] - started[0];
 
     expect(rings).toBeGreaterThan(ticks);
+  });
+});
+
+describe("muting the chime", () => {
+  beforeEach(() => {
+    started.length = 0;
+    FakeAudio.made = 0;
+    vi.stubGlobal("AudioContext", FakeAudio);
+    vi.resetModules();
+  });
+
+  it("rings unless the quiet list holds the chime", async () => {
+    const { ring, heed } = await import("../chime");
+
+    ring("done");
+    const notes = started.length;
+    expect(notes).toBeGreaterThan(0);
+
+    heed(["chime"]);
+    started.length = 0;
+    ring("done");
+    expect(started).toHaveLength(0);
+
+    heed(["banner"]);
+    ring("done");
+    expect(started).toHaveLength(notes);
+  });
+
+  it("does not stop play itself, which the page calls for its own sounds", async () => {
+    const { play, heed } = await import("../chime");
+    heed(["chime"]);
+    play("due");
+    expect(started.length).toBeGreaterThan(0);
+  });
+});
+
+describe("getting the audio ready", () => {
+  class Asleep extends FakeAudio {
+    state = "suspended";
+  }
+  let stop: () => void = () => {};
+
+  const gesture = (kind: string) => window.dispatchEvent(new Event(kind));
+
+  beforeEach(() => {
+    started.length = 0;
+    FakeAudio.made = 0;
+    ipc.calls.length = 0;
+    ipc.settings = { quiet: [] };
+    vi.stubGlobal("AudioContext", Asleep);
+    vi.resetModules();
+  });
+
+  afterEach(() => stop());
+
+  it("reads the settings once and heeds a quiet chime", async () => {
+    ipc.settings = { quiet: ["chime"] };
+    const { prepare, ring } = await import("../chime");
+
+    stop = prepare();
+    await vi.waitFor(() => expect(ipc.calls).toEqual(["settings"]));
+    await new Promise((done) => setTimeout(done, 0));
+    ring("done");
+
+    expect(started).toHaveLength(0);
+  });
+
+  it("keeps ringing when the settings cannot be read or hold no list", async () => {
+    const { prepare, ring } = await import("../chime");
+
+    ipc.settings = new Error("gone");
+    stop = prepare();
+    await new Promise((done) => setTimeout(done, 0));
+    stop();
+    ipc.settings = undefined;
+    stop = prepare();
+    await new Promise((done) => setTimeout(done, 0));
+    ring("done");
+
+    expect(started.length).toBeGreaterThan(0);
+  });
+
+  it("resumes a suspended context once, on either first gesture", async () => {
+    const resume = vi.fn();
+    class Spy extends FakeAudio {
+      state = "suspended";
+      resume = resume;
+    }
+    vi.stubGlobal("AudioContext", Spy);
+    vi.resetModules();
+    const { prepare } = await import("../chime");
+    stop = prepare();
+
+    gesture("keydown");
+    gesture("pointerdown");
+    gesture("keydown");
+
+    expect(resume).toHaveBeenCalledOnce();
+  });
+
+  it("does not resume a context that is already running", async () => {
+    const resume = vi.fn();
+    class Running extends FakeAudio {
+      resume = resume;
+    }
+    vi.stubGlobal("AudioContext", Running);
+    vi.resetModules();
+    const { prepare } = await import("../chime");
+    stop = prepare();
+
+    gesture("pointerdown");
+
+    expect(resume).not.toHaveBeenCalled();
+  });
+
+  it("stops listening when cleaned up", async () => {
+    const resume = vi.fn();
+    class Spy extends FakeAudio {
+      state = "suspended";
+      resume = resume;
+    }
+    vi.stubGlobal("AudioContext", Spy);
+    vi.resetModules();
+    const { prepare } = await import("../chime");
+    prepare()();
+
+    gesture("pointerdown");
+
+    expect(resume).not.toHaveBeenCalled();
   });
 });

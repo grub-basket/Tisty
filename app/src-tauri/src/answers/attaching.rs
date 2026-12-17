@@ -179,6 +179,7 @@ pub fn complete(
     also: Option<Vec<String>>,
     summary: Option<String>,
     staying: Option<Vec<String>>,
+    rung: Option<bool>,
 ) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let also = also
@@ -200,7 +201,8 @@ pub fn complete(
         |state, ops| super::closing_undo::remember(state, id, ops),
     )?;
     drop(session);
-    if task.status == tisty_core::Status::Done {
+    // The window rang its tick at the click; a closing it did not ring still sounds here.
+    if task.status == tisty_core::Status::Done && rung != Some(true) {
         let _ = herald::told(
             &app,
             tisty_core::herald::Happening::Done {
