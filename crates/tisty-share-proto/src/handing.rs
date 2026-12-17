@@ -67,6 +67,9 @@ pub struct Ask {
     pub cloud: String,
     pub at: i64,
     pub sig: String,
+    /// Proof the asker read a code shown on a computer already in; kept out of what is signed, so an older build reads the same ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invited: Option<String>,
 }
 
 /// The machine that takes an ask from a machine no log names, put up before it answers so both can show one code.
@@ -108,11 +111,11 @@ pub struct Handed {
 
 const VOUCHED: &str = "tisty.handed.vouched";
 
-fn coded(bytes: &[u8]) -> String {
+pub(crate) fn coded(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-fn decoded<const N: usize>(said: &str) -> Option<[u8; N]> {
+pub(crate) fn decoded<const N: usize>(said: &str) -> Option<[u8; N]> {
     <[u8; N]>::try_from(URL_SAFE_NO_PAD.decode(said).ok()?.as_slice()).ok()
 }
 
@@ -125,7 +128,7 @@ fn key_of(said: &str) -> Option<VerifyingKey> {
 }
 
 /// Each part goes with its length, so no two asks ever read as the same bytes.
-fn framed(label: &[u8], parts: &[&[u8]]) -> Vec<u8> {
+pub(crate) fn framed(label: &[u8], parts: &[&[u8]]) -> Vec<u8> {
     let mut said = label.to_vec();
     for part in parts {
         said.extend_from_slice(&(part.len() as u64).to_be_bytes());
@@ -153,6 +156,7 @@ impl Ask {
             cloud: cloud.to_string(),
             at,
             sig: String::new(),
+            invited: None,
         };
         ask.sig = coded(&signer.sign(&ask.said()).to_bytes());
         ask
@@ -186,7 +190,7 @@ impl Ask {
         }
     }
 
-    fn digest(&self) -> [u8; 32] {
+    pub(crate) fn digest(&self) -> [u8; 32] {
         let mut over = Sha256::new();
         over.update(self.said());
         over.update(self.sig.as_bytes());

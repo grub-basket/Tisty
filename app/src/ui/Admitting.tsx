@@ -4,11 +4,16 @@ import {
   admittingAsk,
   admittingCancel,
   admittingGrant,
+  admittingInvite,
+  admittingInvited,
   admittingLook,
   admittingOffer,
   admittingRefuse,
   admittingShown,
   admittingTrust,
+  admittingUninvite,
+  type Invitation,
+  type Invited,
   type Newcomer,
 } from "../admitting";
 import { fill, t } from "../locales";
@@ -161,6 +166,123 @@ export function LetMeIn({
   );
 }
 
+const INVITE_LOOKED_LATER = 10_000;
+const TICK = 1000;
+
+const left = (until: number, now: number): string => {
+  const seconds = Math.max(0, Math.round(until - now / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+function Phone() {
+  const [invitation, setInvitation] = useState<Invitation | null>(null);
+  const [invited, setInvited] = useState<Invited["step"]>("showing");
+  const [joined, setJoined] = useState<string | null>(null);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [round, setRound] = useState(0);
+
+  useEffect(() => () => void admittingUninvite().catch(() => undefined), []);
+
+  useEffect(() => {
+    let live = true;
+    let next: ReturnType<typeof setTimeout> | undefined;
+    setInvitation(null);
+    setInvited("showing");
+    setTrouble(null);
+    const began = Date.now();
+    const look = () =>
+      admittingInvited()
+        .then((said) => {
+          if (!live) return false;
+          setInvited(said.step);
+          if (said.step === "joined") setJoined(said.name);
+          return said.step === "showing";
+        })
+        .catch((e) => {
+          if (live) setTrouble(saidPlainly(e));
+          return true;
+        })
+        .then((again) => {
+          if (!live || !again) return;
+          next = setTimeout(
+            look,
+            Date.now() - began < BRISK_FOR ? LOOKED_FIRST : INVITE_LOOKED_LATER,
+          );
+        });
+    admittingInvite()
+      .then((made) => {
+        if (!live) {
+          void admittingUninvite().catch(() => undefined);
+          return;
+        }
+        setInvitation(made);
+        next = setTimeout(look, LOOKED_FIRST);
+      })
+      .catch((e) => live && setTrouble(saidPlainly(e)));
+    return () => {
+      live = false;
+      clearTimeout(next);
+    };
+  }, [round]);
+
+  const showing = invitation !== null && invited === "showing" && now / 1000 < invitation.until;
+  useEffect(() => {
+    if (!showing) return;
+    const ticking = setInterval(() => setNow(Date.now()), TICK);
+    return () => clearInterval(ticking);
+  }, [showing]);
+
+  const body = () => {
+    if (invited === "joined")
+      return (
+        <p role="status" className="mt-1 text-[12.5px] text-soft">
+          {fill("admitPhoneJoined", joined ?? "")}
+        </p>
+      );
+    if (invitation && !showing)
+      return (
+        <>
+          <p className="mt-1 text-[12.5px] text-soft">{t("admitPhoneExpired")}</p>
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              className={mild}
+              onClick={() => {
+                setNow(Date.now());
+                setRound((was) => was + 1);
+              }}
+            >
+              {t("admitPhoneAgain")}
+            </button>
+          </div>
+        </>
+      );
+    if (!invitation) return null;
+    return (
+      <>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-soft">
+          {fill("admitPhoneWhat", left(invitation.until, now))}
+        </p>
+        <img
+          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(invitation.qr)}`}
+          alt={t("admitPhoneQr")}
+          className="mx-auto mt-3 block size-56 rounded-[10px] bg-white"
+        />
+        <p className="mt-2 text-[11.5px] leading-relaxed text-faint">{t("admitPhoneSecret")}</p>
+      </>
+    );
+  };
+
+  return (
+    <section className="mb-4 border-b border-hair pb-4">
+      <p className="text-[12.5px] font-semibold">{t("admitPhone")}</p>
+      {body()}
+      <Trouble text={trouble} />
+    </section>
+  );
+}
+
 type Letting = { one: Newcomer; step: "typing" | "granted" | "refused" };
 
 const LOOKED_EVERY = 15_000;
@@ -309,6 +431,8 @@ export function LetThemIn({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title={t("admitLetIn")} wide onClose={onClose}>
+      {!letting && <Phone />}
+      {!letting && <p className="mb-2 text-[12.5px] font-semibold">{t("admitOtherComputer")}</p>}
       {body()}
       <Trouble text={trouble} />
       <div className="mt-4 flex justify-end">

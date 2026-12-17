@@ -24,3 +24,17 @@ export const admittingGrant = (device: string, code: string): Promise<void> =>
   invoke("admitting_grant", { device, code });
 export const admittingRefuse = (device: string): Promise<void> =>
   invoke("admitting_refuse", { device });
+
+export interface Invitation {
+  qr: string;
+  until: number;
+}
+
+export interface Invited {
+  step: "none" | "showing" | "expired" | "joined";
+  name: string | null;
+}
+
+export const admittingInvite = (): Promise<Invitation> => invoke("admitting_invite");
+export const admittingInvited = (): Promise<Invited> => invoke("admitting_invited");
+export const admittingUninvite = (): Promise<void> => invoke("admitting_uninvite");

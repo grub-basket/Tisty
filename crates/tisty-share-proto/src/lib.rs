@@ -2,6 +2,7 @@ pub mod cloud;
 pub mod editing;
 pub mod handing;
 pub mod identity;
+pub mod invite;
 pub mod name;
 pub mod notice;
 pub mod phrase;

@@ -373,3 +373,346 @@ fn a_refusal_that_already_names_who_or_has_no_cloud_to_name_stays_as_it_was() {
     let lost = named(&two.asker, Refusal::about("cloudLost", "Google Drive"));
     assert_eq!(lost.name.as_deref(), Some("Google Drive"));
 }
+
+fn inviting(two: &Two) -> Knocking {
+    sealed_with(two, &key(7));
+    syncing_with_onedrive(&two.giver);
+    held(&two.asker).state.devices.clear();
+    let knocking = Knocking::default();
+    invite(&two.giver, &knocking, &two.giving, Some(key(7))).unwrap();
+    knocking
+}
+
+fn shown_invite(knocking: &Knocking) -> Invite {
+    invited_now(knocking).as_ref().unwrap().invite.clone()
+}
+
+fn phone_asks(two: &Two, invite: &Invite, at: i64) -> (Ask, OneUse) {
+    tisty_session::knock::ask_invited(&two.asking, "Pixel", at, invite).unwrap()
+}
+
+fn polled(two: &Two, knocking: &Knocking) -> Invited {
+    invited(&two.giver, knocking, &two.giving, Some(key(7))).unwrap()
+}
+
+fn other_invite(two: &Two) -> Invite {
+    let giver = tisty_core::signing::mine(&two.giving.paths, &two.giving.device).unwrap();
+    Invite::minted(
+        &Place {
+            provider: "onedrive",
+            account: "0123",
+            email: "mario@example.com",
+        },
+        &two.cloud,
+        &key(7),
+        &two.giving.device.0,
+        &giver.verifying_key(),
+        now() + 300,
+    )
+    .unwrap()
+}
+
+fn ask_without_proof(two: &Two, at: i64) -> Ask {
+    let mine = tisty_core::signing::mine(&two.asking.paths, &two.asking.device).unwrap();
+    let ask = Ask::signed(
+        newcomer(two),
+        "PC",
+        &mine,
+        &OneUse::minted().unwrap(),
+        &two.cloud,
+        at,
+    );
+    knock::knocked(&*two.plain, &two.asking.home, &ask).unwrap();
+    ask
+}
+
+fn aged(knocking: &Knocking, by: Duration) {
+    invited_now(knocking).as_mut().unwrap().made = Instant::now().checked_sub(by).unwrap();
+}
+
+fn answered_there(two: &Two) -> bool {
+    knock::answered(&*two.plain, &two.asking.home, newcomer(two))
+        .unwrap()
+        .is_some()
+}
+
+#[test]
+fn inviting_draws_a_qr_that_runs_out_after_five_minutes() {
+    let two = two();
+    sealed_with(&two, &key(7));
+    syncing_with_onedrive(&two.giver);
+    let knocking = Knocking::default();
+
+    let shown = invite(&two.giver, &knocking, &two.giving, Some(key(7))).unwrap();
+
+    assert!(shown.qr.starts_with("<svg"));
+    assert!(shown.qr.contains("<path"));
+    assert!((now() + 295..=now() + 301).contains(&shown.until));
+    let made = shown_invite(&knocking);
+    assert_eq!(made.cloud, two.cloud);
+    assert_eq!(made.by, two.giving.device.0);
+    assert_eq!(made.until, shown.until);
+    assert!(made.opened_by(&key(7)));
+}
+
+#[test]
+fn inviting_without_the_key_is_refused() {
+    let two = two();
+    syncing_with_onedrive(&two.giver);
+    let knocking = Knocking::default();
+
+    let refused = invite(&two.giver, &knocking, &two.giving, None);
+
+    assert_eq!(refused.unwrap_err().code, "admitNoKey");
+    assert!(invited_now(&knocking).is_none());
+    let polled = invited(&two.giver, &knocking, &two.giving, None);
+    assert_eq!(polled.unwrap_err().code, "admitNoKey");
+}
+
+#[test]
+fn a_phone_that_reads_the_qr_is_let_in_without_any_code_typed() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = Invite::read(&shown_invite(&knocking).said()).unwrap();
+    assert_eq!(
+        polled(&two, &knocking),
+        Invited {
+            step: "showing",
+            name: None
+        }
+    );
+
+    let (ask, one_use) = phone_asks(&two, &invite, now());
+    let joined = polled(&two, &knocking);
+
+    assert_eq!(
+        joined,
+        Invited {
+            step: "joined",
+            name: Some("Pixel".into())
+        }
+    );
+    assert_eq!(polled(&two, &knocking), joined);
+    let got = tisty_session::knock::judged_invited(&two.asking, &ask, &one_use, &invite)
+        .unwrap()
+        .unwrap();
+    assert_eq!(got.named_for(&two.cloud), key(7).named_for(&two.cloud));
+}
+
+#[test]
+fn an_ask_with_no_proof_is_not_let_in_by_the_qr_and_still_waits_for_its_code() {
+    let two = two();
+    let knocking = inviting(&two);
+    ask_without_proof(&two, now());
+
+    assert_eq!(polled(&two, &knocking).step, "showing");
+
+    assert!(!answered_there(&two));
+    let waiting = looked(&two.giver, &two.giving, Some(key(7))).unwrap();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(waiting[0].name, "PC");
+    assert!(invited_now(&knocking).as_ref().unwrap().spent.is_none());
+}
+
+#[test]
+fn a_proof_from_another_invite_is_not_let_in() {
+    let two = two();
+    let knocking = inviting(&two);
+    let stranger = other_invite(&two);
+    assert!(stranger != shown_invite(&knocking));
+    phone_asks(&two, &stranger, now());
+
+    assert_eq!(polled(&two, &knocking).step, "showing");
+
+    assert!(!answered_there(&two));
+    assert!(invited_now(&knocking).as_ref().unwrap().joined.is_none());
+}
+
+#[test]
+fn a_proof_copied_onto_an_ask_changed_afterwards_is_not_let_in() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    let (mut ask, _) = phone_asks(&two, &invite, now());
+    ask.name = "Someone else".into();
+    knock::knocked(&*two.plain, &two.asking.home, &ask).unwrap();
+
+    assert_eq!(polled(&two, &knocking).step, "showing");
+
+    assert!(!answered_there(&two));
+}
+
+#[test]
+fn an_invite_past_its_five_minutes_lets_nobody_in() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    phone_asks(&two, &invite, now());
+    aged(&knocking, INVITED_FOR + Duration::from_secs(1));
+
+    let late = polled(&two, &knocking);
+
+    assert_eq!(
+        late,
+        Invited {
+            step: "expired",
+            name: None
+        }
+    );
+    assert!(!answered_there(&two));
+    assert_eq!(polled(&two, &knocking).step, "none");
+}
+
+#[test]
+fn an_invite_still_within_its_five_minutes_lets_in() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    phone_asks(&two, &invite, now());
+    aged(&knocking, INVITED_FOR - Duration::from_secs(30));
+
+    assert_eq!(polled(&two, &knocking).step, "joined");
+}
+
+#[test]
+fn once_one_ask_has_spent_the_invite_a_different_ask_is_not_let_in() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    let (first, _) = phone_asks(&two, &invite, now());
+    assert_eq!(polled(&two, &knocking).step, "joined");
+    let (second, _) = phone_asks(&two, &invite, now() + 1);
+    assert_ne!(first.sig, second.sig);
+
+    assert!(!claimed(&knocking, &invite, &second));
+    invited_now(&knocking).as_mut().unwrap().joined = None;
+    assert_eq!(polled(&two, &knocking).step, "showing");
+
+    assert_eq!(
+        invited_now(&knocking).as_ref().unwrap().spent.as_deref(),
+        Some(first.sig.as_str())
+    );
+    assert!(invited_now(&knocking).as_ref().unwrap().joined.is_none());
+}
+
+#[test]
+fn the_same_ask_that_spent_the_invite_may_come_back_after_a_failed_answer() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    let (ask, _) = phone_asks(&two, &invite, now());
+    invited_now(&knocking).as_mut().unwrap().spent = Some(ask.sig.clone());
+    assert!(!answered_there(&two));
+
+    let again = polled(&two, &knocking);
+
+    assert_eq!(again.step, "joined");
+    assert!(answered_there(&two));
+    assert!(claimed(&knocking, &invite, &ask));
+}
+
+#[test]
+fn an_ask_past_the_expiry_that_already_spent_the_invite_is_still_let_in() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    let (ask, _) = phone_asks(&two, &invite, now());
+    invited_now(&knocking).as_mut().unwrap().spent = Some(ask.sig.clone());
+    aged(&knocking, INVITED_FOR + Duration::from_secs(60));
+
+    assert_eq!(polled(&two, &knocking).step, "joined");
+}
+
+#[test]
+fn after_the_invite_is_taken_away_nothing_is_shown_and_nobody_is_let_in() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    phone_asks(&two, &invite, now());
+
+    uninvited(&knocking);
+
+    assert_eq!(
+        polled(&two, &knocking),
+        Invited {
+            step: "none",
+            name: None
+        }
+    );
+    assert!(!answered_there(&two));
+}
+
+#[test]
+fn a_new_qr_replaces_the_one_before_so_the_old_proof_stops_working() {
+    let two = two();
+    let knocking = inviting(&two);
+    let old = shown_invite(&knocking);
+    invite(&two.giver, &knocking, &two.giving, Some(key(7))).unwrap();
+    assert!(old != shown_invite(&knocking));
+    phone_asks(&two, &old, now());
+
+    assert_eq!(polled(&two, &knocking).step, "showing");
+
+    assert!(!answered_there(&two));
+}
+
+#[test]
+fn a_phone_asking_with_the_qr_is_not_offered_for_a_typed_code() {
+    let two = two();
+    let knocking = inviting(&two);
+    phone_asks(&two, &shown_invite(&knocking), now());
+
+    assert!(
+        looked(&two.giver, &two.giving, Some(key(7)))
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn an_answer_put_up_but_never_read_back_still_shows_the_phone_as_in() {
+    let two = two();
+    let knocking = inviting(&two);
+    let (ask, _) = phone_asks(&two, &shown_invite(&knocking), now());
+    invited_now(&knocking).as_mut().unwrap().spent = Some(ask.sig.clone());
+    let signer = tisty_core::signing::mine(&two.giving.paths, &two.giving.device).unwrap();
+    let answer = handed(&ask, &key(7), &two.giving.device.0, &signer).unwrap();
+    knock::answer(&*two.plain, &two.asking.home, newcomer(&two), &answer).unwrap();
+
+    assert_eq!(
+        polled(&two, &knocking),
+        Invited {
+            step: "joined",
+            name: Some("Pixel".into())
+        }
+    );
+}
+
+#[test]
+fn the_ask_that_spent_the_invite_stops_coming_back_once_its_retries_run_out() {
+    let two = two();
+    let knocking = inviting(&two);
+    let (ask, _) = phone_asks(&two, &shown_invite(&knocking), now());
+    invited_now(&knocking).as_mut().unwrap().spent = Some(ask.sig.clone());
+    aged(&knocking, RETRIED_FOR + Duration::from_secs(1));
+
+    assert_eq!(polled(&two, &knocking).step, "expired");
+    assert!(!answered_there(&two));
+}
+
+#[test]
+fn a_key_that_is_not_the_one_the_qr_named_is_refused_and_taken_down() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    let (ask, one_use) = phone_asks(&two, &invite, now());
+    assert_eq!(polled(&two, &knocking).step, "joined");
+    let mut named_otherwise = invite.clone();
+    named_otherwise.named = key(8).named_for(&two.cloud);
+
+    let got = tisty_session::knock::judged_invited(&two.asking, &ask, &one_use, &named_otherwise)
+        .unwrap();
+
+    assert!(got.is_none());
+    assert!(!answered_there(&two));
+}

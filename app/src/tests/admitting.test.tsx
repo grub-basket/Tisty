@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Invited } from "../admitting";
 import type { Admitted, Newcomer } from "../core";
 import { LetMeIn, LetThemIn } from "../ui/Admitting";
 
@@ -10,6 +11,7 @@ const ipc = vi.hoisted(() => ({
   calls: [] as { cmd: string; args: Record<string, unknown> }[],
   shown: { step: "waiting", code: null, by: null } as unknown,
   newcomers: [] as unknown,
+  invited: { step: "showing", name: null } as unknown,
   refuse: null as null | { cmd: string; code: string },
 }));
 
@@ -19,6 +21,12 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (ipc.refuse?.cmd === cmd) return Promise.reject({ code: ipc.refuse.code, name: "OneDrive" });
     if (cmd === "admitting_shown") return Promise.resolve(ipc.shown);
     if (cmd === "admitting_look") return Promise.resolve(ipc.newcomers);
+    if (cmd === "admitting_invite")
+      return Promise.resolve({
+        qr: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>',
+        until: Math.floor(Date.now() / 1000) + 300,
+      });
+    if (cmd === "admitting_invited") return Promise.resolve(ipc.invited);
     return Promise.resolve(null);
   },
 }));
@@ -38,6 +46,7 @@ beforeEach(() => {
   ipc.calls.length = 0;
   ipc.shown = { step: "waiting", code: null, by: null };
   ipc.newcomers = [];
+  ipc.invited = { step: "showing", name: null };
   ipc.refuse = null;
 });
 
@@ -188,5 +197,62 @@ describe("letting a new computer in from one that reads the cloud", () => {
     render(<LetThemIn onClose={() => {}} />);
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/both computers are on/);
+  });
+});
+
+describe("letting a phone in with a QR", () => {
+  it("shows the QR, then says the phone joined once the computer let it in", async () => {
+    render(<LetThemIn onClose={() => {}} />);
+
+    const qr = await screen.findByRole("img", { name: "QR code to let a phone in" });
+    expect(qr.getAttribute("src")).toMatch(/^data:image\/svg\+xml/);
+    expect(sent("admitting_invite")).toHaveLength(1);
+    expect(screen.getByText(/It works once and expires in 5:0\d/)).toBeTruthy();
+
+    ipc.invited = { step: "joined", name: "Pixel" } satisfies Invited;
+    await later(3100);
+
+    expect(sent("admitting_invited").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/«Pixel» gets the key and will show among your computers/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "QR code to let a phone in" })).toBeNull();
+    const asked = sent("admitting_invited").length;
+    await later(3100);
+    expect(sent("admitting_invited")).toHaveLength(asked);
+  }, 20_000);
+
+  it("says the code expired and offers another one that asks for a new QR", async () => {
+    render(<LetThemIn onClose={() => {}} />);
+    await screen.findByRole("img", { name: "QR code to let a phone in" });
+
+    ipc.invited = { step: "expired", name: null } satisfies Invited;
+    await later(3100);
+
+    expect(screen.getByText("This code expired and no longer works.")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "QR code to let a phone in" })).toBeNull();
+    ipc.invited = { step: "showing", name: null };
+    await userEvent.click(screen.getByRole("button", { name: "Show another code" }));
+
+    expect(await screen.findByRole("img", { name: "QR code to let a phone in" })).toBeTruthy();
+    expect(sent("admitting_invite")).toHaveLength(2);
+  }, 20_000);
+
+  it("takes the QR away when the window closes", async () => {
+    const view = render(<LetThemIn onClose={() => {}} />);
+    await screen.findByRole("img", { name: "QR code to let a phone in" });
+    expect(sent("admitting_uninvite")).toHaveLength(0);
+
+    view.unmount();
+
+    await waitFor(() => expect(sent("admitting_uninvite")).toHaveLength(1));
+  });
+
+  it("says why no QR could be made", async () => {
+    ipc.refuse = { cmd: "admitting_invite", code: "admitNoKey" };
+    render(<LetThemIn onClose={() => {}} />);
+
+    expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("img", { name: "QR code to let a phone in" })).toBeNull();
   });
 });

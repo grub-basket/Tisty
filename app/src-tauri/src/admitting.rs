@@ -1,4 +1,5 @@
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -6,6 +7,7 @@ use tisty_carrier::knock;
 use tisty_core::event::DeviceId;
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Ask, Giver};
+use tisty_share_proto::invite::{Invite, Place};
 
 use crate::handed::{
     Here, Knocking, NEW_FOR, Unreached, fits, here_now, named, now, seated, signer,
@@ -238,7 +240,10 @@ fn looked(session: &Mutex<Session>, here: &Here, key: Option<CloudKey>) -> Worke
     let mine = signer(here).map_err(trouble)?.verifying_key();
     let mut found = Vec::new();
     for one in knock::knocks(&*here.plain, &here.home).map_err(up)? {
-        let Some(ask) = one.ask.filter(|ask| fresh(session, ask, here)) else {
+        let Some(ask) = one
+            .ask
+            .filter(|ask| ask.invited.is_none() && fresh(session, ask, here))
+        else {
             continue;
         };
         let taken = one.offered && !ours(here, &one.device, &mine)?;
@@ -327,10 +332,22 @@ fn granted(
     if expected.is_none_or(|code| code != digits(typed)) {
         return Err(Refusal::of("admitWrongCode"));
     }
-    vouch_for(session, &ask)?;
+    hand_over(session, here, &key, &ask, &signer)
+}
+
+fn hand_over(
+    session: &Mutex<Session>,
+    here: &Here,
+    key: &CloudKey,
+    ask: &Ask,
+    signer: &tisty_share_proto::handing::SigningKey,
+) -> Worked<()> {
+    let device = ask.device.as_str();
+    let mine = signer.verifying_key();
+    vouch_for(session, ask)?;
     // An answer this machine already signed for this very ask stands; any other, forged or stale, goes.
     let signed_by_me = |one: &tisty_share_proto::handing::Handed| {
-        one.giver().as_ref() == Some(&mine) && one.signed_for(&ask)
+        one.giver().as_ref() == Some(&mine) && one.signed_for(ask)
     };
     match knock::answered(&*here.plain, &here.home, device).map_err(up)? {
         Some(one) if signed_by_me(&one) => return Ok(()),
@@ -339,12 +356,207 @@ fn granted(
     }
     let voucher = crate::handed::voucher(session, here);
     let answer =
-        crate::handed::sealed_for(here, &ask, &key, &signer, voucher.as_ref()).map_err(trouble)?;
+        crate::handed::sealed_for(here, ask, key, signer, voucher.as_ref()).map_err(trouble)?;
     knock::answer(&*here.plain, &here.home, device, &answer).map_err(up)?;
     match knock::answered(&*here.plain, &here.home, device).map_err(up)? {
         Some(one) if signed_by_me(&one) => Ok(()),
         _ => Err(trouble("another answer stands where this one was put")),
     }
+}
+
+pub(crate) const INVITED_FOR: Duration = Duration::from_secs(5 * 60);
+const RETRIED_FOR: Duration = Duration::from_secs(10 * 60);
+const QUIET: usize = 4;
+
+/// Held in memory only and dropped with the window, so a QR outlives neither.
+pub(crate) struct Inviting {
+    invite: Invite,
+    made: Instant,
+    spent: Option<String>,
+    joined: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Invitation {
+    pub qr: String,
+    pub until: i64,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Invited {
+    pub step: &'static str,
+    pub name: Option<String>,
+}
+
+fn drawn(said: &str) -> Option<String> {
+    use std::fmt::Write;
+    let code =
+        qrcode::QrCode::with_error_correction_level(said.as_bytes(), qrcode::EcLevel::M).ok()?;
+    let width = code.width();
+    let side = width + 2 * QUIET;
+    let mut path = String::new();
+    for (at, color) in code.to_colors().iter().enumerate() {
+        if *color == qrcode::Color::Dark {
+            let _ = write!(
+                path,
+                "M{} {}h1v1h-1z",
+                at % width + QUIET,
+                at / width + QUIET
+            );
+        }
+    }
+    Some(format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {side} {side}\" shape-rendering=\"crispEdges\"><rect width=\"{side}\" height=\"{side}\" fill=\"#fff\"/><path d=\"{path}\" fill=\"#000\"/></svg>"
+    ))
+}
+
+fn invite(
+    session: &Mutex<Session>,
+    knocking: &Knocking,
+    here: &Here,
+    key: Option<CloudKey>,
+) -> Worked<Invitation> {
+    let key = key.ok_or_else(|| Refusal::of("admitNoKey"))?;
+    let at = tisty_carrier::cloud_of(held(session).config.sync.as_ref())
+        .cloned()
+        .ok_or_else(|| trouble("this computer syncs with no cloud"))?;
+    let giver = signer(here).map_err(trouble)?.verifying_key();
+    let until = now() + INVITED_FOR.as_secs() as i64;
+    let place = Place {
+        provider: &at.provider,
+        account: &at.account,
+        email: &at.email,
+    };
+    let invite = Invite::minted(&place, &here.cloud, &key, &here.device.0, &giver, until)
+        .ok_or_else(|| trouble("no randomness for an invite"))?;
+    let qr = drawn(&invite.said()).ok_or_else(|| trouble("the invite does not fit in a QR"))?;
+    *invited_now(knocking) = Some(Inviting {
+        invite,
+        made: Instant::now(),
+        spent: None,
+        joined: None,
+    });
+    Ok(Invitation { qr, until })
+}
+
+fn invited_now(knocking: &Knocking) -> std::sync::MutexGuard<'_, Option<Inviting>> {
+    knocking
+        .invited
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+// The first ask with a good proof spends the invite; only that same ask may come back after a failed answer.
+fn claimed(knocking: &Knocking, invite: &Invite, ask: &Ask) -> bool {
+    let mut invited = invited_now(knocking);
+    let Some(one) = invited.as_mut().filter(|one| one.invite == *invite) else {
+        return false;
+    };
+    match &one.spent {
+        Some(sig) => *sig == ask.sig && one.made.elapsed() <= RETRIED_FOR,
+        None if one.made.elapsed() > INVITED_FOR || now() > one.invite.until => false,
+        None => {
+            one.spent = Some(ask.sig.clone());
+            true
+        }
+    }
+}
+
+fn invited(
+    session: &Mutex<Session>,
+    knocking: &Knocking,
+    here: &Here,
+    key: Option<CloudKey>,
+) -> Worked<Invited> {
+    let said = |step: &'static str, name: Option<String>| Invited { step, name };
+    let key = key.ok_or_else(|| Refusal::of("admitNoKey"))?;
+    let invite = {
+        let mut invited = invited_now(knocking);
+        let Some(one) = invited.as_ref() else {
+            return Ok(said("none", None));
+        };
+        if one.joined.is_some() {
+            return Ok(said("joined", one.joined.clone()));
+        }
+        let lasts = match one.spent {
+            Some(_) => RETRIED_FOR,
+            None => INVITED_FOR,
+        };
+        // A clock that slept with the machine would let a QR outlive its shown time.
+        let unslept = one.invite.until - INVITED_FOR.as_secs() as i64 + lasts.as_secs() as i64;
+        if one.made.elapsed() > lasts || now() > unslept {
+            *invited = None;
+            return Ok(said("expired", None));
+        }
+        (one.invite.clone(), one.spent.clone())
+    };
+    let (invite, spent) = invite;
+    for one in knock::knocks(&*here.plain, &here.home).map_err(up)? {
+        if one.ask.is_none()
+            && let Some(sig) = spent.as_deref()
+            && let Some(name) = answered_for(here, &one.device, sig)?
+        {
+            return Ok(said("joined", Some(joined(knocking, &invite, name))));
+        }
+        let Some(ask) = one
+            .ask
+            .filter(|ask| fresh(session, ask, here) && invite.proves(ask))
+        else {
+            continue;
+        };
+        if !claimed(knocking, &invite, &ask) {
+            continue;
+        }
+        let_in_invited(session, here, &key, &ask)?;
+        return Ok(said("joined", Some(joined(knocking, &invite, ask.name))));
+    }
+    Ok(said("showing", None))
+}
+
+fn joined(knocking: &Knocking, invite: &Invite, name: String) -> String {
+    if let Some(one) = invited_now(knocking)
+        .as_mut()
+        .filter(|one| one.invite == *invite)
+    {
+        one.joined = Some(name.clone());
+    }
+    name
+}
+
+// An answer put up but not read back still let the device in, and its ask no longer shows.
+fn answered_for(here: &Here, device: &str, sig: &str) -> Worked<Option<String>> {
+    let Some(ask) = knock::ask_of(&*here.plain, &here.home, device)
+        .map_err(up)?
+        .filter(|ask| ask.sig == sig)
+    else {
+        return Ok(None);
+    };
+    let mine = signer(here).map_err(trouble)?.verifying_key();
+    let answered = knock::answered(&*here.plain, &here.home, device).map_err(up)?;
+    Ok(answered
+        .filter(|one| one.giver().as_ref() == Some(&mine) && one.signed_for(&ask))
+        .map(|_| ask.name))
+}
+
+fn let_in_invited(session: &Mutex<Session>, here: &Here, key: &CloudKey, ask: &Ask) -> Worked<()> {
+    let signer = signer(here).map_err(trouble)?;
+    let mine = signer.verifying_key();
+    let giver = Giver::of(
+        &here.device.0,
+        &crate::handed::name_here(session, &here.device),
+        &mine,
+    );
+    knock::offered(&*here.plain, &here.home, &ask.device, &giver).map_err(up)?;
+    if !ours(here, &ask.device, &mine)? {
+        return Err(Refusal::of("admitTaken"));
+    }
+    hand_over(session, here, key, ask, &signer)
+}
+
+fn uninvited(knocking: &Knocking) {
+    *invited_now(knocking) = None;
 }
 
 #[tauri::command(async)]
@@ -398,6 +610,22 @@ pub async fn admitting_refuse(app: AppHandle, device: String) -> Answer<()> {
         knock::withdrawn(&*here.plain, &here.home, &device).map_err(up)
     })
     .await
+}
+
+#[tauri::command(async)]
+pub async fn admitting_invite(app: AppHandle) -> Answer<Invitation> {
+    off_the_lock(&app, invite).await
+}
+
+/// Asked every few seconds by the window while its QR is shown.
+#[tauri::command(async)]
+pub async fn admitting_invited(app: AppHandle) -> Answer<Invited> {
+    off_the_lock(&app, invited).await
+}
+
+#[tauri::command]
+pub fn admitting_uninvite(knocking: tauri::State<'_, Knocking>) {
+    uninvited(&knocking);
 }
 
 #[cfg(test)]

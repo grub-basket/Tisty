@@ -185,7 +185,7 @@ written once with the crates that carry it.
 | `w3c-keyname` | 2.2.8 | MIT |
 | `zustand` | 5.1.0 | MIT |
 
-## In the core (367 crates)
+## In the core (368 crates)
 
 | Crate | Version | Licence |
 | --- | --- | --- |
@@ -402,6 +402,7 @@ written once with the crates that carry it.
 | `precomputed-hash` | 0.1.1 | MIT |
 | `pulldown-cmark` | 0.13.6 | MIT |
 | `pxfm` | 0.1.30 | BSD-3-Clause OR Apache-2.0 |
+| `qrcode` | 0.15.0 | MIT OR Apache-2.0 |
 | `quick-error` | 2.0.1 | MIT/Apache-2.0 |
 | `quick-xml` | 0.42.0 | MIT |
 | `rand` | 0.10.4 | MIT OR Apache-2.0 |

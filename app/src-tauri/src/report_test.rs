@@ -616,3 +616,51 @@ fn a_copy_opened_from_the_disk_image_says_so_whatever_else_it_looks_like() {
     assert_eq!(installed(Route::Download, false), "download");
     assert_eq!(installed(Route::Download, true), "disk");
 }
+
+#[test]
+fn a_phone_let_in_by_qr_is_listed_with_its_os_and_removed_like_any_machine() {
+    let kept = tempfile::tempdir().unwrap();
+    let paths = tisty_core::Paths::new(kept.path().join("data"), kept.path().join("config"));
+    let mut session = crate::Session::at(paths.clone()).unwrap();
+    let phone = tisty_core::DeviceId("dev_phone".into());
+    session
+        .commit(tisty_core::Op::DeviceJoin {
+            d: phone.clone(),
+            k: Some(tisty_core::DeviceKind::Machine),
+            p: None,
+        })
+        .unwrap();
+    let named = [(
+        phone.clone(),
+        tisty_core::Named {
+            name: "Pixel 8".into(),
+            os: Some("Android".into()),
+        },
+    )]
+    .into();
+    let told = [wrote("mac0", 0), wrote("dev_phone", 5)];
+    fn known<'a>(
+        session: &'a crate::Session,
+        named: &'a std::collections::BTreeMap<tisty_core::DeviceId, tisty_core::Named>,
+    ) -> Known<'a> {
+        Known {
+            gone: &session.state.dropped,
+            assistants: &session.state.assistants,
+            keys: &session.state.keys,
+            named,
+            hosts: &session.state.hosts,
+        }
+    }
+
+    let all = machines(&told, "mac0", &known(&session, &named), &paths, None);
+    let one = all.iter().find(|one| one.id == "dev_phone").unwrap();
+    assert_eq!(one.name.as_deref(), Some("Pixel 8"));
+    assert_eq!(one.os.as_deref(), Some("Android"));
+
+    let ops = crate::identity::removing(&session, phone, None);
+    session.commit_all(ops).unwrap();
+    session.reproject().unwrap();
+
+    let all = machines(&told, "mac0", &known(&session, &named), &paths, None);
+    assert!(all.iter().all(|one| one.id != "dev_phone"));
+}

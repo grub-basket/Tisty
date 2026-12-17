@@ -30,6 +30,7 @@ pub struct Knocking {
     pub(crate) trusted: Mutex<Option<String>>,
     pub(crate) coded: Mutex<Option<(String, String, String)>>,
     pub(crate) revealed: Mutex<Option<String>>,
+    pub(crate) invited: Mutex<Option<crate::admitting::Inviting>>,
     reached: Mutex<Option<(std::path::PathBuf, Arc<dyn Remote>)>>,
 }
 
@@ -516,6 +517,7 @@ impl Knocking {
         *self.trusted.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.coded.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.revealed.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *self.invited.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.reached.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.opened.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }

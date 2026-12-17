@@ -6,6 +6,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Paths, State};
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Ask, Handed, OneUse, SigningKey};
+use tisty_share_proto::invite::Invite;
 
 use crate::Refusal;
 
@@ -88,6 +89,47 @@ pub fn ask(door: &Door, name: &str, now: i64) -> Result<(Ask, OneUse), Unreached
     );
     knock::knocked(&*door.plain, &door.home, &ask)?;
     Ok((ask, one_use))
+}
+
+pub fn ask_invited(
+    door: &Door,
+    name: &str,
+    now: i64,
+    invite: &Invite,
+) -> Result<(Ask, OneUse), Unreached> {
+    if invite.cloud != door.cloud {
+        return Err("the invite is for another cloud".into());
+    }
+    let one_use = OneUse::minted().ok_or("no randomness for a one-use key")?;
+    let mut ask = Ask::signed(
+        &door.device.0,
+        name,
+        &signer(door)?,
+        &one_use,
+        &door.cloud,
+        now,
+    );
+    invite.prove(&mut ask);
+    knock::knocked(&*door.plain, &door.home, &ask)?;
+    Ok((ask, one_use))
+}
+
+pub fn judged_invited(
+    door: &Door,
+    ask: &Ask,
+    one_use: &OneUse,
+    invite: &Invite,
+) -> Result<Option<CloudKey>, Unreached> {
+    let judged = judged(door, ask, one_use, |answer| {
+        Some(invite.answered_by(answer, ask))
+    })?;
+    match judged {
+        Some(key) if !invite.opened_by(&key) => {
+            knock::unanswered(&*door.plain, &door.home, &door.device.0)?;
+            Ok(None)
+        }
+        judged => Ok(judged),
+    }
 }
 
 pub fn opens(door: &Door, key: &CloudKey) -> Result<bool, Hitch> {
