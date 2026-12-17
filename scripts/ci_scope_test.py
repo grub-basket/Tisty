@@ -21,6 +21,24 @@ class ClassifyTest(unittest.TestCase):
             if flag != "markdown":
                 self.assertFalse(scope[flag], f"unexpected {flag}=True for pure markdown")
 
+    def test_the_gauge_and_what_it_measures_run_the_pace_gate(self) -> None:
+        for path in (
+            "crates/tisty-gauge/src/sow.rs",
+            "crates/tisty-gauge/budgets.json",
+            "crates/tisty-core/src/store.rs",
+            "crates/tisty-session/src/photo.rs",
+            "app/src/marking.tsx",
+            "app/scripts/engines-tick.mjs",
+            "app/scripts/engines/board.tsx",
+        ):
+            scope, unclassified = ci_scope.classify([path], "pull_request")
+            self.assertEqual(unclassified, [], path)
+            self.assertTrue(scope["pace"], path)
+
+    def test_the_guide_alone_skips_the_pace_gate(self) -> None:
+        scope, _ = ci_scope.classify(["app/src-tauri/resources/guide/en/guide.md"], "pull_request")
+        self.assertFalse(scope["pace"])
+
     def test_installer_size_check_runs_the_installer_job(self) -> None:
         scope, unclassified = ci_scope.classify(
             ["scripts/installer-size.mjs", "scripts/installer-size.test.mjs"], "pull_request"

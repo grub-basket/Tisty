@@ -33,6 +33,7 @@ jobs:
       window: ${{ steps.look.outputs.window }}
       engines: ${{ steps.look.outputs.engines }}
       window_native: ${{ steps.look.outputs.window_native }}
+      pace: ${{ steps.look.outputs.pace }}
       installer: ${{ steps.look.outputs.installer }}
       guide_static: ${{ steps.look.outputs.guide_static }}
       guide_journey: ${{ steps.look.outputs.guide_journey }}
@@ -421,6 +422,43 @@ jobs:
         run: node --test app/scripts/engines/budgets.test.mjs app/scripts/engines/shard.test.mjs app/e2e/shard.test.mjs
       - if: matrix.part == 'windowed'
         run: node app/scripts/engines-pace.mjs --docs
+
+  # A synthetic store of a thousand open tasks, never a real one; the budgets live in the repository.
+  pace:
+    name: what a tick, a snapshot and a sync round cost
+    needs: changes
+    if: needs.changes.outputs.pace == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v1-rust
+          shared-key: pace
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit chromium
+        working-directory: app
+      - run: cargo build -q -p tisty-gauge --release
+      - name: The store, the commands and a sync round, held to crates/tisty-gauge/budgets.json
+        run: cargo run -q -p tisty-gauge --release -- run --budgets crates/tisty-gauge/budgets.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: A tick in the window, held to app/scripts/engines/tick-budgets.json
+        if: success() || failure()
+        run: node app/scripts/engines-tick.mjs
+      - name: The budgets' own tests
+        if: success() || failure()
+        run: node --test app/scripts/engines/gauged.test.mjs
 
   # engines.mjs asks WebKit for Mac keys (Option and Cmd with Backspace, Control+A/E), which only WebKit on macOS honours.
   # A macOS runner can keep a pull request waiting for hours, so macOS runs on main and by hand, and the release requires it.
@@ -1014,7 +1052,7 @@ jobs:
         run: |
           cargo llvm-cov nextest \
             -p tisty-core -p tisty-nl -p tisty-sync -p tisty-carrier -p tisty-google -p tisty-onedrive -p tisty-webdav \
-            -p tisty-cli -p tisty-share-proto -p tisty-envelope -p tisty-sharing -p tisty-platform \
+            -p tisty-cli -p tisty-share-proto -p tisty-envelope -p tisty-sharing -p tisty-platform -p tisty-gauge \
             --partition count:${{ matrix.part }} \
             --lcov --output-path lcov-rust-${{ matrix.index }}.info
 
@@ -1139,7 +1177,7 @@ jobs:
   gate:
     name: CI / gate
     if: always()
-    needs: [changes, tests, lint, window, engines-summed, engines-edge, guide, prose, audit]
+    needs: [changes, tests, lint, window, engines-summed, engines-edge, pace, guide, prose, audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1151,6 +1189,7 @@ jobs:
           WINDOW: ${{ needs.window.result }}
           ENGINES: ${{ needs.engines-summed.result }}
           EDGE: ${{ needs.engines-edge.result }}
+          PACE: ${{ needs.pace.result }}
           GUIDE: ${{ needs.guide.result }}
           PROSE: ${{ needs.prose.result }}
           AUDIT: ${{ needs.audit.result }}
@@ -1159,6 +1198,7 @@ jobs:
           NEED_NEWS: ${{ needs.changes.outputs.news_data }}
           NEED_LOCALES: ${{ needs.changes.outputs.locales_data }}
           NEED_NATIVE: ${{ needs.changes.outputs.window_native }}
+          NEED_PACE: ${{ needs.changes.outputs.pace }}
           NEED_GUIDE_STATIC: ${{ needs.changes.outputs.guide_static }}
           NEED_GUIDE_JOURNEY: ${{ needs.changes.outputs.guide_journey }}
           NEED_MARKDOWN: ${{ needs.changes.outputs.markdown }}
@@ -1201,6 +1241,7 @@ jobs:
           check_when "fmt" "$NEED_FMT" "$LINT"
           check_when "frontend" "$need_front" "$WINDOW"
           check_when "engines-edge" "$NEED_NATIVE" "$EDGE"
+          check_when "pace" "$NEED_PACE" "$PACE"
           check_when "guide" "$need_guide" "$GUIDE"
           check_when "markdown" "$NEED_MARKDOWN" "$PROSE"
           check_when "advisories + licences" "$NEED_DEPS_RUST" "$AUDIT"

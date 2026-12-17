@@ -5737,6 +5737,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tisty-gauge"
+version = "0.1.0"
+dependencies = [
+ "jiff 1.1.0",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tisty-carrier",
+ "tisty-core",
+ "tisty-session",
+ "tisty-sync",
+ "ulid",
+]
+
+[[package]]
 name = "tisty-google"
 version = "0.1.0"
 dependencies = [

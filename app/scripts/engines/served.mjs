@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -54,8 +55,8 @@ export const questionOf = async (request) => {
 const shell = (entry) =>
   `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#fff"><div id="root"></div><script type="module" src="/${normalizePath(relative(app, join(here, entry)))}"></script></body></html>`;
 
-export const served = async (entry = "page.ts") => {
-  const bridge = core();
+export const served = async (entry = "page.ts", { bridged = true, files = {} } = {}) => {
+  const bridge = bridged ? core() : { asked: () => Promise.reject(new Error("no core here")), stop: () => {} };
   const answering = {
     name: "engines",
     configureServer(server) {
@@ -64,6 +65,10 @@ export const served = async (entry = "page.ts") => {
           const question = await questionOf(request);
           const said = await bridge.asked(question).catch((error) => JSON.stringify({ refused: error.message }));
           response.writeHead(200, { "content-type": "application/json" }).end(said);
+          return;
+        }
+        if (files[request.url]) {
+          response.writeHead(200, { "content-type": "application/json" }).end(readFileSync(files[request.url]));
           return;
         }
         if (request.url === "/engines.html") {

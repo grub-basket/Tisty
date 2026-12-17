@@ -1,0 +1,23 @@
+[package]
+name = "tisty-gauge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# What a tick, a snapshot, a page saved and a sync round cost, on a store it sows itself.
+# Never a real store: it writes only where it is told, and refuses the person's own.
+[dependencies]
+tisty-core.workspace = true
+tisty-session.workspace = true
+tisty-carrier.workspace = true
+tisty-sync.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+ulid.workspace = true
+tempfile.workspace = true
