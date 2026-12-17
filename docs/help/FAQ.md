@@ -103,6 +103,10 @@ The change the cut left half written is set aside, and everything else reads as 
 - The window, or your agent if it finds it first, tells you in one line, so you can check what you last changed.
 - A line damaged in the middle of your history, as a failing disk leaves it, is never skipped. Tisty stays closed and says so, without a path, and leaves the file exactly as it is.
 
+**Does my antivirus slow Tisty down?**
+A little, on Windows: it checks each file Tisty has just written, which adds a few milliseconds to a write.
+Tisty works well as it is. If you like, you can leave its data folder out of the scan: see [Your antivirus](Installation#your-antivirus).
+
 ## AI and agents
 
 **How do I give my AI agent a memory between sessions?**

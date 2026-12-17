@@ -133,6 +133,19 @@ Para encontrarla rápido:
 1. Abre **Configuración › Almacenamiento**. Ahí ves la ruta.
 2. Toca **Mostrar carpeta** para abrirla.
 
+## Tu antivirus
+
+En Windows, el antivirus revisa cada archivo que Tisty acaba de escribir antes de que Tisty pueda abrirlo otra vez.
+Eso suma unos milisegundos a cada escritura. En un equipo de prueba, cerca de 6,5 ms donde bastaría con 1.
+Casi no se nota. Tisty funciona bien así.
+
+Si escribes mucho, o varios agentes escriben a la vez, puedes dejar la carpeta de datos de Tisty fuera de la revisión:
+- En **Seguridad de Windows › Protección antivirus y contra amenazas › Administrar la configuración › Agregar o quitar exclusiones**, agrega la carpeta `.tisty` de tu carpeta de usuario, o la que muestra **Configuración › Almacenamiento** si la moviste.
+- O en PowerShell, como administrador: `Add-MpPreference -ExclusionPath "$env:USERPROFILE\.tisty"`. Si moviste la carpeta, pon su ruta.
+
+Es opcional y tiene una contra: el antivirus deja de mirar esa carpeta y, con ella, los archivos que adjuntas o recibes en Tisty, que también viven ahí.
+Con otro antivirus, busca sus exclusiones.
+
 ## Desinstalar
 
 Desinstalar quita el programa y **deja tus tareas y documentos donde están**.

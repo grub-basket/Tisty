@@ -103,6 +103,10 @@ El cambio que el corte dejó a medias se aparta, y todo lo demás se lee como an
 - La ventana, o tu agente si lo encuentra primero, te lo dice en una línea, para que revises lo último que cambiaste.
 - Una línea dañada en medio de tu historial, como la deja un disco que falla, nunca se salta. Tisty no abre y lo dice, sin una ruta, y deja el archivo tal como estaba.
 
+**¿Mi antivirus hace más lento a Tisty?**
+Un poco, en Windows: revisa cada archivo que Tisty acaba de escribir, y eso suma unos milisegundos a cada escritura.
+Tisty funciona bien así. Si quieres, puedes dejar su carpeta de datos fuera de la revisión: mira [Tu antivirus](Instalación#tu-antivirus).
+
 ## IA y agentes
 
 **¿Cómo le doy a mi agente de IA una memoria entre sesiones?**

@@ -133,6 +133,19 @@ To find it fast:
 1. Open **Settings › Storage**. It shows the path.
 2. Click **Show folder** to open it.
 
+## Your antivirus
+
+On Windows, the antivirus checks every file Tisty has just written before Tisty can open it again.
+That adds a few milliseconds to each write. On a test computer, about 6.5 ms where it would take about 1.
+You will hardly notice it. Tisty works well as it is.
+
+If you write a lot, or several agents write at once, you can leave Tisty's data folder out of the scan:
+- In **Windows Security › Virus & threat protection › Manage settings › Add or remove exclusions**, add the folder `.tisty` in your user folder, or the one **Settings › Storage** shows if you moved it.
+- Or in PowerShell, as administrator: `Add-MpPreference -ExclusionPath "$env:USERPROFILE\.tisty"`. If you moved the folder, put its path instead.
+
+It is optional, and it has a cost: the antivirus no longer looks at that folder, nor at the files you attach or receive in Tisty, which live there too.
+With another antivirus, look for its exclusions instead.
+
 ## Uninstalling
 
 Uninstalling takes the program away and **leaves your tasks and documents where they are**.
