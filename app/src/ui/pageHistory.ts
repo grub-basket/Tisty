@@ -94,7 +94,7 @@ export const historyOn = (writer: Writer, caret: Caret, laying: Laying) => {
       after: end,
     });
     writer.pending = null;
-    writer.kept = { node: page.body, offset: -1, at: after };
+    writer.kept = { node: page.body, offset: -1, at: after, placed: true };
     hands.write(plain);
     laying.laidOut(text, plain, one);
     return true;
@@ -126,6 +126,7 @@ export const historyOn = (writer: Writer, caret: Caret, laying: Laying) => {
       node: page.body,
       offset: -1,
       at: forward ? (back.after ?? back.at) : back.at,
+      placed: true,
       ...(next === "" ? titleBegun(page) : null),
     };
     hands.write(next);

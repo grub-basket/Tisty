@@ -34,7 +34,7 @@ export const viewPiece = (
 export const pieceSave = (now: string): Promise<void> => invoke("piece_save", { now });
 
 /** A formula or a diagram written in its place on the page, read from and written into the page's own words. */
-export type InPlace = "formula" | "diagram";
+export type InPlace = "formula" | "diagram" | "widget";
 
 export const pieceInPlace = (
   text: string,

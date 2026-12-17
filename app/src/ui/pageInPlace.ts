@@ -1,5 +1,5 @@
 import { drawnAgain } from "tisty-editor/read";
-import { t } from "../locales";
+import { t, type Word } from "../locales";
 import {
   formulaDrawn,
   type InPlace,
@@ -20,8 +20,15 @@ import { composingKey, type Writer } from "./pageWriter";
 const SELECTOR: Record<InPlace, string> = {
   formula: "div.math[data-at]",
   diagram: "figure.diagram[data-at]",
+  widget: ".page > figure.widget[data-at]",
 };
-const HELD = Object.values(SELECTOR).join(", ");
+const HELD = `${SELECTOR.formula}, ${SELECTOR.diagram}`;
+const TYPED = `${HELD}, ${SELECTOR.widget}`;
+const LABEL: Record<InPlace, Word> = {
+  formula: "inPlaceFormula",
+  diagram: "inPlaceDiagram",
+  widget: "inPlaceWidget",
+};
 const DRAWN_MS = 200;
 
 type Ready = { readonly text: string; readonly now: string; readonly next: string };
@@ -32,7 +39,7 @@ type Open = {
   readonly area: HTMLTextAreaElement;
   readonly held: InPlace;
   readonly place: PiecePlace;
-  readonly was: string;
+  was: string;
   ready: Ready | null;
 };
 
@@ -43,7 +50,11 @@ const asRead = (said: string) => {
 };
 
 const heldOf = (block: Element): InPlace =>
-  block.matches(SELECTOR.formula) ? "formula" : "diagram";
+  block.matches(SELECTOR.formula)
+    ? "formula"
+    : block.matches(SELECTOR.widget)
+      ? "widget"
+      : "diagram";
 
 const placeIn = (page: Document, block: Element, held: InPlace): PiecePlace | null => {
   const at = placeOf(block)?.[0];
@@ -84,7 +95,7 @@ export const inPlaceOn = (
     const now = one.area.value;
     const still = () => open === one && one.area.value === now && one.block.isConnected;
     if (one.held === "diagram") void drawnAgain(one.block, now, dark(), still);
-    else void formulaShown(one, now, still);
+    else if (one.held === "formula") void formulaShown(one, now, still);
     const text = hands.text();
     void piecePutBack(text, one.held, one.place, one.was, now)
       .then((next) => {
@@ -201,25 +212,52 @@ export const inPlaceOn = (
     if (!live) return;
     if (!block.isConnected) block = nthOf(held, nth);
     if (source === null || open || !block) return;
+    shownOpen(block, held, place, source, source.length);
+  };
+
+  const shownOpen = (
+    block: Element,
+    held: InPlace,
+    place: PiecePlace,
+    source: string,
+    caretAt: number,
+  ) => {
     const box = page.createElement("div");
     box.className = "in-place";
     box.contentEditable = "false";
     const area = page.createElement("textarea");
     area.spellcheck = false;
-    area.setAttribute("aria-label", t(held === "formula" ? "inPlaceFormula" : "inPlaceDiagram"));
+    area.setAttribute("aria-label", t(LABEL[held]));
     area.value = source.replace(/\n$/, "");
     area.rows = Math.max(2, area.value.split("\n").length);
     box.append(area);
     area.addEventListener("input", written);
     area.addEventListener("keydown", keyed);
     area.addEventListener("blur", left);
-    open = { block, box, area, held, place, was: source, ready: null };
+    const one: Open = { block, box, area, held, place, was: source, ready: null };
+    open = one;
     // A caret still waiting from a block just written would take the keys back to the page.
     writer.kept = null;
     choosing.letGo(false);
     block.after(box);
     area.focus({ preventScroll: true });
-    area.setSelectionRange(area.value.length, area.value.length);
+    const at = Math.min(caretAt, area.value.length);
+    area.setSelectionRange(at, at);
+    return one;
+  };
+
+  const typedInto = (block: Element, body: string, caretAt: number) => {
+    if (open || !live || !block.matches(TYPED)) return false;
+    const held = heldOf(block);
+    const place = placeIn(page, block, held);
+    if (!place) return false;
+    const one = shownOpen(block, held, place, body, caretAt);
+    void pieceInPlace(hands.text(), held, place)
+      .then((source) => {
+        if (open === one && source !== null) one.was = source;
+      })
+      .catch(() => {});
+    return true;
   };
 
   // A press on the block being written would take the focus from its words before the click reaches it.
@@ -357,5 +395,5 @@ export const inPlaceOn = (
     if (one.ready && fresh(one, one.ready)) rewrite(one.ready.next);
   };
 
-  return { pressed, clicked, entered, walked, relaid, stop };
+  return { pressed, clicked, entered, walked, relaid, stop, typedInto };
 };

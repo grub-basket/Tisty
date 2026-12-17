@@ -55,6 +55,7 @@ export type Standing = { readonly range: AbstractRange | null; readonly lagging:
 const FENCED = "figure.code[data-at]";
 export const FRONT = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
 const FENCE_LINE = /^[ \t]*(?:>[ \t]?)*[ \t]*(?:`{3,}|~{3,})[ \t]*\r?$/;
+const TYPED_FENCE = /^(([`~]{3,})(?:math|mermaid|mmd|widget)[ \t]*\r?\n)([\s\S]*?)^\2[ \t]*\r?$/gm;
 const LINE_MARKS =
   /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/;
 
@@ -356,12 +357,40 @@ export const caretOn = (writer: Writer) => {
     return start + (/^[ \t]*(?:#{1,6}[ \t]+)?/.exec(text.slice(start))?.[0].length ?? 0);
   };
 
+  let typedWhole: ((block: Element, body: string, caretAt: number) => boolean) | null = null;
+  const typedInto = (take: typeof typedWhole) => {
+    typedWhole = take;
+  };
+
+  const fenceBodyAt = (text: string, at: number) => {
+    for (const one of text.matchAll(TYPED_FENCE)) {
+      const from = (one.index ?? 0) + one[1].length;
+      const to = from + one[3].length;
+      if (at < from || at >= Math.max(to, from + 1)) continue;
+      const sheet = page.querySelector(".page");
+      const byte = byteFrom(writer.reckoned, text, one.index ?? 0);
+      const block =
+        writer.laidFrom === null
+          ? (sheet ? topsAt(sheet, byte) : []).find(
+              (top) => top.matches(WHOLE) && placeOf(top)?.[0] === byte,
+            )
+          : undefined;
+      return { block: block ?? null, body: one[3].replace(/\r/g, ""), caretAt: at - from };
+    }
+    return null;
+  };
+
   const caretLaid = () => {
     if (!writer.kept) return;
     const text = hands.text();
     const front = writer.kept.lead === undefined ? pastFront(text, writer.kept.at) : null;
     if (front !== null) writer.kept = { node: page.body, offset: -1, at: front };
     const shaping = page.documentElement.classList.contains("shaping");
+    const written =
+      writer.kept.lead === undefined && writer.kept.offset < 0 && !writer.kept.placed && !shaping;
+    const into = written ? fenceBodyAt(text, writer.kept.at) : null;
+    if (into?.block && typedWhole?.(into.block, into.body, into.caretAt)) return;
+    if (into && writer.laidFrom !== null) return;
     const past =
       writer.kept.lead === undefined && !shaping ? pastWhole(text, writer.kept.at) : null;
     if (past !== null)
@@ -420,7 +449,12 @@ export const caretOn = (writer: Writer) => {
 
   // `stays` is how far down the window the caret's line was, so a view handed back keeps the line where the eye was.
   const placeAt = (at: number, stays?: number) => {
-    writer.kept = { node: page.body, offset: -1, at: Math.min(at, hands.text().length) };
+    writer.kept = {
+      node: page.body,
+      offset: -1,
+      at: Math.min(at, hands.text().length),
+      placed: true,
+    };
     page.querySelector<HTMLElement>(".page")?.focus({ preventScroll: true });
     caretLaid();
     const view = page.defaultView;
@@ -565,6 +599,8 @@ export const caretOn = (writer: Writer) => {
     takenWhole,
     focused,
     caretLaid,
+    typedInto,
+    inTypedFence: (at: number) => fenceBodyAt(hands.text(), at) !== null,
     placeAt,
     laidAt,
     reachedTo,

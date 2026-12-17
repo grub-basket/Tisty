@@ -386,6 +386,80 @@ const shutInPlace = Object.entries(IN_PLACE).flatMap(([shape, [asked, block]]) =
   },
 ]);
 
+const TYPED_FENCES = {
+  Formula: ["math", "x^2 + y"],
+  Diagram: ["mermaid", "flowchart LR"],
+  Widget: ["widget", '<div class="grid"><b>Total</b> 3600000</div>'],
+  Code: ["js", "let a = 1;"],
+};
+const UNDER_A_TABLE = "# Finanzas\n\nResumen.\n\n| Mes | Monto |\n|---|---|\n| Mar | 2100000 |\n";
+
+const writtenInPlace = async (frame, body) => {
+  await drawnFirst(frame);
+  const held = await frame.evaluate(() => {
+    const area = document.activeElement;
+    return area?.matches?.(".in-place textarea") ? area.value : null;
+  });
+  if (held !== body) throw new Error(`the keys are not written in place: ${JSON.stringify(held)}`);
+};
+
+const fencesTyped = Object.entries(TYPED_FENCES).flatMap(([shape, [tongue, body]]) => {
+  const want = `# Finanzas\n\nResumen.\n\n\`\`\`${tongue}\n${body}\n\`\`\`\n\n| Mes | Monto |\n|---|---|\n| Mar | 2100000 |\n`;
+  const opened = async ({ clickAt, press, typed }) => {
+    await clickAt("Resumen.");
+    await press("Enter");
+    await typed(`\`\`\`${tongue}`);
+    await press("Enter");
+  };
+  return [
+    {
+      name: `${shape.toLowerCase()}FenceTypedKeepsEveryKeyInIt`,
+      doc: UNDER_A_TABLE,
+      run: async (hands) => {
+        await opened(hands);
+        await hands.typed(body);
+        if (tongue !== "js") await writtenInPlace(hands.frame, body);
+        await hands.press("Escape");
+      },
+      want,
+    },
+    {
+      name: `${shape.toLowerCase()}FenceTypedThenUndoneLeavesNoCodeOpen`,
+      doc: UNDER_A_TABLE,
+      run: async (hands) => {
+        await opened(hands);
+        await hands.typed(body);
+        await hands.press("Escape");
+        await hands.command("z");
+        await drawnFirst(hands.frame);
+        const open = await hands.frame.evaluate(() => Boolean(document.querySelector(".in-place textarea")));
+        if (open) throw new Error("an undo opened the block's code in place");
+      },
+      want: /^# Finanzas\n\nResumen\.\n\n/,
+    },
+    {
+      name: `${shape.toLowerCase()}FenceTypedAheadOfThePageKeepsEveryKeyInIt`,
+      doc: UNDER_A_TABLE,
+      run: async (hands) => {
+        await opened(hands);
+        await hands.busyTyped([], body);
+        await hands.press("Escape");
+      },
+      want,
+    },
+    {
+      name: `${shape.toLowerCase()}FenceTypedWithASlowCoreKeepsEveryKeyInIt`,
+      doc: UNDER_A_TABLE,
+      run: async (hands) => {
+        await opened(hands);
+        await hands.coreSlowed(SLOW_CORE_MS, () => hands.typed(body));
+        await hands.press("Escape");
+      },
+      want,
+    },
+  ];
+});
+
 const shutEdges = Object.entries(SHUT_BLOCKS).flatMap(([shape, block]) => [
   ...Object.entries(LINE_LOST_BY).flatMap(([gesture, lost]) => shape === "DisplayFormula" && gesture === "ClickOnIt" ? [] : [{
     name: `lineBegunUnderA${shape}AtTheEndKeepsItsFenceAfter${gesture}`,
@@ -3545,6 +3619,7 @@ export const CASES = [
     want: "# Fórmula\n\n$$\nx^2\n$$\nZTexto\n",
   },
   ...shutEdges,
+  ...fencesTyped,
 ];
 
 const shownChosen = async (frame, words) => {

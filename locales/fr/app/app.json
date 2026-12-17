@@ -1302,6 +1302,7 @@
   "diagramOpen": "Ouvrir dans la fenêtre de diagramme",
   "inPlaceFormula": "Code de la formule. Échap revient au bloc",
   "inPlaceDiagram": "Code du diagramme. Échap revient au bloc",
+  "inPlaceWidget": "Code du widget. Échap revient au bloc",
   "inPlaceUnwritten": "Non écrit : le code ne se lit plus comme cette formule ou ce diagramme. Corrigez-le et ressortez avec Échap",
   "diagramExport": "Exporter",
   "exportPngClear": "PNG, transparent",

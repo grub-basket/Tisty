@@ -1302,6 +1302,7 @@
   "diagramOpen": "Abrir en la ventana de diagramas",
   "inPlaceFormula": "Código de la fórmula. Esc vuelve al bloque",
   "inPlaceDiagram": "Código del diagrama. Esc vuelve al bloque",
+  "inPlaceWidget": "Código del widget. Esc vuelve al bloque",
   "inPlaceUnwritten": "No se pudo escribir: el código ya no se lee como esa fórmula o ese diagrama. Corrígelo y vuelve a salir con Esc",
   "diagramExport": "Exportar",
   "exportPngClear": "PNG transparente",

@@ -169,6 +169,7 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   const input = inputOn(writer, caret, laying, history, formats, begun, native);
   const choosing = choosingOn(writer, caret, laying, beside, begun);
   const inPlace = inPlaceOn(writer, caret, choosing, history.rewrite);
+  caret.typedInto(inPlace.typedInto);
   const keys = keysOn(writer, caret, laying, history, formats, beside, lists, choosing, begun);
   const chooser = (event: KeyboardEvent) => {
     if (!onSheet(page, event)) return;

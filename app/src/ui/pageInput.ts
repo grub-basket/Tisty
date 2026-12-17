@@ -247,16 +247,24 @@ export const inputOn = (
     // Under a block drawn whole the key opens a line of its own; a delete there has no words beside it to take.
     const shaping = page.documentElement.classList.contains("shaping");
     const begunLine = writer.kept?.lead !== undefined;
-    const whole = range && !spread && !begunLine && !shaping ? besideWhole(range) : null;
+    const waiting = writer.kept;
+    const fenced =
+      standing.lagging &&
+      waiting !== null &&
+      waiting.offset < 0 &&
+      waiting.lead === undefined &&
+      caret.inTypedFence(waiting.at);
+    const loose = !spread && !begunLine && !shaping && !fenced;
+    const whole = range && loose ? besideWhole(range) : null;
     if (whole && kind.startsWith("delete")) return;
     if (whole) return void besideTaken(kind, whole.block, data, carried, whole.above);
     const bare =
       kind === "deleteContentBackward" && !spread ? deleting.caretFreed(standing.range) : null;
     if (bare) return laying.put(bare.edit, bare.caret);
-    const shelf = range && !spread ? breakAt(range) : null;
+    const shelf = range && !spread && !fenced ? breakAt(range) : null;
     if (shelf) return void besideTaken(kind, shelf, data, carried);
     // A caret dropped on a table, a picture or a widget has no words under it to write among.
-    if (range && !spread && unwritable(range.startContainer)) {
+    if (range && !spread && !fenced && unwritable(range.startContainer)) {
       const block = elementOf(range.startContainer)?.closest(BLOCK_UNWRITTEN)?.closest(".page > *");
       if (!block) return noPlace(kind);
       if (besideTaken(kind, block, data, carried)) hands.lost?.(t("keysBelowBlock"));

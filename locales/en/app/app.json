@@ -1302,6 +1302,7 @@
   "diagramOpen": "Open in the diagram window",
   "inPlaceFormula": "Formula code. Esc goes back to the block",
   "inPlaceDiagram": "Diagram code. Esc goes back to the block",
+  "inPlaceWidget": "Widget code. Esc goes back to the block",
   "inPlaceUnwritten": "Not written: the code no longer reads as that formula or diagram. Fix it and leave again with Esc",
   "diagramExport": "Export",
   "exportPngClear": "PNG, transparent",

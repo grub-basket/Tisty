@@ -13,6 +13,7 @@ export type Kept = {
   readonly lead?: string;
   readonly tail?: string;
   readonly chosenFrom?: number;
+  readonly placed?: boolean;
 };
 
 // A page left empty writes its first key as its title, unless it is a page shown without one.
