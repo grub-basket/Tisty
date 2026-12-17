@@ -2488,3 +2488,253 @@ fn an_event_built_by_hand_is_not_written_here_until_it_is_seeded() {
     as_if_written_here(&one);
     assert!(written_here(&one.device, at));
 }
+
+fn hammered(at: &Path, how_long: std::time::Duration) -> (usize, usize) {
+    let mut store = Store::open(at, DeviceId("dev_a".into())).unwrap();
+    let until = std::time::Instant::now() + how_long;
+    let (mut wrote, mut refused) = (0, 0);
+    while std::time::Instant::now() < until {
+        match store.append(add("nonstop")) {
+            Ok(_) => wrote += 1,
+            Err(_) => refused += 1,
+        }
+    }
+    (wrote, refused)
+}
+
+fn shared_fairly(results: &[(usize, usize)]) {
+    let busiest = results.iter().map(|(wrote, _)| *wrote).max().unwrap_or(0);
+    for (wrote, _) in results {
+        assert!(wrote * 5 >= busiest, "a hand was starved: {results:?}");
+    }
+    let refused: usize = results.iter().map(|(_, refused)| refused).sum();
+    assert!(refused <= 2, "hands turned away: {results:?}");
+}
+
+fn hands_hammering(hands: usize) {
+    let tmp = tempfile::tempdir().unwrap();
+    let results: Vec<(usize, usize)> = std::thread::scope(|scope| {
+        let running: Vec<_> = (0..hands)
+            .map(|_| scope.spawn(|| hammered(tmp.path(), std::time::Duration::from_millis(1500))))
+            .collect();
+        running.into_iter().map(|one| one.join().unwrap()).collect()
+    });
+    shared_fairly(&results);
+    let total: usize = results.iter().map(|(wrote, _)| wrote).sum();
+    let reader = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+    assert_eq!(reader.read_all().unwrap().len(), total);
+}
+
+#[test]
+fn two_threads_writing_nonstop_to_one_device_share_it() {
+    hands_hammering(2);
+}
+
+#[test]
+fn three_threads_writing_nonstop_to_one_device_share_it() {
+    hands_hammering(3);
+}
+
+#[test]
+fn lock_hammer_child_process() {
+    let (Ok(dir), Ok(ms)) = (
+        std::env::var("TISTY_LOCK_CHILD_DIR"),
+        std::env::var("TISTY_LOCK_CHILD_MS"),
+    ) else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let (wrote, refused) = hammered(&dir, std::time::Duration::from_millis(ms.parse().unwrap()));
+    std::fs::write(dir.join("child.count"), format!("{wrote} {refused}")).unwrap();
+}
+
+#[test]
+fn another_process_and_this_one_writing_nonstop_share_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let exe = std::env::current_exe().unwrap();
+    let mut child = std::process::Command::new(exe)
+        .args([
+            "lock_hammer_child_process",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env("TISTY_LOCK_CHILD_DIR", tmp.path())
+        .env("TISTY_LOCK_CHILD_MS", "1500")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+
+    let (wrote, refused) = hammered(tmp.path(), std::time::Duration::from_millis(1500));
+    let status = child.wait().unwrap();
+
+    assert!(status.success(), "the child ran to the end");
+    let said = std::fs::read_to_string(tmp.path().join("child.count")).unwrap();
+    let mut said = said.split(' ').map(|n| n.parse::<usize>().unwrap());
+    let (theirs, their_refusals) = (said.next().unwrap(), said.next().unwrap());
+    shared_fairly(&[(wrote, refused), (theirs, their_refusals)]);
+    let reader = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+    assert_eq!(reader.read_all().unwrap().len(), wrote + theirs);
+}
+
+fn held_raw(dir: &Path, name: &str) -> File {
+    std::fs::create_dir_all(dir).unwrap();
+    let file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(dir.join(name))
+        .unwrap();
+    file.try_lock().unwrap();
+    file
+}
+
+#[test]
+fn a_stuck_holder_turns_a_write_away_after_the_wait_and_alone_gives_none() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("dev_a");
+    let _stuck = held_raw(&dir, ".lock");
+    let mut store = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+
+    let started = std::time::Instant::now();
+    let refused = store.append(add("blocked"));
+    let waited = started.elapsed();
+    assert!(matches!(refused, Err(Error::AlreadyRunning)));
+    assert!(
+        waited >= std::time::Duration::from_millis(400),
+        "{waited:?}"
+    );
+    assert!(waited < std::time::Duration::from_secs(3), "{waited:?}");
+
+    assert!(alone(&dir).is_none());
+}
+
+#[test]
+fn after_a_timeout_the_turn_is_free_and_a_write_goes_through_once_the_holder_lets_go() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("dev_a");
+    let stuck = held_raw(&dir, ".lock");
+    let mut store = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+    assert!(matches!(
+        store.append(add("blocked")),
+        Err(Error::AlreadyRunning)
+    ));
+
+    let turn = OpenOptions::new()
+        .write(true)
+        .open(dir.join(".lock.turn"))
+        .unwrap();
+    assert!(turn.try_lock().is_ok());
+    drop(turn);
+
+    drop(stuck);
+    store.append(add("after")).unwrap();
+    assert_eq!(store.read_all().unwrap().len(), 1);
+}
+
+#[test]
+fn a_stuck_turn_holder_ends_in_already_running_and_not_a_hang() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("dev_a");
+    let _stuck = held_raw(&dir, ".lock.turn");
+    let mut store = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+
+    let started = std::time::Instant::now();
+    let refused = store.append(add("blocked"));
+    let waited = started.elapsed();
+    assert!(matches!(refused, Err(Error::AlreadyRunning)));
+    assert!(
+        waited >= std::time::Duration::from_millis(400),
+        "{waited:?}"
+    );
+    assert!(waited < std::time::Duration::from_secs(3), "{waited:?}");
+
+    assert!(alone(&dir).is_none());
+}
+
+#[test]
+fn a_turn_file_that_cannot_be_opened_still_lets_the_lock_alone_decide() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("dev_a");
+    std::fs::create_dir_all(dir.join(".lock.turn")).unwrap();
+    let mut store = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+
+    store.append(add("one")).unwrap();
+    store.append(add("two")).unwrap();
+    assert_eq!(store.read_all().unwrap().len(), 2);
+
+    let mut holding = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+    holding.acquire().unwrap();
+    let mut other = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+    assert!(matches!(
+        other.append(add("third")),
+        Err(Error::AlreadyRunning)
+    ));
+}
+
+#[test]
+fn a_waiter_gets_in_while_another_hand_releases_and_comes_straight_back() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut holding = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+    holding.acquire().unwrap();
+    let busy = std::sync::atomic::AtomicBool::new(true);
+
+    let refused = std::thread::scope(|scope| {
+        let churn = scope.spawn(|| {
+            let mut store = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+            let mut refused = 0;
+            while busy.load(std::sync::atomic::Ordering::Relaxed) {
+                if store.append(add("churn")).is_err() {
+                    refused += 1;
+                }
+            }
+            refused
+        });
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let waiting = scope.spawn(|| {
+            let mut store = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+            let mut refused = 0;
+            for _ in 0..50 {
+                if store.append(add("waiter")).is_err() {
+                    refused += 1;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            refused
+        });
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        drop(holding);
+        let waited_for = waiting.join().unwrap();
+        busy.store(false, std::sync::atomic::Ordering::Relaxed);
+        (waited_for, churn.join().unwrap())
+    });
+
+    assert!(refused.0 + refused.1 <= 2, "turned away: {refused:?}");
+}
+
+#[test]
+fn a_store_writing_alone_in_a_loop_never_counts_as_crowded() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut store = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+
+    for _ in 0..200 {
+        store.append(add("alone")).unwrap();
+        assert!(store.crowded.is_none());
+    }
+    assert_eq!(store.read_all().unwrap().len(), 200);
+}
+
+#[test]
+fn letting_go_with_someone_waiting_for_the_turn_counts_as_crowded() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut store = Store::open(tmp.path(), DeviceId("dev_a".into())).unwrap();
+
+    let waiting = store
+        .locked(|s| Ok(held_raw(&s.dir, ".lock.turn")))
+        .unwrap();
+    assert!(store.crowded.is_some());
+
+    drop(waiting);
+    store.append(add("after")).unwrap();
+    assert!(store.crowded.is_none());
+}

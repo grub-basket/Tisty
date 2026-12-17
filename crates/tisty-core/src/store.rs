@@ -30,11 +30,16 @@ pub use identity::{
 
 const ACTIVE: &str = "active.tisty";
 const LOCK: &str = ".lock";
+// `docs::a_lock` knows this name, so backups and moves leave it out and sync never carries it.
+const TURN: &str = ".lock.turn";
 pub(crate) const TORN: &str = "torn";
 const NEWLINE: u8 = 0x0a;
 const RETURN: u8 = 0x0d;
-const LOCK_WAIT_MS: u64 = 500;
-const LOCK_POLL_MS: u64 = 5;
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+const LOCK_YIELDS: u32 = 3;
+const LOCK_POLL: std::time::Duration = std::time::Duration::from_micros(250);
+// Long enough for a waiter asleep in `LOCK_POLL` to wake and take the turn first.
+const LOCK_COURTESY: std::time::Duration = std::time::Duration::from_millis(2);
 pub(crate) const SEGMENT_MAX_EVENTS: usize = 5_000;
 
 #[derive(Debug)]
@@ -48,6 +53,7 @@ pub struct Store {
     seen: Mark,
     overtaken: bool,
     lock: Option<File>,
+    crowded: Option<std::time::Instant>,
     via: Option<String>,
     signs: Option<ed25519_dalek::SigningKey>,
     covers: Option<crate::signing::Covers>,
@@ -112,6 +118,7 @@ impl Store {
             device,
             via: None,
             lock: None,
+            crowded: None,
             signs: None,
             covers: None,
         })
@@ -180,23 +187,14 @@ impl Store {
         if self.lock.is_some() {
             return Ok(());
         }
-        let file = OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(false)
-            .open(self.dir.join(LOCK))?;
-
-        let mut waited = 0;
-        while let Err(held) = file.try_lock() {
-            if let std::fs::TryLockError::Error(why) = held {
-                return Err(why.into());
-            }
-            if waited >= LOCK_WAIT_MS {
-                return Err(Error::AlreadyRunning);
-            }
-            std::thread::sleep(std::time::Duration::from_millis(LOCK_POLL_MS));
-            waited += LOCK_POLL_MS;
+        if let Some(let_go) = self.crowded.take()
+            && let Some(left) = LOCK_COURTESY.checked_sub(let_go.elapsed())
+        {
+            std::thread::sleep(left);
         }
+        let Some(file) = in_turn(&self.dir)? else {
+            return Err(Error::AlreadyRunning);
+        };
 
         self.lock = Some(file);
         let active = self.dir.join(ACTIVE);
@@ -204,7 +202,7 @@ impl Store {
             let _ = mended(&active);
         }
         if !ends_whole(&active) {
-            self.lock = None;
+            self.let_go();
             return Err(Error::Io(std::io::Error::other(
                 "the log ends in a half line that could not be set aside",
             )));
@@ -240,8 +238,16 @@ impl Store {
     fn locked<T>(&mut self, write: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         self.acquire()?;
         let out = write(self);
-        self.lock = None;
+        self.crowded = queued_behind(&self.dir).then(std::time::Instant::now);
+        self.let_go();
         out
+    }
+
+    // Windows frees a lock left to the handle's close only "depending upon available system resources".
+    fn let_go(&mut self) {
+        if let Some(lock) = self.lock.take() {
+            let _ = lock.unlock();
+        }
     }
 
     /// For lines this process wrote through another store: taken in before the state is read again, they are not another hand's.
@@ -1138,7 +1144,13 @@ fn still_arriving(path: &Path) -> bool {
         && path
             .parent()
             .and_then(|dir| File::open(dir.join(LOCK)).ok())
-            .is_some_and(|lock| lock.try_lock().is_err())
+            .is_some_and(|lock| match lock.try_lock() {
+                Ok(()) => {
+                    let _ = lock.unlock();
+                    false
+                }
+                Err(_) => true,
+            })
 }
 
 fn not_json(bytes: &[u8]) -> serde_json::Error {
@@ -1263,22 +1275,67 @@ impl Drop for Alone {
 
 pub fn alone(device_dir: &Path) -> Option<Alone> {
     std::fs::create_dir_all(device_dir).ok()?;
-    let file = OpenOptions::new()
+    in_turn(device_dir).ok().flatten().map(Alone)
+}
+
+/// Only the turn's holder goes for the lock, so a writer that just let go queues instead of cutting in.
+fn in_turn(device_dir: &Path) -> std::io::Result<Option<File>> {
+    let until = std::time::Instant::now() + LOCK_WAIT;
+    let lock = OpenOptions::new()
         .create(true)
         .write(true)
         .truncate(false)
-        .open(device_dir.join(LOCK))
-        .ok()?;
-
-    let mut waited = 0;
-    while let Err(held) = file.try_lock() {
-        if matches!(held, std::fs::TryLockError::Error(_)) || waited >= LOCK_WAIT_MS {
-            return None;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(LOCK_POLL_MS));
-        waited += LOCK_POLL_MS;
+        .open(device_dir.join(LOCK))?;
+    let turn = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(device_dir.join(TURN))
+        .ok();
+    let queued = match turn.as_ref().map(|turn| waited(turn, until)) {
+        Some(Ok(false)) => return Ok(None),
+        Some(Ok(true)) => turn,
+        Some(Err(_)) | None => None,
+    };
+    let got = waited(&lock, until)?;
+    if let Some(turn) = queued {
+        let _ = turn.unlock();
     }
-    Some(Alone(file))
+    Ok(got.then_some(lock))
+}
+
+/// Asked while the lock is still held: once let go, the one waiting drops the turn and it reads as free.
+fn queued_behind(device_dir: &Path) -> bool {
+    let Ok(turn) = OpenOptions::new().write(true).open(device_dir.join(TURN)) else {
+        return false;
+    };
+    match turn.try_lock() {
+        Ok(()) => {
+            let _ = turn.unlock();
+            false
+        }
+        Err(std::fs::TryLockError::WouldBlock) => true,
+        Err(std::fs::TryLockError::Error(_)) => false,
+    }
+}
+
+fn waited(file: &File, until: std::time::Instant) -> std::io::Result<bool> {
+    let mut tries = 0;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(true),
+            Err(std::fs::TryLockError::Error(why)) => return Err(why),
+            Err(std::fs::TryLockError::WouldBlock) => {}
+        }
+        if std::time::Instant::now() >= until {
+            return Ok(false);
+        }
+        match tries < LOCK_YIELDS {
+            true => std::thread::yield_now(),
+            false => std::thread::sleep(LOCK_POLL),
+        }
+        tries += 1;
+    }
 }
 
 struct Tail {

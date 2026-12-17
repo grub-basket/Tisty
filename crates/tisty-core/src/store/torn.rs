@@ -78,7 +78,7 @@ pub fn tend(device_dir: &Path) -> Tended {
     }
 }
 
-fn held(device_dir: &Path) -> Result<File, std::fs::TryLockError> {
+fn held(device_dir: &Path) -> Result<super::Alone, std::fs::TryLockError> {
     let guard = OpenOptions::new()
         .create(true)
         .write(true)
@@ -86,7 +86,7 @@ fn held(device_dir: &Path) -> Result<File, std::fs::TryLockError> {
         .open(device_dir.join(LOCK))
         .map_err(std::fs::TryLockError::Error)?;
     guard.try_lock()?;
-    Ok(guard)
+    Ok(super::Alone(guard))
 }
 
 pub(super) fn mend(dir: &Path) {
