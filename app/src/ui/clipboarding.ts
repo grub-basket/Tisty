@@ -65,6 +65,13 @@ const read = (data: Clipboard | null, format: string): string => {
   }
 };
 
+const HELD_FORMATS = ["text/plain", "text/html", TISTY_MARKDOWN];
+
+export const heldClipboard = (data: Clipboard): Clipboard => {
+  const held = new Map(HELD_FORMATS.map((format) => [format, read(data, format)]));
+  return { getData: (format) => held.get(format) ?? "" };
+};
+
 // A picture alone or an empty wrapper says nothing the plain text does not.
 const worded = (html: string): boolean =>
   html

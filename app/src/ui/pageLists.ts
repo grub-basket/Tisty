@@ -1,4 +1,4 @@
-import type { Edit } from "./pageEdits";
+import { applied, type Edit } from "./pageEdits";
 import { feedsFrom } from "./tails";
 
 type Moved = { readonly edit: Edit; readonly caret: number };
@@ -437,6 +437,61 @@ export const fenceShutOnBreak = (text: string, at: number): Moved | null => {
     edit: { from: left.end, to: text.length, insert: `${nl}${lead}${nl}${shut}${tail}` },
     caret: left.end + nl.length + lead.length,
   };
+};
+
+const linesFrom = (text: string, from: number) => {
+  const found: { at: number; line: string }[] = [];
+  for (let at = from; at <= text.length; ) {
+    const ends = text.indexOf("\n", at);
+    found.push({ at, line: text.slice(at, ends < 0 ? text.length : ends).replace(/\r$/, "") });
+    if (ends < 0) break;
+    at = ends + 1;
+  }
+  return found;
+};
+
+const shutAfter = (open: Fence, text: string, from: number) =>
+  linesFrom(text, from).find(({ line }) => fenceAfter(open, line) !== open) ?? null;
+
+export const fenceKept = (text: string, edit: Edit): { edit: Edit; by: number } => {
+  const kept = { edit, by: 0 };
+  const start = lineAt(text, edit.from).start;
+  if (start === 0) return kept;
+  let open: Fence | null = null;
+  let opened = 0;
+  for (const { at, line } of linesFrom(text.slice(0, start - 1), 0)) {
+    const next = fenceAfter(open, line);
+    if (next && next !== open) opened = at;
+    open = next;
+  }
+  const opening = lineAt(text, opened).line;
+  const head = fenceLine(opening);
+  if (!open || !head) return kept;
+  const markFrom = opened + head.lead.length;
+  const markTo = markFrom + head.mark.length;
+  const body = opened + opening.length + 1;
+  const was = shutAfter(open, text, body);
+  if (markTo > edit.from || (was && was.at < edit.to)) return kept;
+  const now = applied(text, edit);
+  const by = edit.insert.length - (edit.to - edit.from);
+  const wasAt = was ? was.at + by : now.length + 1;
+  const shut = shutAfter(open, now, body);
+  if (!shut || shut.at >= wasAt || !shuts(open, shut.line)) return kept;
+  const runs = linesFrom(now, body)
+    .filter(({ at, line }) => at < wasAt && shuts(open, line))
+    .map(({ line }) => fenceLine(line)?.mark.length ?? 0);
+  const grown = head.mark[0].repeat(Math.max(...runs) + 1);
+  const closing = was && shuts(open, was.line) ? fenceLine(was.line) : null;
+  const closeFrom = was && closing ? was.at + closing.lead.length : edit.to;
+  const closeTo = closing ? closeFrom + closing.mark.length : edit.to;
+  const insert = [
+    grown,
+    text.slice(markTo, edit.from),
+    edit.insert,
+    text.slice(edit.to, closeFrom),
+    closing ? grown : "",
+  ].join("");
+  return { edit: { from: markFrom, to: closeTo, insert }, by: grown.length - head.mark.length };
 };
 
 // Words written where a closing fence begins would push it off its own line, so a break and the line's lead follow them.

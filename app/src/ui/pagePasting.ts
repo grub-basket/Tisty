@@ -5,6 +5,7 @@ import {
   type Clipboard,
   escapedMarks,
   evenLines,
+  heldClipboard,
   pastedWords,
   TISTY_MARKDOWN,
   type Translator,
@@ -202,6 +203,19 @@ export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: B
 
   const lostPaste = () => hands.lost?.(t("pastedLost"));
 
+  let given: Clipboard | null = null;
+  const clipboardHeld = (event: ClipboardEvent) => {
+    given = onSheet(page, event) && event.clipboardData ? heldClipboard(event.clipboardData) : null;
+    page.defaultView?.setTimeout(() => {
+      given = null;
+    });
+  };
+  const givenOr = (brought: Clipboard | null): Clipboard | null => {
+    const held = given;
+    given = null;
+    return held ?? brought;
+  };
+
   // Only letters with no formatting of their own are read as Markdown on the way in; an html paste brings the shape it was copied with.
   const offered = (
     coming: Arrival,
@@ -235,7 +249,7 @@ export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: B
     at.dispatchEvent(new CustomEvent(PASTED_SHAPED, { bubbles: true, detail: told }));
   };
 
-  const arrived = (data: DataTransfer | null): Arrival => {
+  const arrived = (data: Clipboard | null): Arrival => {
     const literally = plainly;
     plainly = false;
     return arrival(data, literally);
@@ -269,7 +283,7 @@ export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: B
     );
   };
 
-  const pasted = (one: Span, data: DataTransfer | null, coded: boolean, mend: Mend | null) => {
+  const pasted = (one: Span, data: Clipboard | null, coded: boolean, mend: Mend | null) => {
     const asked = wordsAsked(hands.text(), one);
     // Code takes the letters as they were copied: no translation, no block moved to its own line.
     if (coded) {
@@ -294,7 +308,7 @@ export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: B
   };
 
   // A line begun and not yet written is written first, as a first key writes it, so a key typed meanwhile finds it there.
-  const pastedOnBegun = (line: Kept, data: DataTransfer | null) => {
+  const pastedOnBegun = (line: Kept, data: Clipboard | null) => {
     const coming = arrived(data);
     if (!wordsIn(coming).trim()) return;
     const was = writer.turns.undone[writer.turns.undone.length - 1];
@@ -372,5 +386,5 @@ export const pastingOn = (writer: Writer, caret: Caret, laying: Laying, begun: B
       .catch(() => {});
   };
 
-  return { pasted, pastedOnBegun, pastedFiles, plainAsked, plainNext };
+  return { pasted, pastedOnBegun, pastedFiles, plainAsked, plainNext, clipboardHeld, givenOr };
 };

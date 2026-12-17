@@ -55,6 +55,7 @@ let writer: ReturnType<typeof writtenOn> | null = null;
 let frame: HTMLIFrameElement | null = null;
 const heard: unknown[] = [];
 const told: string[] = [];
+const translated: string[] = [];
 let listening = false;
 
 const named = (node: Node | null) => {
@@ -163,7 +164,10 @@ const writtenIn = (page: Document) => {
     // The bench's core answers only drawings: pasted words land as they came, as when the core cannot translate them.
     translator: {
       fromHtml: () => Promise.reject(new Error("the bench's core translates no html")),
-      fromText: () => Promise.resolve(null),
+      fromText: (said: string) => {
+        translated.push(said);
+        return Promise.resolve(null);
+      },
     },
     ask: () => {},
     blocks: () => {},
@@ -184,6 +188,7 @@ const open = async (body: string) => {
   errors.length = 0;
   heard.length = 0;
   told.length = 0;
+  translated.length = 0;
   text = body;
   const held = document.createElement("iframe");
   held.style.cssText = "display:block;width:900px;height:760px;border:0";
@@ -287,6 +292,7 @@ Object.assign(window, {
       told.push(said);
     },
     told: () => [...told],
+    translated: () => [...translated],
     lately: () =>
       `${awaited} drawings on their way, ${answersHeld?.length ?? 0} held; it heard ${trail.join(" > ") || "nothing"}`,
     hear: () => {
