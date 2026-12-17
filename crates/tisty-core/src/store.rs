@@ -53,6 +53,7 @@ pub struct Store {
     seen: Mark,
     overtaken: bool,
     lock: Option<File>,
+    turn: Option<File>,
     crowded: Option<std::time::Instant>,
     via: Option<String>,
     signs: Option<ed25519_dalek::SigningKey>,
@@ -118,6 +119,7 @@ impl Store {
             device,
             via: None,
             lock: None,
+            turn: None,
             crowded: None,
             signs: None,
             covers: None,
@@ -192,11 +194,12 @@ impl Store {
         {
             std::thread::sleep(left);
         }
-        let Some(file) = in_turn(&self.dir)? else {
+        let Some(held) = in_turn(&self.dir)? else {
             return Err(Error::AlreadyRunning);
         };
 
-        self.lock = Some(file);
+        self.lock = Some(held.lock);
+        self.turn = held.turn;
         let active = self.dir.join(ACTIVE);
         if !ends_whole(&active) {
             let _ = mended(&active);
@@ -207,7 +210,7 @@ impl Store {
                 "the log ends in a half line that could not be set aside",
             )));
         }
-        self.catch_up()
+        self.catch_up().inspect_err(|_| self.let_go())
     }
 
     fn catch_up(&mut self) -> Result<()> {
@@ -238,13 +241,15 @@ impl Store {
     fn locked<T>(&mut self, write: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         self.acquire()?;
         let out = write(self);
-        self.crowded = queued_behind(&self.dir).then(std::time::Instant::now);
+        self.crowded = queued_behind(self.turn.as_ref()).then(std::time::Instant::now);
         self.let_go();
         out
     }
 
     // Windows frees a lock left to the handle's close only "depending upon available system resources".
     fn let_go(&mut self) {
+        // Kept for one hold only: a store moved in between would leave a handle on a file nobody locks.
+        self.turn = None;
         if let Some(lock) = self.lock.take() {
             let _ = lock.unlock();
         }
@@ -1243,6 +1248,10 @@ fn poured(tmp: &Path, contents: &[u8]) -> Result<()> {
 #[path = "store_atomic_tests.rs"]
 mod atomic_tests;
 
+#[cfg(test)]
+#[path = "store/turn_test.rs"]
+mod turn_tests;
+
 /// A length alone cannot tell a rotation from a quiet moment: the segment another writer closed
 /// and refilled to the same size would read as untouched, and the chain would fork from there.
 /// The stamp narrows that to one tick of whatever the filesystem keeps, not to nothing.
@@ -1275,11 +1284,19 @@ impl Drop for Alone {
 
 pub fn alone(device_dir: &Path) -> Option<Alone> {
     std::fs::create_dir_all(device_dir).ok()?;
-    in_turn(device_dir).ok().flatten().map(Alone)
+    in_turn(device_dir)
+        .ok()
+        .flatten()
+        .map(|held| Alone(held.lock))
+}
+
+struct Held {
+    lock: File,
+    turn: Option<File>,
 }
 
 /// Only the turn's holder goes for the lock, so a writer that just let go queues instead of cutting in.
-fn in_turn(device_dir: &Path) -> std::io::Result<Option<File>> {
+fn in_turn(device_dir: &Path) -> std::io::Result<Option<Held>> {
     let until = std::time::Instant::now() + LOCK_WAIT;
     let lock = OpenOptions::new()
         .create(true)
@@ -1294,19 +1311,21 @@ fn in_turn(device_dir: &Path) -> std::io::Result<Option<File>> {
         .ok();
     let queued = match turn.as_ref().map(|turn| waited(turn, until)) {
         Some(Ok(false)) => return Ok(None),
-        Some(Ok(true)) => turn,
-        Some(Err(_)) | None => None,
+        Some(Ok(true)) => true,
+        Some(Err(_)) | None => false,
     };
-    let got = waited(&lock, until)?;
-    if let Some(turn) = queued {
-        let _ = turn.unlock();
-    }
-    Ok(got.then_some(lock))
+    let got = waited(&lock, until);
+    // A handle whose lock would not let go reads as queued behind on Windows, so it is not kept.
+    let turn = match queued {
+        true => turn.filter(|turn| turn.unlock().is_ok()),
+        false => turn,
+    };
+    Ok(got?.then_some(Held { lock, turn }))
 }
 
 /// Asked while the lock is still held: once let go, the one waiting drops the turn and it reads as free.
-fn queued_behind(device_dir: &Path) -> bool {
-    let Ok(turn) = OpenOptions::new().write(true).open(device_dir.join(TURN)) else {
+fn queued_behind(turn: Option<&File>) -> bool {
+    let Some(turn) = turn else {
         return false;
     };
     match turn.try_lock() {

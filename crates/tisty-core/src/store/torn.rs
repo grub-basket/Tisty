@@ -89,9 +89,14 @@ fn held(device_dir: &Path) -> Result<super::Alone, std::fs::TryLockError> {
     Ok(super::Alone(guard))
 }
 
+/// Paid by every store opened, so a torn log alone waits its turn, never cutting ahead of a queued writer.
 pub(super) fn mend(dir: &Path) {
-    if let Ok(_guard) = held(dir) {
-        let _ = mended(&dir.join(ACTIVE));
+    let active = dir.join(ACTIVE);
+    if ends_whole(&active) {
+        return;
+    }
+    if let Some(_guard) = super::alone(dir) {
+        let _ = mended(&active);
     }
 }
 
@@ -225,3 +230,7 @@ pub fn emptied(device_dir: &Path) -> bool {
                 .all(|at| std::fs::metadata(at).is_ok_and(|m| m.len() == 0))
     })
 }
+
+#[cfg(test)]
+#[path = "torn_test.rs"]
+mod tests;
