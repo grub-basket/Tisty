@@ -478,15 +478,16 @@ download made by hand from the releases page would. Nothing about you, nothing
 about what you have written.
 
 The installer's address arrives over the network, which is why it is fenced
-twice. Its host has to be one where this project's releases live, or nothing is
-downloaded at all; the host is what is checked, not the rest of the address. And
+twice. It has to be one of this project's own release downloads on `github.com`,
+and the download may only be handed on, over HTTPS, to GitHub's download host,
+or nothing is downloaded at all. And
 what does arrive is checked against a key compiled into the copy you already
 have, before a single byte is run or written to disk.
 
 **If you turned on Install updates automatically** (off until you do, and not
 offered on the Store's copy), the same requests go out on their own once the
 version check finds a newer version, with the same fences: the address must be
-on a host where this project's releases live, and the installer is checked
+one of this project's release downloads, and the installer is checked
 against the key in your copy before it is written to disk. It then waits in
 Tisty's cache, in `update/`, and installs when you quit or open Tisty, never
 while you work. If that install fails, *Help and about* says so and offers

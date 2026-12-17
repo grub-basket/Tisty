@@ -71,8 +71,8 @@ report will never be dismissed for being inconvenient.
   A build signed with any other key is refused, so a release that is not the
   maintainer's cannot arrive this way, whatever it claims to be. Two narrower
   guards sit in front of that one: the address an update is fetched from must be
-  on a host where this project's releases live, not merely whatever the feed
-  named (the host is what is checked, not the rest of the address), and the
+  one of this project's own release downloads, not merely whatever the feed
+  named, and may only be handed on to GitHub's download host, and the
   signature must name the very version offered, so an older signed installer
   cannot be passed off as a newer one; and
   the download is given a deadline, so a server that answers slowly forever is

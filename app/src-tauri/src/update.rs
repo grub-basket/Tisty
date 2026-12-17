@@ -107,14 +107,64 @@ pub const fn self_installs(route: Route) -> bool {
     matches!(route, Route::Brew | Route::Download)
 }
 
-/// Where a release of ours can possibly come from. The plugin fetches whatever address the feed
-/// names, so a feed that was tampered with could otherwise send the download anywhere.
-const FROM: [&str; 2] = ["github.com", "objects.githubusercontent.com"];
+/// The plugin fetches whatever address the feed names, and follows any redirect it is handed.
+const OWNER: &str = "rgdevment";
+const REPO: &str = "Tisty";
+const HANDED_TO: [&str; 1] = ["release-assets.githubusercontent.com"];
+const HOPS: usize = 3;
+
+fn plain_https(at: &url::Url) -> bool {
+    at.scheme() == "https"
+        && at.port().is_none()
+        && at.username().is_empty()
+        && at.password().is_none()
+}
 
 pub fn ours(url: &str) -> bool {
-    url.parse::<url::Url>().is_ok_and(|at| {
-        at.scheme() == "https" && at.host_str().is_some_and(|host| FROM.contains(&host))
+    let Ok(at) = url.parse::<url::Url>() else {
+        return false;
+    };
+    if !plain_https(&at)
+        || at.host_str() != Some("github.com")
+        || at.query().is_some()
+        || at.fragment().is_some()
+    {
+        return false;
+    }
+    let Some(parts) = at.path_segments() else {
+        return false;
+    };
+    matches!(
+        parts.collect::<Vec<_>>().as_slice(),
+        [owner, repo, "releases", "download", tag, file]
+            if owner.eq_ignore_ascii_case(OWNER)
+                && repo.eq_ignore_ascii_case(REPO)
+                && !tag.is_empty()
+                && !file.is_empty()
+    )
+}
+
+pub fn hop(at: &url::Url) -> bool {
+    plain_https(at) && at.host_str().is_some_and(|host| HANDED_TO.contains(&host))
+}
+
+fn redirects() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() > HOPS {
+            attempt.error("the download was handed on too many times")
+        } else if hop(attempt.url()) {
+            attempt.follow()
+        } else {
+            attempt.error("the download was handed on to a host releases are not served from")
+        }
     })
+}
+
+/// The feed's host answers without a redirect, so fencing every request costs it nothing.
+pub fn fenced(
+    building: tauri_plugin_updater::UpdaterBuilder,
+) -> tauri_plugin_updater::UpdaterBuilder {
+    building.configure_client(|client| client.redirect(redirects()))
 }
 
 /// Where to look for the version being offered, in the order to try. A candidate is looked for

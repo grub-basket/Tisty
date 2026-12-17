@@ -203,27 +203,141 @@ fn only_a_copy_that_owns_its_own_folder_replaces_itself() {
     assert!(!self_installs(Route::Store), "the store keeps its own");
 }
 
-#[test]
-fn an_installer_is_only_ever_taken_from_where_our_releases_live() {
-    assert!(ours(
-        "https://github.com/rgdevment/Tisty/releases/download/v1/tisty.exe"
-    ));
-    assert!(ours("https://objects.githubusercontent.com/whatever"));
+const INSTALLER: &str = "https://github.com/rgdevment/Tisty/releases/download/v1.59.0/tisty-installer-1.59.0-windows-x86_64.exe";
+const HANDED_ON: &str = "https://release-assets.githubusercontent.com/github-production-release-asset/1472668717/cb07d1a2-d1fe-4ea6-8f75-66e7d325c31f?sp=r&sv=2018-11-09&sr=b&spr=https";
 
+fn handed(to: &str) -> bool {
+    hop(&to.parse().unwrap())
+}
+
+#[test]
+fn an_installer_of_our_release_is_taken() {
+    assert!(ours(INSTALLER), "the real installer address");
     assert!(
-        !ours("http://github.com/rgdevment/Tisty/x.exe"),
+        ours("https://github.com/RGDEVMENT/tisty/releases/download/v1/x.exe"),
+        "owner and repo compare without case"
+    );
+    assert!(
+        ours("https://github.com:443/rgdevment/Tisty/releases/download/v1/x.exe"),
+        "the default port is dropped by the parser"
+    );
+}
+
+#[test]
+fn an_installer_of_another_owner_or_repo_is_refused() {
+    for url in [
+        "https://github.com/evil/Tisty/releases/download/v1/x.exe",
+        "https://github.com/rgdevment/Tisty-fork/releases/download/v1/x.exe",
+        "https://github.com/rgdevment/Tist/releases/download/v1/x.exe",
+        "https://github.com/rgdevment/TistyX/releases/download/v1/x.exe",
+    ] {
+        assert!(!ours(url), "{url}");
+    }
+}
+
+#[test]
+fn an_installer_from_another_path_is_refused() {
+    for url in [
+        "https://github.com/rgdevment/Tisty/archive/refs/tags/v1.zip",
+        "https://github.com/rgdevment/Tisty/releases/tag/v1",
+        "https://github.com/rgdevment/Tisty/releases/download/v1",
+        "https://github.com/rgdevment/Tisty/releases/download/v1/",
+        "https://github.com/rgdevment/Tisty/releases/download/v1/a/x.exe",
+        "https://github.com/rgdevment/Tisty/releases/download//x.exe",
+        "https://github.com/rgdevment/Tisty/releases/download/v1/x.exe/",
+        "https://github.com/rgdevment/Tisty/releases/latest/download/x.exe",
+        "https://github.com/",
+    ] {
+        assert!(!ours(url), "{url}");
+    }
+}
+
+#[test]
+fn an_installer_cannot_climb_out_of_our_release_with_dots() {
+    for url in [
+        "https://github.com/rgdevment/Tisty/releases/download/../../../evil/repo/releases/download/v1/x.exe",
+        "https://github.com/rgdevment/Tisty/releases/download/%2e%2e/%2e%2e/%2e%2e/evil/repo/releases/download/v1/x.exe",
+        "https://github.com/rgdevment/Tisty/releases/download/v1/../../../../evil/Tisty/releases/download/v1/x.exe",
+        "https://github.com/rgdevment/Tisty/releases/download/%2E%2E/x.exe",
+    ] {
+        assert!(!ours(url), "{url}");
+    }
+}
+
+#[test]
+fn an_installer_over_plain_http_or_with_a_port_or_userinfo_is_refused() {
+    assert!(
+        !ours("http://github.com/rgdevment/Tisty/releases/download/v1/x.exe"),
         "plain http"
     );
     assert!(
-        !ours("https://github.com.example.invalid/x.exe"),
-        "a lookalike host"
+        !ours("https://github.com:8443/rgdevment/Tisty/releases/download/v1/x.exe"),
+        "an explicit port"
     );
     assert!(
-        !ours("https://raw.githubusercontent.com/x.exe"),
-        "not where releases live"
+        !ours("https://evil@github.com/rgdevment/Tisty/releases/download/v1/x.exe"),
+        "a user name"
     );
-    assert!(!ours("file:///C:/x.exe"));
-    assert!(!ours("nonsense"));
+    assert!(
+        !ours("https://github.com@evil.example/rgdevment/Tisty/releases/download/v1/x.exe"),
+        "the real host hidden in userinfo"
+    );
+    assert!(
+        !ours("https://:secret@github.com/rgdevment/Tisty/releases/download/v1/x.exe"),
+        "a password"
+    );
+}
+
+#[test]
+fn an_installer_with_a_query_or_a_fragment_is_refused() {
+    assert!(!ours(&format!("{INSTALLER}?x=1")), "a query");
+    assert!(!ours(&format!("{INSTALLER}?")), "an empty query");
+    assert!(!ours(&format!("{INSTALLER}#x")), "a fragment");
+}
+
+#[test]
+fn an_installer_from_a_lookalike_or_another_host_is_refused() {
+    for url in [
+        "https://github.com.example.invalid/rgdevment/Tisty/releases/download/v1/x.exe",
+        "https://raw.githubusercontent.com/rgdevment/Tisty/releases/download/v1/x.exe",
+        "https://objects.githubusercontent.com/rgdevment/Tisty/releases/download/v1/x.exe",
+        "https://release-assets.githubusercontent.com/rgdevment/Tisty/releases/download/v1/x.exe",
+        "https://www.github.com/rgdevment/Tisty/releases/download/v1/x.exe",
+        "https://notgithub.com/rgdevment/Tisty/releases/download/v1/x.exe",
+        "file:///C:/x.exe",
+        "nonsense",
+        "",
+    ] {
+        assert!(!ours(url), "{url}");
+    }
+}
+
+#[test]
+fn a_redirect_is_followed_only_to_where_release_assets_are_served() {
+    assert!(handed(HANDED_ON), "the address GitHub hands installers to");
+    assert!(handed("https://release-assets.githubusercontent.com/x"));
+}
+
+#[test]
+fn a_redirect_to_any_other_place_is_refused() {
+    for url in [
+        "https://evil.example/x",
+        "https://objects.githubusercontent.com/x",
+        "https://github.com/rgdevment/Tisty/releases/download/v1/x.exe",
+        "http://release-assets.githubusercontent.com/x",
+        "https://release-assets.githubusercontent.com:8443/x",
+        "https://evil@release-assets.githubusercontent.com/x",
+        "https://release-assets.githubusercontent.com.evil.example/x",
+        "https://evil.release-assets.githubusercontent.com/x",
+        "https://release-assets.githubusercontent.com@evil.example/x",
+    ] {
+        assert!(!handed(url), "{url}");
+    }
+}
+
+#[test]
+fn the_real_installer_chain_passes_both_checks() {
+    assert!(ours(INSTALLER) && handed(HANDED_ON));
 }
 
 #[test]

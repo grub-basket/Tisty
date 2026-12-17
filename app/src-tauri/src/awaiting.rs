@@ -223,7 +223,7 @@ fn restored<R: tauri::Runtime>(
     use tauri_plugin_updater::UpdaterExt;
 
     let asked = version.to_string();
-    let mut building = app.updater_builder();
+    let mut building = update::fenced(app.updater_builder());
     if let Some(platform) = update::platform(Current.translated()) {
         building = building.target(platform);
     }
