@@ -26,7 +26,7 @@ const boot = (hooks: Hooks = {}) => {
 const count = (seen: Seen[], name: string) => seen.filter((one) => one.name === name).length;
 
 const toPassword = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+  await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
   return screen.findByLabelText(t("mobilePassword"));
 };
 
@@ -46,7 +46,7 @@ describe("Join", () => {
     boot();
     render(<App />);
 
-    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
     expect(screen.getByRole("heading", { name: t("mobileJoinTitle") })).toBeTruthy();
   });
 
@@ -140,7 +140,7 @@ describe("Join", () => {
     await submit(user);
     expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: t("cancel") }));
-    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
     const before = asked;
 
     await later(1900);
@@ -154,11 +154,11 @@ describe("Join", () => {
     const { seen, user } = boot({ [SCAN]: () => new Promise(() => {}) });
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
     expect(await screen.findByRole("heading", { name: t("mobileScanTitle") })).toBeTruthy();
     await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
 
-    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
     expect(count(seen, SCAN_CANCEL)).toBe(1);
   });
 
@@ -195,7 +195,7 @@ describe("Join", () => {
     await act(async () => finish());
     await later(50);
 
-    expect(screen.getByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: t("mobileInTitle") })).toBeNull();
     expect(count(seen, "phone_round")).toBe(0);
   });
@@ -207,7 +207,7 @@ describe("Join", () => {
     const field = (await toPassword(user)) as HTMLInputElement;
     await user.type(field, SECRET);
     await user.click(screen.getByRole("button", { name: t("cancel") }));
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
 
     expect((await screen.findByLabelText(t("mobilePassword"))) as HTMLInputElement).toHaveProperty(
       "value",
@@ -219,11 +219,11 @@ describe("Join", () => {
     const { seen, user } = boot({ [SCAN_ASK]: () => ({ camera: "denied" }) });
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(t("mobileCameraDenied"));
     expect(count(seen, SCAN)).toBe(0);
-    expect(screen.getByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
   });
 
   it("goes back silently when the scan is cancelled", async () => {
@@ -232,9 +232,9 @@ describe("Join", () => {
     });
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
 
-    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -242,7 +242,7 @@ describe("Join", () => {
     const { user } = boot({ [SCAN]: () => ({ content: "not a join code" }) });
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(t("mobileJoinUnusable"));
   });
@@ -251,11 +251,11 @@ describe("Join", () => {
     const { seen, user } = boot({ [SCAN]: () => new Promise(() => {}) });
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
     expect(await screen.findByRole("heading", { name: t("mobileScanTitle") })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: t("cancel") }));
 
-    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
     expect(count(seen, SCAN_CANCEL)).toBe(1);
   });
 
@@ -277,7 +277,7 @@ describe("Join", () => {
     await submit(user);
 
     expect((await screen.findByRole("alert")).textContent).toBe(t("mobileJoinGone"));
-    expect(screen.getByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
   });
 
   it("still lets it in when the first round fails", async () => {
@@ -291,5 +291,51 @@ describe("Join", () => {
     ).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
     expect(screen.getByRole("button", { name: t("mobileSeeTasks") })).toBeTruthy();
+  });
+
+  it("takes down the ask on Cancel while waiting", async () => {
+    const { seen, user } = boot({ phone_joined: () => false });
+    render(<App />);
+
+    await submit(user);
+    expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
+    expect(count(seen, "phone_join_cancel")).toBe(1);
+  });
+
+  it("does not call the join cancel on Cancel while scanning", async () => {
+    const { seen, user } = boot({ [SCAN]: () => new Promise(() => {}) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
+    expect(await screen.findByRole("heading", { name: t("mobileScanTitle") })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
+    expect(count(seen, "phone_join_cancel")).toBe(0);
+  });
+
+  it("does not call the join cancel on Cancel at the password", async () => {
+    const { seen, user } = boot();
+    render(<App />);
+
+    await toPassword(user);
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
+    expect(count(seen, "phone_join_cancel")).toBe(0);
+  });
+
+  it("takes down the ask and goes back to the start when waiting breaks", async () => {
+    const { seen, user } = boot({ phone_joined: () => Promise.reject({ code: "joinGone" }) });
+    render(<App />);
+
+    await submit(user);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mobileJoinGone"));
+    expect(screen.getByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
+    expect(count(seen, "phone_join_cancel")).toBe(1);
   });
 });

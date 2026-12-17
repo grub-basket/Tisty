@@ -53,7 +53,8 @@ fn a_door_for_a_provider_the_phone_does_not_reach_is_refused_by_name() {
     let room = tempfile::tempdir().unwrap();
     let paths = paths_in(room.path());
     let config = Config::load_or_init(&paths).unwrap();
-    let hitch = door(&paths, &config, &google_at(), "cloud-1")
+    let held = Arc::new(crate::holding::Unsaved::holding("secret"));
+    let hitch = door(&paths, &config, &google_at(), "cloud-1", held)
         .err()
         .unwrap();
     assert!(hitch.contains("google"), "{hitch}");
@@ -72,4 +73,18 @@ fn the_shelf_and_the_account_home_stay_under_the_given_paths() {
     let paths = paths_in(room.path());
     assert!(shelf(&paths).starts_with(room.path().join("config")));
     assert!(home_of(&paths, &webdav_at()).starts_with(room.path()));
+}
+
+#[test]
+fn a_webdav_door_is_built_over_the_password_it_is_handed_without_a_keystore() {
+    let room = tempfile::tempdir().unwrap();
+    let paths = paths_in(room.path());
+    let config = Config::load_or_init(&paths).unwrap();
+    let held = Arc::new(crate::holding::Unsaved::holding("secret"));
+
+    let door = door(&paths, &config, &webdav_at(), "cloud-1", held).unwrap();
+
+    assert_eq!(door.cloud, "cloud-1");
+    assert_eq!(door.device, config.device_id);
+    assert_eq!(door.home, home_of(&paths, &webdav_at()));
 }

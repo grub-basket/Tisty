@@ -46,6 +46,7 @@
   "mobileLost": "If you lose the phone, find it among the devices on the desktop and tap “{{name}}”: it stops getting changes.",
   "mobileJoinTitle": "Your tasks and documents, on your phone too",
   "mobileJoinBody": "To use Tisty here, let this device in from Tisty on your computer: open Settings and tap “{{name}}”.",
+  "mobileJoinAsk": "Let this device in",
   "mobileJoinStep1": "The desktop shows a QR code.",
   "mobileJoinStep2": "You scan it with this phone.",
   "mobileJoinStep3": "You enter your WebDAV password and approve it on the computer.",

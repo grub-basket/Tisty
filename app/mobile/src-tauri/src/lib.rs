@@ -61,6 +61,15 @@ async fn phone_joined(phone: Held<'_>) -> Result<bool, String> {
 }
 
 #[tauri::command]
+async fn phone_join_cancel(phone: Held<'_>) -> Result<(), String> {
+    away(&phone, |phone| {
+        phone.stop_joining();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
 async fn phone_round(app: tauri::AppHandle, phone: Held<'_>) -> Result<Settled, String> {
     away(&phone, move |phone| {
         let settled = phone.round();
@@ -161,6 +170,7 @@ pub fn run() {
             phone_scan,
             phone_join,
             phone_joined,
+            phone_join_cancel,
             phone_round,
             #[cfg(debug_assertions)]
             phone_trust,

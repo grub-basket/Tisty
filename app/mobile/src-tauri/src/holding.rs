@@ -33,10 +33,10 @@ pub struct Doc {
 }
 
 // The password is tried before it is kept, so a wrong one never takes the place of one that works.
-struct Unsaved(Mutex<BTreeMap<String, String>>);
+pub(crate) struct Unsaved(Mutex<BTreeMap<String, String>>);
 
 impl Unsaved {
-    fn holding(password: &str) -> Self {
+    pub(crate) fn holding(password: &str) -> Self {
         Self(Mutex::new(BTreeMap::from([(
             reaching::KEPT_AS.to_string(),
             password.to_string(),
@@ -62,6 +62,28 @@ impl Secrets for Unsaved {
         self.held().remove(key);
         Ok(())
     }
+}
+
+/// The server took the password and refuses a write over another copy; nothing is kept on the phone yet.
+pub(crate) fn tried(
+    paths: &Paths,
+    at: &CloudAt,
+    dav: tisty_webdav::DavAt,
+    held: Arc<dyn Secrets>,
+) -> Result<(), String> {
+    let trying = Tokens::new(
+        held,
+        Arc::new(tisty_webdav::Password),
+        reaching::KEPT_AS,
+        reaching::home_of(paths, at),
+    );
+    let guards = tisty_carrier::off::away(|| {
+        tisty_webdav::WebDav::new(Arc::new(trying), dav)?.guards_writes()
+    });
+    if !matches!(guards, Ok(true)) {
+        return Err(format!("the server does not guard its writes: {guards:?}"));
+    }
+    Ok(())
 }
 
 fn said(refusal: Refusal) -> String {
@@ -178,18 +200,7 @@ impl Phone {
         dav: tisty_webdav::DavAt,
         password: &str,
     ) -> Result<(), String> {
-        let trying = Tokens::new(
-            Arc::new(Unsaved::holding(password)),
-            Arc::new(tisty_webdav::Password),
-            reaching::KEPT_AS,
-            reaching::home_of(paths, at),
-        );
-        let guards = tisty_carrier::off::away(|| {
-            tisty_webdav::WebDav::new(Arc::new(trying), dav)?.guards_writes()
-        });
-        if !matches!(guards, Ok(true)) {
-            return Err(format!("the server does not guard its writes: {guards:?}"));
-        }
+        tried(paths, at, dav, Arc::new(Unsaved::holding(password)))?;
         reaching::tokens_of(paths, at)
             .and_then(|kept| kept.write(reaching::KEPT_AS, password))
             .map_err(|e| format!("{e:?}"))

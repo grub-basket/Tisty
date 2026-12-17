@@ -46,6 +46,7 @@
   "mobileLost": "Si pierdes el teléfono, en el escritorio búscalo entre los equipos y toca «{{name}}»: deja de recibir cambios.",
   "mobileJoinTitle": "Tus tareas y documentos, también en el teléfono",
   "mobileJoinBody": "Para usar Tisty aquí, autoriza este equipo desde el Tisty de tu computador: abre Configuración y toca «{{name}}».",
+  "mobileJoinAsk": "Autorizar este equipo",
   "mobileJoinStep1": "El escritorio muestra un código QR.",
   "mobileJoinStep2": "Lo escaneas con este teléfono.",
   "mobileJoinStep3": "Escribes la contraseña de tu WebDAV y lo autorizas en el escritorio.",

@@ -101,6 +101,7 @@ export interface Commands {
   phone_scan: Command<{ said: string }, Scanned>;
   phone_join: Command<{ password: string }, null>;
   phone_joined: Command<Bare, boolean>;
+  phone_join_cancel: Command<Bare, null>;
   reminders_book: Command<Bare, number>;
   reminders_standing: Command<Bare, Reminding>;
   reminders_ask: Command<Bare, Reminding>;

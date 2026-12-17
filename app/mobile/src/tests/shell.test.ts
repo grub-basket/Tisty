@@ -25,6 +25,7 @@ const KNOWN = {
   phone_scan: true,
   phone_join: true,
   phone_joined: true,
+  phone_join_cancel: true,
   reminders_book: true,
   reminders_standing: true,
   reminders_ask: true,

@@ -52,6 +52,8 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
   const cancel = () => {
     attempt.current += 1;
     if (stage.at === "scan") void call(SCAN_CANCEL, {}).catch(() => undefined);
+    // The ask this phone put up comes down now, not at the computer's next sweep.
+    if (stage.at === "wait") void call("phone_join_cancel", {}).catch(() => undefined);
     setPassword("");
     setStage({ at: "intro" });
   };
@@ -103,12 +105,15 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
       go({ at: "password", scanned, said: "mobileJoinPassword" });
       return;
     }
+    if (attempt.current !== mine) return;
     try {
       while (!(await call("phone_joined", {}))) {
         await pause();
         if (attempt.current !== mine) return;
       }
     } catch {
+      // Given up here: the ask and the password held for it go too, unless a newer attempt owns them.
+      if (attempt.current === mine) void call("phone_join_cancel", {}).catch(() => undefined);
       go({ at: "intro", said: "mobileJoinGone" });
       return;
     }
@@ -147,7 +152,7 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
           </main>
           <div className="join-foot">
             <button type="button" className="primary" onClick={() => void scan()}>
-              {t("admitAsk")}
+              {t("mobileJoinAsk")}
             </button>
           </div>
         </>

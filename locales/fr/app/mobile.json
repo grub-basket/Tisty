@@ -46,6 +46,7 @@
   "mobileLost": "Si tu perds le téléphone, retrouve-le parmi les appareils sur l'ordinateur et touche « {{name}} » : il ne reçoit plus de modifications.",
   "mobileJoinTitle": "Tes tâches et tes documents, aussi sur le téléphone",
   "mobileJoinBody": "Pour utiliser Tisty ici, fais entrer cet appareil depuis Tisty sur ton ordinateur : ouvre Réglages et touche « {{name}} ».",
+  "mobileJoinAsk": "Faire entrer cet appareil",
   "mobileJoinStep1": "L'ordinateur affiche un code QR.",
   "mobileJoinStep2": "Tu le scannes avec ce téléphone.",
   "mobileJoinStep3": "Tu saisis le mot de passe de ton WebDAV et tu l'autorises sur l'ordinateur.",

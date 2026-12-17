@@ -389,6 +389,10 @@ export const simulate = (options: Options = {}): Simulation => {
       joined = true;
       return true;
     },
+    phone_join_cancel: () => {
+      asked = 0;
+      return null;
+    },
     reminders_book: () => [...tasks.values()].filter((one) => one.status === "open").length,
     reminders_standing: () => ({ notifications: "granted", shows: true, exact: true }),
     reminders_ask: () => ({ notifications: "granted", shows: true, exact: true }),

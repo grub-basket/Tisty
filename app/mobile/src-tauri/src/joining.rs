@@ -1,6 +1,7 @@
-use std::sync::{MutexGuard, PoisonError};
+use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use tisty_carrier::Secrets;
 use tisty_core::config::{CloudAt, Sync, WEBDAV};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_session::Desk;
@@ -9,7 +10,7 @@ use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Ask, OneUse};
 use tisty_share_proto::invite::Invite;
 
-use crate::holding::Phone;
+use crate::holding::{Phone, Unsaved};
 use crate::reaching;
 
 // The computer spends its invite on the first good ask, so an answer later than this will not come.
@@ -28,6 +29,8 @@ pub struct Joining {
     ask: Ask,
     one_use: OneUse,
     door: Door,
+    // The password lives only here until the computer lets this phone in.
+    held: Arc<dyn Secrets>,
     asked: Instant,
 }
 
@@ -102,9 +105,16 @@ impl Phone {
         self.already(&at)?;
         let paths = self.with(|ledger| Ok(ledger.paths().clone()))?;
         crate::platform::reach_ready()?;
-        self.kept_once_tried(&paths, &at, dav, password)?;
+        let held: Arc<dyn Secrets> = Arc::new(Unsaved::holding(password));
+        crate::holding::tried(&paths, &at, dav, Arc::clone(&held))?;
         let (door, name) = self.with(|ledger| {
-            let door = reaching::door(&paths, ledger.config(), &at, &invite.cloud)?;
+            let door = reaching::door(
+                &paths,
+                ledger.config(),
+                &at,
+                &invite.cloud,
+                Arc::clone(&held),
+            )?;
             let name = knock::name_of(ledger.state(), &ledger.config().device_id);
             Ok((door, name))
         })?;
@@ -121,9 +131,23 @@ impl Phone {
             ask,
             one_use,
             door,
+            held,
             asked: Instant::now(),
         });
         Ok(())
+    }
+
+    /// Only this phone's own ask comes down: the cloud keeps it under this phone's id alone.
+    pub fn stop_joining(&self) {
+        let _alone = self.alone();
+        let was = {
+            let mut pending = self.pending();
+            pending.scanned = None;
+            pending.joining.take()
+        };
+        if let Some(was) = was {
+            knock::taken(&was.door);
+        }
     }
 
     /// True once the key came and is kept; false while the computer has not answered yet.
@@ -166,16 +190,60 @@ impl Phone {
     fn kept_handed(&self, joining: &Joining, key: &CloudKey) -> Result<(), String> {
         self.already(&joining.at)?;
         let cloud = joining.door.cloud.clone();
+        let password = joining
+            .held
+            .read(reaching::KEPT_AS)
+            .ok()
+            .flatten()
+            .ok_or("the password went missing while the computer answered")?;
         self.with(|ledger| {
             let paths = ledger.paths().clone();
             reaching::keep_key(&paths, &cloud, key)?;
-            ledger.config_mut().sync = Some(Sync::Cloud(joining.at.clone()));
-            ledger.config_mut().key_handed = Some(cloud.clone());
-            ledger.config().save(&paths).map_err(|e| e.to_string())?;
+            let tokens = reaching::tokens_of(&paths, &joining.at).map_err(|e| format!("{e:?}"))?;
+            password_kept_with(&*tokens, &password, || {
+                let config = ledger.config_mut();
+                let was = (config.sync.clone(), config.key_handed.clone());
+                config.sync = Some(Sync::Cloud(joining.at.clone()));
+                config.key_handed = Some(cloud.clone());
+                if let Err(why) = config.save(&paths) {
+                    (config.sync, config.key_handed) = was;
+                    return Err(why.to_string());
+                }
+                Ok(())
+            })?;
             trusted_giver(&paths, &joining.invite);
             Ok(())
         })
     }
+}
+
+// A join that falls through after the password went in puts back the one kept before, if any.
+fn password_kept_with(
+    tokens: &dyn Secrets,
+    password: &str,
+    then: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    let before = tokens
+        .read(reaching::KEPT_AS)
+        .map_err(|e| format!("{e:?}"))?;
+    tokens
+        .write(reaching::KEPT_AS, password)
+        .map_err(|e| format!("{e:?}"))?;
+    let done = then();
+    if done.is_err() {
+        let put_back = match before {
+            Some(before) => tokens.write(reaching::KEPT_AS, &before),
+            None => tokens.forget(reaching::KEPT_AS),
+        };
+        if let Err(why) = put_back {
+            witness::warn(
+                channel::CLOUD,
+                "a join fell through and the password kept before it did not come back",
+                &[("why", Fact::Code(why.code()))],
+            );
+        }
+    }
+    done
 }
 
 // The code was read off the computer's own screen, so its key is the one that machine signs with.

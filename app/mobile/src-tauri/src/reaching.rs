@@ -39,9 +39,24 @@ pub fn plain(paths: &Paths, at: &CloudAt) -> Result<Arc<dyn Remote>, String> {
     if at.provider != WEBDAV {
         return Err(format!("the phone does not reach {} yet", at.provider));
     }
+    plain_over(
+        paths,
+        at,
+        tokens_of(paths, at).map_err(|e| format!("{e:?}"))?,
+    )
+}
+
+fn plain_over(
+    paths: &Paths,
+    at: &CloudAt,
+    secrets: Arc<dyn Secrets>,
+) -> Result<Arc<dyn Remote>, String> {
+    if at.provider != WEBDAV {
+        return Err(format!("the phone does not reach {} yet", at.provider));
+    }
     let dav = tisty_webdav::DavAt::of_account(&at.account).map_err(|e| format!("{e:?}"))?;
     let tokens = Arc::new(Tokens::new(
-        tokens_of(paths, at).map_err(|e| format!("{e:?}"))?,
+        secrets,
         Arc::new(tisty_webdav::Password),
         KEPT_AS,
         home_of(paths, at),
@@ -85,12 +100,19 @@ pub fn keep_key(paths: &Paths, cloud: &str, key: &CloudKey) -> Result<(), String
         .map_err(|e| format!("{e:?}"))
 }
 
-pub fn door(paths: &Paths, config: &Config, at: &CloudAt, cloud: &str) -> Result<Door, String> {
+/// Reached with a password held only in memory, so one that never let this phone in is never kept.
+pub fn door(
+    paths: &Paths,
+    config: &Config,
+    at: &CloudAt,
+    cloud: &str,
+    held: Arc<dyn Secrets>,
+) -> Result<Door, String> {
     Ok(Door {
         paths: paths.clone(),
         device: config.device_id.clone(),
         cloud: cloud.to_string(),
-        plain: plain(paths, at)?,
+        plain: plain_over(paths, at, held)?,
         home: home_of(paths, at),
     })
 }
