@@ -1,4 +1,5 @@
 mod holding;
+mod joining;
 mod platform;
 pub mod reaching;
 mod reminders;
@@ -8,6 +9,7 @@ use std::sync::Arc;
 use tauri::Manager;
 
 use holding::{Doc, Phone, Standing};
+use joining::Scanned;
 use tisty_session::round::Settled;
 
 type Held<'a> = tauri::State<'a, Arc<Phone>>;
@@ -39,6 +41,21 @@ async fn phone_connect(
         phone.connect(&address, &user, &password)
     })
     .await
+}
+
+#[tauri::command]
+async fn phone_scan(phone: Held<'_>, said: String) -> Result<Scanned, String> {
+    away(&phone, move |phone| phone.scan(&said)).await
+}
+
+#[tauri::command]
+async fn phone_join(phone: Held<'_>, password: String) -> Result<(), String> {
+    away(&phone, move |phone| phone.join(&password)).await
+}
+
+#[tauri::command]
+async fn phone_joined(phone: Held<'_>) -> Result<bool, String> {
+    away(&phone, Phone::joined).await
 }
 
 #[tauri::command]
@@ -138,6 +155,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             phone_standing,
             phone_connect,
+            phone_scan,
+            phone_join,
+            phone_joined,
             phone_round,
             #[cfg(debug_assertions)]
             phone_trust,

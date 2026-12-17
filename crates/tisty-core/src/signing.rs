@@ -1,14 +1,40 @@
 use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 
 pub use ed25519_dalek::{SigningKey, VerifyingKey};
+use zeroize::Zeroizing;
 
 use crate::event::DeviceId;
+use crate::store::identity::{self, Kept};
+use crate::store::kept_sealed;
 
 pub const KEEP: &str = ".device-key";
-const NOT_ONE: &str = "what was kept as this machine's signing key is not one";
+pub const KEEP_SEALED: &str = ".device-key.sealed";
+pub(crate) const NOT_ONE: &str = "what was kept as this machine's signing key is not one";
+
+/// What keeps this machine's signing key under a key the system holds, as a phone's keystore does.
+pub trait KeySeal: Send + Sync {
+    fn sealed(&self, open: &[u8]) -> Option<Vec<u8>>;
+    fn opened(&self, sealed: &[u8]) -> Option<Zeroizing<Vec<u8>>>;
+}
+
+static SEAL: OnceLock<Arc<dyn KeySeal>> = OnceLock::new();
+
+/// Set once, before any store opens; false when one was already set.
+pub fn seal_keys_with(seal: Arc<dyn KeySeal>) -> bool {
+    SEAL.set(seal).is_ok()
+}
+
+fn seal() -> Option<&'static dyn KeySeal> {
+    SEAL.get().map(|seal| &**seal)
+}
 
 pub fn kept_at(paths: &crate::Paths, device: &DeviceId) -> Option<PathBuf> {
-    crate::store::identity::device_file(paths, device, KEEP)
+    identity::device_file(paths, device, KEEP)
+}
+
+pub fn sealed_at(paths: &crate::Paths, device: &DeviceId) -> Option<PathBuf> {
+    identity::device_file(paths, device, KEEP_SEALED)
 }
 
 pub fn shown(key: &SigningKey) -> String {
@@ -57,27 +83,79 @@ pub fn read(said: &str) -> Option<VerifyingKey> {
 /// What this machine already signs with, without minting one for the asking: a report that reads
 /// the key must not be the thing that creates it.
 pub fn shown_kept(paths: &crate::Paths, device: &DeviceId) -> Option<String> {
+    shown_kept_with(paths, device, seal())
+}
+
+pub(crate) fn shown_kept_with(
+    paths: &crate::Paths,
+    device: &DeviceId,
+    seal: Option<&dyn KeySeal>,
+) -> Option<String> {
+    if let Some(seal) = seal {
+        match kept_sealed::opened(seal, &sealed_at(paths, device)?) {
+            Kept::Good(one) => return Some(shown(&SigningKey::from_bytes(&one))),
+            Kept::Blocked => return None,
+            Kept::Gone => {}
+        }
+    }
     let held = std::fs::read(kept_at(paths, device)?).ok()?;
     let one = <[u8; 32]>::try_from(held.as_slice()).ok()?;
     Some(shown(&SigningKey::from_bytes(&one)))
 }
 
 pub fn mine(paths: &crate::Paths, device: &DeviceId) -> Option<SigningKey> {
+    mine_with(paths, device, seal())
+}
+
+pub(crate) fn mine_with(
+    paths: &crate::Paths,
+    device: &DeviceId,
+    seal: Option<&dyn KeySeal>,
+) -> Option<SigningKey> {
     let at = kept_at(paths, device)?;
-    let one = crate::store::identity::kept_or_minted(paths, &at, NOT_ONE)?;
+    let sealed = sealed_at(paths, device)?;
+    let one = match seal {
+        Some(seal) => kept_sealed::kept_or_minted(paths, seal, &sealed, &at)?,
+        // A sealed key with nothing here to open it is still this machine's: minting a plain one would rekey it.
+        None if sealed.exists() => return None,
+        None => identity::kept_or_minted(paths, &at, NOT_ONE)?,
+    };
     Some(SigningKey::from_bytes(&one))
 }
 
 pub fn handed_on(paths: &crate::Paths, from: &DeviceId, to: &DeviceId) -> bool {
-    let (Some(from), Some(to)) = (kept_at(paths, from), kept_at(paths, to)) else {
+    handed_on_with(paths, from, to, seal())
+}
+
+pub(crate) fn handed_on_with(
+    paths: &crate::Paths,
+    from: &DeviceId,
+    to: &DeviceId,
+    seal: Option<&dyn KeySeal>,
+) -> bool {
+    let (Some(was), Some(now)) = (kept_at(paths, from), kept_at(paths, to)) else {
         return false;
     };
-    let crate::store::identity::Kept::Good(one) =
-        crate::store::identity::kept(paths, &from, NOT_ONE)
+    let Some(seal) = seal else {
+        let Kept::Good(one) = identity::kept(paths, &was, NOT_ONE) else {
+            return false;
+        };
+        return identity::written(paths, &now, one) == Some(one);
+    };
+    let (Some(sealed_was), Some(sealed_now)) = (sealed_at(paths, from), sealed_at(paths, to))
     else {
         return false;
     };
-    crate::store::identity::written(paths, &to, one) == Some(one)
+    let one = match kept_sealed::opened(seal, &sealed_was) {
+        Kept::Good(one) => one,
+        Kept::Blocked => return false,
+        Kept::Gone => match identity::kept(paths, &was, NOT_ONE) {
+            Kept::Good(one) => one,
+            Kept::Gone | Kept::Blocked => return false,
+        },
+    };
+    let one = Zeroizing::new(one);
+    kept_sealed::placed(paths, seal, &sealed_now, &one).as_ref() == Some(&*one)
 }
 
 pub const NOTHING_BEFORE: [u8; 32] = [0u8; 32];

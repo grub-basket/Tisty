@@ -67,6 +67,7 @@ pub use remote::{
 };
 pub use sealed::Sealed;
 pub use shift::{Owed, Shift, all_home, filling, homing, homing_up_to, shift};
+pub use temp::temps_in;
 pub use tokens::{Renew, Renewed, Secrets, Tokens};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -58,11 +58,15 @@ pub fn carrier(
     let home = home_of(paths, at);
     tisty_carrier::off::away(|| {
         let inner = plain(paths, at)?;
-        let keyed = sealed.and_then(|(cloud, named)| Some((kept_key(paths, cloud)?, cloud, named)));
-        let remote: Arc<dyn Remote> = match keyed {
-            Some((key, cloud, named)) => Arc::new(
-                tisty_carrier::Sealed::opened(inner, key, cloud, named)
-                    .ok_or("the key this phone was handed does not open the cloud the log names")?,
+        let remote: Arc<dyn Remote> = match sealed {
+            Some((cloud, named)) => Arc::new(
+                tisty_carrier::Sealed::opened(
+                    inner,
+                    kept_key(paths, cloud).ok_or("this phone holds no key for the sealed cloud")?,
+                    cloud,
+                    named,
+                )
+                .ok_or("the key this phone was handed does not open the cloud the log names")?,
             ),
             None => inner,
         };

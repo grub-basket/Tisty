@@ -3,6 +3,9 @@ const out = document.getElementById("out");
 const field = (id) => document.getElementById(id).value;
 
 const runs = {
+  scan: () => invoke("phone_scan", { said: field("invite") }),
+  join: () => invoke("phone_join", { password: field("password") }),
+  joined: () => invoke("phone_joined"),
   connect: () =>
     invoke("phone_connect", { address: field("address"), user: field("user"), password: field("password") }),
   round: () => invoke("phone_round"),

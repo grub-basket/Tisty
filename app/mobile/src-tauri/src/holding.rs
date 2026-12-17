@@ -2,17 +2,19 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tisty_carrier::{Hitch, Reached, Secrets, Tokens, Way};
-use tisty_core::Paths;
-use tisty_core::config::{CloudAt, Sync, WEBDAV};
+use tisty_core::config::{CloudAt, Config, Sync, WEBDAV};
 use tisty_core::witness;
+use tisty_core::{Paths, State};
 use tisty_session::round::Settled;
 use tisty_session::{Desk, Ledger, Refusal, phone};
 
+use crate::joining::Pending;
 use crate::reaching;
 
 pub struct Phone {
     held: Mutex<Option<Ledger>>,
     rounding: Mutex<()>,
+    pub(crate) pending: Mutex<Pending>,
 }
 
 #[derive(serde::Serialize)]
@@ -73,7 +75,28 @@ fn opened() -> Result<Ledger, String> {
     let folders = crate::platform::folders()?;
     let paths = Paths::new(folders.files.join("data"), folders.files.join("config"));
     witness::opens(&paths, witness::mark::WINDOW);
-    Ledger::open(paths).map_err(|e| e.to_string())
+    let ledger = Ledger::open(paths).map_err(|e| e.to_string())?;
+    // A store held open without its signing key would write history the other machines disown.
+    tisty_core::signing::mine(ledger.paths(), &ledger.config().device_id)
+        .ok_or("this phone's signing key did not open")?;
+    Ok(ledger)
+}
+
+// The log's word wins; before it names the cloud, the key a computer handed this phone opens it.
+fn sealed_of(
+    state: &State,
+    config: &Config,
+    paths: &Paths,
+) -> Result<Option<(String, String)>, String> {
+    if let Some((cloud, named)) = state.sealed_cloud() {
+        return Ok(Some((cloud.to_string(), named.to_string())));
+    }
+    let Some(cloud) = config.key_handed.as_deref() else {
+        return Ok(None);
+    };
+    let key = reaching::kept_key(paths, cloud)
+        .ok_or("the key a computer handed this phone is no longer kept here")?;
+    Ok(Some((cloud.to_string(), key.named_for(cloud))))
 }
 
 impl Phone {
@@ -81,7 +104,12 @@ impl Phone {
         Self {
             held: Mutex::new(None),
             rounding: Mutex::new(()),
+            pending: Mutex::new(Pending::default()),
         }
+    }
+
+    pub(crate) fn alone(&self) -> MutexGuard<'_, ()> {
+        self.rounding.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn ledger(&self) -> Result<MutexGuard<'_, Option<Ledger>>, String> {
@@ -118,7 +146,7 @@ impl Phone {
 
     /// Kept only once the server took the password and showed it refuses a write over another copy.
     pub fn connect(&self, address: &str, user: &str, password: &str) -> Result<String, String> {
-        let _alone = self.rounding.lock().unwrap_or_else(PoisonError::into_inner);
+        let _alone = self.alone();
         let dav = tisty_webdav::DavAt::under(address, user).map_err(|e| format!("{e:?}"))?;
         let at = CloudAt {
             provider: WEBDAV.to_string(),
@@ -135,21 +163,7 @@ impl Phone {
                 },
             )?;
         crate::platform::reach_ready()?;
-        let trying = Tokens::new(
-            Arc::new(Unsaved::holding(password)),
-            Arc::new(tisty_webdav::Password),
-            reaching::KEPT_AS,
-            reaching::home_of(&paths, &at),
-        );
-        let guards = tisty_carrier::off::away(|| {
-            tisty_webdav::WebDav::new(Arc::new(trying), dav)?.guards_writes()
-        });
-        if !matches!(guards, Ok(true)) {
-            return Err(format!("the server does not guard its writes: {guards:?}"));
-        }
-        reaching::tokens_of(&paths, &at)
-            .and_then(|kept| kept.write(reaching::KEPT_AS, password))
-            .map_err(|e| format!("{e:?}"))?;
+        self.kept_once_tried(&paths, &at, dav, password)?;
         self.with(|ledger| {
             ledger.config_mut().sync = Some(Sync::Cloud(at.clone()));
             ledger.config().save(&paths).map_err(|e| e.to_string())?;
@@ -157,18 +171,39 @@ impl Phone {
         })
     }
 
+    pub(crate) fn kept_once_tried(
+        &self,
+        paths: &Paths,
+        at: &CloudAt,
+        dav: tisty_webdav::DavAt,
+        password: &str,
+    ) -> Result<(), String> {
+        let trying = Tokens::new(
+            Arc::new(Unsaved::holding(password)),
+            Arc::new(tisty_webdav::Password),
+            reaching::KEPT_AS,
+            reaching::home_of(paths, at),
+        );
+        let guards = tisty_carrier::off::away(|| {
+            tisty_webdav::WebDav::new(Arc::new(trying), dav)?.guards_writes()
+        });
+        if !matches!(guards, Ok(true)) {
+            return Err(format!("the server does not guard its writes: {guards:?}"));
+        }
+        reaching::tokens_of(paths, at)
+            .and_then(|kept| kept.write(reaching::KEPT_AS, password))
+            .map_err(|e| format!("{e:?}"))
+    }
+
     pub fn round(&self) -> Result<Settled, String> {
-        let _alone = self.rounding.lock().unwrap_or_else(PoisonError::into_inner);
+        let _alone = self.alone();
         crate::platform::reach_ready()?;
         let (setting, home) = self.with(|ledger| {
             let paths = ledger.paths().clone();
             let at = tisty_carrier::cloud_of(ledger.config().sync.as_ref())
                 .cloned()
                 .ok_or("this phone has no cloud yet")?;
-            let sealed = ledger
-                .state()
-                .sealed_cloud()
-                .map(|(cloud, named)| (cloud.to_string(), named.to_string()));
+            let sealed = sealed_of(ledger.state(), ledger.config(), &paths)?;
             let carrier = reaching::carrier(
                 &paths,
                 &at,

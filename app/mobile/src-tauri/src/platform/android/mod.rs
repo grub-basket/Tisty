@@ -6,6 +6,8 @@ use base64::engine::general_purpose::STANDARD;
 use tauri::Wry;
 use tauri::plugin::{PluginHandle, TauriPlugin, mobile::PluginInvokeError};
 use tisty_carrier::{Hitch, Seal, SealedTokens, Secrets};
+use tisty_core::signing::KeySeal;
+use zeroize::Zeroizing;
 
 const PLUGIN_PACKAGE: &str = "dev.rgdevment.tisty";
 const PLUGIN_CLASS: &str = "KeystorePlugin";
@@ -23,6 +25,7 @@ pub struct Folders {
 struct Said {
     files: PathBuf,
     no_backup: PathBuf,
+    cache: PathBuf,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -56,11 +59,13 @@ fn keystore() -> Result<&'static PluginHandle<Wry>, Hitch> {
 
 /// Asked off the main thread only: the plugin answers on it, so a call from there would wait on itself.
 pub fn folders() -> Result<Folders, String> {
-    let said: Said = keystore()
-        .map_err(|e| format!("{e:?}"))?
+    let handle = keystore().map_err(|e| format!("{e:?}"))?;
+    let said: Said = handle
         .run_mobile_plugin("folders", ())
         .map_err(|e| e.to_string())?;
     tisty_platform::installed::keep_identity_in(said.no_backup);
+    tisty_carrier::temps_in(said.cache);
+    tisty_core::signing::seal_keys_with(Arc::new(Keystore(handle.clone())));
     Ok(Folders { files: said.files })
 }
 
@@ -119,5 +124,20 @@ impl Seal for Keystore {
 
     fn opened(&self, sealed: &[u8]) -> Result<Vec<u8>, Hitch> {
         self.ran("open", sealed)
+    }
+}
+
+impl KeySeal for Keystore {
+    fn sealed(&self, open: &[u8]) -> Option<Vec<u8>> {
+        self.ran("seal", open)
+            .inspect_err(|e| log::error!("the Keystore did not seal the signing key: {e:?}"))
+            .ok()
+    }
+
+    fn opened(&self, sealed: &[u8]) -> Option<Zeroizing<Vec<u8>>> {
+        self.ran("open", sealed)
+            .inspect_err(|e| log::error!("the Keystore did not open the signing key: {e:?}"))
+            .ok()
+            .map(Zeroizing::new)
     }
 }

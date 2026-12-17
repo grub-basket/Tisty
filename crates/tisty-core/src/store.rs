@@ -13,6 +13,7 @@ pub mod before;
 mod here;
 pub use here::{as_if_written_here, written_here};
 pub(crate) mod identity;
+pub(crate) mod kept_sealed;
 pub use identity::guarded as keys_guarded;
 pub mod introduced;
 mod sealing;
