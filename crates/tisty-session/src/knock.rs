@@ -132,6 +132,11 @@ pub fn judged_invited(
     }
 }
 
+/// Taken down up there with no answer: the computer turned this ask away, and none will come.
+pub fn turned_away(door: &Door) -> Result<bool, Hitch> {
+    Ok(knock::ask_of(&*door.plain, &door.home, &door.device.0)?.is_none())
+}
+
 pub fn opens(door: &Door, key: &CloudKey) -> Result<bool, Hitch> {
     knock::opens(&*door.plain, &door.home, key, &door.cloud)
 }

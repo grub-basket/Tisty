@@ -722,3 +722,58 @@ fn a_key_that_is_not_the_one_the_qr_named_is_refused_and_taken_down() {
     assert!(got.is_none());
     assert!(!answered_there(&two));
 }
+
+fn ask_up_there(two: &Two) -> Option<Ask> {
+    knock::ask_of(&*two.plain, &two.asking.home, newcomer(two)).unwrap()
+}
+
+#[test]
+fn an_invited_ask_past_its_hour_is_taken_down_and_not_listed() {
+    let two = two();
+    let knocking = inviting(&two);
+    phone_asks(&two, &shown_invite(&knocking), now() - NEW_FOR - 60);
+
+    let listed = looked(&two.giver, &two.giving, Some(key(7))).unwrap();
+
+    assert!(listed.is_empty());
+    assert_eq!(ask_up_there(&two), None);
+}
+
+#[test]
+fn a_fresh_invited_ask_stays_up_and_is_not_listed() {
+    let two = two();
+    let knocking = inviting(&two);
+    let (ask, _) = phone_asks(&two, &shown_invite(&knocking), now());
+
+    let listed = looked(&two.giver, &two.giving, Some(key(7))).unwrap();
+
+    assert!(listed.is_empty());
+    assert_eq!(ask_up_there(&two), Some(ask));
+}
+
+#[test]
+fn an_old_ask_with_no_proof_is_not_taken_down_by_looking() {
+    let two = two();
+    let _knocking = inviting(&two);
+    let old = ask_without_proof(&two, now() - NEW_FOR - 60);
+
+    looked(&two.giver, &two.giving, Some(key(7))).unwrap();
+
+    assert_eq!(ask_up_there(&two), Some(old));
+}
+
+#[test]
+fn an_ask_that_proves_an_invite_already_spent_on_another_ask_is_taken_down() {
+    let two = two();
+    let knocking = inviting(&two);
+    let invite = shown_invite(&knocking);
+    let (first, _) = phone_asks(&two, &invite, now());
+    invited_now(&knocking).as_mut().unwrap().spent = Some(first.sig.clone());
+    let (second, _) = phone_asks(&two, &invite, now() + 1);
+    assert_ne!(first.sig, second.sig);
+    assert_eq!(ask_up_there(&two), Some(second));
+
+    assert_eq!(polled(&two, &knocking).step, "showing");
+
+    assert_eq!(ask_up_there(&two), None);
+}

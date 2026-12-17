@@ -28,6 +28,14 @@ pub fn chosen(given: Option<&str>) -> Option<Named> {
         .or_else(here)
 }
 
+// A phone has no name of its own to read: it says the one the others already show for it, so they learn its system.
+pub fn or_nicknamed(who: &DeviceId, now: Option<Named>) -> Named {
+    now.unwrap_or_else(|| Named {
+        name: crate::config::nicknamed(&who.0),
+        os: Some(SYSTEM.to_string()),
+    })
+}
+
 /// One shape for a name wherever it is read, or a long one would never match what was kept.
 pub fn cleaned(said: &str) -> String {
     crate::text::plainly(said.trim())

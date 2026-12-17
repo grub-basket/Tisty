@@ -2,6 +2,7 @@ use tisty_carrier::Sealed;
 use tisty_core::State;
 
 use tisty_share_proto::handing::handed;
+use tisty_share_proto::invite::Place;
 use tisty_share_proto::seed::Seed;
 
 use super::*;
@@ -249,4 +250,41 @@ fn an_answer_is_ours_only_from_a_seated_machine_signing_with_its_published_key()
     assert!(from_ours(desk.state(), &from_me));
     assert!(!from_ours(desk.state(), &from_a_stranger));
     assert!(!from_ours(&State::default(), &from_me));
+}
+
+fn invite_for() -> Invite {
+    Invite::minted(
+        &Place {
+            provider: "onedrive",
+            account: "0123",
+            email: "mario@example.com",
+        },
+        CLOUD,
+        &key(),
+        "dev_giver",
+        &giver().verifying_key(),
+        4_000_000_000,
+    )
+    .unwrap()
+}
+
+#[test]
+fn an_ask_still_up_there_has_not_been_turned_away() {
+    let asking = asking();
+    ask(&asking.door, "My phone", 1).unwrap();
+    assert!(!turned_away(&asking.door).unwrap());
+
+    ask_invited(&asking.door, "My phone", 2, &invite_for()).unwrap();
+
+    assert!(!turned_away(&asking.door).unwrap());
+}
+
+#[test]
+fn an_ask_taken_down_by_a_computer_counts_as_turned_away() {
+    let asking = asking();
+    ask_invited(&asking.door, "My phone", 2, &invite_for()).unwrap();
+
+    knock::withdrawn(&*asking.remote, &asking.door.home, &asking.door.device.0).unwrap();
+
+    assert!(turned_away(&asking.door).unwrap());
 }

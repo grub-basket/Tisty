@@ -5,6 +5,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tisty_carrier::knock;
 use tisty_core::event::DeviceId;
+use tisty_core::witness::{self, Fact, channel};
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Ask, Giver};
 use tisty_share_proto::invite::{Invite, Place};
@@ -240,6 +241,15 @@ fn looked(session: &Mutex<Session>, here: &Here, key: Option<CloudKey>) -> Worke
     let mine = signer(here).map_err(trouble)?.verifying_key();
     let mut found = Vec::new();
     for one in knock::knocks(&*here.plain, &here.home).map_err(up)? {
+        if one
+            .ask
+            .as_ref()
+            .is_some_and(|ask| ask.invited.is_some() && now() - ask.at > NEW_FOR)
+        {
+            // Past the hour no computer takes it as fresh, so an ask that carried a QR's proof can never get in.
+            turned_away(here, &one.device);
+            continue;
+        }
         let Some(ask) = one
             .ask
             .filter(|ask| ask.invited.is_none() && fresh(session, ask, here))
@@ -255,6 +265,16 @@ fn looked(session: &Mutex<Session>, here: &Here, key: Option<CloudKey>) -> Worke
         });
     }
     Ok(found)
+}
+
+fn turned_away(here: &Here, device: &str) {
+    if let Err(why) = knock::withdrawn(&*here.plain, &here.home, device) {
+        witness::note(
+            channel::CLOUD,
+            "an ask a spent code cannot let in stays up there until the next look",
+            &[("why", Fact::Code(why.code()))],
+        );
+    }
 }
 
 fn standing_ask(session: &Mutex<Session>, here: &Here, device: &str) -> Worked<Ask> {
@@ -507,6 +527,8 @@ fn invited(
             continue;
         };
         if !claimed(knocking, &invite, &ask) {
+            // This code was already spent on another ask: turned away now, the phone says so instead of waiting.
+            turned_away(here, &ask.device);
             continue;
         }
         let_in_invited(session, here, &key, &ask)?;

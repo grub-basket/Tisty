@@ -78,7 +78,8 @@ pub fn take_a_seat(desk: &mut impl Desk) -> tisty_core::Result<()> {
 pub fn say_name(desk: &mut impl Desk) -> tisty_core::Result<()> {
     let who = desk.config().device_id.clone();
     let now = tisty_core::called::chosen(desk.config().called.as_deref());
-    match tisty_core::called::told(desk.state(), &who, now) {
+    let now = tisty_core::called::or_nicknamed(&who, now);
+    match tisty_core::called::told(desk.state(), &who, Some(now)) {
         Some(named) => desk.commit(named),
         None => Ok(()),
     }

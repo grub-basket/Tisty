@@ -15,6 +15,8 @@ use crate::reaching;
 
 // The computer spends its invite on the first good ask, so an answer later than this will not come.
 const WAITED_AT_MOST: Duration = Duration::from_secs(10 * 60);
+// A cloud that lists late could miss an ask just put up: only one missing past this was taken down.
+const SETTLED_AFTER: Duration = Duration::from_secs(15);
 
 #[derive(serde::Serialize)]
 pub struct Scanned {
@@ -169,6 +171,15 @@ impl Phone {
         let key = match judged {
             Ok(Some(key)) => key,
             Ok(None) => {
+                if joining.asked.elapsed() > SETTLED_AFTER
+                    && knock::turned_away(&joining.door).unwrap_or(false)
+                {
+                    knock::taken(&joining.door);
+                    return Err(
+                        "the computer turned this code away: show another code and scan it"
+                            .to_string(),
+                    );
+                }
                 self.pending().joining = Some(joining);
                 return Ok(false);
             }
