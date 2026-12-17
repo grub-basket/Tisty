@@ -1148,9 +1148,9 @@ fn source_of_the_grave(state: &State, id: ulid::Ulid) -> Option<String> {
         .map(|(source, _)| source.clone())
 }
 
-/// The log only ever grows, so a cache left behind by one file growing can be caught up from
-/// that file's tail instead of replaying every event again.
-fn grown(before: &str, now: &str) -> Option<(std::path::PathBuf, u64)> {
+/// The log only ever grows, so a cache left behind by files growing, as when a round brings
+/// another machine's lines, can be caught up from their tails instead of replaying every event.
+fn grown(before: &str, now: &str) -> Option<Vec<(std::path::PathBuf, u64)>> {
     if before.is_empty() || now.is_empty() {
         return None;
     }
@@ -1159,13 +1159,10 @@ fn grown(before: &str, now: &str) -> Option<(std::path::PathBuf, u64)> {
     if was.len() != is.len() {
         return None;
     }
-    let mut found = None;
+    let mut found = Vec::new();
     for (a, b) in was.iter().zip(is.iter()) {
         if a == b {
             continue;
-        }
-        if found.is_some() {
-            return None;
         }
         let (at, was_len) = a.rsplit_once(':')?;
         let (also, is_len) = b.rsplit_once(':')?;
@@ -1173,9 +1170,9 @@ fn grown(before: &str, now: &str) -> Option<(std::path::PathBuf, u64)> {
         if at != also || is_len <= was_len || was_len == 0 {
             return None;
         }
-        found = Some((std::path::PathBuf::from(at), was_len));
+        found.push((std::path::PathBuf::from(at), was_len));
     }
-    found
+    (!found.is_empty()).then_some(found)
 }
 
 /// Padded so that comparing the text compares the same way the tuple does.
@@ -1208,27 +1205,32 @@ fn caught_up(cache: &mut Cache, print: &str, bodies: bool) -> Option<State> {
     }
     // The fingerprint, the last event and the rows are read as one: rows another process caught
     // up in between already hold the tail this one is about to apply.
-    let (before, last, at, from, mut state) = cache.snapshot(|cache| {
+    let (before, last, tails, mut state) = cache.snapshot(|cache| {
         let before = cache.meta("fingerprint")?;
         let last = cache.meta("last_key")?;
-        let (at, from) = grown(&before, print)?;
-        if !at
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(store::is_segment)
-        {
-            return None;
-        }
-        if !appended(&at, from) {
+        let tails = grown(&before, print)?;
+        // A closed segment never grows: one that did is read whole, where its count is checked.
+        let all_appended = tails.iter().all(|(at, from)| {
+            at.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| store::is_segment(n) && !store::is_closed(n))
+                && appended(at, *from)
+        });
+        if !all_appended {
             return None;
         }
         let state = cache.load_held(&before, bodies)?;
-        Some((before, last, at, from, state))
+        Some((before, last, tails, state))
     })?;
-    let fresh = store::read_tail(&at, from).ok()?;
+    let mut fresh = Vec::new();
+    for (at, from) in &tails {
+        fresh.extend(store::read_tail(at, *from).ok()?);
+    }
     if fresh.is_empty() {
         return None;
     }
+    fresh.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
+    fresh.dedup_by(|a, b| a.sort_key() == b.sort_key());
     // Replaying sorts every event together. Applying a tail on top only lands in the same place
     // when nothing in it belongs before what the cache already holds.
     if fresh.iter().any(|one| keyed(one).is_none_or(|k| k <= last)) {

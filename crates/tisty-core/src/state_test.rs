@@ -5519,3 +5519,100 @@ fn task_titles_fold_width_forms_but_keep_circled_digits_and_voiced_kana_apart() 
         assert_eq!(found, want, "{asked}");
     }
 }
+
+fn tagged_task(state: &mut State, title: &str, tags: &[&Tag]) -> TaskId {
+    let id = Ulid::generate();
+    let mut said = crate::event::TaskAdd::new(title, "a0");
+    said.tags = tags.iter().map(|one| (*one).clone()).collect();
+    state.apply(&ev(1, "a", Op::TaskAdd { id, d: said }));
+    id
+}
+
+fn tag_doc(state: &mut State, id: DocId, tags: &[&Tag]) {
+    state.docs.get_mut(&id).unwrap().tags = tags.iter().map(|one| (*one).clone()).collect();
+}
+
+#[test]
+fn counting_every_tag_at_once_agrees_with_counting_them_one_by_one() {
+    let mut state = State::default();
+    let shown: Tag = "shown".parse().unwrap();
+    let twice: Tag = "twice".parse().unwrap();
+    let shut: Tag = "shut".parse().unwrap();
+    let quiet: Tag = "quiet".parse().unwrap();
+    let shelved: Tag = "shelved".parse().unwrap();
+    let away: Tag = "away".parse().unwrap();
+    let page: Tag = "page".parse().unwrap();
+    let mother: Tag = "mother".parse().unwrap();
+
+    tagged_task(&mut state, "open", &[&shown, &twice, &twice]);
+    let closed = tagged_task(&mut state, "closed", &[&shut, &shown]);
+    let hidden = tagged_task(&mut state, "hidden", &[&quiet, &shown]);
+    tagged_task(&mut state, "untagged", &[]);
+    state.apply(&ev(
+        2,
+        "a",
+        Op::TaskDone {
+            id: closed,
+            filled: false,
+        },
+    ));
+    state.apply(&ev(3, "a", Op::TaskHide { id: hidden }));
+
+    let gone = folder(&mut state, "linio", None);
+    let here = folder(&mut state, "tisty", None);
+    let open = doc(&mut state, "a3f1-0001", Some(here));
+    let repeated = doc(&mut state, "a3f1-0002", Some(here));
+    let by_hand = doc(&mut state, "a3f1-0003", Some(here));
+    let in_gone = doc(&mut state, "a3f1-0004", Some(gone));
+    let paged = doc(&mut state, "a3f1-0005", Some(here));
+    let with_closed = doc(&mut state, "a3f1-0006", Some(here));
+    let bare = doc(&mut state, "a3f1-0007", Some(here));
+    tag_doc(&mut state, open, &[&shown, &twice]);
+    tag_doc(&mut state, repeated, &[&twice, &twice, &shown]);
+    tag_doc(&mut state, by_hand, &[&shelved, &shown]);
+    tag_doc(&mut state, in_gone, &[&away, &shown]);
+    tag_doc(&mut state, paged, &[&page, &shown]);
+    tag_doc(&mut state, with_closed, &[&mother, &shown]);
+    tag_doc(&mut state, bare, &[]);
+    state.docs.get_mut(&paged).unwrap().task_of = Some(Ulid::generate());
+    state.docs.get_mut(&with_closed).unwrap().with_task = Some(closed);
+    state.apply(&ev(4, "a", Op::DocArchive { id: by_hand }));
+    state.apply(&ev(5, "a", Op::FolderArchive { id: gone }));
+
+    assert!(state.held_away(&state.docs[&with_closed]));
+    assert!(state.held_away(&state.docs[&in_gone]));
+
+    let counted = state.tags_counted();
+
+    let wanted: Vec<(&Tag, (usize, usize))> = state
+        .tags()
+        .into_iter()
+        .map(|tag| {
+            (
+                tag,
+                (
+                    state.tasks_tagged(tag).filter(|t| !t.hidden).count(),
+                    state.docs_tagged(tag).count(),
+                ),
+            )
+        })
+        .collect();
+    let found: Vec<(&Tag, (usize, usize))> = counted.iter().map(|(t, n)| (*t, *n)).collect();
+    assert_eq!(found, wanted);
+    assert_eq!(counted[&twice], (1, 2), "a repeated tag counts once");
+    assert_eq!(counted[&shown], (2, 2));
+    assert_eq!(counted[&quiet], (0, 0), "only a hidden task carries it");
+    assert_eq!(
+        counted[&shelved],
+        (0, 0),
+        "only an archived paper carries it"
+    );
+    assert_eq!(counted[&away], (0, 0));
+    assert_eq!(counted[&mother], (0, 0));
+    assert!(!counted.contains_key(&page), "a task's page lends no tag");
+}
+
+#[test]
+fn counting_the_tags_of_an_empty_state_finds_none() {
+    assert!(State::default().tags_counted().is_empty());
+}

@@ -1260,10 +1260,34 @@ impl State {
             || self.signed_before.iter().any(|was| same_name(was, hand))
     }
 
+    // The tag goes first: whether a page is held away can walk every task.
     pub fn docs_tagged(&self, tag: &Tag) -> impl Iterator<Item = &crate::model::Kept> {
         self.docs.values().filter(move |one| {
-            self.of_a_task(one).is_none() && !self.held_away(one) && one.tags.contains(tag)
+            one.tags.contains(tag) && self.of_a_task(one).is_none() && !self.held_away(one)
         })
+    }
+
+    pub fn tags_counted(&self) -> BTreeMap<&Tag, (usize, usize)> {
+        let mut counted: BTreeMap<&Tag, (usize, usize)> =
+            self.tags().into_iter().map(|tag| (tag, (0, 0))).collect();
+        for task in self.tasks.values().filter(|task| !task.hidden) {
+            for tag in each_once(&task.tags) {
+                if let Some((tasks, _)) = counted.get_mut(tag) {
+                    *tasks += 1;
+                }
+            }
+        }
+        let open_papers = self.docs.values().filter(|one| {
+            !one.tags.is_empty() && self.of_a_task(one).is_none() && !self.held_away(one)
+        });
+        for one in open_papers {
+            for tag in each_once(&one.tags) {
+                if let Some((_, docs)) = counted.get_mut(tag) {
+                    *docs += 1;
+                }
+            }
+        }
+        counted
     }
 }
 
@@ -1275,6 +1299,13 @@ pub(crate) fn vouches_for_its_name(said: &crate::event::Held) -> bool {
         return false;
     }
     crate::attach::leaf_of(&said.at).is_some_and(|leaf| crate::attach::vouched(leaf, &said.sha256))
+}
+
+fn each_once(tags: &[Tag]) -> impl Iterator<Item = &Tag> {
+    tags.iter()
+        .enumerate()
+        .filter(|(at, tag)| !tags[..*at].contains(tag))
+        .map(|(_, tag)| tag)
 }
 
 fn loose(name: &str) -> String {

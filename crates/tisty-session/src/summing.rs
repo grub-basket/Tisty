@@ -412,12 +412,12 @@ pub struct Counted {
 
 pub fn tags_in_use(state: &State) -> Vec<Counted> {
     state
-        .tags()
+        .tags_counted()
         .into_iter()
-        .map(|tag| Counted {
+        .map(|(tag, (tasks, docs))| Counted {
             tag: tag.to_string(),
-            tasks: state.tasks_tagged(tag).filter(|t| !t.hidden).count(),
-            docs: state.docs_tagged(tag).count(),
+            tasks,
+            docs,
         })
         .collect()
 }

@@ -1133,8 +1133,11 @@ fn one_file_growing_is_told_apart_on_either_platform() {
             "/Users/mario/Library/Tisty/store/dev_a/0001.tisty:{n}|/Users/mario/Library/Tisty/store/dev_a/active.tisty:{m}"
         )
     };
-    let (at, from) = grown(&mac(8330, 3936), &mac(8330, 4100)).expect("a tail on macOS");
-    assert_eq!(from, 3936);
+    let found = grown(&mac(8330, 3936), &mac(8330, 4100)).expect("a tail on macOS");
+    let [(at, from)] = found.as_slice() else {
+        panic!("one file grew: {found:?}")
+    };
+    assert_eq!(*from, 3936);
     assert_eq!(
         at.to_str(),
         Some("/Users/mario/Library/Tisty/store/dev_a/active.tisty")
@@ -1145,18 +1148,29 @@ fn one_file_growing_is_told_apart_on_either_platform() {
             "D:\\Code\\Tisty\\store\\dev_a\\0001.tisty:{n}|D:\\Code\\Tisty\\store\\dev_a\\active.tisty:{m}"
         )
     };
-    let (at, from) =
+    let found =
         grown(&win(8330, 3936), &win(8330, 4100)).expect("a drive letter is not a separator");
-    assert_eq!(from, 3936);
+    let [(at, from)] = found.as_slice() else {
+        panic!("one file grew: {found:?}")
+    };
+    assert_eq!(*from, 3936);
     assert_eq!(at.to_str(), Some(r"D:\Code\Tisty\store\dev_a\active.tisty"));
 }
 
 #[test]
-fn anything_but_one_file_growing_is_refused() {
+fn every_file_that_grew_is_told_and_nothing_else_is() {
     let two = |n: u64, m: u64| format!("/s/a.tisty:{n}|/s/b.tisty:{m}");
+    assert_eq!(
+        grown(&two(10, 20), &two(11, 21)),
+        Some(vec![
+            (std::path::PathBuf::from("/s/a.tisty"), 10),
+            (std::path::PathBuf::from("/s/b.tisty"), 20),
+        ]),
+        "two files grew"
+    );
     assert!(
-        grown(&two(10, 20), &two(11, 21)).is_none(),
-        "two files changed"
+        grown(&two(10, 20), &two(11, 19)).is_none(),
+        "one grew and one shrank"
     );
     assert!(
         grown(&two(10, 20), &two(10, 19)).is_none(),

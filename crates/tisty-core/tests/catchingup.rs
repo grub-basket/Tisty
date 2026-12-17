@@ -360,3 +360,192 @@ fn readers_racing_a_writer_never_see_a_note_twice() {
     assert_eq!(last.tasks[&watched].steps, whole.tasks[&watched].steps);
     assert_eq!(last.tasks, whole.tasks);
 }
+
+fn a_tick() {
+    std::thread::sleep(std::time::Duration::from_millis(3));
+}
+
+fn replayed(store_root: &std::path::Path) -> tisty_core::State {
+    tisty_core::State::replay(&tisty_core::store::read_all(store_root).unwrap())
+}
+
+fn note(store: &mut Store, title: &str) -> Ulid {
+    let id = Ulid::generate();
+    store
+        .append(Op::TaskAdd {
+            id,
+            d: TaskAdd::new(title, "a0"),
+        })
+        .unwrap();
+    a_tick();
+    id
+}
+
+fn two_devices(root: &std::path::Path) -> (Store, Store) {
+    let mut one = Store::open(root, DeviceId("dev_a".into())).unwrap();
+    let mut two = Store::open(root, DeviceId("dev_b".into())).unwrap();
+    note(&mut one, "de a");
+    note(&mut two, "de b");
+    (one, two)
+}
+
+fn active_of(root: &std::path::Path, device: &str) -> std::path::PathBuf {
+    root.join(device).join("active.tisty")
+}
+
+#[test]
+fn two_devices_growing_at_once_are_caught_up_together_and_read_back_fresh() {
+    let room = tempfile::tempdir().unwrap();
+    let store_root = room.path().join("store");
+    let cache_dir = room.path().join("cache");
+    let (mut one, mut two) = two_devices(&store_root);
+    let (_, first) = cache::project_telling(&store_root, &cache_dir).unwrap();
+    assert_eq!(first, cache::Read::Rebuilt);
+
+    let late_a = note(&mut one, "a tarde");
+    let late_b = note(&mut two, "b tarde");
+    let later_a = note(&mut one, "a mas tarde");
+
+    let (caught, how) = cache::project_telling(&store_root, &cache_dir).unwrap();
+    assert_eq!(how, cache::Read::CaughtUp);
+    assert_eq!(caught, replayed(&store_root));
+    for id in [late_a, late_b, later_a] {
+        assert!(caught.tasks.contains_key(&id));
+    }
+
+    let (again, how) = cache::project_telling(&store_root, &cache_dir).unwrap();
+    assert_eq!(how, cache::Read::Fresh);
+    assert_eq!(again, replayed(&store_root));
+}
+
+#[test]
+fn one_of_two_grown_tails_belonging_earlier_replays_everything() {
+    let room = tempfile::tempdir().unwrap();
+    let store_root = room.path().join("store");
+    let cache_dir = room.path().join("cache");
+    let (mut one, mut two) = two_devices(&store_root);
+    cache::project_telling(&store_root, &cache_dir).unwrap();
+
+    note(&mut one, "a tarde");
+    note(&mut two, "b tarde");
+    drop((one, two));
+
+    let at = active_of(&store_root, "dev_b");
+    let told = std::fs::read_to_string(&at).unwrap();
+    let (rest, last) = told.trim_end().rsplit_once('\n').unwrap();
+    let mut early: serde_json::Value = serde_json::from_str(last).unwrap();
+    early["ts"] = serde_json::json!("2001-01-01T00:00:00Z");
+    std::fs::write(
+        &at,
+        format!("{rest}\n{}\n", serde_json::to_string(&early).unwrap()),
+    )
+    .unwrap();
+
+    let (state, how) = cache::project_telling(&store_root, &cache_dir).unwrap();
+    assert_eq!(how, cache::Read::Rebuilt);
+    assert_eq!(state, replayed(&store_root));
+}
+
+#[test]
+fn a_device_appearing_is_not_a_tail() {
+    let room = tempfile::tempdir().unwrap();
+    let store_root = room.path().join("store");
+    let cache_dir = room.path().join("cache");
+    let (mut one, _two) = two_devices(&store_root);
+    cache::project_telling(&store_root, &cache_dir).unwrap();
+
+    note(&mut one, "a tarde");
+    let mut three = Store::open(&store_root, DeviceId("dev_c".into())).unwrap();
+    note(&mut three, "de c");
+
+    let (state, how) = cache::project_telling(&store_root, &cache_dir).unwrap();
+    assert_eq!(how, cache::Read::Rebuilt);
+    assert_eq!(state, replayed(&store_root));
+}
+
+#[test]
+fn one_of_two_grown_tails_being_corrupt_is_an_error() {
+    let room = tempfile::tempdir().unwrap();
+    let store_root = room.path().join("store");
+    let cache_dir = room.path().join("cache");
+    let (mut one, mut two) = two_devices(&store_root);
+    cache::project_telling(&store_root, &cache_dir).unwrap();
+
+    note(&mut one, "a tarde");
+    note(&mut two, "b tarde");
+    drop((one, two));
+
+    let at = active_of(&store_root, "dev_b");
+    let mut said = std::fs::read(&at).unwrap();
+    said.extend_from_slice(b"{broken}\n");
+    std::fs::write(&at, said).unwrap();
+
+    assert!(
+        cache::project_telling(&store_root, &cache_dir).is_err(),
+        "corruption in one tail slipped through"
+    );
+}
+
+#[test]
+fn an_op_that_throws_the_cache_out_in_one_tail_leaves_no_stale_cache_behind() {
+    let room = tempfile::tempdir().unwrap();
+    let store_root = room.path().join("store");
+    let cache_dir = room.path().join("cache");
+    let (mut one, mut two) = two_devices(&store_root);
+    let paper = Ulid::generate();
+    one.append(Op::DocAdd {
+        id: paper,
+        d: tisty_core::event::DocAdd {
+            file: "dev_a-0001".into(),
+            order: "a0".into(),
+            ..Default::default()
+        },
+    })
+    .unwrap();
+    a_tick();
+    cache::project_telling(&store_root, &cache_dir).unwrap();
+
+    note(&mut one, "a tarde");
+    two.append(Op::DocArchive { id: paper }).unwrap();
+    a_tick();
+    note(&mut two, "b tarde");
+
+    let (state, how) = cache::project_telling(&store_root, &cache_dir).unwrap();
+    assert_eq!(how, cache::Read::CaughtUp);
+    assert_eq!(state, replayed(&store_root));
+    assert!(state.docs[&paper].archived);
+
+    let (again, how) = cache::project_telling(&store_root, &cache_dir).unwrap();
+    assert_ne!(
+        how,
+        cache::Read::Fresh,
+        "the cache that archiving threw out answered"
+    );
+    assert_eq!(again, replayed(&store_root));
+    assert!(again.docs[&paper].archived, "a stale cache answered");
+}
+
+#[test]
+fn a_closed_segment_that_grew_is_read_whole_not_caught_up() {
+    let room = tempfile::tempdir().unwrap();
+    let store_root = room.path().join("store");
+    let cache_dir = room.path().join("cache");
+    drop(two_devices(&store_root));
+    let closed = store_root.join("dev_b").join("000001.tisty");
+    std::fs::rename(active_of(&store_root, "dev_b"), &closed).unwrap();
+    cache::project_telling(&store_root, &cache_dir).unwrap();
+
+    let elsewhere = room.path().join("elsewhere");
+    let mut lent = Store::open(&elsewhere, DeviceId("dev_b".into())).unwrap();
+    let late = note(&mut lent, "b tarde");
+    drop(lent);
+    let line = std::fs::read(active_of(&elsewhere, "dev_b")).unwrap();
+    let mut said = std::fs::read(&closed).unwrap();
+    said.extend_from_slice(&line);
+    std::fs::write(&closed, said).unwrap();
+
+    let (state, how) = cache::project_telling(&store_root, &cache_dir).unwrap();
+    assert_ne!(how, cache::Read::CaughtUp);
+    assert_eq!(state, replayed(&store_root));
+    assert!(state.tasks.contains_key(&late));
+}

@@ -178,3 +178,32 @@ fn weigh_a_thousand_tasks_with_notes() {
         );
     }
 }
+
+#[test]
+fn tags_in_use_keeps_the_order_and_the_counts_of_each_tag() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let tagged = |title: &str, tags: &[&str]| {
+        let mut d = TaskAdd::new(title, "a0");
+        d.tags = tags.iter().map(|one| one.parse().unwrap()).collect();
+        d
+    };
+    add(&mut desk, tagged("one", &["zeta", "alfa", "alfa"]));
+    let hidden = add(&mut desk, tagged("two", &["alfa", "mid"]));
+    add(&mut desk, tagged("three", &["alfa"]));
+    desk.commit_all(vec![Op::TaskHide { id: hidden }]).unwrap();
+
+    let found: Vec<(String, usize, usize)> = summing::tags_in_use(desk.state())
+        .into_iter()
+        .map(|one| (one.tag, one.tasks, one.docs))
+        .collect();
+
+    assert_eq!(
+        found,
+        vec![
+            ("alfa".to_string(), 2, 0),
+            ("mid".to_string(), 0, 0),
+            ("zeta".to_string(), 1, 0),
+        ]
+    );
+}
