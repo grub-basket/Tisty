@@ -29,6 +29,7 @@ mod news;
 mod pdf;
 mod pieces;
 mod platform;
+mod queued;
 mod quick_keys;
 mod reaching;
 mod refusing;
@@ -1372,7 +1373,7 @@ pub fn run() {
         .manage(sealing::Turns::default())
         .manage(handed::Knocking::default())
         .manage(starting::Starting::default())
-        .invoke_handler(starting::waiting(commands()))
+        .invoke_handler(starting::waiting(queued::in_line(commands())))
         .build(context())
         .expect("error while running tauri application")
         .run(|app, event| {
