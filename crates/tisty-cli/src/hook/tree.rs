@@ -151,8 +151,6 @@ fn status(cwd: &str) -> Option<String> {
         Path::new(cwd),
         &[
             "--no-optional-locks",
-            "-c",
-            "core.fsmonitor=false",
             "status",
             "--porcelain=v2",
             "--branch",

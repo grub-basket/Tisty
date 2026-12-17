@@ -194,7 +194,8 @@ fn added(root: &Path, from: &str, to: &str) -> Option<Added> {
         &[
             "-c",
             "core.quotepath=false",
-            "diff",
+            "diff-tree",
+            "-p",
             "--no-color",
             "--no-ext-diff",
             "--no-textconv",
