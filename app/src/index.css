@@ -384,6 +384,19 @@ label[for] {
   width: var(--diagram-wide, 100%);
   max-width: none;
 }
+.prose
+  figure.diagram
+  .diagram-sheet
+  > svg:is(
+    [aria-roledescription="gantt"],
+    [aria-roledescription="xychart"],
+    [aria-roledescription="radar"],
+    [aria-roledescription="sankey"],
+    [aria-roledescription="pie"],
+    [aria-roledescription="quadrantChart"]
+  ) {
+  max-width: 100%;
+}
 .prose figure.diagram:not(.drawn, .unreadable) pre {
   opacity: 0.5;
 }

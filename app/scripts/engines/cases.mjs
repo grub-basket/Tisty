@@ -289,6 +289,31 @@ const lastPiece = {
   now: "",
 };
 
+const MEASURES_ACROSS = [672, 872, 1112, 1640];
+
+const FIXED_CHARTS = {
+  BarChart: 'xychart-beta\n  title "Ventas"\n  x-axis [ene, feb, mar, abr]\n  y-axis "Monto" 0 --> 100\n  bar [30, 55, 70, 90]',
+  RadarChart: "radar-beta\n  axis a, b, c\n  curve x{1, 2, 3}",
+  SankeyChart: "sankey-beta\nA,B,10\nA,C,5\nB,D,7",
+};
+
+const LONG_FLOW = "flowchart LR\n  A --> B --> C --> D --> E --> F --> G --> H";
+
+const diagramDoc = (body) => `Antes\n\n\`\`\`mermaid\n${body}\n\`\`\`\n\nDespués\n`;
+
+const diagramAt = async (page, frame, across) => {
+  await page.evaluate((wide) => {
+    document.querySelector("#root iframe").style.width = `${wide}px`;
+  }, across);
+  await page.waitForTimeout(150);
+  return frame.evaluate(() => {
+    const sheet = document.querySelector("figure.diagram .diagram-sheet");
+    const drawn = sheet.querySelector("svg").getBoundingClientRect().width;
+    const scrolls = getComputedStyle(sheet).overflowX !== "visible" && sheet.scrollWidth > sheet.clientWidth + 1;
+    return { drawn: Math.round(drawn), room: sheet.clientWidth, scroll: sheet.scrollWidth, scrolls };
+  });
+};
+
 export const CASES = [
   {
     name: "newPageTitleTyped",
@@ -3188,6 +3213,49 @@ export const CASES = [
       await command("a");
       const said = await copied();
       if (!said.includes("<hola mundo>") || /\\<|&lt;|&amp;/.test(said)) throw new Error(`the page carried ${JSON.stringify(said)}`);
+    },
+    was: "",
+    now: "",
+  },
+  ...Object.entries(FIXED_CHARTS).map(([kind, body]) => ({
+    name: `aFixed${kind}FitsTheColumnAtEveryMeasure`,
+    doc: diagramDoc(body),
+    run: async ({ page, frame }) => {
+      await frame.waitForSelector("figure.diagram.drawn svg");
+      const cut = [];
+      for (const across of MEASURES_ACROSS) {
+        const said = await diagramAt(page, frame, across);
+        if (said.drawn > said.room + 1 || said.scroll > said.room + 1)
+          cut.push(`at ${across}px it draws ${said.drawn}px in ${said.room}px of column`);
+      }
+      if (cut.length > 0) throw new Error(cut.join("; "));
+    },
+    was: "",
+    now: "",
+  })),
+  {
+    name: "aLongFlowchartScrollsInsideItsBlockOnANarrowPage",
+    doc: diagramDoc(LONG_FLOW),
+    run: async ({ page, frame }) => {
+      await frame.waitForSelector("figure.diagram.drawn svg");
+      const said = await diagramAt(page, frame, MEASURES_ACROSS[0]);
+      if (!said.scrolls) throw new Error(`it draws ${said.drawn}px in ${said.room}px and its block does not scroll`);
+    },
+    was: "",
+    now: "",
+  },
+  {
+    name: "aLongFlowchartFitsThePaperWhenPrinted",
+    doc: diagramDoc(LONG_FLOW),
+    run: async ({ page, frame }) => {
+      await frame.waitForSelector("figure.diagram.drawn svg");
+      await page.emulateMedia({ media: "print" });
+      try {
+        const said = await diagramAt(page, frame, MEASURES_ACROSS[0]);
+        if (said.drawn > said.room + 1) throw new Error(`on paper it draws ${said.drawn}px in ${said.room}px`);
+      } finally {
+        await page.emulateMedia({ media: "screen" });
+      }
     },
     was: "",
     now: "",

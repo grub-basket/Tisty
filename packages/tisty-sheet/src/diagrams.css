@@ -78,8 +78,17 @@ figure.diagram .diagram-sheet > svg {
   width: var(--diagram-wide, 100%);
   max-width: none;
 }
-/* A Gantt is read across its whole span, so it fits a narrower column instead of hiding its end and its title. */
-figure.diagram .diagram-sheet > svg[aria-roledescription="gantt"] {
+/* A chart is read across its whole span on a canvas of its own size, so it fits a narrower column instead of hiding its end. */
+figure.diagram
+  .diagram-sheet
+  > svg:is(
+    [aria-roledescription="gantt"],
+    [aria-roledescription="xychart"],
+    [aria-roledescription="radar"],
+    [aria-roledescription="sankey"],
+    [aria-roledescription="pie"],
+    [aria-roledescription="quadrantChart"]
+  ) {
   max-width: 100%;
 }
 @media print {

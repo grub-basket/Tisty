@@ -342,10 +342,17 @@ describe("the sheet's style for a diagram", () => {
     expect(rule("figure.diagram .diagram-sheet", plain)).toMatch(/overflow-x:\s*auto/);
   });
 
-  it("fits a Gantt to a narrower column, while any other drawing keeps its width", () => {
-    expect(
-      rule('figure.diagram .diagram-sheet > svg[aria-roledescription="gantt"]', plain),
-    ).toMatch(/max-width:\s*100%/);
+  it("fits a fixed-canvas chart to a narrower column, while a flowchart or sequence keeps its width", () => {
+    const fit = plain
+      .split("}")
+      .find((block) => block.includes("svg:is(") && /max-width:\s*100%/.test(block));
+    expect(fit).toBeDefined();
+    for (const kind of ["gantt", "xychart", "radar", "sankey", "pie", "quadrantChart"]) {
+      expect(fit).toContain(`[aria-roledescription="${kind}"]`);
+    }
+    for (const kind of ["flowchart", "sequence", "timeline", "kanban"]) {
+      expect(fit).not.toContain(kind);
+    }
   });
 
   it("gives the bar a strip of its own only over a drawing without a margin", () => {
