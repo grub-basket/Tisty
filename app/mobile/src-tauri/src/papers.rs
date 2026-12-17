@@ -98,6 +98,28 @@ fn vouches(at: &Path, reference: &str, avowed: Option<&str>) -> Option<bool> {
     Some(attach::vouched(leaf, &sha256) && avowed.is_none_or(|one| one == sha256))
 }
 
+// A document is named in the log by its id and kept on disk by its file.
+pub(crate) fn drawn(ledger: &tisty_session::Ledger, id: &str) -> Result<Drawn, String> {
+    let state = ledger.state();
+    let kept = state
+        .docs
+        .values()
+        .find(|one| one.id.to_string() == id)
+        .ok_or_else(|| said(Refusal::about("noSuchDoc", id)))?;
+    let body =
+        tisty_session::reading::doc(&ledger.paths().docs(), &kept.file, || true).map_err(said)?;
+    let read = tisty_markdown::read(&body);
+    Ok(Drawn {
+        id: id.to_string(),
+        title: titled(kept.title.as_ref(), &kept.file),
+        place: folder_named(state, kept.folder),
+        edited: kept.wrote.or(kept.made),
+        design: tisty_markdown::front::laid(&body).design,
+        pieces: tisty_markdown::pieces(&read, PIECE_ABOUT),
+        attachments: attachments_in(state, ledger.paths().data(), &body),
+    })
+}
+
 impl Phone {
     pub fn papers(&self) -> Result<Papers, String> {
         self.with(|ledger| {
@@ -129,26 +151,7 @@ impl Phone {
     }
 
     pub fn doc(&self, id: &str) -> Result<Drawn, String> {
-        self.with(|ledger| {
-            let state = ledger.state();
-            let kept = state
-                .docs
-                .values()
-                .find(|one| one.id.to_string() == id)
-                .ok_or_else(|| said(Refusal::about("noSuchDoc", id)))?;
-            let body =
-                tisty_session::reading::doc(&ledger.paths().docs(), id, || true).map_err(said)?;
-            let read = tisty_markdown::read(&body);
-            Ok(Drawn {
-                id: id.to_string(),
-                title: titled(kept.title.as_ref(), &kept.file),
-                place: folder_named(state, kept.folder),
-                edited: kept.wrote.or(kept.made),
-                design: tisty_markdown::front::laid(&body).design,
-                pieces: tisty_markdown::pieces(&read, PIECE_ABOUT),
-                attachments: attachments_in(state, ledger.paths().data(), &body),
-            })
-        })
+        self.with(|ledger| drawn(ledger, id))
     }
 
     fn looking(&self, reference: &str) -> Result<(Where, Attached), String> {

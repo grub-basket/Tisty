@@ -56,6 +56,25 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
     setStage({ at: "intro" });
   };
 
+  // Android's back button walks the page's history: while asking, one entry stands for the whole asking.
+  const leaving = useRef(cancel);
+  leaving.current = cancel;
+  const asking = stage.at !== "intro" && stage.at !== "in";
+  useEffect(() => {
+    if (!asking) return;
+    let popped = false;
+    const back = () => {
+      popped = true;
+      leaving.current();
+    };
+    history.pushState({ joining: true }, "");
+    window.addEventListener("popstate", back);
+    return () => {
+      window.removeEventListener("popstate", back);
+      if (!popped) history.back();
+    };
+  }, [asking]);
+
   const scan = async () => {
     const { go } = begun();
     go({ at: "scan" });

@@ -2,7 +2,8 @@
 
 :root {
   --m-top: max(env(safe-area-inset-top), 16px);
-  --m-bottom: max(env(safe-area-inset-bottom), 12px);
+  /* Android's WebView reports no bottom inset over the gesture bar, so the floor clears its handle. */
+  --m-bottom: max(env(safe-area-inset-bottom), 24px);
   --m-left: env(safe-area-inset-left);
   --m-right: env(safe-area-inset-right);
   --m-late: var(--tisty-hue-red);

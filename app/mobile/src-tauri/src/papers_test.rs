@@ -169,3 +169,53 @@ fn a_reference_that_names_no_attachment_or_a_missing_file_says_nothing() {
         None
     );
 }
+
+#[test]
+fn a_document_is_read_by_its_file_though_the_log_names_it_by_id() {
+    let room = tempfile::tempdir().unwrap();
+    let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
+    let mut ledger = tisty_session::Ledger::open(paths.clone()).unwrap();
+    let body = "# Plan de la semana\n\nLo que queda para el viernes.\n";
+    tisty_core::docs::create_named(&paths.docs(), "walk-0001", body).unwrap();
+    let id = ulid::Ulid::generate();
+    ledger
+        .commit(tisty_core::Op::DocAdd {
+            id,
+            d: tisty_core::event::DocAdd {
+                step_of: None,
+                wrote: None,
+                guest: false,
+                sown: false,
+                made: None,
+                by: None,
+                said: Some(tisty_core::event::Said::of(body)),
+                file: "walk-0001".to_string(),
+                order: "a1".to_string(),
+                folder: None,
+                page_of: None,
+                task_of: None,
+                edited: None,
+            },
+        })
+        .unwrap();
+
+    let read = drawn(&ledger, &id.to_string()).unwrap();
+
+    assert_eq!(read.id, id.to_string());
+    assert!(
+        read.pieces
+            .concat()
+            .contains("Lo que queda para el viernes.")
+    );
+}
+
+#[test]
+fn a_document_the_log_does_not_name_is_no_such_doc() {
+    let room = tempfile::tempdir().unwrap();
+    let paths = tisty_core::Paths::new(room.path().join("data"), room.path().join("config"));
+    let ledger = tisty_session::Ledger::open(paths).unwrap();
+
+    let refused = drawn(&ledger, "01MA1Q1VPAFXM8XC7ZQQE67Y4W").err().unwrap();
+
+    assert!(refused.starts_with("noSuchDoc"), "{refused}");
+}

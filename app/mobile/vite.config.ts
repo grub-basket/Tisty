@@ -11,6 +11,8 @@ const locales = join(repository, "locales");
 
 export default defineConfig({
   root: mobile,
+  // Kept out of the phone's folder: a node_modules there makes npm take it for a package of its own.
+  cacheDir: join(app, "node_modules", ".vite-mobile"),
   base: "./",
   resolve: { alias: { "@locales": locales } },
   plugins: [react()],

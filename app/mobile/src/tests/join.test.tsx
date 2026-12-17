@@ -150,6 +150,18 @@ describe("Join", () => {
     expect(screen.queryByRole("heading", { name: t("mobileInTitle") })).toBeNull();
   });
 
+  it("cancels the camera and stays in the app when Android's back is pressed while scanning", async () => {
+    const { seen, user } = boot({ [SCAN]: () => new Promise(() => {}) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    expect(await screen.findByRole("heading", { name: t("mobileScanTitle") })).toBeTruthy();
+    await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
+
+    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(count(seen, SCAN_CANCEL)).toBe(1);
+  });
+
   it("still takes the phone in when the desktop lets it in as Cancel is tapped", async () => {
     let answer: (joined: boolean) => void = () => {};
     const { seen, user } = boot({
