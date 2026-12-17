@@ -2,14 +2,21 @@
 //! Whoever holds it hands in the paths, the secrets and the time; nothing here looks for them.
 
 pub mod finding;
+pub mod knock;
 pub mod ledger;
+pub mod phone;
 pub mod photo;
 pub mod reading;
 pub mod refusal;
+pub mod round;
+pub mod seat;
 pub mod summing;
 pub mod tasks;
 pub mod trouble;
 pub mod view;
+
+#[cfg(test)]
+mod testing_cloud;
 
 pub use ledger::{Desk, Ledger};
 pub use photo::Whole;

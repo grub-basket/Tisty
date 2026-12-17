@@ -33,12 +33,6 @@ const KEPT_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 const KEPT_AT_MOST: usize = 64;
 
 #[derive(Clone, serde::Serialize)]
-struct Stuck {
-    code: &'static str,
-    name: Option<String>,
-}
-
-#[derive(Clone, serde::Serialize)]
 struct Bringing {
     stage: &'static str,
     done: usize,
@@ -164,17 +158,7 @@ pub(crate) fn said_no_longer_held(session: &tauri::State<'_, Mutex<Session>>, le
     if let_go.is_empty() {
         return;
     }
-    let said_so = let_go
-        .iter()
-        .map(|at| tisty_core::Op::AttachLetGo { d: at.clone() })
-        .collect();
-    if let Err(e) = held(session).commit_all(said_so) {
-        witness::warn(
-            channel::SYNC,
-            "copies were let go of and the log was not told",
-            &[("why", Fact::Why(e.to_string()))],
-        );
-    }
+    tisty_session::round::said_no_longer_held(&mut *held(session), let_go);
 }
 
 pub(crate) async fn catching_up(
@@ -720,7 +704,7 @@ pub async fn sync_now(
         }
     }
     if let Some(home) = home
-        && let Some(kept) = noted(&home, &done, began)
+        && let Some(kept) = noted(&home, &done, began, jiff::Timestamp::now())
         && let Ok(Settled {
             deferred: Some(waiting),
             ..
@@ -738,17 +722,6 @@ pub async fn sync_now(
     done
 }
 
-fn held_apart(done: &Answer<Settled>) -> (&'static str, Option<String>) {
-    match done {
-        Ok(Settled {
-            refused: Some(stuck),
-            ..
-        }) => (stuck.code, stuck.name.clone()),
-        Ok(_) => ("", None),
-        Err(refusal) => (refusal.code, refusal.name.clone()),
-    }
-}
-
 /// This copy raised a place the builds before 1.30 no longer write in, and the person has not been told yet.
 #[tauri::command(async)]
 pub fn place_raised(session: tauri::State<'_, Mutex<Session>>) -> Option<&'static str> {
@@ -758,53 +731,6 @@ pub fn place_raised(session: tauri::State<'_, Mutex<Session>>) -> Option<&'stati
 #[tauri::command]
 pub fn place_raised_told(session: tauri::State<'_, Mutex<Session>>) {
     tisty_carrier::raised_told(held(&session).paths.data());
-}
-
-/// How a round with the cloud ended stays written beside its mirror, so Settings can say it later.
-fn noted(
-    home: &std::path::Path,
-    done: &Answer<Settled>,
-    began: u64,
-) -> Option<tisty_carrier::LastRound> {
-    let at = jiff::Timestamp::now().as_second().unsigned_abs();
-    let round = match done {
-        Ok(settled) if settled.carried == "busy" => return None,
-        Ok(Settled {
-            refused: Some(stuck),
-            ..
-        }) => tisty_carrier::LastRound {
-            at,
-            code: stuck.code.into(),
-            name: stuck.name.clone(),
-            since: began,
-            ..Default::default()
-        },
-        Ok(settled) => match &settled.deferred {
-            Some(waiting) => tisty_carrier::LastRound {
-                at,
-                code: format!("deferred-{}", waiting.reason),
-                left: waiting.left,
-                names: waiting.names.clone(),
-                cause: waiting.cause.map(Into::into),
-                since: began,
-                ..Default::default()
-            },
-            None => tisty_carrier::LastRound {
-                at,
-                code: "ok".into(),
-                since: began,
-                ..Default::default()
-            },
-        },
-        Err(refused) => tisty_carrier::LastRound {
-            at,
-            code: refused.code.into(),
-            name: refused.name.clone(),
-            since: began,
-            ..Default::default()
-        },
-    };
-    Some(tisty_carrier::round_noted(home, &round))
 }
 
 // The place left behind is told first, and a place others left stops this machine before it writes there alone.
@@ -836,23 +762,6 @@ fn place_now(session: &Session) -> String {
         .as_ref()
         .map(tisty_core::moved::place_of)
         .unwrap_or_default()
-}
-
-fn stuck_after(
-    why: Option<&Refusal>,
-    was: &Option<tisty_core::config::Sync>,
-    now: &Option<tisty_core::config::Sync>,
-) -> Option<Stuck> {
-    why.filter(|one| {
-        !matches!(
-            one.code,
-            "noRemote" | "syncLater" | "cloudNotOffered" | "cloudSealingHere"
-        ) && was == now
-    })
-    .map(|why| Stuck {
-        code: why.code,
-        name: why.name.clone(),
-    })
 }
 
 struct Setting {
@@ -909,38 +818,13 @@ fn setting_out(session: &Mutex<Session>) -> Answer<Setting> {
     }
 }
 
-/// Measured in release: a folder round over 65 000 events takes about 0.9 s; a cloud round waits on the network.
-const SLOW_FOLDER: std::time::Duration = std::time::Duration::from_secs(10);
-const SLOW_CLOUD: std::time::Duration = std::time::Duration::from_secs(60);
-
-fn way_worded(way: tisty_carrier::Way) -> &'static str {
-    match way {
-        tisty_carrier::Way::Both => "both",
-        tisty_carrier::Way::Push => "push",
-        tisty_carrier::Way::Pull => "pull",
-        tisty_carrier::Way::Again => "again",
-    }
-}
-
-fn slow_carry(took: std::time::Duration, way: &'static str, to: &'static str) {
-    let slow = if to == "cloud" {
-        SLOW_CLOUD
-    } else {
-        SLOW_FOLDER
-    };
-    if took >= slow {
-        witness::note(
-            channel::SYNC,
-            "a carry was slow",
-            &[
-                ("way", Fact::Word(way)),
-                ("to", Fact::Word(to)),
-                ("ms", Fact::Count(tisty_core::opened::coarse(took))),
-            ],
-        );
-    }
-}
-
+#[cfg(test)]
+use tisty_session::round::{SLOW_CLOUD, SLOW_FOLDER};
+pub(crate) use tisty_session::round::{
+    Settled, Stuck, held_apart, noted, sealing_here, slow_carry, stuck_after, synced_now,
+    way_worded,
+};
+#[cfg(test)]
 pub(crate) use tisty_session::trouble::last_ok_said;
 
 pub(crate) async fn carried_round(
@@ -966,12 +850,7 @@ pub(crate) async fn carried_round(
     heeded_first(&carrier, &home, owing, place).await?;
 
     let before = tisty_core::cache::fingerprint(&store);
-    let way = match way.as_deref() {
-        Some("push") => tisty_carrier::Way::Push,
-        Some("pull") => tisty_carrier::Way::Pull,
-        Some("again") => tisty_carrier::Way::Again,
-        _ => tisty_carrier::Way::Both,
-    };
+    let way = tisty_session::round::way_of(way.as_deref());
 
     let worded = way_worded(way);
     let last_ok = held(session).config.synced_at;
@@ -1069,70 +948,7 @@ pub(crate) async fn carried_round(
     session.purge_due(jiff::Timestamp::now());
     crate::identity::after_a_round(&mut session, seed.as_ref());
     let owed = session.writes() != since;
-    let unsettled = done.undecided.len()
-        + done.unreadable.len()
-        + done.disowned.len()
-        + done.unconfirmed.len()
-        + done.waiting.len()
-        + done.astray.len();
-    let mut facts = vec![
-        ("moved", Fact::Word(if moved { "yes" } else { "no" })),
-        ("sent", Fact::Count(done.sent)),
-        ("brought", Fact::Count(done.brought)),
-        ("arrived", Fact::Count(done.arrived.len())),
-        ("undecided", Fact::Count(done.undecided.len())),
-        ("unreadable", Fact::Count(done.unreadable.len())),
-        ("disowned", Fact::Count(done.disowned.len())),
-        ("unconfirmed", Fact::Count(done.unconfirmed.len())),
-        ("waiting", Fact::Count(done.waiting.len())),
-        ("coming", Fact::Count(done.coming.len())),
-        ("astray", Fact::Count(done.astray.len())),
-        ("joined", Fact::Count(done.joined.len())),
-    ];
-    if let Some(deferred) = &done.deferred {
-        facts.push(("deferred", Fact::Code(deferred.reason.code())));
-        facts.push(("left", Fact::Count(deferred.left)));
-    }
-    if let Some(refused) = &done.refused {
-        facts.push(("refused", Fact::Code(refused.code())));
-    }
-    let carried = done.sent + done.brought + done.arrived.len() + done.joined.len();
-    let put_off = done
-        .deferred
-        .as_ref()
-        .is_some_and(|one| one.reason != tisty_carrier::Reason::Unsent);
-    if unsettled > 0 || put_off || done.refused.is_some() {
-        facts.push(("last_ok", last_ok_said(last_ok)));
-    }
-    if unsettled > 0 {
-        witness::warn(
-            channel::SYNC,
-            "a carry finished, and left work behind",
-            &facts,
-        );
-    } else if carried > done.sent || moved {
-        witness::note(channel::SYNC, "a carry finished", &facts);
-    } else if put_off || done.refused.is_some() || done.deferred.is_some() {
-        witness::standing(channel::SYNC, "a carry finished", &facts);
-    } else if carried > 0 && done.deferred.is_none() {
-        witness::standing(
-            channel::SYNC,
-            "a carry finished",
-            &[("moved", Fact::Word("no")), ("only", Fact::Word("sent"))],
-        );
-    }
-    for one in done
-        .unreadable
-        .iter()
-        .chain(done.disowned.iter())
-        .chain(done.astray.iter())
-    {
-        witness::warn(
-            channel::SYNC,
-            "a carry could not settle a document",
-            &[("at", Fact::Id(one.clone()))],
-        );
-    }
+    let carried = tisty_session::round::told(&done, moved, last_ok);
     let heard = done.brought > 0;
     if synced_now(
         done.deferred.as_ref(),
@@ -1154,105 +970,7 @@ pub(crate) async fn carried_round(
             name: refusal.name,
         }
     });
-    Ok(Settled {
-        running: 0,
-        carried: match (done.sent > 0, moved || done.brought > 0) {
-            (true, true) => "both",
-            (true, false) => "sent",
-            (false, true) => "came",
-            (false, false) => "same",
-        },
-        undecided: done.undecided.into_iter().map(|one| one.id).collect(),
-        unreadable: done.unreadable,
-        disowned: done.disowned,
-        unconfirmed: done.unconfirmed,
-        waiting: done.waiting,
-        astray: done.astray,
-        unprojected: done.unprojected,
-        joined: done.joined,
-        deferred: done.deferred.map(|deferred| Waiting {
-            reason: match deferred.reason {
-                tisty_carrier::Reason::Budget => "budget",
-                tisty_carrier::Reason::Limit => "limit",
-                tisty_carrier::Reason::Offline => "offline",
-                tisty_carrier::Reason::Busy => "busy",
-                tisty_carrier::Reason::Paused => "paused",
-                tisty_carrier::Reason::Changed => "changed",
-                tisty_carrier::Reason::Troubled => "troubled",
-                tisty_carrier::Reason::Unsent => "unsent",
-            },
-            left: deferred.left,
-            names: deferred.names,
-            cause: deferred.cause.map(tisty_carrier::Cause::code),
-            rounds: 0,
-            since: 0,
-        }),
-        refused,
-        adopted: false,
-        owed,
-    })
-}
-
-fn sealing_here(refusal: Refusal, ours: Option<bool>) -> Refusal {
-    let code = match (refusal.code, ours) {
-        ("cloudSealing", Some(false)) => "cloudSealingHere",
-        ("cloudSealing", Some(true)) => "cloudSealingStopped",
-        _ => return refusal,
-    };
-    Refusal { code, ..refusal }
-}
-
-// A round left for later or stopped that moved nothing did not sync, so the window does not say it just did.
-pub(crate) fn synced_now(
-    deferred: Option<&tisty_carrier::Deferred>,
-    refused: bool,
-    carried: usize,
-    moved: bool,
-) -> bool {
-    carried > 0
-        || moved
-        || (!refused && deferred.is_none_or(|one| one.reason == tisty_carrier::Reason::Unsent))
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Settled {
-    carried: &'static str,
-    /// Seconds the round this one was turned away by has run.
-    #[serde(skip_serializing_if = "is_zero")]
-    running: u64,
-    undecided: Vec<String>,
-    unreadable: Vec<String>,
-    disowned: Vec<String>,
-    unconfirmed: Vec<String>,
-    waiting: Vec<String>,
-    astray: Vec<String>,
-    unprojected: bool,
-    joined: Vec<String>,
-    deferred: Option<Waiting>,
-    /// What stopped the round after part of it went through, said as a refusal would be.
-    refused: Option<Stuck>,
-    /// This machine held only what it starts with and took the place's history without asking.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    adopted: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    owed: bool,
-}
-
-#[derive(serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Waiting {
-    reason: &'static str,
-    left: usize,
-    names: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    cause: Option<&'static str>,
-    rounds: u32,
-    since: u64,
-}
-
-fn is_zero(secs: &u64) -> bool {
-    *secs == 0
+    Ok(tisty_session::round::settled(done, moved, owed, refused))
 }
 
 #[derive(Debug, serde::Serialize)]

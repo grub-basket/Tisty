@@ -73,3 +73,34 @@ fn reloading_after_another_ledger_wrote_picks_up_its_change() {
     assert_eq!(titles(&watcher), ["call the bank"]);
     assert!(!watcher.reload().unwrap());
 }
+
+#[test]
+fn every_commit_counts_as_one_write() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = Ledger::open(paths_in(&room)).unwrap();
+    assert_eq!(desk.writes(), 0);
+
+    desk.commit(add("one")).unwrap();
+    desk.commit_all(vec![add("two"), add("three")]).unwrap();
+
+    assert_eq!(desk.writes(), 2);
+    assert_eq!(titles(&desk), ["one", "three", "two"]);
+}
+
+#[test]
+fn a_clean_store_has_nothing_set_aside_to_tell() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = Ledger::open(paths_in(&room)).unwrap();
+
+    assert!(!desk.set_aside_told());
+}
+
+#[test]
+fn the_config_can_be_changed_in_place() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = Ledger::open(paths_in(&room)).unwrap();
+
+    desk.config_mut().called = Some("Desk".to_string());
+
+    assert_eq!(desk.config().called.as_deref(), Some("Desk"));
+}

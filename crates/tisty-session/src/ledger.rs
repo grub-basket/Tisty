@@ -7,8 +7,10 @@ use tisty_core::{Config, Event, Op, Paths, State, Store};
 pub trait Desk {
     fn paths(&self) -> &Paths;
     fn state(&self) -> &State;
+    fn config(&self) -> &Config;
     fn page_and_store(&mut self) -> (&Paths, &mut Store, &State);
     fn reload(&mut self) -> tisty_core::Result<bool>;
+    fn commit(&mut self, op: Op) -> tisty_core::Result<()>;
     fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()>;
     fn page_settled(&mut self, _task: TaskId) {
         let _ = self.reload();
@@ -97,8 +99,31 @@ impl Ledger {
         })
     }
 
-    pub fn config(&self) -> &Config {
-        &self.config
+    pub fn config_mut(&mut self) -> &mut Config {
+        &mut self.config
+    }
+
+    pub fn behind(&self) -> bool {
+        self.behind
+    }
+
+    pub fn writes(&self) -> u64 {
+        self.writes
+    }
+
+    fn written(&mut self, events: &[Event]) {
+        self.writes += 1;
+        for event in events {
+            self.state.apply(event);
+        }
+        self.print = advanced(
+            &self.store,
+            self.cache.as_mut(),
+            &self.state,
+            events,
+            &self.paths.store(),
+            &mut self.behind,
+        );
     }
 
     pub fn stale(&self) -> bool {
@@ -134,6 +159,10 @@ impl Desk for Ledger {
         &self.state
     }
 
+    fn config(&self) -> &Config {
+        &self.config
+    }
+
     fn page_and_store(&mut self) -> (&Paths, &mut Store, &State) {
         (&self.paths, &mut self.store, &self.state)
     }
@@ -147,21 +176,17 @@ impl Desk for Ledger {
         Ok(true)
     }
 
+    fn commit(&mut self, op: Op) -> tisty_core::Result<()> {
+        self.behind |= self.stale();
+        let event = self.store.append(op)?;
+        self.written(std::slice::from_ref(&event));
+        Ok(())
+    }
+
     fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
         self.behind |= self.stale();
         let events = self.store.append_batch(ops)?;
-        self.writes += 1;
-        for event in &events {
-            self.state.apply(event);
-        }
-        self.print = advanced(
-            &self.store,
-            self.cache.as_mut(),
-            &self.state,
-            &events,
-            &self.paths.store(),
-            &mut self.behind,
-        );
+        self.written(&events);
         Ok(())
     }
 }

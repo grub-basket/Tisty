@@ -33,57 +33,7 @@ pub struct Knocking {
     reached: Mutex<Option<(std::path::PathBuf, Arc<dyn Remote>)>>,
 }
 
-pub(crate) struct Here {
-    pub(crate) paths: Paths,
-    pub(crate) device: DeviceId,
-    pub(crate) cloud: String,
-    pub(crate) plain: Arc<dyn Remote>,
-    pub(crate) home: std::path::PathBuf,
-}
-
-/// Told apart from what stood in the way on this computer, so a door shut for good is never read as one to try later.
-#[derive(Debug)]
-pub(crate) enum Unreached {
-    Cloud(Hitch),
-    Here(String),
-}
-
-impl From<Hitch> for Unreached {
-    fn from(hitch: Hitch) -> Self {
-        Self::Cloud(hitch)
-    }
-}
-
-impl From<String> for Unreached {
-    fn from(why: String) -> Self {
-        Self::Here(why)
-    }
-}
-
-impl From<&str> for Unreached {
-    fn from(why: &str) -> Self {
-        Self::Here(why.to_string())
-    }
-}
-
-impl std::fmt::Display for Unreached {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Cloud(hitch) => f.write_str(hitch.code()),
-            Self::Here(why) => f.write_str(why),
-        }
-    }
-}
-
-impl Unreached {
-    pub(crate) fn refused(self, otherwise: &'static str) -> Refusal {
-        match self {
-            Self::Cloud(Hitch::Lost) => Refusal::of("cloudLost"),
-            Self::Cloud(Hitch::Elsewhere { found }) => Refusal::about("cloudElsewhere", found),
-            _ => Refusal::of(otherwise),
-        }
-    }
-}
+pub(crate) use tisty_session::knock::{Door as Here, Unreached, opens, signer};
 
 // Who shut the door is known only where the chosen cloud is, away from what met it shut.
 pub(crate) fn named(session: &Mutex<Session>, refusal: Refusal) -> Refusal {
@@ -262,19 +212,8 @@ pub(crate) fn now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
 
-pub(crate) fn signer(here: &Here) -> Result<SigningKey, String> {
-    tisty_core::signing::mine(&here.paths, &here.device)
-        .ok_or_else(|| "this machine has no signing key".to_string())
-}
-
 pub(crate) fn name_here(session: &Mutex<Session>, device: &DeviceId) -> String {
-    let session = held(session);
-    session
-        .state
-        .named
-        .get(device)
-        .map(|one| one.name.clone())
-        .unwrap_or_else(|| tisty_core::config::nicknamed(&device.0))
+    tisty_session::knock::name_of(&held(session).state, device)
 }
 
 pub(crate) fn ask_now(
@@ -282,17 +221,11 @@ pub(crate) fn ask_now(
     asked: &mut Option<(Ask, OneUse)>,
     here: &Here,
 ) -> Result<(), Unreached> {
-    let one_use = OneUse::minted().ok_or("no randomness for a one-use key")?;
-    let ask = Ask::signed(
-        &here.device.0,
+    *asked = Some(tisty_session::knock::ask(
+        here,
         &name_here(session, &here.device),
-        &signer(here)?,
-        &one_use,
-        &here.cloud,
         now(),
-    );
-    knock::knocked(&*here.plain, &here.home, &ask)?;
-    *asked = Some((ask, one_use));
+    )?);
     Ok(())
 }
 
@@ -317,29 +250,19 @@ pub(crate) fn asking(
     let Some((ask, one_use)) = asked.as_ref() else {
         return Ok(false);
     };
-    let Some(answer) = knock::answered(&*here.plain, &here.home, &here.device.0)? else {
-        return Ok(false);
-    };
-    let trusted = knocking
-        .trusted
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone();
-    let vouched = from_ours(session, &answer)
-        || trusted.as_deref() == Some(answer.key.as_str())
-        || ours_vouched(session, &answer, ask);
-    // A machine no log names waits for the person to say the digits match before it judges any answer.
-    if !vouched && !seated && trusted.is_none() {
-        return Ok(false);
-    }
-    let opened = answer.opened(ask, one_use).filter(|_| vouched);
-    let opened = match opened {
-        Some(key) => opens(here, &key)?.then_some(key),
-        None => None,
-    };
-    let Some(key) = opened else {
-        // An answer that does not open, stale or forged, would keep every machine from answering again.
-        knock::unanswered(&*here.plain, &here.home, &here.device.0)?;
+    let judged = tisty_session::knock::judged(here, ask, one_use, |answer| {
+        let trusted = knocking
+            .trusted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let vouched = from_ours(session, answer)
+            || trusted.as_deref() == Some(answer.key.as_str())
+            || ours_vouched(session, answer, ask);
+        // A machine no log names waits for the person to say the digits match before it judges any answer.
+        (vouched || seated || trusted.is_some()).then_some(vouched)
+    })?;
+    let Some(key) = judged else {
         return Ok(false);
     };
     took(session, here, &key)?;
@@ -349,10 +272,6 @@ pub(crate) fn asking(
         .lock()
         .unwrap_or_else(PoisonError::into_inner) = None;
     Ok(true)
-}
-
-pub(crate) fn opens(here: &Here, key: &CloudKey) -> Result<bool, Hitch> {
-    knock::opens(&*here.plain, &here.home, key, &here.cloud)
 }
 
 // Fetched once a key, and a mark that could not be fetched is a hitch, never a wrong key.
@@ -374,11 +293,7 @@ fn opened(knocking: &Knocking, here: &Here, key: &CloudKey) -> Result<bool, Hitc
 
 // The mark sits with the provider, who could seal a mark of its own, so only a machine the log knows may hand a key.
 fn from_ours(session: &Mutex<Session>, answer: &Handed) -> bool {
-    seated(session, &answer.by)
-        && answer.giver().is_some_and(|key| {
-            held(session).state.keys.get(&DeviceId(answer.by.clone()))
-                == Some(&tisty_core::signing::shown_of(&key))
-        })
+    tisty_session::knock::from_ours(&held(session).state, answer)
 }
 
 pub(crate) fn kept_for(
@@ -406,13 +321,7 @@ pub(crate) fn kept_for(
 
 fn took(session: &Mutex<Session>, here: &Here, key: &CloudKey) -> Result<(), String> {
     kept_for(session, &here.cloud, key)?;
-    if let Err(why) = knock::withdrawn(&*here.plain, &here.home, &here.device.0) {
-        witness::note(
-            channel::CLOUD,
-            "the cloud's key came, and the ask for it stays up there until the next round",
-            &[("why", Fact::Code(why.code()))],
-        );
-    }
+    tisty_session::knock::taken(here);
     tauri::async_runtime::block_on(crate::identity::seal_the_cloud(session));
     Ok(())
 }
@@ -522,12 +431,7 @@ pub(crate) fn sealed_for(
 
 fn ours_vouched(session: &Mutex<Session>, answer: &Handed, ask: &Ask) -> bool {
     let session = held(session);
-    let persons = &session.state.persons;
-    matches!(
-        answer.vouched_for(ask, &persons.revocations),
-        tisty_share_proto::identity::Verdict::Holds { person, .. }
-            if persons.names(&person, &session.config.device_id)
-    )
+    tisty_session::knock::ours_vouched(&session.state, &session.config, answer, ask)
 }
 
 pub(crate) fn fits(ask: &Ask, here: &Here) -> bool {
@@ -542,9 +446,7 @@ pub(crate) fn joined_here(session: &Session, home: &std::path::Path) -> bool {
 }
 
 pub(crate) fn seated(session: &Mutex<Session>, device: &str) -> bool {
-    let session = held(session);
-    let device = DeviceId(device.to_string());
-    session.state.devices.contains(&device) && !session.state.assistants.contains(&device)
+    tisty_session::knock::seated(&held(session).state, device)
 }
 
 fn signs_as_known(session: &Mutex<Session>, ask: &Ask) -> bool {

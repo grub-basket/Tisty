@@ -1045,23 +1045,7 @@ impl Session {
     }
 
     fn settled(&mut self, told: Vec<Op>) {
-        if told.is_empty() {
-            return;
-        }
-        let many = told.len();
-        if let Err(e) = self.commit_all(told) {
-            witness::warn(
-                channel::SYNC,
-                "where a document's pages sit could not be settled",
-                &[("why", Fact::Why(e.to_string()))],
-            );
-            return;
-        }
-        witness::note(
-            channel::SYNC,
-            "a document that arrived names its pages in another order, and now the log agrees",
-            &[("count", Fact::Count(many))],
-        );
+        tisty_session::seat::settled(self, told);
     }
 
     pub fn dest(&self) -> Option<std::path::PathBuf> {
@@ -1110,55 +1094,11 @@ impl Session {
     }
 
     pub fn say_its_version(&mut self) -> tisty_core::Result<()> {
-        let who = self.config.device_id.clone();
-        match self.state.runs_to_say(&who, tisty_core::VERSION) {
-            Some(op) => self.commit(op),
-            None => Ok(()),
-        }
+        tisty_session::seat::say_its_version(self)
     }
 
     pub fn take_a_seat(&mut self) -> tisty_core::Result<()> {
-        let who = self.config.device_id.clone();
-        let shown = tisty_core::signing::mine(&self.paths, &who)
-            .as_ref()
-            .map(tisty_core::signing::shown);
-        if let Some(shown) = &shown {
-            tisty_core::vouched::confirm(self.paths.data(), &who, shown);
-            if tisty_core::vouched::confirmed(self.paths.data(), &who)
-                .is_some_and(|stood| &stood.key != shown)
-            {
-                witness::warn(
-                    channel::STORE,
-                    "this machine signs with a key other than the one it answered for, so the others will turn its history away",
-                    &[("at", Fact::Id(who.0.clone()))],
-                );
-            }
-        }
-        let starting = shown.is_some() && !self.state.keys.contains_key(&who);
-        if starting {
-            tisty_core::vouched::confirm_each(self.paths.data(), &self.state.keys);
-        }
-        if self.state.devices.contains(&who) {
-            if let Some(shown) = shown.filter(|_| starting) {
-                self.commit(Op::DeviceKey {
-                    d: who.clone(),
-                    p: shown,
-                })?;
-            }
-        } else if let Some(shown) = shown {
-            self.commit(Op::DeviceJoin {
-                d: who.clone(),
-                k: Some(tisty_core::DeviceKind::Machine),
-                p: Some(shown),
-            })?;
-        } else {
-            witness::warn(
-                channel::STORE,
-                "this machine has no key to say yet, so it takes its seat on a later sync",
-                &[],
-            );
-        }
-        self.say_name()
+        tisty_session::seat::take_a_seat(self)
     }
 
     /// Kept only while it differs from the system's own name, so a rename back follows the system again.
@@ -1175,12 +1115,7 @@ impl Session {
     }
 
     pub fn say_name(&mut self) -> tisty_core::Result<()> {
-        let who = self.config.device_id.clone();
-        let now = tisty_core::called::chosen(self.config.called.as_deref());
-        match tisty_core::called::told(&self.state, &who, now) {
-            Some(named) => self.commit(named),
-            None => Ok(()),
-        }
+        tisty_session::seat::say_name(self)
     }
 
     pub fn commit(&mut self, op: Op) -> tisty_core::Result<()> {
@@ -1235,12 +1170,20 @@ impl tisty_session::Desk for Session {
         &self.state
     }
 
+    fn config(&self) -> &Config {
+        &self.config
+    }
+
     fn page_and_store(&mut self) -> (&Paths, &mut Store, &State) {
         (&self.paths, &mut self.store, &self.state)
     }
 
     fn reload(&mut self) -> tisty_core::Result<bool> {
         Session::reload(self)
+    }
+
+    fn commit(&mut self, op: Op) -> tisty_core::Result<()> {
+        Session::commit(self, op)
     }
 
     fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {

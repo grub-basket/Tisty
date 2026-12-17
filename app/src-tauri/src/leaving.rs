@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use tauri::Manager;
 use tisty_core::Paths;
-use tisty_core::config::{Bound, CloudAt, Sync};
+use tisty_core::config::{CloudAt, Sync};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Current, Vault};
@@ -298,23 +298,7 @@ fn told_what_is_owed(app: &tauri::AppHandle) {
     }
 }
 
-/// A machine the person confirmed here moved away from this place, so this one stops instead of syncing alone.
-pub fn heeded(
-    said: Option<&str>,
-    data: &Path,
-    me: &tisty_core::DeviceId,
-    place: &str,
-) -> Option<Refusal> {
-    let word = tisty_core::moved::heeded(said, data, me, place)?;
-    Some(match tisty_core::config::bound(&word.to) {
-        Bound::Cloud { provider, email } => {
-            let shown = tisty_core::config::shown_of(provider);
-            Refusal::about("movedToCloud", format!("{shown} · {email}"))
-        }
-        Bound::Folder(named) => Refusal::about("movedAway", named.to_string()),
-        Bound::Alone => Refusal::of("movedAlone"),
-    })
-}
+pub use tisty_session::round::heeded;
 
 pub fn asked_to_unreach() -> bool {
     crate::waking::unreaching(&crate::waking::said())

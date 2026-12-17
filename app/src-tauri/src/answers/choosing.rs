@@ -15,16 +15,7 @@ pub(crate) fn restored_store(session: &Session) -> Option<PathBuf> {
         .then(|| session.paths.store())
 }
 
-pub(crate) fn went_back_on(
-    restored: Option<&Path>,
-    theirs: impl FnOnce() -> Option<String>,
-) -> bool {
-    restored.is_some_and(|store| {
-        theirs().is_some_and(|theirs| {
-            tisty_core::store::peek_identity(store).is_some_and(|ours| ours.trim() == theirs.trim())
-        })
-    })
-}
+pub(crate) use tisty_session::round::went_back_on;
 
 pub(crate) fn folder_way(data: &Path, dest: &str) -> Answer<Sync> {
     let at = PathBuf::from(dest);
