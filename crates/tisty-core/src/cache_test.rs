@@ -1788,9 +1788,11 @@ fn a_cache_of_another_schema_says_from_which_to_which_and_nothing_of_the_tasks()
     let diary = what_the_diary_says(&at);
     let line = diary
         .lines()
-        .find(|line| line.contains("an older cache was cleared for this version's schema"))
+        .find(|line| {
+            line.contains("an older cache was cleared for this version's schema")
+                && line.contains("from=3")
+        })
         .unwrap_or_else(|| panic!("{diary}"));
-    assert!(line.contains("from=3"), "{line}");
     assert!(line.contains(&format!("to={SCHEMA}")), "{line}");
     assert!(!diary.contains("CANARIO"), "{diary}");
 }

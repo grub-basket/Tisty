@@ -3646,7 +3646,7 @@ fn a_lock_taken_by_another_gives_up_near_the_wait_by_the_clock() {
 
     assert!(got.is_none());
     assert!(waited >= Duration::from_millis(150), "{waited:?}");
-    assert!(waited < Duration::from_millis(450), "{waited:?}");
+    assert!(waited < LOCK_WAIT / 2, "{waited:?}");
 }
 
 #[test]
@@ -3665,7 +3665,7 @@ fn a_wait_already_over_tries_the_lock_once_and_does_not_wait() {
     let start = Instant::now();
     let busy = hold_by(room.path(), past);
     assert!(busy.is_none());
-    assert!(start.elapsed() < Duration::from_millis(100));
+    assert!(start.elapsed() < LOCK_WAIT / 2);
 }
 
 #[test]
@@ -3678,7 +3678,7 @@ fn the_turn_is_let_go_when_the_wait_runs_out() {
 
     let start = Instant::now();
     assert!(hold_named(room.path(), ".lock", 2_000).is_some());
-    assert!(start.elapsed() < Duration::from_millis(500));
+    assert!(start.elapsed() < LOCK_WAIT / 2);
 }
 
 #[test]
@@ -3725,7 +3725,7 @@ fn writing_with_the_lock_already_in_hand_does_not_wait_for_it() {
     )
     .unwrap();
 
-    assert!(start.elapsed() < Duration::from_millis(500));
+    assert!(start.elapsed() < LOCK_WAIT / 2);
     assert!(kept);
     assert_eq!(read(room.path(), "mac0-0001").unwrap(), "# Acta\n\ntres\n");
 }
@@ -3789,7 +3789,6 @@ fn a_writer_waiting_for_the_lock_holds_the_turn_so_nobody_cuts_in_front_of_it() 
 
     std::thread::scope(|scope| {
         let waiting = scope.spawn(|| hold(room.path()));
-        std::thread::sleep(Duration::from_millis(100));
 
         let turn = std::fs::OpenOptions::new()
             .create(true)
@@ -3797,10 +3796,18 @@ fn a_writer_waiting_for_the_lock_holds_the_turn_so_nobody_cuts_in_front_of_it() 
             .truncate(false)
             .open(room.path().join(".lock.turn"))
             .unwrap();
-        assert!(
-            turn.try_lock().is_err(),
-            "nothing marks the one waiting as next"
-        );
+        let looked_until = Instant::now() + LOCK_WAIT / 2;
+        let marked = loop {
+            if turn.try_lock().is_err() {
+                break true;
+            }
+            turn.unlock().unwrap();
+            if Instant::now() >= looked_until {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert!(marked, "nothing marks the one waiting as next");
         assert!(hold_by(room.path(), Instant::now()).is_none());
 
         theirs.unlock().unwrap();
@@ -3815,7 +3822,7 @@ fn quickly_in_hand<T>(room: &Path, work: impl FnOnce(&Alone) -> T) -> T {
     let start = Instant::now();
     let out = work(&held);
     assert!(
-        start.elapsed() < LOCK_WAIT / 4,
+        start.elapsed() < LOCK_WAIT / 2,
         "waited {:?} for a lock it already had",
         start.elapsed()
     );

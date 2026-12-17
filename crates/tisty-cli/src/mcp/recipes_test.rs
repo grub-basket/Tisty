@@ -331,6 +331,8 @@ fn counted_runs(paths: &tisty_core::Paths) -> Vec<tisty_core::skill_runs::SkillR
 
 #[test]
 fn reading_the_handoff_guide_counts_one_use_by_the_agent_under_either_name() {
+    // The client is kept once per process; set before counting, another test cannot change it midway.
+    super::super::jsonrpc::speaking_as("claude-code");
     for topic in ["tisty-handoff", "handoff", " handoff "] {
         let (_root, paths) = homed(None);
         counted(&paths, topic, jiff::Timestamp::now());

@@ -105,6 +105,15 @@ fn something_that_is_not_a_hash_or_a_folder_without_a_repo_is_unknown() {
     assert_eq!(has_commit(outside.path(), "deadbeef"), None);
 }
 
+#[test]
+fn a_wait_asked_is_kept_between_the_person_s_own_and_a_minute() {
+    assert_eq!(asked_wait(None), WAITED_AT_MOST);
+    assert_eq!(asked_wait(Some("soon")), WAITED_AT_MOST);
+    assert_eq!(asked_wait(Some("1")), WAITED_AT_MOST);
+    assert_eq!(asked_wait(Some(" 20000 ")), Duration::from_secs(20));
+    assert_eq!(asked_wait(Some("999999999")), Duration::from_secs(60));
+}
+
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 

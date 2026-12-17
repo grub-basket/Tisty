@@ -222,7 +222,13 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         _mark(scope, "rust_fmt")
         return True
 
-    if path in ("rust-toolchain.toml", "features.toml", "clippy.toml", ".config/nextest.toml"):
+    if path in (
+        "rust-toolchain.toml",
+        "features.toml",
+        "clippy.toml",
+        ".config/nextest.toml",
+        ".cargo/config.toml",
+    ):
         _mark(scope, "rust", "rust_fmt", "rust_os", "installer", "guide_journey")
         return True
 

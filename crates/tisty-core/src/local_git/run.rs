@@ -2,9 +2,11 @@ use std::ffi::OsStr;
 use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 pub const WAITED_AT_MOST: Duration = Duration::from_millis(1_500);
+const LONGEST_ASKED: Duration = Duration::from_secs(60);
 const LOOKED_EVERY: Duration = Duration::from_millis(10);
 const SAID_AT_MOST: usize = 4 * 1024 * 1024;
 const READ_IN: usize = 64 * 1024;
@@ -28,6 +30,20 @@ impl Ran {
     }
 }
 
+// A test on a busy machine sets its own wait; the person's git keeps to WAITED_AT_MOST.
+fn waited() -> Duration {
+    static ASKED: OnceLock<Duration> = OnceLock::new();
+    *ASKED.get_or_init(|| asked_wait(std::env::var("TISTY_GIT_WAIT_MS").ok().as_deref()))
+}
+
+pub(crate) fn asked_wait(said: Option<&str>) -> Duration {
+    said.and_then(|said| said.trim().parse().ok())
+        .map(Duration::from_millis)
+        .map_or(WAITED_AT_MOST, |asked| {
+            asked.clamp(WAITED_AT_MOST, LONGEST_ASKED)
+        })
+}
+
 pub fn ran(cwd: &Path, args: &[&str]) -> Option<Ran> {
     ran_with(cwd, args, &[])
 }
@@ -35,12 +51,12 @@ pub fn ran(cwd: &Path, args: &[&str]) -> Option<Ran> {
 /// Given up once `deadline` passes, so a reading shared by many calls keeps to one allowance.
 pub fn ran_until(cwd: &Path, args: &[&str], deadline: Instant) -> Option<Ran> {
     let wait = deadline.checked_duration_since(Instant::now())?;
-    spoken(cwd, args, &[], Heard::Out, wait.min(WAITED_AT_MOST))
+    spoken(cwd, args, &[], Heard::Out, wait.min(waited()))
 }
 
 /// Set after the inherited ones are cleared, so a caller can point git at its own object store.
 pub fn ran_with(cwd: &Path, args: &[&str], env: &[(&str, &OsStr)]) -> Option<Ran> {
-    spoken(cwd, args, env, Heard::Out, WAITED_AT_MOST)
+    spoken(cwd, args, env, Heard::Out, waited())
 }
 
 /// What git said on stderr, in English whatever the person's language, so one refusal can be told
@@ -48,7 +64,7 @@ pub fn ran_with(cwd: &Path, args: &[&str], env: &[(&str, &OsStr)]) -> Option<Ran
 pub(crate) fn complained(cwd: &Path, args: &[&str], env: &[(&str, &OsStr)]) -> Option<Ran> {
     let mut english = vec![("LC_ALL", OsStr::new("C"))];
     english.extend_from_slice(env);
-    spoken(cwd, args, &english, Heard::Err, WAITED_AT_MOST)
+    spoken(cwd, args, &english, Heard::Err, waited())
 }
 
 #[derive(Clone, Copy)]

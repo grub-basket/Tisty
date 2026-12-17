@@ -30,6 +30,7 @@ use said::{Client, Heard};
 
 const HEARD_AT_MOST: u64 = 32 * 1024 * 1024;
 const SAME_STOP_NANOS: i128 = 10_000_000_000;
+const START_WINDOW_NANOS: i128 = 30_000_000_000;
 const CREATES_TASK: &str = "task_create";
 const TRANSFERS: &str = "file_transfer";
 const READS: &str = "workspace_read";
@@ -298,17 +299,7 @@ fn started(
     session: &Session,
     at: i128,
 ) -> Option<String> {
-    let window = at / 30_000_000_000;
-    let key = format!("start-{}-{window}", heard.source());
-    let first = match heard.session().is_empty() {
-        true => {
-            let cwd = folder_print(Call::read(raw).cwd());
-            let apart = Session::of(paths.cache(), &format!("unsessioned-{window}"));
-            apart.claim(&format!("{key}-{}-{cwd}", client.id()))
-        }
-        false => session.claim(&key),
-    };
-    if !first {
+    if !first_start(paths, client, heard, raw, session, at) {
         return None;
     }
     let cwd = Call::read(raw).cwd().to_string();
@@ -317,6 +308,37 @@ fn started(
     let ours = relayed_at_start(paths, settings, client, heard, &cwd, ours);
     let opening = crate::mcp::opening(paths, client.hand(heard), &ours)?;
     Some(client.started(&opening))
+}
+
+// A twin just past the window's edge still meets the claim made just before it.
+fn first_start(
+    paths: &Paths,
+    client: Client,
+    heard: &Heard,
+    raw: &[u8],
+    session: &Session,
+    at: i128,
+) -> bool {
+    let claim = |window: i128| {
+        let key = format!("start-{}-{window}", heard.source());
+        match heard.session().is_empty() {
+            true => {
+                let cwd = folder_print(Call::read(raw).cwd());
+                let apart = Session::of(paths.cache(), &format!("unsessioned-{window}"));
+                (apart, format!("{key}-{}-{cwd}", client.id()))
+            }
+            false => (session.clone(), key),
+        }
+    };
+    let window = at / START_WINDOW_NANOS;
+    let (before, key) = claim(window - 1);
+    // A claim still being written has no time yet: it was made just now.
+    let twin = before.claimed(&key)
+        && before
+            .claimed_when(&key)
+            .is_none_or(|then| (0..START_WINDOW_NANOS).contains(&(at - then)));
+    let (here, key) = claim(window);
+    !twin && here.claim_at(&key, at)
 }
 
 #[cfg(tisty_flag = "relay")]

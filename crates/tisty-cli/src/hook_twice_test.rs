@@ -127,6 +127,32 @@ fn a_start_in_the_same_session_a_half_minute_later_speaks_again() {
     assert!(later.is_some());
 }
 
+#[test]
+fn two_starts_of_one_session_on_either_side_of_a_window_s_edge_speak_once() {
+    let home = registered();
+    let start = json!({ "session_id": "s1", "source": "startup" });
+
+    let first = run(&home, Client::Devin, "start", &start, 29 * SECOND);
+    let twin = run(&home, Client::ClaudeCode, "start", &start, 31 * SECOND);
+    let later = run(&home, Client::Devin, "start", &start, 60 * SECOND);
+
+    assert!(first.is_some());
+    assert_eq!(twin, None);
+    assert!(later.is_some(), "a silent twin keeps no later start quiet");
+}
+
+#[test]
+fn two_sessionless_starts_on_either_side_of_a_window_s_edge_speak_once() {
+    let home = registered();
+    let start = sessionless("/work/a");
+
+    let first = run(&home, Client::ClaudeCode, "start", &start, 29 * SECOND);
+    let twin = run(&home, Client::ClaudeCode, "start", &start, 31 * SECOND);
+
+    assert!(first.is_some());
+    assert_eq!(twin, None);
+}
+
 fn sessionless(cwd: &str) -> Value {
     json!({ "source": "startup", "cwd": cwd })
 }

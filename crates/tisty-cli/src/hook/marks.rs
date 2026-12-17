@@ -34,6 +34,7 @@ impl Mark {
     }
 }
 
+#[derive(Clone)]
 pub struct Session {
     at: PathBuf,
 }
@@ -159,6 +160,15 @@ impl Session {
     }
 
     pub fn claim(&self, key: &str) -> bool {
+        self.claimed_with(key, b"1")
+    }
+
+    /// A claim that keeps when it was made, for a later one to tell how far apart they came.
+    pub fn claim_at(&self, key: &str, at: i128) -> bool {
+        self.claimed_with(key, at.to_string().as_bytes())
+    }
+
+    fn claimed_with(&self, key: &str, said: &[u8]) -> bool {
         if std::fs::create_dir_all(&self.at).is_err() {
             return false;
         }
@@ -166,12 +176,20 @@ impl Session {
             .write(true)
             .create_new(true)
             .open(self.claim_file(key))
-            .and_then(|mut file| file.write_all(b"1"))
+            .and_then(|mut file| file.write_all(said))
             .is_ok()
     }
 
     pub fn claimed(&self, key: &str) -> bool {
         self.claim_file(key).exists()
+    }
+
+    pub fn claimed_when(&self, key: &str) -> Option<i128> {
+        std::fs::read_to_string(self.claim_file(key))
+            .ok()?
+            .trim()
+            .parse()
+            .ok()
     }
 
     pub fn release(&self, key: &str) {
