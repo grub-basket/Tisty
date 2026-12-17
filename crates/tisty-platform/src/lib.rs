@@ -29,15 +29,18 @@ mod system;
 #[cfg(target_os = "macos")]
 #[path = "macos/mod.rs"]
 mod system;
-#[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
+#[cfg(all(unix, not(any(target_vendor = "apple", target_os = "android"))))]
 #[path = "linux/mod.rs"]
 mod system;
 #[cfg(target_os = "android")]
 #[path = "android/mod.rs"]
 mod system;
+#[cfg(target_os = "ios")]
+#[path = "ios/mod.rs"]
+mod system;
 // Built for the tests too, so a computer proves what a phone keeps.
-#[cfg(any(target_os = "android", test))]
-#[path = "android/installed.rs"]
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+#[path = "phone/installed.rs"]
 pub mod installed;
 #[cfg(unix)]
 mod unix;

@@ -128,6 +128,28 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["rust_fmt"])
         self.assertFalse(scope["window"])
 
+    def test_ios_tauri_config_runs_the_ios_and_android_crate_checks_without_the_window(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            ["app/mobile/src-tauri/tauri.ios.conf.json"], "pull_request"
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["rust"])
+        self.assertTrue(scope["rust_fmt"])
+        self.assertFalse(scope["window"])
+
+    def test_phone_and_ios_platform_files_run_rust_and_the_os_matrix(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            [
+                "crates/tisty-platform/src/ios/facts.rs",
+                "crates/tisty-platform/src/phone/identity.rs",
+                "crates/tisty-carrier/src/platform/ios/mod.rs",
+            ],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["rust"])
+        self.assertTrue(scope["rust_os"])
+
     def test_phone_reminders_run_rust_and_their_manifest_the_notices(self) -> None:
         scope, unclassified = ci_scope.classify(
             [

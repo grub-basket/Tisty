@@ -231,6 +231,30 @@ jobs:
           } >> "$GITHUB_ENV"
       - run: cargo check --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --target aarch64-linux-android
 
+  # The same shell for the iPhone and its simulator: the crates take the phone's branch there too, not Linux's.
+  crates-on-ios:
+    name: check / ios
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v1-rust
+          shared-key: crates-on-ios
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The page is the window job's to build and test: the shell's context only needs its folder here.
+      - run: mkdir -p app/mobile/dist
+      - run: cargo check -p tisty-mobile --target aarch64-apple-ios-sim
+      - run: cargo check -p tisty-mobile --target aarch64-apple-ios
+
   # The phone's shell built as Tauri builds it, Kotlin and Gradle included, for arm64 alone.
   apk-on-android:
     name: build / android arm64 apk
@@ -278,7 +302,7 @@ jobs:
   tests:
     name: tests
     if: always()
-    needs: [changes, test, test-mac, crates-on-linux, crates-on-android, apk-on-android, installer, desktop]
+    needs: [changes, test, test-mac, crates-on-linux, crates-on-android, crates-on-ios, apk-on-android, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -295,6 +319,7 @@ jobs:
           ON_MAC: ${{ needs.test-mac.result }}
           ON_LINUX: ${{ needs.crates-on-linux.result }}
           ON_ANDROID: ${{ needs.crates-on-android.result }}
+          ON_IOS: ${{ needs.crates-on-ios.result }}
           APK: ${{ needs.apk-on-android.result }}
           INSTALLER: ${{ needs.installer.result }}
           WINDOW: ${{ needs.changes.outputs.window }}
@@ -314,6 +339,8 @@ jobs:
             || { echo "::error::the Linux crate tests ended as $ON_LINUX"; exit 1; }
           [ "$ON_ANDROID" = "success" ] || { [ "$RUST" = "false" ] && [ "$ON_ANDROID" = "skipped" ]; } \
             || { echo "::error::the Android crate check ended as $ON_ANDROID"; exit 1; }
+          [ "$ON_IOS" = "success" ] || { [ "$RUST" = "false" ] && [ "$ON_IOS" = "skipped" ]; } \
+            || { echo "::error::the iOS crate check ended as $ON_IOS"; exit 1; }
           [ "$APK" = "success" ] || { [ "$RUST" = "false" ] && [ "$APK" = "skipped" ]; } \
             || { echo "::error::the Android APK build ended as $APK"; exit 1; }
           [ "$INSTALLER" = "success" ] || { [ "$NEED_INSTALLER" = "false" ] && [ "$INSTALLER" = "skipped" ]; } \
