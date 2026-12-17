@@ -1431,6 +1431,7 @@
   "clashFront": "Something wrote in this document while you had it open here, and you both changed its properties. Saving yours keeps your properties whole and everything else it wrote.",
   "clashFrontToo": "Its properties clash too: saving yours keeps yours whole.",
   "saveTurnLost": "This window could not save this document any more. Your words are still here: open the document again to save them.",
+  "saveNotYet": "What you last wrote isn't saved yet. Tisty keeps trying on its own; don't close it until this notice goes away.",
   "clashLook": "Read it again",
   "clashSure": "What you wrote here was never saved. Reading it again takes it away.",
   "intoItself": "A folder cannot go inside itself",

@@ -51,7 +51,10 @@ export const caretFor = (file: string): number | undefined => {
 export function useLeftDoc(chosen: Chosen, setChosen: Dispatch<SetStateAction<Chosen>>) {
   const [left] = useState(docLeftOpen);
   const shown = chosen.named === "docs" && chosen.doc ? chosen.doc : null;
-  useEffect(() => leftOn(shown), [shown]);
+  const passing = chosen.named === "keeping";
+  useEffect(() => {
+    if (!passing) leftOn(shown);
+  }, [shown, passing]);
   useEffect(() => {
     if (!left) return;
     let live = true;

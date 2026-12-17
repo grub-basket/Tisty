@@ -1431,6 +1431,7 @@
   "clashFront": "Algo escribió en este documento mientras lo tenías abierto aquí, y los dos cambiaron sus propiedades. Guardar lo tuyo deja tus propiedades enteras y conserva todo lo demás que escribió.",
   "clashFrontToo": "Las propiedades también chocan: guardar lo tuyo deja las tuyas enteras.",
   "saveTurnLost": "Esta ventana ya no podía guardar este documento. Tu texto sigue aquí: vuelve a abrir el documento para guardarlo.",
+  "saveNotYet": "Lo último que escribiste aún no está guardado. Tisty lo vuelve a intentar solo; no lo cierres hasta que este aviso se vaya.",
   "clashLook": "Volver a leerlo",
   "clashSure": "Lo que escribiste aquí no llegó a guardarse. Volver a leerlo se lo lleva.",
   "intoItself": "Una carpeta no puede ir dentro de sí misma",

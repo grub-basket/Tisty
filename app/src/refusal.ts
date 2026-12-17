@@ -475,6 +475,12 @@ const MEGABYTE = 1_000_000;
 const roomOf = (bytes: number) =>
   bytes > 0 && bytes % MEGABYTE === 0 ? `${bytes / MEGABYTE} MB` : weigh(bytes);
 
+export const saidForPeople = (problem: unknown): boolean => {
+  if (problem instanceof Refused) return true;
+  const code = (problem as Refusal | undefined)?.code;
+  return typeof code === "string" && code !== "internal" && isKnown(code);
+};
+
 export function plainly(problem: unknown): string {
   if (problem instanceof Refused) return sayIn(dictionaryOf(locale()))(problem.code);
   const refusal = problem as Refusal | undefined;

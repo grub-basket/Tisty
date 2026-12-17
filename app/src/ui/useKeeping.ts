@@ -9,10 +9,11 @@ import {
   useState,
 } from "react";
 import { docOpened, noteTrouble } from "../core";
+import { letAsideGo } from "../keptAside";
 import { t } from "../locales";
 import { ownSince, wroteHere } from "../ownWrites";
 import { type Backoff, backoff, beat } from "../pacing";
-import { saidPlainly } from "../refusal";
+import { saidForPeople, saidPlainly } from "../refusal";
 import { allUnanswered, codeOf, refusedForGood, stuck, turned, unansweredWords } from "../saving";
 import { type Clash, type Read, remembered, savedOnce } from "../weaving";
 
@@ -29,6 +30,7 @@ interface Hands {
   lastRead: RefObject<Map<string, Read>>;
   onScreen: RefObject<string | null>;
   held: RefObject<Held | null>;
+  pageRead: RefObject<number>;
   // A round that came while a save was in flight is read once the save lands, not dropped.
   missed: RefObject<boolean>;
   setClashed: Dispatch<SetStateAction<Clash | null>>;
@@ -47,8 +49,13 @@ const sameClash = (was: Clash | null, now: Clash) =>
 const lateFromCore = (problem: unknown) =>
   codeOf(problem) === "saveLate" && Boolean((problem as { name?: string } | null)?.name);
 
+const unsavedSaid = (problem: unknown) => {
+  const said = saidPlainly(problem);
+  return refusedForGood(problem) || saidForPeople(problem) ? said : t("saveNotYet");
+};
+
 export function useKeeping(hands: Hands) {
-  const { shaped, typed, lastRead, onScreen, held, missed, setClashed } = hands;
+  const { shaped, typed, lastRead, onScreen, held, pageRead, missed, setClashed } = hands;
   const { onKept, onError, onSent, onWoven } = hands;
   const { onUnsaved, onSaved } = hands;
   const [saving, setSaving] = useState(false);
@@ -71,6 +78,20 @@ export function useKeeping(hands: Hands) {
   }, []);
   // Who chose «mine» still means it when the retry goes, or it would clash again.
   const standing = useRef(new Set<string>());
+  const retrying = useRef(new Set<string>());
+  const failing = useRef(new Set<string>());
+  const asideOn = useRef(new Map<string, number>());
+  const caughtUp = useCallback(
+    (id: string) => {
+      const read = asideOn.current.get(id);
+      asideOn.current.delete(id);
+      failing.current.delete(id);
+      if (read !== undefined && read === pageRead.current && onScreen.current === id)
+        letAsideGo(id);
+      onSaved?.(id);
+    },
+    [pageRead, onScreen, onSaved],
+  );
   const retaken = useRef(new Set<string>());
   // Telling a save reloads every paper and nudges the sync, so saves made mid-typing are told at the pause.
   const told = useRef(new Map<string, string>());
@@ -128,6 +149,7 @@ export function useKeeping(hands: Hands) {
     (id: string, text: string, mineStands = standing.current.has(id)) => {
       setSaving(true);
       if (mineStands) standing.current.add(id);
+      const byRetry = retrying.current.has(id);
       const wrote_at = typed.current;
       const newest = () =>
         typed.current === wrote_at || (held.current?.id === id && held.current.body === text);
@@ -141,7 +163,7 @@ export function useKeeping(hands: Hands) {
           setHeldOpen((was) => (was === id ? null : was));
           setClashed(null);
           setSaved((many) => many + 1);
-          onSaved?.(id);
+          caughtUp(id);
           if (fresh) {
             remembered(lastRead.current, id, { text, print: fresh.print });
             tellKept(fresh, id);
@@ -183,6 +205,8 @@ export function useKeeping(hands: Hands) {
           if (refusedForGood(e)) {
             standing.current.delete(id);
             setClashed(null);
+            if (code !== "noSuchDoc" && onScreen.current === id)
+              asideOn.current.set(id, pageRead.current);
           }
           if (code === "documentHeldOpen") {
             setHeldOpen(id);
@@ -194,8 +218,15 @@ export function useKeeping(hands: Hands) {
             // Each refused autosave tells the same clash again: the bar stays put and only its words move.
             const now = { torn: (e as Clash).torn, front: (e as Clash).front };
             setClashed((was) => (sameClash(was, now) ? was : now));
-          } else if (onUnsaved) onUnsaved(id, saidPlainly(e));
-          else onError(saidPlainly(e));
+          } else {
+            const again = !refusedForGood(e);
+            if (again && live.current) retryOf(id).later();
+            if (again && byRetry && failing.current.has(id)) return;
+            if (again) failing.current.add(id);
+            const said = unsavedSaid(e);
+            if (onUnsaved) onUnsaved(id, said);
+            else onError(said);
+          }
         })
         .finally(() => {
           setSaving(false);
@@ -212,11 +243,12 @@ export function useKeeping(hands: Hands) {
       lastRead,
       onScreen,
       held,
+      pageRead,
       missed,
       setClashed,
       onError,
       onUnsaved,
-      onSaved,
+      caughtUp,
       tellKept,
       onWoven,
       stalled,
@@ -257,9 +289,14 @@ export function useKeeping(hands: Hands) {
   }, [flush, keep, held]);
 
   resending.current = (id: string) => {
-    if (held.current?.id === id) return flush();
-    const words = unansweredWords(id);
-    if (words !== undefined) return keep(id, words);
+    retrying.current.add(id);
+    try {
+      if (held.current?.id === id) return flush();
+      const words = unansweredWords(id);
+      if (words !== undefined) return keep(id, words);
+    } finally {
+      retrying.current.delete(id);
+    }
   };
 
   const hold = useCallback(
@@ -279,6 +316,7 @@ export function useKeeping(hands: Hands) {
     if (dropped === undefined) return;
     standing.current.delete(dropped);
     retaken.current.delete(dropped);
+    failing.current.delete(dropped);
     retries.current.get(dropped)?.reset();
     setHeldOpen((was) => (was === dropped ? null : was));
   }, [pace, held]);
@@ -305,5 +343,6 @@ export function useKeeping(hands: Hands) {
     hold,
     drop,
     mineStands,
+    caughtUp,
   };
 }

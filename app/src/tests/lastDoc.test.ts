@@ -117,3 +117,31 @@ describe("opening again on the document left open", () => {
     expect(last.caretFor("a.md")).toBe(4);
   });
 });
+
+describe("passing through the settings", () => {
+  const docsChosen: Chosen = { named: "docs", doc: "a.md" };
+
+  it("keeps the document and its caret when the same document is back", async () => {
+    const last = await load();
+    const { rerender } = renderHook(({ chosen }) => last.useLeftDoc(chosen, vi.fn()), {
+      initialProps: { chosen: docsChosen },
+    });
+    last.caretLeft("a.md", 12);
+    rerender({ chosen: { named: "keeping" } as Chosen });
+    expect(last.docLeftOpen()).toBe("a.md");
+    rerender({ chosen: docsChosen });
+    expect(last.caretFor("a.md")).toBe(12);
+    expect(last.docLeftOpen()).toBe("a.md");
+  });
+
+  it("still forgets the document when another view is chosen", async () => {
+    const last = await load();
+    const { rerender } = renderHook(({ chosen }) => last.useLeftDoc(chosen, vi.fn()), {
+      initialProps: { chosen: docsChosen },
+    });
+    last.caretLeft("a.md", 12);
+    rerender({ chosen: { named: "tasks", slice: "today" } as Chosen });
+    expect(last.docLeftOpen()).toBeNull();
+    expect(last.caretFor("a.md")).toBeUndefined();
+  });
+});

@@ -220,6 +220,7 @@ export default function Docs({
   const onScreen = useRef<string | null>(null);
   const held = useRef<Held | null>(null);
   const missed = useRef(false);
+  const pageRead = useRef(0);
   const [clashed, setClashed] = useState<Clash | null>(null);
   const looked = open?.file ?? null;
   const { onError, onUnsaved, onSaved } = useOwnedNotices({ tell, ...notices, onScreen, looked });
@@ -235,8 +236,9 @@ export default function Docs({
     hold,
     drop,
     mineStands,
+    caughtUp,
   } = useKeeping({
-    ...{ shaped, typed, lastRead, onScreen, held, missed, setClashed, onKept, onError },
+    ...{ shaped, typed, lastRead, onScreen, held, pageRead, missed, setClashed, onKept, onError },
     ...{ onUnsaved, onSaved, onSent: sent, onWoven: wovenIn },
   });
   const turn = useRef(0);
@@ -287,6 +289,7 @@ export default function Docs({
   const reread = useCallback(async (file: string) => {
     const { body: text, print } = await docOpened(file, turned());
     remembered(lastRead.current, file, { text, print });
+    pageRead.current += 1;
     shaped.current = text;
     setBody(text);
     setPacked(crowd(text));
@@ -363,6 +366,7 @@ export default function Docs({
     if (!still || !asked) {
       drop();
       turn.current += 1;
+      pageRead.current += 1;
       setOpen(null);
       setBody("");
     }
@@ -426,6 +430,7 @@ export default function Docs({
           remembered(lastRead.current, wanted.file, { text: base, print });
         if (left) hold({ id: wanted.file, body: text });
         else remembered(lastRead.current, wanted.file, { text, print });
+        pageRead.current += 1;
         shaped.current = text;
         // Words woven in by the window's own save are already told; reading them back is no reason to forget it.
         setStirred((was) => astir || (was && before === wanted.file));
@@ -480,6 +485,7 @@ export default function Docs({
     if (back) {
       // A chapter moved and moved back inside the beat would otherwise be written in the order it passed through.
       setWaiting(false);
+      caughtUp(open.file);
       cut(open.file);
       if (held.current?.id === open.file) drop();
       return;

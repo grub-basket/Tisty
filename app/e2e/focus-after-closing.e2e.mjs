@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { agentOn, envOf } from "./agent.mjs";
 import { formulaWindow } from "./pieces.mjs";
-import { driving, gone, inSheet, kept, keyed, savedMarkdown, seen, SLOW, welcomed, written } from "./session.mjs";
+import { driving, gone, inSheet, kept, keyed, pressed, savedMarkdown, seen, SLOW, welcomed, written } from "./session.mjs";
 
 const run = driving("focus-after-closing");
 const TITLE = "Foco que vuelve";
@@ -94,4 +94,21 @@ describe("keys after closing what was opened over the page", { concurrency: fals
     const after = readFileSync(before.file, "utf8");
     assert.equal(after.split(/\r?\n/)[0], before.text.split(/\r?\n/)[0], `the key landed in the title:\n${after}`);
   });
+
+  for (const [how, leave] of [
+    ["Escape", () => run.browser.keys(["Escape"])],
+    ["its back button", async () => (await run.browser.$('button[aria-label="Volver a Tisty"]')).click()],
+  ])
+    it(`writes after Settings is closed with ${how}`, async () => {
+      const name = how === "Escape" ? "ajustes" : "volver";
+      await page(name);
+      await run.browser.pause(1000);
+      await pressed(run.browser, "nav-keeping");
+      await (await run.browser.$('button[aria-label="Volver a Tisty"]')).waitForDisplayed({ timeout: SLOW });
+      await leave();
+      await written(run.browser, `Donde escribia ${name}`);
+      await run.browser.pause(1000);
+      await keyed(run.browser, "w");
+      await landed(name, "w");
+    });
 });

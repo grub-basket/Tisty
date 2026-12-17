@@ -1431,6 +1431,7 @@
   "clashFront": "Quelque chose a écrit dans ce document pendant que tu l'avais ouvert ici, et vous avez tous les deux changé ses propriétés. Enregistrer le tien garde tes propriétés entières et tout le reste de ce qui a été écrit.",
   "clashFrontToo": "Ses propriétés entrent aussi en conflit : enregistrer le tien garde les tiennes entières.",
   "saveTurnLost": "Cette fenêtre ne peut plus enregistrer ce document. Tes mots sont toujours là : rouvre le document pour les enregistrer.",
+  "saveNotYet": "Ce que tu as écrit en dernier n'est pas encore enregistré. Tisty réessaie tout seul ; ne le ferme pas tant que cet avis n'est pas parti.",
   "clashLook": "Le relire",
   "clashSure": "Ce que tu as écrit ici n'a jamais été enregistré. Le relire l'efface.",
   "intoItself": "Un dossier ne peut pas aller à l'intérieur de lui-même",
