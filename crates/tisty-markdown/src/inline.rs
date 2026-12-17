@@ -391,6 +391,13 @@ fn lone_tag(drawn: &str) -> Option<usize> {
     (depth == 0).then_some(end)
 }
 
+pub(crate) fn as_written(piece: Range<usize>, text: &str, placed: bool, out: &mut String) {
+    match placed {
+        true => placed_words(piece, text, out),
+        false => words(&text[piece], out),
+    }
+}
+
 // An entity shows other letters than it is written with, so it is moved whole like a picture.
 fn placed_words(piece: Range<usize>, text: &str, out: &mut String) {
     let solid = if entity(&text[piece.clone()]) {

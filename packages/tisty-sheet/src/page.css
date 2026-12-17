@@ -679,6 +679,10 @@ a.card:hover,
   color: var(--tisty-faint);
   overflow-wrap: anywhere;
 }
+.html-source {
+  color: var(--tisty-soft);
+  white-space: pre-wrap;
+}
 .refdef-label {
   color: var(--tisty-soft);
   font-weight: 550;

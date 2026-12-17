@@ -1,3 +1,4 @@
+import { taken } from "./steps.mjs";
 
 export const WRITING = [
   "# Título del documento", "",
@@ -128,6 +129,12 @@ const ITEMS_UNDER_ONE = "# Listas\n\n- uno\n    - sub a\n    - sub b\n- dos\n";
 
 const FOLD_AT_THE_END =
   "# Marcas\n\nAntes y más\n\n:::details Plegable\n\nContenido\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n:::\n";
+
+const htmlSourceShows = async (frame, words) => {
+  await drawnFirst(frame);
+  const seen = await frame.evaluate(() => [...document.querySelectorAll(".page .html-source")].map((one) => one.textContent));
+  if (!seen.includes(words)) throw new Error(`no ${words} drawn as source: the page has ${JSON.stringify(seen)}`);
+};
 
 const caretInWords = async (frame, words, offset) => {
   await drawnFirst(frame);
@@ -3126,6 +3133,64 @@ export const CASES = [
     },
     was: "",
     now: "# Ho",
+  },
+  {
+    name: "unknownTagLineTypedAroundAParagraphStaysShownAndWritten",
+    doc: "hola mundo\n",
+    run: async ({ clickAt, typed, frame }) => {
+      await clickAt("hola", true);
+      await typed("<");
+      await clickAt("mundo");
+      await typed(">");
+      await htmlSourceShows(frame, "<hola mundo>");
+      await typed(" x");
+    },
+    want: "<hola mundo> x\n",
+  },
+  {
+    name: "unknownTagLineOpenedWithShowsAndTakesTyping",
+    doc: "Antes\n\n<TODO>\n\nDespués\n",
+    run: async ({ clickAt, typed, frame }) => {
+      await htmlSourceShows(frame, "<TODO>");
+      await clickAt("TODO");
+      await typed("s");
+    },
+    want: "Antes\n\n<TODOs>\n\nDespués\n",
+  },
+  {
+    name: "unknownTagLineBackspaceOnItsCloseKeepsEveryByte",
+    doc: "Antes\n\n<TODO>\n\nDespués\n",
+    run: async ({ clickAt, press, frame }) => {
+      await htmlSourceShows(frame, "<TODO>");
+      await clickAt("TODO");
+      await press("ArrowRight");
+      await press("Backspace");
+    },
+    want: "Antes\n\n<TODO\n\nDespués\n",
+  },
+  {
+    name: "unknownTagLinePastedAsPlainTextIsWrittenAndShown",
+    doc: "Antes\n",
+    run: async (hands) => {
+      await hands.clickAt("Antes");
+      await hands.press("Enter");
+      await taken(hands, ["paste", { plain: "<sin espacio>" }]);
+      await htmlSourceShows(hands.frame, "<sin espacio>");
+    },
+    want: /^Antes\n\n<sin espacio>\n*$/,
+  },
+  {
+    name: "unknownTagLineCopiedCarriesItWithoutBackslashOrEntities",
+    doc: "Antes\n\n<hola mundo>\n\nDespués\n",
+    run: async ({ clickAt, command, copied, frame }) => {
+      await htmlSourceShows(frame, "<hola mundo>");
+      await clickAt("hola mundo");
+      await command("a");
+      const said = await copied();
+      if (!said.includes("<hola mundo>") || /\\<|&lt;|&amp;/.test(said)) throw new Error(`the page carried ${JSON.stringify(said)}`);
+    },
+    was: "",
+    now: "",
   },
 ];
 

@@ -166,3 +166,67 @@ fn a_card_to_a_heading_names_its_document_alone() {
         "{drawn}"
     );
 }
+
+#[cfg(feature = "html")]
+#[test]
+fn a_line_that_is_only_an_unknown_tag_is_shown_as_its_words() {
+    for (text, shown) in [
+        ("<hola mundo>\n", "&lt;hola mundo&gt;"),
+        ("<sin espacio>\n", "&lt;sin espacio&gt;"),
+        ("<TODO>\n", "&lt;TODO&gt;"),
+        ("Antes.\n\n<TODO>\n\nDespués.\n", "&lt;TODO&gt;"),
+        ("- <TODO>\n", "&lt;TODO&gt;"),
+        ("> <TODO>\n", "&lt;TODO&gt;"),
+    ] {
+        let drawn = page(text);
+        assert!(drawn.contains(shown), "{text:?} drew {drawn}");
+        assert!(
+            drawn.contains("class=\"html-source\""),
+            "{text:?} drew {drawn}"
+        );
+    }
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn a_line_that_is_only_an_unknown_tag_is_written_on_as_its_bytes() {
+    let drawn = tisty_markdown::html_placed(&read("Antes.\n\n<hola mundo>\n"));
+    assert!(
+        drawn.contains("<p class=\"html-source\" data-at=\"8-21\"><span data-src=\"8-20\">&lt;hola mundo&gt;</span></p>"),
+        "{drawn}"
+    );
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn html_that_shows_something_or_is_a_comment_is_drawn_as_html() {
+    let drawn =
+        page("<div align=\"center\">\nhi\n</div>\n\n<!-- a hint -->\n\n<img src=\"a.png\">\n");
+    assert!(!drawn.contains("html-source"), "{drawn}");
+    assert!(drawn.contains("<img src=\"a.png\">"), "{drawn}");
+    assert!(!drawn.contains("a hint"), "{drawn}");
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn a_tag_the_page_knows_stays_html_even_when_it_shows_nothing() {
+    for text in [
+        "<div class=\"x\">\n\n**Hola**\n\n</div>\n",
+        "<a name=\"top\"></a>\n",
+        "<picture>\n<source srcset=\"d.png\">\n<img src=\"a.png\">\n</picture>\n",
+    ] {
+        let drawn = page(text);
+        assert!(!drawn.contains("html-source"), "{text:?} drew {drawn}");
+    }
+}
+
+#[cfg(feature = "html")]
+#[test]
+fn unknown_tags_over_lines_of_a_quote_are_shown_but_not_written_on() {
+    let drawn = tisty_markdown::html_placed(&read("> <TODO>\n> <FOO>\n"));
+    assert!(
+        drawn.contains("<span contenteditable=\"false\">&lt;TODO&gt;\n&lt;FOO&gt;</span>"),
+        "{drawn}"
+    );
+    assert!(!drawn.contains("data-src=\""), "{drawn}");
+}

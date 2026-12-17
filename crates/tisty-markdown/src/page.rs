@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use crate::inline::{Told, escaped, signed_sourced, sourced};
+use crate::inline::{Told, as_written, escaped, signed_sourced, sourced};
 use crate::{Block, Callout, Column, Doc, Holds, Kind, Lean, values};
 
 #[derive(Clone, Copy)]
@@ -383,11 +383,14 @@ pub(crate) fn draw_as(block: &Block, text: &str, drawing: &Drawing, at: &str, ou
             table_shut(columns, &read, body, out);
         }
         Kind::Html => {
-            let _ = write!(
-                out,
-                "<div {at}>{}</div>",
-                cleaned(&unquoted_lines(&text[block.at.clone()]), drawing.aligned)
-            );
+            let said = unquoted_lines(&text[block.at.clone()]);
+            let drawn = cleaned(&said, drawing.aligned);
+            match known_tag(&said) || shows_something(&drawn) {
+                true => {
+                    let _ = write!(out, "<div {at}>{drawn}</div>");
+                }
+                false => html_source(block, text, &said, drawing.placed, at, out),
+            }
         }
         Kind::Rule => {
             let _ = write!(out, "<hr {at}>");
@@ -697,6 +700,68 @@ pub(crate) fn unquoted_lines(source: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+#[cfg(feature = "html")]
+fn known_tag(said: &str) -> bool {
+    static KNOWN: std::sync::LazyLock<std::collections::HashSet<&'static str>> =
+        std::sync::LazyLock::new(|| {
+            let builder = ammonia::Builder::default();
+            let mut known = builder.clone_tags();
+            known.extend(builder.clone_clean_content_tags());
+            known
+        });
+    let opened = said.trim_start().strip_prefix('<').unwrap_or_default();
+    let opened = opened.strip_prefix('/').unwrap_or(opened);
+    let name: String = opened
+        .chars()
+        .take_while(|one| one.is_ascii_alphanumeric() || *one == '-')
+        .collect::<String>()
+        .to_ascii_lowercase();
+    !name.starts_with(|one: char| one.is_ascii_alphabetic()) || KNOWN.contains(name.as_str())
+}
+
+#[cfg(not(feature = "html"))]
+fn known_tag(_: &str) -> bool {
+    true
+}
+
+fn shows_something(drawn: &str) -> bool {
+    let lowered = drawn.to_ascii_lowercase();
+    if ["<img", "<hr", "<br"]
+        .iter()
+        .any(|one| lowered.contains(one))
+    {
+        return true;
+    }
+    let mut inside = false;
+    drawn.chars().any(|one| match one {
+        '<' => {
+            inside = true;
+            false
+        }
+        '>' => {
+            inside = false;
+            false
+        }
+        _ => !inside && !one.is_whitespace(),
+    })
+}
+
+fn html_source(block: &Block, text: &str, said: &str, placed: bool, at: &str, out: &mut String) {
+    let written = text[block.at.clone()].trim_end_matches(['\r', '\n']);
+    let said = said.trim_end_matches(['\r', '\n']);
+    let _ = write!(out, "<p class=\"html-source\" {at}>");
+    match (placed, said == written) {
+        (true, true) => as_written(block.at.start..block.at.start + said.len(), text, true, out),
+        (true, false) => {
+            out.push_str("<span contenteditable=\"false\">");
+            as_written(0..said.len(), said, false, out);
+            out.push_str("</span>");
+        }
+        (false, _) => as_written(0..said.len(), said, false, out),
+    }
+    out.push_str("</p>");
 }
 
 #[cfg_attr(not(feature = "html"), allow(unused_variables))]
