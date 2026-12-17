@@ -61,6 +61,7 @@ tisty-contracts = { path = "../../contracts/dist/rust" }
 tisty-envelope.workspace = true
 tisty-share-proto = { workspace = true, features = ["mint"] }
 tisty-sharing.workspace = true
+tisty-session.workspace = true
 tisty-help.workspace = true
 tisty-markdown = { workspace = true, features = ["default"] }
 tisty-nl.workspace = true

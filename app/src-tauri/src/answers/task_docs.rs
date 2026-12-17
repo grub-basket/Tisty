@@ -411,31 +411,11 @@ fn behind(session: &Session, raw: &str, file: &str, tz: &str, anyway: bool) -> A
     }
 }
 
-fn settled_after(session: &mut Session, id: TaskId) {
+pub(crate) fn settled_after(session: &mut Session, id: TaskId) {
     if let Some(file) = file_of(session, id) {
         session.corpus.forget(&file);
     }
     let _ = session.reload();
-}
-
-pub(crate) fn closing_words(
-    session: &mut Session,
-    id: TaskId,
-    summary: Option<&str>,
-) -> tisty_core::round::Closing {
-    let open = &mut *session;
-    let closing =
-        tisty_core::round::closing_words(&open.paths, &mut open.store, &open.state, id, summary);
-    if summary.is_some_and(|one| !one.trim().is_empty()) {
-        settled_after(session, id);
-    }
-    closing
-}
-
-pub(crate) fn round_cleared(session: &mut Session, id: TaskId, said: &str) {
-    let open = &mut *session;
-    tisty_core::round::round_cleared(&open.paths, &mut open.store, &open.state, id, said);
-    settled_after(session, id);
 }
 
 #[cfg(test)]

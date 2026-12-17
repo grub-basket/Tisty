@@ -8,6 +8,7 @@ const roots = [
   "src-tauri/src",
   inTheRepo("crates/tisty-core/src"),
   inTheRepo("crates/tisty-sync/src"),
+  inTheRepo("crates/tisty-session/src"),
 ];
 
 const rustFiles = (at: string): string[] =>

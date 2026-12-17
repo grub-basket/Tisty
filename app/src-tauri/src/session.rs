@@ -36,30 +36,8 @@ pub struct Session {
     pub set_aside: bool,
 }
 
-pub struct Projected {
-    state: State,
-    print: String,
-    writes: u64,
-    set_aside: bool,
-}
-
-fn set_aside_here(paths: &Paths) -> bool {
-    tisty_core::store::tend_each(paths).contains(&tisty_core::store::Tended::SetAside)
-}
-
-/// The fingerprint is taken before the reading, so a store written while this runs leaves the
-/// session looking older than it is and the next reload projects again, rather than the reverse.
-pub fn projected(paths: &Paths, writes: u64) -> tisty_core::Result<Projected> {
-    let set_aside = set_aside_here(paths);
-    let print = tisty_core::cache::fingerprint(&paths.store());
-    let state = tisty_core::cache::project(&paths.store(), paths.cache())?;
-    Ok(Projected {
-        state,
-        print,
-        writes,
-        set_aside,
-    })
-}
+use tisty_session::ledger::set_aside_here;
+pub use tisty_session::ledger::{Projected, projected};
 
 impl Session {
     pub fn open() -> tisty_core::Result<Self> {
@@ -1237,16 +1215,40 @@ impl Session {
     /// A state that missed a commit, or lines another device wrote since it was read, must not
     /// stamp the cache as current, or the projection that would have caught up loads the gap back.
     pub fn carry(&mut self, events: &[Event]) -> String {
-        let overtaken = self.store.overtaken();
-        let cache = match self.behind {
-            true => None,
-            false => self.cache.as_mut(),
-        };
-        let print =
-            tisty_core::cache::advance(cache, &self.state, events, &self.paths.store(), overtaken);
-        // The lines another hand wrote are in the store but not in this state until it is read again.
-        self.behind |= overtaken;
-        print
+        tisty_session::ledger::advanced(
+            &self.store,
+            self.cache.as_mut(),
+            &self.state,
+            events,
+            &self.paths.store(),
+            &mut self.behind,
+        )
+    }
+}
+
+impl tisty_session::Desk for Session {
+    fn paths(&self) -> &Paths {
+        &self.paths
+    }
+
+    fn state(&self) -> &State {
+        &self.state
+    }
+
+    fn page_and_store(&mut self) -> (&Paths, &mut Store, &State) {
+        (&self.paths, &mut self.store, &self.state)
+    }
+
+    fn reload(&mut self) -> tisty_core::Result<bool> {
+        Session::reload(self)
+    }
+
+    fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
+        Session::commit_all(self, ops)
+    }
+
+    fn page_settled(&mut self, task: tisty_core::model::TaskId) {
+        crate::answers::task_docs::settled_after(self, task);
     }
 }
 

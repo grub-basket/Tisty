@@ -53,65 +53,27 @@ mod wiring;
 
 use tauri::{Emitter, Manager};
 
+#[cfg(test)]
+use asked::Resolving;
 pub(crate) use asked::{Change, View, ahead, dated_field, recalled, repeated, tagged};
 use platform::{CommandReach, Current, Lifecycle, Sight, Spelling, Tray};
 pub(crate) use refusing::{Refusal, blamed, or_behind, refusal_code};
 pub(crate) use refusing::{behind_here, where_it_comes_from};
 pub(crate) use session::Session;
-pub(crate) use summing::{Coming, Counted, Habit, coming, recurring, tags_in_use, tally};
+pub(crate) use summing::{Counted, tags_in_use};
+#[cfg(test)]
+pub(crate) use summing::{coming, recurring};
 use surviving::caught;
 pub(crate) use sync_trouble::{said, said_carrying};
+use tisty_session::photo::Snapshot;
 pub(crate) use weighing::weighed;
 
 use tisty_core::{
-    List, Op, Reading, State, Task,
+    Op, Reading, State, Task,
     event::TaskPatch,
-    view::{Filter, Scope, Window},
+    view::{Filter, Scope},
     witness::{self, Fact, channel},
 };
-
-#[derive(serde::Serialize)]
-struct Snapshot {
-    tasks: Vec<Task>,
-    total: usize,
-    soonest: std::collections::BTreeMap<String, Vec<Task>>,
-    ahead: Vec<Coming>,
-    routines: Vec<Habit>,
-    lists: Vec<List>,
-    shelved: Vec<List>,
-    tags: Vec<Counted>,
-    counts: std::collections::BTreeMap<String, usize>,
-    locale: Option<String>,
-    agents: std::collections::BTreeMap<String, String>,
-    agent_tag: &'static str,
-    hosts: std::collections::BTreeMap<String, String>,
-    machines: std::collections::BTreeMap<String, String>,
-    machine_here: String,
-    clients: std::collections::BTreeMap<String, String>,
-    wholes: std::collections::BTreeMap<String, answers::parts::Whole>,
-    standings: std::collections::BTreeMap<String, tisty_core::standing::Standing>,
-    paces: std::collections::BTreeMap<String, tisty_core::pace::Paced>,
-    held_up: std::collections::BTreeMap<String, bool>,
-}
-
-impl From<tisty_core::capture::Rejected> for Refusal {
-    fn from(rejected: tisty_core::capture::Rejected) -> Self {
-        use tisty_core::capture::Rejected;
-        match rejected {
-            Rejected::Untitled => Refusal::of("untitled"),
-            Rejected::EndedAlready => Refusal::of("pastEnd"),
-            Rejected::NoSuchList(name) => Refusal::about("noSuchList", name),
-            Rejected::ArchivedList(name) => Refusal::about("archivedList", name),
-            Rejected::AmbiguousList(name) => Refusal::about("ambiguousList", name),
-        }
-    }
-}
-
-impl From<tisty_core::Error> for Refusal {
-    fn from(error: tisty_core::Error) -> Self {
-        blamed(channel::WINDOW, "a command could not finish", error)
-    }
-}
 
 type Answer<T> = std::result::Result<T, Refusal>;
 

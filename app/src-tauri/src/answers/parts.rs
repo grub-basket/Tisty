@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use tisty_core::capture::{Draft, Filing};
@@ -8,45 +7,12 @@ use tisty_core::{Op, State};
 
 use crate::{Answer, Refusal, Session, held};
 
-#[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
-pub struct Whole {
-    pub title: String,
-    pub open: usize,
-    pub closed: usize,
-    /// Open but put out of sight: not shown, still let go when the whole is closed.
-    pub away: usize,
-    pub working: bool,
-}
+pub use tisty_session::photo::{Whole, wholes};
 
 #[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct Offered {
     pub id: String,
     pub title: String,
-}
-
-pub fn wholes(state: &State) -> BTreeMap<String, Whole> {
-    let mut all: BTreeMap<TaskId, Whole> = BTreeMap::new();
-    for part in state.tasks.values() {
-        let Some(whole) = part.part_of.and_then(|id| state.tasks.get(&id)) else {
-            continue;
-        };
-        let counted = all.entry(whole.id).or_insert_with(|| Whole {
-            title: whole.title.clone(),
-            open: 0,
-            closed: 0,
-            away: 0,
-            working: whole.is_open() && !whole.folded() && whole.resolved.is_none(),
-        });
-        match (part.is_open(), part.folded()) {
-            (true, true) => counted.away += 1,
-            (true, false) => counted.open += 1,
-            (false, false) => counted.closed += 1,
-            (false, true) => {}
-        }
-    }
-    all.into_iter()
-        .map(|(id, one)| (id.to_string(), one))
-        .collect()
 }
 
 /// Judged here as well as at replay, so the person is told why instead of seeing nothing land.

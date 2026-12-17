@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { inTheRepo } from "./repo";
 
-const rust = readFileSync(resolve(process.cwd(), "src-tauri/src/summing.rs"), "utf8");
+const rust = readFileSync(inTheRepo("crates/tisty-session/src/summing.rs"), "utf8");
 
 const made = new Set(
   [

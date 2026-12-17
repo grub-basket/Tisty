@@ -28,6 +28,7 @@ tisty-nl = { path = "crates/tisty-nl" }
 tisty-platform = { path = "crates/tisty-platform" }
 tisty-share-proto = { path = "crates/tisty-share-proto", default-features = false }
 tisty-sharing = { path = "crates/tisty-sharing" }
+tisty-session = { path = "crates/tisty-session" }
 tisty-sync = { path = "crates/tisty-sync" }
 # `macos-private-api` pairs with `macOSPrivateApi` in tauri.conf.json, and the
 # build script refuses to run without both: the quick window asks to be

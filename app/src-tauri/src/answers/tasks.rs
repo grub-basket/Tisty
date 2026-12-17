@@ -6,9 +6,8 @@ use tisty_core::{Config, Op, Tag, Task};
 
 use crate::{
     Answer, Asking, Change, DoorDue, Filter, Refusal, Scope, Session, Snapshot, View, ahead,
-    asking, coming, dated_field, erasing, finding, held, herald, knocking, language, offering,
-    recalled, recurring, refusal_code, repeated, tagged, tags_in_use, tally, today, weighed,
-    wiring, zone,
+    asking, dated_field, erasing, finding, held, herald, knocking, language, offering, recalled,
+    refusal_code, repeated, tagged, tags_in_use, today, weighed, wiring, zone,
 };
 
 #[tauri::command(async)]
@@ -317,82 +316,14 @@ pub async fn snapshot(
         language(&app, &spoken);
     }
 
-    let wanted = view.as_ref().is_some_and(|one| one.soonest);
-    let (tasks, total) = crate::summing::a_column(&session.state, view, today())?;
-    let soonest = if wanted {
-        crate::summing::soonest_in(&session.state, today())
-    } else {
-        Default::default()
-    };
-    let standings = crate::summing::standings(
+    tisty_session::photo::taken(
         &session.state,
-        today(),
-        tasks.iter().chain(soonest.values().flatten()),
-    );
-    let held_up = crate::summing::held_up(
         &session.paths,
-        &session.state,
-        tasks.iter().chain(soonest.values().flatten()),
-    );
-    let wholes = crate::answers::parts::wholes(&session.state);
-    let paces = crate::summing::paces(&wholes, today(), &tasks);
-
-    Ok(Snapshot {
-        tasks,
-        total,
-        soonest,
-        ahead: coming(&session.state, today()),
-        routines: recurring(&session.state, today()),
-        lists: session.state.ordered_lists().into_iter().cloned().collect(),
-        shelved: session.state.shelved_lists().into_iter().cloned().collect(),
-        tags: tags_in_use(&session.state),
-        counts: tally(&session.state),
-        locale: session.locale.clone(),
-        agents: named_agents(&session.state),
-        agent_tag: tisty_core::model::AGENT_TAG,
-        hosts: session
-            .state
-            .hosts
-            .iter()
-            .map(|(agent, machine)| (agent.0.clone(), machine.0.clone()))
-            .collect(),
-        machines: session
-            .state
-            .devices
-            .iter()
-            .filter(|one| !session.state.assistants.contains(one))
-            .map(|one| (one.0.clone(), tisty_core::config::nicknamed(&one.0)))
-            .collect(),
-        machine_here: session.config.device_id.0.clone(),
-        clients: named_clients(&session.state),
-        wholes,
-        standings,
-        paces,
-        held_up,
-    })
-}
-
-fn named_clients(state: &tisty_core::State) -> std::collections::BTreeMap<String, String> {
-    state
-        .tasks
-        .values()
-        .flat_map(|task| {
-            task.created_via
-                .iter()
-                .chain(task.resolved.iter().filter_map(|one| one.via.as_ref()))
-                .chain(task.log.iter().filter_map(|entry| entry.via.as_ref()))
-        })
-        .map(|via| (via.clone(), tisty_core::agent::client_named(via)))
-        .collect()
-}
-
-fn named_agents(state: &tisty_core::State) -> std::collections::BTreeMap<String, String> {
-    state
-        .agents
-        .iter()
-        .chain(state.assistants.iter())
-        .map(|one| (one.0.clone(), tisty_core::config::nicknamed(&one.0)))
-        .collect()
+        &session.config,
+        session.locale.clone(),
+        view,
+        today(),
+    )
 }
 
 #[derive(serde::Deserialize, Default)]
@@ -1038,15 +969,7 @@ pub fn erase(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<()
 #[tauri::command]
 pub fn reopen(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let mut session = held(&session);
-    let ops = session.state.reopening(id);
-    session.commit_all(ops)?;
-    session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+    tisty_session::tasks::reopen(&mut *held(&session), id)
 }
 
 #[derive(serde::Serialize)]

@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use tisty_core::witness::{self, Fact, channel};
+use tisty_session::reading::unopened as refused;
 
 use crate::{Answer, Refusal, Session, Task, finding, held, herald, or_behind, show, weighed};
 
@@ -190,27 +191,14 @@ pub fn complete(
         .collect::<Result<Vec<_>, _>>()?;
     let mut session = held(&session);
     super::mothers::kept_back(&mut session, id, staying)?;
-    let closing = super::task_docs::closing_words(&mut session, id, summary.as_deref());
-    if !closing.ops.is_empty() {
-        session.commit_all(closing.ops)?;
-    }
-    let ops = match also.is_empty() {
-        true => session.state.completing(id, jiff::ZonedDateTime::now()),
-        false => session
-            .state
-            .covering(id, jiff::ZonedDateTime::now(), &also),
-    };
-    super::closing_undo::remember(&session.state, id, &ops);
-    session.commit_all(ops)?;
-    if let Some(said) = &closing.said {
-        super::task_docs::round_cleared(&mut session, id, said);
-    }
-    let task = session
-        .state
-        .tasks
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))?;
+    let task = tisty_session::tasks::complete(
+        &mut *session,
+        id,
+        &also,
+        summary.as_deref(),
+        jiff::ZonedDateTime::now(),
+        |state, ops| super::closing_undo::remember(state, id, ops),
+    )?;
     drop(session);
     if task.status == tisty_core::Status::Done {
         let _ = herald::told(
@@ -223,18 +211,8 @@ pub fn complete(
     Ok(task)
 }
 
-fn refused(found: &std::path::Path, reference: &str) -> Refusal {
-    match tisty_core::holes::a_hole(found) {
-        true => Refusal::about("heldAway", reference.to_string()),
-        false => Refusal::about("cannotRead", reference.to_string()),
-    }
-}
-
 pub(crate) fn read_out(reference: String, at: finding::Where) -> Answer<Vec<u8>> {
-    let found = finding::handed_over(&reference, &at)?;
-    let body = std::fs::read(&found).map_err(|_| refused(&found, &reference))?;
-    tisty_core::lately::used(&at.reached, &reference);
-    Ok(body)
+    tisty_session::reading::attachment(&reference, &at, &crate::vouching::vouches)
 }
 
 #[tauri::command]

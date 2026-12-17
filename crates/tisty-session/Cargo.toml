@@ -1,0 +1,24 @@
+[package]
+name = "tisty-session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# What the window and the phone both do with the store, without a window: no Tauri, no
+# `Paths::resolve()` and no clock of its own. Whoever holds it hands in the paths and the time.
+[dependencies]
+tisty-core.workspace = true
+tisty-carrier.workspace = true
+serde.workspace = true
+jiff.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+serde_json.workspace = true
+ulid.workspace = true
+tisty-carrier = { workspace = true, features = ["testing"] }

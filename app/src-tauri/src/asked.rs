@@ -1,47 +1,8 @@
-use tisty_core::standing::Standing;
-use tisty_core::view::{Filter, Scope, Window};
-use tisty_core::{Reading, Tag, Task};
+use tisty_core::{Tag, Task};
 
-use crate::{Refusal, answers, today, zone};
+use crate::{Refusal, answers, zone};
 
-#[derive(serde::Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct View {
-    #[serde(default)]
-    pub(crate) archive: bool,
-    #[serde(default)]
-    pub(crate) everything: bool,
-    #[serde(default)]
-    pub(crate) inbox: bool,
-    #[serde(default)]
-    pub(crate) list: Option<String>,
-    #[serde(default)]
-    pub(crate) lists: Vec<String>,
-    #[serde(default)]
-    pub(crate) wholes: Vec<String>,
-    #[serde(default)]
-    pub(crate) tags: Vec<String>,
-    #[serde(default)]
-    pub(crate) tagged: bool,
-    #[serde(default)]
-    pub(crate) hidden: bool,
-    #[serde(default)]
-    pub(crate) window: Option<String>,
-    #[serde(default)]
-    pub(crate) repeating: bool,
-    #[serde(default)]
-    pub(crate) most: Option<usize>,
-    #[serde(default)]
-    pub(crate) board: bool,
-    #[serde(default)]
-    pub(crate) spread: bool,
-    #[serde(default)]
-    pub(crate) soonest: bool,
-    #[serde(default)]
-    pub(crate) reading: Option<String>,
-    #[serde(default)]
-    pub(crate) said: bool,
-}
+pub(crate) use tisty_session::View;
 
 pub(crate) fn ahead(
     spec: &tisty_core::DateSpec,
@@ -172,50 +133,15 @@ pub(crate) fn dated_field(
     }
 }
 
-impl View {
-    pub(crate) fn resolve(self) -> Result<Filter, Refusal> {
-        Ok(Filter {
-            scope: match (self.everything, self.archive) {
-                (true, _) => Scope::Either,
-                (_, true) => Scope::Archived,
-                _ => Scope::Open,
-            },
-            inbox: self.inbox,
-            lists: self
-                .list
-                .into_iter()
-                .chain(self.lists)
-                .map(|id| id.parse().map_err(|_| Refusal::of("notAListId")))
-                .collect::<Result<_, _>>()?,
-            wholes: self
-                .wholes
-                .iter()
-                .map(|id| answers::parts::task_id(id))
-                .collect::<Result<_, _>>()?,
-            tags: self
-                .tags
-                .iter()
-                .map(|t| Tag::new(t).map_err(|_| Refusal::about("badTag", t)))
-                .collect::<Result<_, _>>()?,
-            tagged: self.tagged,
-            hidden: self.hidden,
-            priority: None,
-            repeating: self.repeating,
-            said: self.said,
-            reading: match self.reading.as_deref() {
-                Some("story") => Some(Reading::Story),
-                Some("routine") => Some(Reading::Routine),
-                Some("trace") => Some(Reading::Trace),
-                _ => None,
-            },
-            window: match self.window.as_deref() {
-                Some("today") => Some(Window::Today),
-                Some("upcoming") => Some(Window::After(today())),
-                Some("overdue") => Some(Window::Stands(Standing::Overdue)),
-                Some("late") => Some(Window::Stands(Standing::Late)),
-                Some("undated") => Some(Window::Undated),
-                _ => None,
-            },
-        })
+/// The window resolves a view against today; the shared one is handed the day.
+#[cfg(test)]
+pub(crate) trait Resolving {
+    fn resolve(self) -> Result<tisty_core::view::Filter, Refusal>;
+}
+
+#[cfg(test)]
+impl Resolving for View {
+    fn resolve(self) -> Result<tisty_core::view::Filter, Refusal> {
+        self.resolve_on(crate::today())
     }
 }

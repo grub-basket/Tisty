@@ -138,30 +138,13 @@ pub fn doc_opened(
 
 fn read_minded(session: &Mutex<Session>, id: String) -> Answer<String> {
     let root = held(session).paths.docs();
-    let read = tisty_core::docs::read_patiently(&root, &id);
+    let read = tisty_session::reading::doc(&root, &id, || still_coming(session, &id));
     if let Ok(body) = &read {
         let mut session = held(session);
         session.mind_body(&id, body);
         noted(&mut session, &id, body);
     }
-    read.map_err(|e| match e {
-        tisty_core::Error::DocumentTooBig { bytes, limit } => {
-            witness::warn(
-                channel::WINDOW,
-                "a document too big to hold was not opened",
-                &[
-                    ("id", witness::Fact::Id(id)),
-                    ("bytes", witness::Fact::Bytes(bytes)),
-                ],
-            );
-            Refusal::about("documentTooBig", weighed(limit))
-        }
-        e if unreadable(&e) => cannot_read(&e, id),
-        _ if !root.join(format!("{id}.md")).exists() && still_coming(session, &id) => {
-            Refusal::about("docComing", id)
-        }
-        _ => Refusal::about("noSuchDoc", id),
-    })
+    read
 }
 
 fn still_coming(session: &Mutex<Session>, id: &str) -> bool {
@@ -169,18 +152,7 @@ fn still_coming(session: &Mutex<Session>, id: &str) -> bool {
     carrier.is_some_and(|carrier| carrier.paper_waiting(id))
 }
 
-pub(crate) fn unreadable(e: &tisty_core::Error) -> bool {
-    matches!(e, tisty_core::Error::Io(why) if why.kind() != std::io::ErrorKind::NotFound)
-}
-
-pub(crate) fn cannot_read(e: &tisty_core::Error, id: impl Into<String>) -> Refusal {
-    witness::warn(
-        channel::WINDOW,
-        "a document is there and could not be read",
-        &e.told(),
-    );
-    Refusal::about("cannotRead", id)
-}
+pub(crate) use tisty_session::reading::{cannot_read, unreadable};
 
 #[derive(Default, serde::Serialize)]
 #[serde(rename_all = "camelCase")]

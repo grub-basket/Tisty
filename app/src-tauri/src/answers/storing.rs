@@ -941,13 +941,7 @@ fn slow_carry(took: std::time::Duration, way: &'static str, to: &'static str) {
     }
 }
 
-/// The minute of the last good round stays the same through a run of failures, so their lines still fold.
-pub(crate) fn last_ok_said(at: Option<jiff::Timestamp>) -> Fact {
-    match at {
-        Some(at) => Fact::Id(at.strftime("%Y-%m-%dT%H:%MZ").to_string()),
-        None => Fact::Word("never"),
-    }
-}
+pub(crate) use tisty_session::trouble::last_ok_said;
 
 pub(crate) async fn carried_round(
     app: &tauri::AppHandle,
