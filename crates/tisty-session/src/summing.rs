@@ -8,7 +8,7 @@ pub const AHEAD: i64 = 7;
 
 pub const BEADS: usize = 5;
 
-pub fn a_board(state: &State, most: usize, today: jiff::civil::Date) -> (Vec<Task>, usize) {
+pub fn a_board(state: &State, most: usize, today: jiff::civil::Date) -> (Vec<&Task>, usize) {
     let whole = Filter::default();
     let mut by: std::collections::BTreeMap<tisty_core::model::Priority, Vec<&Task>> =
         Default::default();
@@ -31,7 +31,7 @@ pub fn a_board(state: &State, most: usize, today: jiff::civil::Date) -> (Vec<Tas
             }
         }
     }
-    let dealt = by.into_values().flatten().chain(loose).cloned().collect();
+    let dealt = by.into_values().flatten().chain(loose).collect();
     (dealt, all)
 }
 
@@ -39,7 +39,7 @@ pub fn waits_in_the_tray(task: &Task) -> bool {
     task.date.is_none() && task.deadline.is_none() && task.repeat.is_none()
 }
 
-pub fn a_spread(state: &State, most: usize, today: jiff::civil::Date) -> (Vec<Task>, usize) {
+pub fn a_spread(state: &State, most: usize, today: jiff::civil::Date) -> (Vec<&Task>, usize) {
     let whole = Filter::default();
     let mut dated: Vec<&Task> = Vec::new();
     let mut waiting: Vec<&Task> = Vec::new();
@@ -55,7 +55,7 @@ pub fn a_spread(state: &State, most: usize, today: jiff::civil::Date) -> (Vec<Ta
             waiting.push(task);
         }
     }
-    let drawn = dated.into_iter().chain(waiting).cloned().collect();
+    let drawn = dated.into_iter().chain(waiting).collect();
     (drawn, all)
 }
 
@@ -63,7 +63,7 @@ pub fn a_column(
     state: &State,
     view: Option<crate::View>,
     today: jiff::civil::Date,
-) -> Result<(Vec<Task>, usize), crate::Refusal> {
+) -> Result<(Vec<&Task>, usize), crate::Refusal> {
     let most = view.as_ref().and_then(|one| one.most);
     if view.as_ref().is_some_and(|one| one.spread) {
         return Ok(a_spread(state, most.unwrap_or(usize::MAX), today));
@@ -79,11 +79,7 @@ pub fn a_column(
     found.extend(state.matching(&filter, today));
     let total = found.len();
     Ok((
-        found
-            .into_iter()
-            .take(most.unwrap_or(usize::MAX))
-            .cloned()
-            .collect(),
+        found.into_iter().take(most.unwrap_or(usize::MAX)).collect(),
         total,
     ))
 }
@@ -120,7 +116,7 @@ pub const SOONEST: usize = 3;
 pub fn soonest_in(
     state: &State,
     today: jiff::civil::Date,
-) -> std::collections::BTreeMap<String, Vec<Task>> {
+) -> std::collections::BTreeMap<String, Vec<&Task>> {
     let when = |task: &Task| {
         task.date
             .as_ref()
@@ -146,10 +142,7 @@ pub fn soonest_in(
                 (None, Some(_)) => std::cmp::Ordering::Greater,
                 (None, None) => std::cmp::Ordering::Equal,
             });
-            (
-                id.to_string(),
-                held.into_iter().take(SOONEST).cloned().collect(),
-            )
+            (id.to_string(), held.into_iter().take(SOONEST).collect())
         })
         .collect()
 }
@@ -431,7 +424,7 @@ pub fn tags_in_use(state: &State) -> Vec<Counted> {
 
 #[derive(serde::Serialize)]
 pub struct Coming {
-    pub task: Task,
+    pub task: crate::row::Row,
     pub on: jiff::civil::Date,
     pub due: bool,
 }
@@ -460,7 +453,7 @@ pub fn coming(state: &State, from: jiff::civil::Date) -> Vec<Coming> {
                 .map(|d| d.date())
                 .filter(|on| within(*on))
                 .map(|on| Coming {
-                    task: task.clone(),
+                    task: crate::row::Row::of(task),
                     on,
                     due: false,
                 });
@@ -471,7 +464,7 @@ pub fn coming(state: &State, from: jiff::civil::Date) -> Vec<Coming> {
                 .map(|d| d.date())
                 .filter(|on| within(*on) && Some(*on) != own)
                 .map(|on| Coming {
-                    task: task.clone(),
+                    task: crate::row::Row::of(task),
                     on,
                     due: true,
                 });
@@ -484,7 +477,7 @@ pub fn coming(state: &State, from: jiff::civil::Date) -> Vec<Coming> {
 
 #[derive(serde::Serialize)]
 pub struct Habit {
-    pub task: Task,
+    pub task: crate::row::Row,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub series: Option<tisty_core::series::Series>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -527,7 +520,7 @@ pub fn recurring(state: &State, from: jiff::civil::Date) -> Vec<Habit> {
             }
 
             (!turns.is_empty()).then(|| Habit {
-                task: task.clone(),
+                task: crate::row::Row::of(task),
                 series: tisty_core::series::series(state, task.id).map(|mut told| {
                     told.turns.drain(..told.turns.len().saturating_sub(BEADS));
                     told

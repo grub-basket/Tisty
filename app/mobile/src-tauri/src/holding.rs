@@ -289,7 +289,7 @@ impl Phone {
                 today,
             )
             .map_err(said)?;
-            Ok(snapshot.tasks.into_iter().map(|task| task.title).collect())
+            Ok(snapshot.tasks.iter().map(|one| one.title.clone()).collect())
         })
     }
 

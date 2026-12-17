@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use tisty_core::model::Task;
 use tisty_core::standing::Standing;
 use tisty_core::{List, Op, State};
+use tisty_session::row::Row;
 use tisty_session::{Desk, Refusal, View, tasks};
 
 use crate::holding::Phone;
@@ -36,7 +37,7 @@ impl Phone {
             )
             .map_err(said)?;
             Ok(Photo {
-                tasks: snapshot.tasks,
+                tasks: snapshot.tasks.into_iter().map(Row::into_task).collect(),
                 total: snapshot.total,
                 lists: snapshot.lists,
                 standings: snapshot.standings,

@@ -30,7 +30,7 @@ export interface Hands {
   data: Snapshot;
   wholes: NonNullable<Snapshot["wholes"]>;
   paces: NonNullable<Snapshot["paces"]>;
-  act: (work: Promise<Task>) => void;
+  act: (work: Promise<Task>, wide?: boolean) => void;
   marking: (id: string, title: string, summary?: string) => void;
   dropping: (id: string) => void;
   wipe: (task: Task) => void;
@@ -81,7 +81,11 @@ export const detailOf = (one: Task, h: Hands) => ({
   whole: h.wholes[one.id],
   pace: h.paces[one.id],
   partOf: one.part_of ? h.wholes[one.part_of]?.title : undefined,
-  onAddPart: (title: string) => h.act(addPart(one.id, title).then(() => taskOf(one.id))),
+  onAddPart: (title: string) =>
+    h.act(
+      addPart(one.id, title).then(() => taskOf(one.id)),
+      true,
+    ),
   onOpenPart: (id: string) => taskOf(id).then(h.opening, h.fail),
   onCompletePart: (id: string, title: string) => {
     h.act(
@@ -89,10 +93,14 @@ export const detailOf = (one: Task, h: Hands) => ({
         if (part.status !== "open") h.say(fill("saidDone", title));
         return taskOf(one.id);
       }),
+      true,
     );
   },
   onTaskStep: (id: string, step: string, done: boolean) =>
-    h.act(taskStepMarked(id, step, done).then(() => taskOf(one.id))),
+    h.act(
+      taskStepMarked(id, step, done).then(() => taskOf(one.id)),
+      id !== one.id,
+    ),
   onHang: (whole: string | null) => h.act(hang(one.id, whole)),
   onWentBack: () => h.act(taskOf(one.id)),
   onCopyLink: () => void copyTaskLink(one, h),

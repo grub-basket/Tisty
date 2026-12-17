@@ -30,6 +30,10 @@ vi.mock("@tauri-apps/api/core", () => ({
         return Promise.resolve(shot());
       case "review_of":
         return Promise.resolve(ipc.review);
+      case "task_of":
+        return Promise.resolve(
+          ((ipc.review as Reviewing).unlisted ?? []).find((one) => one.id === args?.id) ?? null,
+        );
       case "docs_forgotten":
         return Promise.resolve(ipc.forgotten);
       case "brainstorm_of":

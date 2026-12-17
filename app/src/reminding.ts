@@ -14,7 +14,7 @@ export const openNoticeSettings = (): Promise<void> => invoke("open_notice_setti
 
 interface Seeing {
   setChosen: (chosen: Chosen) => void;
-  setHeld: (task: Task | undefined) => void;
+  setHeld: (task: Task) => void;
   setSelected: (id: string | undefined) => void;
 }
 

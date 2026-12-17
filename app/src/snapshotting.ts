@@ -1,8 +1,8 @@
-import { type MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
-import { type Snapshot, settleIn, snapshot } from "./core";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type Snapshot, settleIn, snapshot, type Task } from "./core";
 import { adopt, t } from "./locales";
 import { saidPlainly } from "./refusal";
-import { steady } from "./steady";
+import { inPlace, rowIn, settled, withTask } from "./rows";
 import { useTicked } from "./ticking";
 import { onDayTurn } from "./today";
 import { asView, type Chosen } from "./views";
@@ -11,11 +11,12 @@ import { knowAgents } from "./who";
 interface Hands {
   seen: Chosen;
   reach: number;
-  acted: MutableRefObject<string | null>;
   setError: (text: string | null) => void;
 }
 
-export function useSnapshot({ seen, reach, acted, setError }: Hands) {
+let placed = 0;
+
+export function useSnapshot({ seen, reach, setError }: Hands) {
   const [data, setData] = useState<Snapshot | null>(null);
   const [settling, setSettling] = useState(true);
   const [stuck, setStuck] = useState(false);
@@ -24,10 +25,14 @@ export function useSnapshot({ seen, reach, acted, setError }: Hands) {
   const asked = seen.named === "keeping" ? "keeping" : seen;
 
   // Anew, every task comes as a new object, so each row is drawn again even if nothing it shows moved.
+  const merged = useRef(0);
   const fetched = useCallback(
     (anew: boolean) => {
+      const began = merged.current;
       snapshot(asView(typeof asked === "string" ? { named: asked } : asked, reach))
         .then((fresh) => {
+          // Asked before an answer was put in its row, it may not hold that answer yet.
+          if (merged.current !== began) return void again.current(anew);
           adopt(fresh.locale);
           knowAgents(fresh.agents, {
             tag: fresh.agent_tag,
@@ -36,14 +41,27 @@ export function useSnapshot({ seen, reach, acted, setError }: Hands) {
             here: fresh.machine_here,
             clients: fresh.clients,
           });
-          setData((was) => (was && !anew ? steady(was, fresh) : fresh));
-          acted.current = null;
+          setData((was) => (was && !anew ? settled(was, fresh) : fresh));
         })
         .catch((e) => setError(saidPlainly(e)));
     },
-    [asked, reach, setError, acted],
+    [asked, reach, setError],
   );
+  const again = useRef(fetched);
+  again.current = fetched;
   const load = useCallback(() => fetched(false), [fetched]);
+
+  const now = useRef(data);
+  now.current = data;
+  const place = useCallback((task: Task) => {
+    const print = `here:${++placed}`;
+    const was = now.current;
+    const row = was ? rowIn(was, task.id) : undefined;
+    if (!was || !row) return { print, asks: true };
+    merged.current += 1;
+    setData((held) => held && withTask(held, task, print));
+    return { print, asks: !inPlace(row, task, was) };
+  }, []);
 
   const latest = useRef(load);
   latest.current = load;
@@ -71,5 +89,5 @@ export function useSnapshot({ seen, reach, acted, setError }: Hands) {
 
   const shown = useTicked(data);
 
-  return { data: shown, load, latest, settling, stuck, setStuck };
+  return { data: shown, load, place, latest, settling, stuck, setStuck };
 }

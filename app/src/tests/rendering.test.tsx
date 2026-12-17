@@ -3,6 +3,7 @@ import React, { Profiler, type ProfilerOnRenderCallback } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import type { Snapshot, Task } from "../core";
+import { rowOf } from "../rows";
 
 Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
 
@@ -132,14 +133,27 @@ const many = (count: number): Task[] =>
         ? { at: `2026-06-${10 + (at % 9)}T09:00:00Z`, tz: "UTC", floating: true, has_time: false }
         : undefined,
     steps: [],
-    log: [],
-    volume: at % 3 === 0 ? { steps: 3, steps_done: 1, journal: 2 } : {},
+    // What an agent's task carries after a while: a long description and forty notes.
+    description: "a line of what to do. ".repeat(380),
+    log: Array.from({ length: 40 }, (_, note) => ({
+      id: `N${at}-${note}`,
+      at: "2026-06-01T09:00:00Z",
+      body: `note ${note}: ${"what was found and what was decided. ".repeat(5)}`,
+    })),
+    volume: at % 3 === 0 ? { steps: 3, steps_done: 1, journal: 40 } : { journal: 40 },
   }));
 
 let tasks: Task[];
 
+// The core sends each task as a row with a print that moves with anything on it.
+const printOf = (one: Task) => {
+  let print = 0;
+  for (const char of JSON.stringify(one)) print = (print * 31 + char.charCodeAt(0)) | 0;
+  return String(print);
+};
+
 const shot = (): Snapshot => ({
-  tasks: tasks.filter((one) => one.status === "open"),
+  tasks: tasks.filter((one) => one.status === "open").map((one) => rowOf(one, printOf(one))),
   total: tasks.filter((one) => one.status === "open").length,
   soonest: {},
   ahead: [],

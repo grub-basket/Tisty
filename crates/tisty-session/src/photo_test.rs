@@ -106,3 +106,75 @@ fn a_task_without_parts_is_no_whole() {
     assert!(wholes(desk.state()).is_empty());
     assert!(photo_of(&desk).wholes.is_empty());
 }
+
+// A thousand tasks, each with a long description and forty notes, as an agent's tasks grow.
+fn heavy(room: &tempfile::TempDir, count: usize) -> (Ledger, tisty_core::State) {
+    let mut desk = desk_in(room);
+    let first = add(&mut desk, TaskAdd::new("the first of many", "a0"));
+    let mut ops = vec![Op::TaskDescribe {
+        id: first,
+        d: tisty_core::event::Body {
+            body: Some("a line of what to do. ".repeat(380)),
+        },
+    }];
+    for at in 0..40 {
+        ops.push(Op::TaskLog {
+            id: first,
+            d: tisty_core::event::LogAdd::new(
+                Ulid::generate(),
+                format!(
+                    "note {at}: {}",
+                    "what was found and what was decided. ".repeat(5)
+                ),
+            ),
+        });
+    }
+    desk.commit_all(ops).unwrap();
+    let model = desk.state().tasks[&first].clone();
+    let mut state = desk.state().clone();
+    for at in 1..count {
+        let id = Ulid::generate();
+        let mut one = model.clone();
+        one.id = id;
+        one.title = format!("task number {at}");
+        one.order = format!("a{at:05}");
+        state.tasks.insert(id, one);
+    }
+    (desk, state)
+}
+
+#[test]
+#[ignore = "a measurement: cargo test -p tisty-session weigh -- --ignored --nocapture"]
+fn weigh_a_thousand_tasks_with_notes() {
+    let room = tempfile::tempdir().unwrap();
+    let (desk, state) = heavy(&room, 1000);
+    for most in [None, Some(200)] {
+        let view: View = serde_json::from_value(serde_json::json!({ "most": most })).unwrap();
+        let mut took = Vec::new();
+        let mut size = 0;
+        for _ in 0..7 {
+            let began = std::time::Instant::now();
+            let photo = taken(
+                &state,
+                desk.paths(),
+                desk.config(),
+                None,
+                Some(view.clone()),
+                TODAY,
+            )
+            .unwrap();
+            let said = serde_json::to_vec(&photo).unwrap();
+            size = said.len();
+            if let Ok(out) = std::env::var("TISTY_WEIGH_OUT") {
+                let named = format!("{out}/photo-{}.json", most.unwrap_or(0));
+                std::fs::write(named, &said).unwrap();
+            }
+            took.push(began.elapsed().as_secs_f64() * 1000.0);
+        }
+        took.sort_by(f64::total_cmp);
+        println!(
+            "most {most:?}: {size} bytes, taken and serialized in {:.1} ms (median of 7)",
+            took[3]
+        );
+    }
+}

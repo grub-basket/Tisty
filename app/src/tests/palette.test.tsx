@@ -89,6 +89,8 @@ beforeEach(() => {
         return Promise.resolve(shot());
       case "search":
         return Promise.resolve(hits);
+      case "task_of":
+        return Promise.resolve(hits.tasks.find((one) => one.id === args.id) ?? null);
       case "doc_read":
         read.push(String(args.id ?? ""));
         return Promise.resolve("# Watering\n\nchange the garden hose\n");

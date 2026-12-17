@@ -20,6 +20,7 @@ import { DOC_ASIDE_FROM } from "./layout";
 import { useListening } from "./listening";
 import { useMarking } from "./marking";
 import { useOnly, useOnlyAlive, useWholesAlive } from "./only";
+import { useOpened } from "./opened";
 import { saidPlainly } from "./refusal";
 import { useCalledTasks, useWakeOffer } from "./reminding";
 import { asksShape, type ShapeChoice } from "./reshaping";
@@ -133,8 +134,6 @@ export function useWindow() {
     setLoss(gone);
   }, []);
 
-  const [held, setHeld] = useState<Task | undefined>();
-  const acted = useRef<string | null>(null);
   const overlays = useOverlays();
   const { setGreet, setStarring, setOffering, greeted, setLeaving } = overlays;
   const dismiss = useCallback(() => setCaptured(undefined), []);
@@ -150,13 +149,15 @@ export function useWindow() {
     cheer: setCheered,
   });
   const { reach, further } = useReach(chosen);
-  const { data, load, latest, settling, stuck, setStuck } = useSnapshot({
+  const { data, load, place, latest, settling, stuck, setStuck } = useSnapshot({
     seen,
     reach,
-    acted,
     setError,
   });
-  useCalledTasks({ setChosen, setHeld, setSelected });
+  const { held, setHeld, show, waiting } = useOpened(selected, data, told, setSelected);
+  const asked = useRef(0);
+  const answered = useRef(new Map<string, number>());
+  useCalledTasks({ setChosen, setHeld: show, setSelected });
   const { waking, settleWaking } = useWakeOffer(data);
   const { alone, settleAlone } = useAloneOffer(data);
   useOnlyAlive(data?.lists, chosen, setChosen);
@@ -180,12 +181,17 @@ export function useWindow() {
     setAfoot,
   });
 
-  const act = (work: Promise<Task>) => {
+  // Wide: the answer is one task, but the work moved others too, so the list is asked again.
+  const act = (work: Promise<Task>, wide = false) => {
     setError(null);
+    const turn = ++asked.current;
     work
       .then((one) => {
-        setHeld(one);
-        acted.current = one?.id ?? null;
+        if (!one) return load();
+        if ((answered.current.get(one.id) ?? 0) > turn) return load();
+        answered.current.set(one.id, turn);
+        const { print, asks } = place(one);
+        setHeld(one, print);
         // A hit still shows in the search results it came from, so what came back replaces it
         // there too, or the detail would go on reading the copy from before.
         setFound((was) =>
@@ -193,7 +199,7 @@ export function useWindow() {
             ? { ...was, tasks: was.tasks.map((hit) => (hit.id === one.id ? one : hit)) }
             : was,
         );
-        load();
+        if (asks || wide) load();
         carries.current?.changed();
       })
       .catch((e) => setError(saidPlainly(e)));
@@ -291,7 +297,8 @@ export function useWindow() {
     hush,
     held,
     setHeld,
-    acted,
+    show,
+    waiting,
     dismiss,
     parcels,
     asking,

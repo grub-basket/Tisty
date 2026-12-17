@@ -107,6 +107,8 @@ beforeEach(() => {
         });
       case "owed":
         return Promise.resolve([]);
+      case "task_of":
+        return Promise.resolve(held ?? null);
       case "complete":
         if (held) held.status = "done";
         return Promise.resolve(held);

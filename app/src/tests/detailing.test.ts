@@ -207,3 +207,18 @@ describe("copying the link of the task from its detail", () => {
     expect(h.noted).not.toHaveBeenCalled();
   });
 });
+
+describe("what the detail does to the list after a part moves", () => {
+  it("asks for the whole list again when the work closed, added or ticked another task", () => {
+    const h = hands();
+    const shown = detailOf(task, h);
+
+    shown.onAddPart("pack");
+    shown.onCompletePart("p1", "pack");
+    shown.onTaskStep("p1", "s1", true);
+    shown.onTaskStep("t1", "s1", true);
+
+    const wide = (h.act as unknown as ReturnType<typeof vi.fn>).mock.calls.map((one) => one[1]);
+    expect(wide).toEqual([true, true, true, false]);
+  });
+});

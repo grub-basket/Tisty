@@ -9,7 +9,7 @@ const ipc = vi.hoisted(() => ({
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: (cmd: string) => {
+  invoke: async (cmd: string, args?: { id?: string }) => {
     switch (cmd) {
       case "settle_in":
         return Promise.resolve({ ran: true, brought: false, agrees: true });
@@ -21,6 +21,8 @@ vi.mock("@tauri-apps/api/core", () => ({
         return Promise.resolve(shot());
       case "parts_of":
         return ipc.parts();
+      case "task_of":
+        return ((await ipc.parts()) as Task[]).find((one) => one.id === args?.id) ?? null;
       default:
         return Promise.resolve(null);
     }

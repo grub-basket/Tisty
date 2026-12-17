@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
 use tisty_core::model::TaskId;
-use tisty_core::{Config, List, Paths, State, Task};
+use tisty_core::{Config, List, Paths, State};
 
+use crate::row::Row;
 use crate::summing::{self, Coming, Counted, Habit};
 use crate::{Answer, View};
 
@@ -43,9 +44,9 @@ pub fn wholes(state: &State) -> BTreeMap<String, Whole> {
 
 #[derive(serde::Serialize)]
 pub struct Snapshot {
-    pub tasks: Vec<Task>,
+    pub tasks: Vec<Row>,
     pub total: usize,
-    pub soonest: std::collections::BTreeMap<String, Vec<Task>>,
+    pub soonest: std::collections::BTreeMap<String, Vec<Row>>,
     pub ahead: Vec<Coming>,
     pub routines: Vec<Habit>,
     pub lists: Vec<List>,
@@ -81,16 +82,19 @@ pub fn taken(
     } else {
         Default::default()
     };
-    let standings =
-        summing::standings(state, today, tasks.iter().chain(soonest.values().flatten()));
-    let held_up = summing::held_up(paths, state, tasks.iter().chain(soonest.values().flatten()));
+    let shown = || tasks.iter().chain(soonest.values().flatten()).copied();
+    let standings = summing::standings(state, today, shown());
+    let held_up = summing::held_up(paths, state, shown());
     let wholes = wholes(state);
-    let paces = summing::paces(&wholes, today, &tasks);
+    let paces = summing::paces(&wholes, today, tasks.iter().copied());
 
     Ok(Snapshot {
-        tasks,
+        tasks: tasks.into_iter().map(Row::of).collect(),
         total,
-        soonest,
+        soonest: soonest
+            .into_iter()
+            .map(|(list, held)| (list, held.into_iter().map(Row::of).collect()))
+            .collect(),
         ahead: summing::coming(state, today),
         routines: summing::recurring(state, today),
         lists: state.ordered_lists().into_iter().cloned().collect(),

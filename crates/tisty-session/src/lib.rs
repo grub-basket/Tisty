@@ -10,6 +10,7 @@ pub mod photo;
 pub mod reading;
 pub mod refusal;
 pub mod round;
+pub mod row;
 pub mod seat;
 pub mod summing;
 pub mod tasks;
