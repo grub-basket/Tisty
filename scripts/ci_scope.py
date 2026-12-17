@@ -275,8 +275,14 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         return False
 
     # The phone's shell builds for Android and iOS; the APK job and the crate checks on both phones follow it.
-    if path.startswith(("app/mobile/src-tauri/", "app/mobile/reminders/", "app/mobile/debug/")):
-        if path in ("app/mobile/src-tauri/Cargo.toml", "app/mobile/reminders/Cargo.toml"):
+    if path.startswith(
+        ("app/mobile/src-tauri/", "app/mobile/reminders/", "app/mobile/keystore/", "app/mobile/debug/")
+    ):
+        if path in (
+            "app/mobile/src-tauri/Cargo.toml",
+            "app/mobile/reminders/Cargo.toml",
+            "app/mobile/keystore/Cargo.toml",
+        ):
             _mark(scope, "deps_rust", "notices")
         _mark(scope, "rust", "rust_fmt")
         return True

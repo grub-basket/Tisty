@@ -1,0 +1,20 @@
+[package]
+name = "tisty-keystore"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+# Tauri finds a plugin's iOS library through `links`, which must be the crate's name.
+links = "tisty-keystore"
+
+[lints]
+workspace = true
+
+# The iPhone's Keychain for the phone's shell: a Tauri plugin whose Swift seals the tokens and the
+# signing key, names the app's folders and shows an attachment. Anywhere else it only compiles.
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

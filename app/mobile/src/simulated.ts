@@ -377,8 +377,22 @@ export const simulate = (options: Options = {}): Simulation => {
       const until = now().getTime() + 300_000;
       const provider = providerOf(said);
       if (provider === "webdav")
-        return { provider, email: "mario@dav.example", until, offered: true, ready: true };
-      return { provider, email: "mario@example.com", until, offered: true, ready: true };
+        return {
+          provider,
+          email: "mario@dav.example",
+          until,
+          offered: true,
+          ready: true,
+          name: "Phone 7f3a",
+        };
+      return {
+        provider,
+        email: "mario@example.com",
+        until,
+        offered: true,
+        ready: true,
+        name: "Phone 7f3a",
+      };
     },
     phone_join_signed: () => {
       if (offline) throw { code: "cloudNotNow" };

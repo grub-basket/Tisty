@@ -164,6 +164,26 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["notices"])
         self.assertFalse(scope["window"])
 
+    def test_phone_keystore_runs_rust_and_its_manifest_the_notices(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            [
+                "app/mobile/keystore/ios/Sources/TistyKeystore/KeystorePlugin.swift",
+                "app/mobile/keystore/src/lib.rs",
+            ],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["rust"])
+        self.assertTrue(scope["rust_fmt"])
+        self.assertFalse(scope["window"])
+        scope, unclassified = ci_scope.classify(["app/mobile/keystore/Cargo.toml"], "pull_request")
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["rust"])
+        self.assertTrue(scope["rust_fmt"])
+        self.assertTrue(scope["deps_rust"])
+        self.assertTrue(scope["notices"])
+        self.assertFalse(scope["window"])
+
     def test_phone_window_runs_the_window_without_rust(self) -> None:
         scope, unclassified = ci_scope.classify(
             [

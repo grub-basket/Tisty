@@ -88,7 +88,7 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
     setStage({ at: "intro" });
   };
 
-  // Android's back button walks the page's history: while asking, one entry stands for the whole asking.
+  // The phone's back gesture walks the page's history: while asking, one entry stands for the whole asking.
   const leaving = useRef(cancel);
   leaving.current = cancel;
   const asking = stage.at !== "intro" && stage.at !== "in";
@@ -310,7 +310,7 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
           <main className="join centered">
             <span className="spinner" aria-hidden="true" />
             <h1>{t("mobileWaitTitle")}</h1>
-            <p>{t("mobileWaitBody", t("mobileThisPhone"), t("admitTake"))}</p>
+            <p>{t("mobileWaitBody", stage.scanned.name, t("admitTake"))}</p>
             <div className="who">
               <div>
                 <strong>{t("mobileCloud")}:</strong> {stage.scanned.email}

@@ -3,7 +3,7 @@ set -euo pipefail
 
 CRATES_JOB="test / ubuntu-24.04 crates"
 # crates-on-linux also runs for news.json or the locales alone, with the workspace's tests skipped.
-CRATES_STEP="Run cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --no-tests=pass"
+CRATES_STEP="Run cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --exclude tisty-keystore --no-tests=pass"
 # The same step on runs from before the phone's reminders joined the workspace.
 CRATES_STEP_MOBILE="Run cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --no-tests=pass"
 # The same step on runs from before the phone's shell joined the workspace, which an older ancestor still vouches with.

@@ -80,6 +80,24 @@ describe("Join", () => {
     });
   });
 
+  it("shows the name the computer gives this phone while it waits", async () => {
+    const { user } = boot({
+      phone_scan: () => ({
+        provider: "webdav",
+        email: "mario@dav.example",
+        until: Date.now() + 300_000,
+        name: "magnolio 20",
+      }),
+      phone_joined: () => false,
+    });
+    render(<App />);
+
+    await submit(user);
+
+    expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
+    expect(document.body.textContent).toContain("magnolio 20");
+  });
+
   it("asks for the password for the account that was scanned", async () => {
     const { user } = boot();
     render(<App />);

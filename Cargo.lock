@@ -5832,6 +5832,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tisty-keystore"
+version = "0.1.0"
+dependencies = [
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
 name = "tisty-locales"
 version = "0.1.0"
 dependencies = [
@@ -5877,6 +5885,7 @@ dependencies = [
  "tisty-carrier",
  "tisty-core",
  "tisty-google",
+ "tisty-keystore",
  "tisty-markdown",
  "tisty-onedrive",
  "tisty-platform",

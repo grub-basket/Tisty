@@ -60,6 +60,8 @@ export interface Scanned {
   readonly provider: string;
   readonly email: string;
   readonly until: number;
+  /** What the computer shows for this phone while it asks to come in. */
+  readonly name: string;
   readonly offered: boolean;
   readonly ready: boolean;
 }

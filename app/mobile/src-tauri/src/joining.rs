@@ -24,6 +24,7 @@ pub struct Scanned {
     pub provider: String,
     pub email: String,
     pub until: i64,
+    pub name: String,
     /// False when this build has no client for the cloud the code names, so its button says so.
     pub offered: bool,
     /// False when the phone lacks what that cloud's sign-in needs: Google Play services, for Drive.
@@ -90,10 +91,13 @@ impl Phone {
         }
         let (_, at) = place_of(&invite)?;
         self.already(&at)?;
+        let name =
+            self.with(|ledger| Ok(knock::name_of(ledger.state(), &ledger.config().device_id)))?;
         let scanned = Scanned {
             provider: invite.provider.clone(),
             email: at.email.clone(),
             until: invite.until,
+            name,
             offered: consenting::offers(&at.provider),
             ready: consenting::ready(&at.provider),
         };
