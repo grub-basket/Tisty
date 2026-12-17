@@ -193,10 +193,42 @@ jobs:
           cargo test -p tisty-locales
           cargo test -p tisty-cli --bin tisty i18n
 
+  # The phone takes arm64 alone; the window's crate is the desktop's and never builds for it.
+  crates-on-android:
+    name: check / android arm64 crates
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/toolchain
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v1-rust
+          shared-key: crates-on-android
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: The runner's NDK compiles the C the crates carry
+        run: |
+          ndk="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          [ -x "$bin/aarch64-linux-android24-clang" ] || { echo "::error::no NDK clang under '$bin'"; exit 1; }
+          {
+            echo "CC_aarch64_linux_android=$bin/aarch64-linux-android24-clang"
+            echo "CXX_aarch64_linux_android=$bin/aarch64-linux-android24-clang++"
+            echo "AR_aarch64_linux_android=$bin/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android24-clang"
+          } >> "$GITHUB_ENV"
+      - run: cargo check --workspace --exclude tisty-gui --target aarch64-linux-android
+
   tests:
     name: tests
     if: always()
-    needs: [changes, test, test-mac, crates-on-linux, installer, desktop]
+    needs: [changes, test, test-mac, crates-on-linux, crates-on-android, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -212,6 +244,7 @@ jobs:
           RESULT: ${{ needs.test.result }}
           ON_MAC: ${{ needs.test-mac.result }}
           ON_LINUX: ${{ needs.crates-on-linux.result }}
+          ON_ANDROID: ${{ needs.crates-on-android.result }}
           INSTALLER: ${{ needs.installer.result }}
           WINDOW: ${{ needs.changes.outputs.window }}
           DESKTOP: ${{ needs.desktop.result }}
@@ -228,6 +261,8 @@ jobs:
           fi
           [ "$ON_LINUX" = "success" ] || { [ "$RUST" = "false" ] && [ "$NEWS_DATA" = "false" ] && [ "$LOCALES_DATA" = "false" ] && [ "$ON_LINUX" = "skipped" ]; } \
             || { echo "::error::the Linux crate tests ended as $ON_LINUX"; exit 1; }
+          [ "$ON_ANDROID" = "success" ] || { [ "$RUST" = "false" ] && [ "$ON_ANDROID" = "skipped" ]; } \
+            || { echo "::error::the Android crate check ended as $ON_ANDROID"; exit 1; }
           [ "$INSTALLER" = "success" ] || { [ "$NEED_INSTALLER" = "false" ] && [ "$INSTALLER" = "skipped" ]; } \
             || { echo "::error::the installer ended as $INSTALLER"; exit 1; }
           [ "$DESKTOP" = "success" ] || { [ "$WINDOW" = "false" ] && [ "$DESKTOP" = "skipped" ]; } \

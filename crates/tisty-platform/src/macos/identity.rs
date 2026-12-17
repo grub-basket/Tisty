@@ -5,6 +5,10 @@ use super::System;
 use crate::Identity;
 
 impl Identity for System {
+    fn machine_id(&self) -> Option<String> {
+        machine_uid::get().ok()
+    }
+
     // The name the Mac shows in Sharing, not the network hostname with dashes and `.local`.
     fn computer_name(&self) -> Option<String> {
         let out = Command::new("/usr/sbin/scutil")

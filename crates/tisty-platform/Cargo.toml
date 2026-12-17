@@ -15,12 +15,17 @@ testing = []
 
 [dependencies]
 directories.workspace = true
-machine-uid.workspace = true
 serde_json.workspace = true
 sys-locale.workspace = true
 
-[target.'cfg(not(target_os = "macos"))'.dependencies]
+[target.'cfg(not(target_os = "android"))'.dependencies]
+machine-uid.workspace = true
+
+[target.'cfg(not(any(target_os = "macos", target_os = "android")))'.dependencies]
 sysinfo.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+getrandom.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 same-file.workspace = true
@@ -29,3 +34,4 @@ winreg.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+getrandom.workspace = true

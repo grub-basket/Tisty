@@ -30,13 +30,13 @@ getrandom.workspace = true
 tokio = { version = "1", default-features = false, features = ["rt"] }
 reqwest = { workspace = true, optional = true }
 
-[target.'cfg(not(windows))'.dependencies]
+[target.'cfg(not(any(windows, target_os = "android")))'.dependencies]
 keyring-core.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store.workspace = true
 
-[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))'.dependencies]
 zbus-secret-service-keyring-store.workspace = true
 
 [dev-dependencies]

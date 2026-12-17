@@ -16,9 +16,10 @@ pub trait Identity {
             .map(str::to_owned)
     }
 
-    /// The same across starts and reinstalls, and different on every machine.
+    /// The same across starts and different on every machine. A computer keeps it across reinstalls;
+    /// a phone draws it when Tisty is installed. `None` until a system says how it knows.
     fn machine_id(&self) -> Option<String> {
-        machine_uid::get().ok()
+        None
     }
 
     fn language(&self) -> Option<String> {

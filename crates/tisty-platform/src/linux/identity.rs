@@ -2,6 +2,10 @@ use super::System;
 use crate::{Facts, Identity};
 
 impl Identity for System {
+    fn machine_id(&self) -> Option<String> {
+        machine_uid::get().ok()
+    }
+
     fn computer_name(&self) -> Option<String> {
         sysinfo::System::host_name().ok()
     }
