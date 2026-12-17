@@ -42,22 +42,31 @@ fn a_webdav_token_name_holds_no_address_to_name_a_file() {
 }
 
 #[test]
-fn a_provider_the_phone_does_not_reach_is_refused_by_name() {
-    let room = tempfile::tempdir().unwrap();
-    let hitch = plain(&paths_in(room.path()), &google_at()).err().unwrap();
-    assert!(hitch.contains("google"), "{hitch}");
-}
-
-#[test]
-fn a_door_for_a_provider_the_phone_does_not_reach_is_refused_by_name() {
+fn a_provider_the_phone_does_not_know_is_refused_by_name() {
     let room = tempfile::tempdir().unwrap();
     let paths = paths_in(room.path());
     let config = Config::load_or_init(&paths).unwrap();
     let held = Arc::new(crate::holding::Unsaved::holding("secret"));
+    let dropbox = CloudAt {
+        provider: "dropbox".into(),
+        ..google_at()
+    };
+    let hitch = door(&paths, &config, &dropbox, "cloud-1", held)
+        .err()
+        .unwrap();
+    assert!(hitch.contains("dropbox"), "{hitch}");
+}
+
+#[test]
+fn a_door_for_google_in_a_build_google_does_not_know_says_so() {
+    let room = tempfile::tempdir().unwrap();
+    let paths = paths_in(room.path());
+    let config = Config::load_or_init(&paths).unwrap();
+    let held = Arc::new(crate::holding::Unsaved::holding("ana@example.org"));
     let hitch = door(&paths, &config, &google_at(), "cloud-1", held)
         .err()
         .unwrap();
-    assert!(hitch.contains("google"), "{hitch}");
+    assert!(hitch.contains("Google Drive"), "{hitch}");
 }
 
 #[test]

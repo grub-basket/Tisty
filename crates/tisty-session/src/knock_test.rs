@@ -24,13 +24,17 @@ fn paths_of(room: &std::path::Path, name: &str) -> Paths {
 
 fn asking() -> Asking {
     let room = tempfile::tempdir().unwrap();
+    let remote: Arc<dyn Remote> = Arc::new(Provider::at(room.path().join("provider")));
+    asking_over(room, remote)
+}
+
+fn asking_over(room: tempfile::TempDir, remote: Arc<dyn Remote>) -> Asking {
     let paths = paths_of(room.path(), "asker");
     let device = Ledger::open(paths.clone())
         .unwrap()
         .config()
         .device_id
         .clone();
-    let remote: Arc<dyn Remote> = Arc::new(Provider::at(room.path().join("provider")));
     Asking {
         door: Door {
             paths,
@@ -287,4 +291,53 @@ fn an_ask_taken_down_by_a_computer_counts_as_turned_away() {
     knock::withdrawn(&*asking.remote, &asking.door.home, &asking.door.device.0).unwrap();
 
     assert!(turned_away(&asking.door).unwrap());
+}
+
+fn over_drive_and_onedrive() -> Vec<(&'static str, Arc<dyn Remote>)> {
+    vec![
+        ("drive", Arc::new(tisty_carrier::fakes::Fake::drive())),
+        ("onedrive", Arc::new(tisty_carrier::fakes::Fake::onedrive())),
+    ]
+}
+
+#[test]
+fn an_invited_join_hands_the_key_over_google_drive_and_onedrive() {
+    for (which, remote) in over_drive_and_onedrive() {
+        let asking = asking_over(tempfile::tempdir().unwrap(), remote);
+        marked(&asking, &key());
+        let invite = invite_for();
+        let (ask, one_use) = ask_invited(&asking.door, "My phone", 1, &invite).unwrap();
+        let knocks = knock::knocks(&*asking.remote, &asking.door.home).unwrap();
+        assert_eq!(knocks.len(), 1, "{which}");
+        assert_eq!(knocks[0].ask.as_ref(), Some(&ask), "{which}");
+        assert!(
+            judged_invited(&asking.door, &ask, &one_use, &invite)
+                .unwrap()
+                .is_none(),
+            "{which}: judged before any answer"
+        );
+
+        answered_with(&asking, &ask, &key(), &giver());
+        let got = judged_invited(&asking.door, &ask, &one_use, &invite).unwrap();
+
+        assert_eq!(*got.expect(which).to_bytes(), *key().to_bytes(), "{which}");
+        assert!(opens(&asking.door, &key()).unwrap(), "{which}");
+    }
+}
+
+#[test]
+fn an_invited_answer_made_for_another_one_use_secret_is_not_taken_over_drive_and_onedrive() {
+    for (which, remote) in over_drive_and_onedrive() {
+        let asking = asking_over(tempfile::tempdir().unwrap(), remote);
+        marked(&asking, &key());
+        let invite = invite_for();
+        let (_, one_use) = ask_invited(&asking.door, "My phone", 1, &invite).unwrap();
+        let (other, _) = ask_invited(&asking.door, "My phone", 2, &invite).unwrap();
+        answered_with(&asking, &other, &key(), &giver());
+
+        let got = judged_invited(&asking.door, &other, &one_use, &invite).unwrap();
+
+        assert!(got.is_none(), "{which}");
+        assert!(!still_answered(&asking), "{which}: the bad answer stayed");
+    }
 }

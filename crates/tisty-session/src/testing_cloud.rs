@@ -169,10 +169,14 @@ pub struct Machine {
 
 impl Machine {
     pub fn at(room: &Path, name: &str, remote: &Arc<Provider>) -> Self {
+        let remote: Arc<dyn Remote> = remote.clone();
+        Self::over(room, name, remote)
+    }
+
+    pub fn over(room: &Path, name: &str, remote: Arc<dyn Remote>) -> Self {
         let base = room.join(name);
         let paths = Paths::new(base.join("data"), base.join("config"));
         let desk = Ledger::open(paths.clone()).unwrap();
-        let remote: Arc<dyn Remote> = remote.clone();
         Self {
             here: Here {
                 data: paths.data().to_path_buf(),

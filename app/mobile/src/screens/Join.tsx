@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { call, SCAN, SCAN_ASK, SCAN_CANCEL, type Scanned } from "../bridge";
+import { call, refusalOf, SCAN, SCAN_ASK, SCAN_CANCEL, type Scanned } from "../bridge";
 import { Tick } from "../icons";
 import { t, type Word } from "../words";
 
@@ -7,12 +7,41 @@ type Stage =
   | { readonly at: "intro"; readonly said?: Word | null }
   | { readonly at: "scan" }
   | { readonly at: "password"; readonly scanned: Scanned; readonly said?: Word | null }
+  | { readonly at: "signin"; readonly scanned: Scanned; readonly said?: Word | null }
+  | { readonly at: "browser"; readonly scanned: Scanned }
   | { readonly at: "wait"; readonly scanned: Scanned }
   | { readonly at: "in"; readonly settled: boolean };
 
 const ASK_AGAIN = 1500;
 
-const NUMBER: Record<Stage["at"], number> = { intro: 1, scan: 2, password: 2, wait: 3, in: 3 };
+const NUMBER: Record<Stage["at"], number> = {
+  intro: 1,
+  scan: 2,
+  password: 2,
+  signin: 2,
+  browser: 2,
+  wait: 3,
+  in: 3,
+};
+
+// The names the computer gives each cloud, so the phone asks for the one the person chose there.
+const SHOWN: Record<string, Word> = { google: "cloudGoogle", onedrive: "cloudOneDrive" };
+
+const signsInOnItsPage = (scanned: Scanned): boolean => scanned.provider in SHOWN;
+
+const nameOf = (scanned: Scanned): string => {
+  const shown = SHOWN[scanned.provider];
+  return shown ? t(shown) : scanned.provider;
+};
+
+// What the shell says when a sign-in in the browser ends without letting the phone in.
+const SIGN_IN_SAID: Record<string, Word> = {
+  cloudOtherAccount: "mobileSignInOtherAccount",
+  cloudDenied: "mobileSignInDenied",
+  cloudNoAnswer: "mobileSignInNoAnswer",
+  cloudNotOffered: "mobileCloudNotOffered",
+  cloudNoServices: "mobileGoogleNoServices",
+};
 
 const Steps = ({ stage }: { stage: Stage }) => {
   const at = NUMBER[stage.at];
@@ -53,7 +82,8 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
     attempt.current += 1;
     if (stage.at === "scan") void call(SCAN_CANCEL, {}).catch(() => undefined);
     // The ask this phone put up comes down now, not at the computer's next sweep.
-    if (stage.at === "wait") void call("phone_join_cancel", {}).catch(() => undefined);
+    if (stage.at === "wait" || stage.at === "browser")
+      void call("phone_join_cancel", {}).catch(() => undefined);
     setPassword("");
     setStage({ at: "intro" });
   };
@@ -85,11 +115,31 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
       if (asked.camera !== "granted") return void go({ at: "intro", said: "mobileCameraDenied" });
       const seen = await call(SCAN, { formats: ["QR_CODE"], windowed: false });
       const scanned = await call("phone_scan", { said: seen.content });
-      go({ at: "password", scanned });
+      go({ at: signsInOnItsPage(scanned) ? "signin" : "password", scanned });
     } catch (thrown) {
       const cancelled = String((thrown as { code?: unknown })?.code ?? thrown).includes("cancel");
       go({ at: "intro", said: cancelled ? null : "mobileJoinUnusable" });
     }
+  };
+
+  // The computer answers in its own time: asked again until it lets this phone in or the code is gone.
+  const answered = async (mine: number, go: (next: Stage) => boolean) => {
+    if (attempt.current !== mine) return;
+    try {
+      while (!(await call("phone_joined", {}))) {
+        await pause();
+        if (attempt.current !== mine) return;
+      }
+    } catch {
+      // Given up here: the ask and what lets it in go too, unless a newer attempt owns them.
+      if (attempt.current === mine) void call("phone_join_cancel", {}).catch(() => undefined);
+      go({ at: "intro", said: "mobileJoinGone" });
+      return;
+    }
+    // Let in is let in: the shell already keeps the cloud, even if a cancel came while it answered.
+    if (!go({ at: "in", settled: false })) return onIn();
+    await call("phone_round", {}).catch(() => undefined);
+    go({ at: "in", settled: true });
   };
 
   const join = async (event: FormEvent) => {
@@ -105,22 +155,26 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
       go({ at: "password", scanned, said: "mobileJoinPassword" });
       return;
     }
-    if (attempt.current !== mine) return;
+    await answered(mine, go);
+  };
+
+  const signIn = async () => {
+    if (stage.at !== "signin") return;
+    const { scanned } = stage;
+    const { mine, go } = begun();
+    go({ at: "browser", scanned });
     try {
-      while (!(await call("phone_joined", {}))) {
-        await pause();
-        if (attempt.current !== mine) return;
-      }
-    } catch {
-      // Given up here: the ask and the password held for it go too, unless a newer attempt owns them.
-      if (attempt.current === mine) void call("phone_join_cancel", {}).catch(() => undefined);
-      go({ at: "intro", said: "mobileJoinGone" });
+      await call("phone_join_signed", {});
+    } catch (thrown) {
+      const { code } = refusalOf(thrown);
+      if (code === "cloudDropped") return;
+      // Closed without finishing: back to the button, with nothing to explain.
+      if (code === "cloudClosed") return void go({ at: "signin", scanned });
+      go({ at: "signin", scanned, said: SIGN_IN_SAID[code] ?? "mobileSignInFailed" });
       return;
     }
-    // Let in is let in: the shell already keeps the cloud, even if a cancel came while it answered.
-    if (!go({ at: "in", settled: false })) return onIn();
-    await call("phone_round", {}).catch(() => undefined);
-    go({ at: "in", settled: true });
+    go({ at: "wait", scanned });
+    await answered(mine, go);
   };
 
   return (
@@ -200,6 +254,56 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
             </button>
           </div>
         </form>
+      )}
+      {stage.at === "signin" && (
+        <>
+          <main className="join">
+            <h1>{t("mobileSignInTitle", nameOf(stage.scanned))}</h1>
+            <p>{t("mobileSignInBody", nameOf(stage.scanned), stage.scanned.email)}</p>
+            {!stage.scanned.offered && (
+              <p role="note" className="trouble">
+                {t("mobileCloudNotOffered", nameOf(stage.scanned))}
+              </p>
+            )}
+            {stage.scanned.offered && !stage.scanned.ready && (
+              <p role="note" className="trouble">
+                {t("mobileGoogleNoServices")}
+              </p>
+            )}
+            {stage.said && (
+              <p role="alert" className="trouble">
+                {t(stage.said, nameOf(stage.scanned), stage.scanned.email)}
+              </p>
+            )}
+          </main>
+          <div className="join-foot">
+            <button
+              type="button"
+              className="primary"
+              disabled={!stage.scanned.offered || !stage.scanned.ready}
+              onClick={() => void signIn()}
+            >
+              {t("mobileSignInGo", nameOf(stage.scanned))}
+            </button>
+            <button type="button" className="secondary" onClick={cancel}>
+              {t("cancel")}
+            </button>
+          </div>
+        </>
+      )}
+      {stage.at === "browser" && (
+        <>
+          <main className="join centered">
+            <span className="spinner" aria-hidden="true" />
+            <h1>{t("mobileSignInWaitTitle", nameOf(stage.scanned))}</h1>
+            <p>{t("mobileSignInWaitBody", nameOf(stage.scanned))}</p>
+          </main>
+          <div className="join-foot">
+            <button type="button" className="secondary" onClick={cancel}>
+              {t("cancel")}
+            </button>
+          </div>
+        </>
       )}
       {stage.at === "wait" && (
         <>

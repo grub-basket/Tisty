@@ -112,23 +112,58 @@ impl Loopback {
             answer(&mut stream, "404 Not Found", "");
             return Heard::Elsewhere;
         };
-        let said: std::collections::HashMap<String, String> =
-            url::form_urlencoded::parse(query.as_bytes())
-                .into_owned()
-                .collect();
-        if said.get("state") != Some(&self.state) {
-            answer(&mut stream, "404 Not Found", "");
-            return Heard::Elsewhere;
+        match said_in(&query, &self.state, self.who) {
+            None => {
+                answer(&mut stream, "404 Not Found", "");
+                Heard::Elsewhere
+            }
+            Some(Ok(code)) => Heard::Code(code, stream),
+            Some(Err(refused)) => {
+                answer(&mut stream, "200 OK", NOT_CONNECTED);
+                Heard::Refused(refused)
+            }
         }
-        let refused = match (said.get("code"), said.get("error")) {
-            (Some(code), None) => return Heard::Code(code.clone(), stream),
-            (_, Some(error)) if error == "access_denied" => Hitch::Lost,
-            (_, Some(error)) => Hitch::Broke(format!("{} refused the sign-in: {error}", self.who)),
-            (None, None) => Hitch::Broke("the sign-in came back without a code".into()),
-        };
-        answer(&mut stream, "200 OK", NOT_CONNECTED);
-        Heard::Refused(refused)
     }
+}
+
+/// What a sign-in's answer says, or `None` when it carries another sign-in's state and is not ours to end.
+pub fn said_in(query: &str, state: &str, who: &str) -> Option<Result<String, Hitch>> {
+    let said: std::collections::HashMap<String, String> =
+        url::form_urlencoded::parse(query.as_bytes())
+            .into_owned()
+            .collect();
+    if said.get("state").map(String::as_str) != Some(state) {
+        return None;
+    }
+    Some(match (said.get("code"), said.get("error")) {
+        (Some(code), None) => Ok(code.clone()),
+        (_, Some(error)) if error == "access_denied" => Err(Hitch::Lost),
+        (_, Some(error)) => Err(Hitch::Broke(format!("{who} refused the sign-in: {error}"))),
+        (None, None) => Err(Hitch::Broke("the sign-in came back without a code".into())),
+    })
+}
+
+/// The consent page's address: PKCE with S256 and a state, so only the one who began it can finish it.
+pub fn consent_url(
+    page: &str,
+    client: &str,
+    redirect: &str,
+    scope: &str,
+    verifier: &str,
+    state: &str,
+    more: &[(&str, &str)],
+) -> String {
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("client_id", client)
+        .append_pair("redirect_uri", redirect)
+        .append_pair("response_type", "code")
+        .append_pair("scope", scope)
+        .append_pair("code_challenge", &challenge_of(verifier))
+        .append_pair("code_challenge_method", "S256")
+        .append_pair("state", state)
+        .extend_pairs(more)
+        .finish();
+    format!("{page}?{query}")
 }
 
 pub struct Granted {
@@ -159,18 +194,16 @@ impl Asking {
             false => format!("http://127.0.0.1:{}/", loopback.port),
         };
         let verifier = random_text(48)?;
-        let query = url::form_urlencoded::Serializer::new(String::new())
-            .append_pair("client_id", client)
-            .append_pair("redirect_uri", &redirect)
-            .append_pair("response_type", "code")
-            .append_pair("scope", scope)
-            .append_pair("code_challenge", &challenge_of(&verifier))
-            .append_pair("code_challenge_method", "S256")
-            .append_pair("state", &loopback.state)
-            .extend_pairs(more)
-            .finish();
         Ok(Self {
-            url: format!("{page}?{query}"),
+            url: consent_url(
+                page,
+                client,
+                &redirect,
+                scope,
+                &verifier,
+                &loopback.state,
+                more,
+            ),
             verifier,
             redirect,
             loopback,

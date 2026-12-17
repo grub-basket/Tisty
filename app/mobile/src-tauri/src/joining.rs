@@ -2,7 +2,7 @@ use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use tisty_carrier::Secrets;
-use tisty_core::config::{CloudAt, Sync, WEBDAV};
+use tisty_core::config::{CloudAt, GOOGLE, ONEDRIVE, Sync, WEBDAV};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_session::Desk;
 use tisty_session::knock::{self, Door};
@@ -10,6 +10,7 @@ use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Ask, OneUse};
 use tisty_share_proto::invite::Invite;
 
+use crate::consenting::{self, OTHER_ACCOUNT};
 use crate::holding::{Phone, Unsaved};
 use crate::reaching;
 
@@ -23,6 +24,10 @@ pub struct Scanned {
     pub provider: String,
     pub email: String,
     pub until: i64,
+    /// False when this build has no client for the cloud the code names, so its button says so.
+    pub offered: bool,
+    /// False when the phone lacks what that cloud's sign-in needs: Google Play services, for Drive.
+    pub ready: bool,
 }
 
 pub struct Joining {
@@ -46,18 +51,30 @@ fn now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
 
-fn place_of(invite: &Invite) -> Result<(tisty_webdav::DavAt, CloudAt), String> {
-    if invite.provider != WEBDAV {
-        return Err(format!("the phone does not reach {} yet", invite.provider));
+fn place_of(invite: &Invite) -> Result<(Option<tisty_webdav::DavAt>, CloudAt), String> {
+    match invite.provider.as_str() {
+        WEBDAV => {
+            let dav =
+                tisty_webdav::DavAt::of_account(&invite.account).map_err(|e| format!("{e:?}"))?;
+            // Shown from the address the password goes to, never from the code's own word for it.
+            let at = CloudAt {
+                provider: WEBDAV.to_string(),
+                account: dav.account(),
+                email: dav.shown(),
+            };
+            Ok((Some(dav), at))
+        }
+        // The provider's own page takes the password, and the account it signs in to must be the code's.
+        GOOGLE | ONEDRIVE => Ok((
+            None,
+            CloudAt {
+                provider: invite.provider.clone(),
+                account: invite.account.clone(),
+                email: invite.email.clone(),
+            },
+        )),
+        other => Err(format!("the phone does not reach {other}")),
     }
-    let dav = tisty_webdav::DavAt::of_account(&invite.account).map_err(|e| format!("{e:?}"))?;
-    // Shown from the address the password goes to, never from the code's own word for it.
-    let at = CloudAt {
-        provider: WEBDAV.to_string(),
-        account: dav.account(),
-        email: dav.shown(),
-    };
-    Ok((dav, at))
 }
 
 impl Phone {
@@ -77,6 +94,8 @@ impl Phone {
             provider: invite.provider.clone(),
             email: at.email.clone(),
             until: invite.until,
+            offered: consenting::offers(&at.provider),
+            ready: consenting::ready(&at.provider),
         };
         self.pending().scanned = Some(invite);
         Ok(scanned)
@@ -93,8 +112,7 @@ impl Phone {
         )
     }
 
-    pub fn join(&self, password: &str) -> Result<(), String> {
-        let _alone = self.alone();
+    fn scanned_now(&self) -> Result<Invite, String> {
         let invite = self
             .pending()
             .scanned
@@ -103,12 +121,46 @@ impl Phone {
         if invite.until < now() {
             return Err("this code has expired: show another on the computer".to_string());
         }
-        let (dav, at) = place_of(&invite)?;
+        Ok(invite)
+    }
+
+    pub fn join(&self, password: &str) -> Result<(), String> {
+        let _alone = self.alone();
+        let invite = self.scanned_now()?;
+        let (Some(dav), at) = place_of(&invite)? else {
+            return Err(format!("{} signs in on its own page", invite.provider));
+        };
         self.already(&at)?;
         let paths = self.with(|ledger| Ok(ledger.paths().clone()))?;
         crate::platform::reach_ready()?;
         let held: Arc<dyn Secrets> = Arc::new(Unsaved::holding(password));
         crate::holding::tried(&paths, &at, dav, Arc::clone(&held))?;
+        self.knocked(invite, at, held)
+    }
+
+    /// Signs in on the provider's page first, with no lock held, so a cancel lets go of the browser at once.
+    pub fn join_signed(&self) -> Result<(), String> {
+        let invite = self.scanned_now()?;
+        let (None, at) = place_of(&invite)? else {
+            return Err("a WebDAV code asks for its password".to_string());
+        };
+        self.already(&at)?;
+        let aside = self.with(|ledger| Ok(ledger.paths().cache().to_path_buf()))?;
+        crate::platform::reach_ready()?;
+        let signed = consenting::signed_in(&self.consenting, &at.provider, &aside)?;
+        if signed.at.account != at.account {
+            return Err(format!("{OTHER_ACCOUNT}: {}", at.email));
+        }
+        let _alone = self.alone();
+        // A cancel or a newer code while the browser was open leaves this grant with nothing to ask for.
+        if self.scanned_now().ok().as_ref() != Some(&invite) {
+            return Err(consenting::DROPPED.to_string());
+        }
+        self.knocked(invite, signed.at, signed.held)
+    }
+
+    fn knocked(&self, invite: Invite, at: CloudAt, held: Arc<dyn Secrets>) -> Result<(), String> {
+        let paths = self.with(|ledger| Ok(ledger.paths().clone()))?;
         let (door, name) = self.with(|ledger| {
             let door = reaching::door(
                 &paths,
@@ -141,6 +193,7 @@ impl Phone {
 
     /// Only this phone's own ask comes down: the cloud keeps it under this phone's id alone.
     pub fn stop_joining(&self) {
+        self.consenting.let_go();
         let _alone = self.alone();
         let was = {
             let mut pending = self.pending();
@@ -206,7 +259,7 @@ impl Phone {
             .read(reaching::KEPT_AS)
             .ok()
             .flatten()
-            .ok_or("the password went missing while the computer answered")?;
+            .ok_or("what lets this phone in went missing while the computer answered")?;
         self.with(|ledger| {
             let paths = ledger.paths().clone();
             reaching::keep_key(&paths, &cloud, key)?;

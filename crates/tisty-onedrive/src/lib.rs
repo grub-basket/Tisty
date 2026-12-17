@@ -9,7 +9,7 @@ mod graph;
 mod names;
 pub mod quickxor;
 
-pub use consent::Consent;
+pub use consent::{Consent, HandedConsent};
 pub use graph::{Account, GraphAt, OneDrive};
 pub use names::fitting;
 pub use tisty_carrier::loopback::Ended;

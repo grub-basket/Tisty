@@ -70,5 +70,16 @@
   "mobileContinue": "Continuar",
   "mobileJoinPassword": "No se pudo entrar con esa contraseña. Revísala e inténtalo de nuevo.",
   "mobileThisPhone": "Android",
-  "mobileJoinUnusable": "No se pudo usar ese código. Revisa que venga del Tisty de tu computador y vuelve a intentarlo."
+  "mobileJoinUnusable": "No se pudo usar ese código. Revisa que venga del Tisty de tu computador y vuelve a intentarlo.",
+  "mobileSignInTitle": "Entra en {{name}}",
+  "mobileSignInBody": "Tisty abre {{name}} para que entres. Usa {{other}}, la cuenta que usa tu computador.",
+  "mobileSignInGo": "Entrar con {{name}}",
+  "mobileSignInWaitTitle": "Termina de entrar en {{name}}",
+  "mobileSignInWaitBody": "Cuando {{name}} te pida permiso, acéptalo y vuelve a Tisty.",
+  "mobileSignInOtherAccount": "Entraste con otra cuenta. Entra con {{other}}, la que usa tu computador.",
+  "mobileSignInDenied": "No se dio permiso en {{name}}. Sin él, Tisty no puede sincronizar.",
+  "mobileSignInNoAnswer": "{{name}} no respondió a tiempo. Inténtalo de nuevo.",
+  "mobileSignInFailed": "No se pudo entrar en {{name}}. Inténtalo de nuevo.",
+  "mobileCloudNotOffered": "Esta versión de Tisty no incluye {{name}}. Instala la de la tienda.",
+  "mobileGoogleNoServices": "Este teléfono no tiene los servicios de Google Play, que Tisty necesita para entrar a Google Drive. En este teléfono, el computador puede usar OneDrive o WebDAV."
 }

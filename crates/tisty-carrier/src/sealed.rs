@@ -84,7 +84,7 @@ impl<R: Remote> Sealed<R> {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "testing"))]
     pub(crate) fn inner(&self) -> &R {
         &self.inner
     }

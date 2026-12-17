@@ -7,6 +7,7 @@ pub mod knock;
 pub mod ledger;
 pub mod phone;
 pub mod photo;
+pub mod reach;
 pub mod reading;
 pub mod refusal;
 pub mod round;

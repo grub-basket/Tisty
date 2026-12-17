@@ -34,6 +34,7 @@ pub mod folio_pace;
 pub mod folio_reviewed;
 pub mod folio_terms;
 pub mod folio_today;
+pub mod handed;
 pub mod loopback;
 #[cfg(feature = "net")]
 pub mod net;
@@ -301,6 +302,11 @@ mod tests;
 #[cfg(test)]
 #[path = "remote_fakes.rs"]
 mod fakes;
+
+// The same doubles for the tests of the crates that build on the round; never in a build that ships.
+#[cfg(all(feature = "testing", not(test)))]
+#[path = "remote_fakes.rs"]
+pub mod fakes;
 
 #[cfg(test)]
 #[path = "remote_folder_backed.rs"]

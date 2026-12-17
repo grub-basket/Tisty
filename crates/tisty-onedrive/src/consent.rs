@@ -1,12 +1,14 @@
 use std::time::Duration;
 
 use tisty_carrier::Hitch;
+use tisty_carrier::handed::Handed;
 use tisty_carrier::loopback::{Asking, Ended, Granted};
 
 use crate::{Client, Endpoints, SCOPES, http, posted};
 
 const CONSENT_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize";
 const GRAPH: &str = "https://graph.microsoft.com/";
+const MORE: [(&str, &str); 2] = [("response_mode", "query"), ("prompt", "select_account")];
 const ALLOWED: [&str; 6] = [
     "Files.ReadWrite.AppFolder",
     "User.Read",
@@ -31,25 +33,55 @@ impl std::ops::Deref for Consent {
 impl Consent {
     // Registered as http://localhost, which Microsoft matches on any port and a browser may reach over ::1.
     pub fn begin(client: Client) -> Result<Self, Hitch> {
-        let asking = Asking::begin(
-            "Microsoft",
-            CONSENT_URL,
-            true,
-            client.id,
-            SCOPES,
-            &[("response_mode", "query"), ("prompt", "select_account")],
-        )?;
+        let asking = Asking::begin("Microsoft", CONSENT_URL, true, client.id, SCOPES, &MORE)?;
         Ok(Self { asking, client })
     }
 
     pub fn finish(self, within: Duration, at: &Endpoints) -> Result<Granted, Ended> {
         let client = self.client;
-        self.asking
-            .finish(within, |code, asking| traded(client, code, asking, at))
+        self.asking.finish(within, |code, asking| {
+            traded(client, code, &asking.verifier, &asking.redirect, at)
+        })
     }
 }
 
-fn traded(client: Client, code: &str, asking: &Asking, at: &Endpoints) -> Result<Granted, Hitch> {
+/// A phone's sign-in: the system hands the answer back at the app's own address, registered beside `http://localhost`.
+pub struct HandedConsent {
+    handed: Handed,
+    client: Client,
+}
+
+impl std::ops::Deref for HandedConsent {
+    type Target = Handed;
+    fn deref(&self) -> &Handed {
+        &self.handed
+    }
+}
+
+impl HandedConsent {
+    pub fn begin(client: Client, redirect: &str) -> Result<Self, Hitch> {
+        let handed = Handed::begin("Microsoft", CONSENT_URL, redirect, client.id, SCOPES, &MORE)?;
+        Ok(Self { handed, client })
+    }
+
+    pub fn traded(&self, code: &str, at: &Endpoints) -> Result<Granted, Hitch> {
+        traded(
+            self.client,
+            code,
+            &self.handed.verifier,
+            &self.handed.redirect,
+            at,
+        )
+    }
+}
+
+fn traded(
+    client: Client,
+    code: &str,
+    verifier: &str,
+    redirect: &str,
+    at: &Endpoints,
+) -> Result<Granted, Hitch> {
     let answer = posted(
         &http()?,
         &at.token,
@@ -57,9 +89,9 @@ fn traded(client: Client, code: &str, asking: &Asking, at: &Endpoints) -> Result
         &[
             ("client_id", client.id),
             ("code", code),
-            ("code_verifier", &asking.verifier),
+            ("code_verifier", verifier),
             ("grant_type", "authorization_code"),
-            ("redirect_uri", &asking.redirect),
+            ("redirect_uri", redirect),
             ("scope", SCOPES),
         ],
     )?;

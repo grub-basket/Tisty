@@ -1,8 +1,9 @@
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
-use tisty_carrier::{Cloud, Hitch, Remote, Secrets, Shared, Tokens};
-use tisty_core::config::{CloudAt, WEBDAV};
+use tisty_carrier::{Cloud, Hitch, Remote, Renew, Renewed, Secrets, Shared};
+use tisty_core::config::{CloudAt, GOOGLE, ONEDRIVE, WEBDAV};
 use tisty_core::{Config, Paths};
 use tisty_session::knock::Door;
 use tisty_share_proto::cloud::CloudKey;
@@ -36,9 +37,6 @@ pub fn home_of(paths: &Paths, at: &CloudAt) -> PathBuf {
 }
 
 pub fn plain(paths: &Paths, at: &CloudAt) -> Result<Arc<dyn Remote>, String> {
-    if at.provider != WEBDAV {
-        return Err(format!("the phone does not reach {} yet", at.provider));
-    }
     plain_over(
         paths,
         at,
@@ -51,18 +49,103 @@ fn plain_over(
     at: &CloudAt,
     secrets: Arc<dyn Secrets>,
 ) -> Result<Arc<dyn Remote>, String> {
-    if at.provider != WEBDAV {
-        return Err(format!("the phone does not reach {} yet", at.provider));
+    let renew = renew_of(&at.provider)?;
+    tisty_session::reach::remote_of(&home_of(paths, at), at, secrets, renew, KEPT_AS)
+        .map(|(remote, _)| remote)
+}
+
+/// How the phone renews each cloud's token: the window's own way, but for Google, which Android lets in another way.
+fn renew_of(provider: &str) -> Result<Arc<dyn Renew>, String> {
+    match provider {
+        GOOGLE => google_renew(),
+        ONEDRIVE | WEBDAV => tisty_session::reach::renew_of(provider),
+        other => Err(format!("the phone does not reach {other}")),
     }
-    let dav = tisty_webdav::DavAt::of_account(&at.account).map_err(|e| format!("{e:?}"))?;
-    let tokens = Arc::new(Tokens::new(
-        secrets,
-        Arc::new(tisty_webdav::Password),
-        KEPT_AS,
-        home_of(paths, at),
-    ));
-    let server = tisty_webdav::WebDav::new(tokens, dav).map_err(|e| format!("{e:?}"))?;
-    Ok(Arc::new(tisty_carrier::off::OffRuntime(server)))
+}
+
+/// Named when the release is built, once Google knows the phone's package and signature; without it Drive is not offered.
+const GOOGLE_ANDROID: Option<&str> = option_env!("TISTY_GOOGLE_ANDROID_CLIENT_ID");
+// Google's tokens last an hour; one is asked for again well before.
+const GOOGLE_LASTS: Duration = Duration::from_secs(50 * 60);
+
+pub fn google_offered() -> bool {
+    GOOGLE_ANDROID.is_some_and(|id| !id.trim().is_empty())
+}
+
+/// Play services renews by itself: what the phone keeps is the account the grant is for, never a token that lasts.
+#[derive(Default)]
+pub(crate) struct PlayRenew {
+    first: Mutex<Option<String>>,
+    // Asked for again only when spent or about to be, so Play services is told to drop it first.
+    last: Mutex<Option<String>>,
+}
+
+impl PlayRenew {
+    pub(crate) fn starting_with(access: String) -> Self {
+        Self {
+            first: Mutex::new(Some(access)),
+            last: Mutex::default(),
+        }
+    }
+}
+
+impl Renew for PlayRenew {
+    fn renew(&self, account: &str) -> Result<Renewed, Hitch> {
+        let first = self
+            .first
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        let access = match first {
+            Some(access) => access,
+            None => crate::platform::google_token(
+                tisty_google::SCOPE,
+                Some(account).filter(|account| !account.is_empty()),
+                false,
+                last.as_deref(),
+            )?,
+        };
+        *last = Some(access.clone());
+        Ok(Renewed {
+            access,
+            lasts: GOOGLE_LASTS,
+            refresh: None,
+        })
+    }
+}
+
+fn google_renew() -> Result<Arc<dyn Renew>, String> {
+    if !google_offered() {
+        return Err("this build has no access to Google Drive".to_string());
+    }
+    Ok(Arc::new(PlayRenew::default()))
+}
+
+/// Google asks the person in its own sheet; the account it names is what the phone keeps in place of a token.
+pub fn google_signed_in(
+    _: &crate::consenting::Consenting,
+    aside: &Path,
+) -> Result<crate::consenting::Signed, String> {
+    if !google_offered() {
+        return Err(crate::consenting::NOT_OFFERED.to_string());
+    }
+    if !crate::platform::google_services() {
+        return Err(crate::consenting::NO_SERVICES.to_string());
+    }
+    let access = crate::platform::google_token(tisty_google::SCOPE, None, true, None)
+        .map_err(crate::consenting::refused)?;
+    let renew = Arc::new(PlayRenew::starting_with(access));
+    let signed = crate::consenting::learned(GOOGLE, "", renew, aside, |tokens| {
+        let account =
+            tisty_google::Drive::new(tokens, tisty_google::DriveAt::google())?.account()?;
+        Ok((account.id, account.email))
+    })?;
+    signed
+        .held
+        .write(KEPT_AS, &signed.at.email)
+        .map_err(crate::consenting::refused)?;
+    Ok(signed)
 }
 
 pub fn carrier(

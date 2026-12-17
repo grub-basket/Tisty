@@ -14,6 +14,9 @@ workspace = true
 [dependencies]
 tisty-core.workspace = true
 tisty-carrier.workspace = true
+tisty-google.workspace = true
+tisty-onedrive.workspace = true
+tisty-webdav.workspace = true
 tisty-share-proto.workspace = true
 serde.workspace = true
 serde_json.workspace = true

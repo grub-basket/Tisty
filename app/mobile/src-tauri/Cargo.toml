@@ -29,7 +29,9 @@ tauri = { version = "2", features = [] }
 tauri-plugin-barcode-scanner = "2"
 tisty-carrier.workspace = true
 tisty-core.workspace = true
+tisty-google.workspace = true
 tisty-markdown.workspace = true
+tisty-onedrive.workspace = true
 tisty-platform.workspace = true
 tisty-reminders.workspace = true
 tisty-session.workspace = true

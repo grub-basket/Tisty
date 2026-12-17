@@ -8,6 +8,7 @@ use tisty_core::{Paths, State};
 use tisty_session::round::Settled;
 use tisty_session::{Desk, Ledger, Refusal, phone};
 
+use crate::consenting::Consenting;
 use crate::joining::Pending;
 use crate::reaching;
 
@@ -15,6 +16,7 @@ pub struct Phone {
     held: Mutex<Option<Ledger>>,
     rounding: Mutex<()>,
     pub(crate) pending: Mutex<Pending>,
+    pub(crate) consenting: Consenting,
 }
 
 #[derive(serde::Serialize)]
@@ -127,6 +129,7 @@ impl Phone {
             held: Mutex::new(None),
             rounding: Mutex::new(()),
             pending: Mutex::new(Pending::default()),
+            consenting: Consenting::default(),
         }
     }
 

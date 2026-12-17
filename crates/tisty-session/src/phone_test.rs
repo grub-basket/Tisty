@@ -141,3 +141,36 @@ fn bodies_a_failed_round_took_in_are_still_told_to_the_log() {
     assert!(said.is_err());
     assert!(phone.desk.state().kept.contains_key(&reference));
 }
+
+#[test]
+fn a_phone_round_brings_what_a_computer_sent_over_google_drive_and_onedrive() {
+    use tisty_carrier::fakes::Fake;
+    for (which, fake) in [("drive", Fake::drive()), ("onedrive", Fake::onedrive())] {
+        let room = tempfile::tempdir().unwrap();
+        let remote: Arc<dyn tisty_carrier::Remote> = Arc::new(fake);
+        let desktop = Machine::over(room.path(), "desktop", remote.clone());
+        let mut phone = Machine::over(room.path(), "phone", remote);
+        desktop.vouches_for(&phone);
+        phone.vouches_for(&desktop);
+        let mut desktop = desktop;
+        desktop
+            .desk
+            .commit_all(vec![Op::TaskAdd {
+                id: Ulid::generate(),
+                d: TaskAdd::new("call the bank", "a0"),
+            }])
+            .unwrap();
+        desktop.carry(Way::Both, tisty_core::config::Holds::Everywhere);
+        assert!(titles(&phone.desk).is_empty(), "{which}");
+
+        let said = a_phone_round(&mut phone, Way::Both);
+
+        assert!(
+            matches!(said.carried, "came" | "both"),
+            "{which}: {}",
+            said.carried
+        );
+        assert_eq!(titles(&phone.desk), ["call the bank"], "{which}");
+        assert_eq!(phone.desk.config().synced_at, Some(now()), "{which}");
+    }
+}

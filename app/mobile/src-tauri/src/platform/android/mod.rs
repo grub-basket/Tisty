@@ -11,9 +11,17 @@ use zeroize::Zeroizing;
 
 const PLUGIN_PACKAGE: &str = "dev.rgdevment.tisty";
 const PLUGIN_CLASS: &str = "KeystorePlugin";
+const SIGN_IN_CLASS: &str = "SignInPlugin";
+const GOOGLE_CLASS: &str = "GooglePlugin";
 const LOST: &str = "lost";
+// Google answered that it does not know this build's package and signature.
+pub const NOT_OFFERED: &str = "notOffered";
+// The phone has no Google Play services, which Google's way into Drive on Android needs.
+pub const NO_SERVICES: &str = "noServices";
 
 static KEYSTORE: OnceLock<PluginHandle<Wry>> = OnceLock::new();
+static SIGN_IN: OnceLock<PluginHandle<Wry>> = OnceLock::new();
+static GOOGLE: OnceLock<PluginHandle<Wry>> = OnceLock::new();
 static VERIFIER: OnceLock<()> = OnceLock::new();
 
 pub struct Folders {
@@ -46,6 +54,121 @@ pub fn plugin() -> TauriPlugin<Wry> {
             Ok(())
         })
         .build()
+}
+
+pub fn sign_in() -> TauriPlugin<Wry> {
+    tauri::plugin::Builder::new("signin")
+        .setup(|_, api| {
+            let handle = api.register_android_plugin(PLUGIN_PACKAGE, SIGN_IN_CLASS)?;
+            let _ = SIGN_IN.set(handle);
+            Ok(())
+        })
+        .build()
+}
+
+#[derive(serde::Serialize)]
+struct Page<'a> {
+    url: &'a str,
+}
+
+#[derive(serde::Deserialize)]
+struct Returned {
+    url: String,
+    #[serde(default)]
+    closed: bool,
+}
+
+fn signing_in() -> Result<&'static PluginHandle<Wry>, String> {
+    SIGN_IN
+        .get()
+        .ok_or_else(|| "the sign-in plugin is not loaded".to_string())
+}
+
+/// Opens the provider's page in a Custom Tab: the person's own browser, never the app's webview.
+pub fn browse(url: &str) -> Result<(), String> {
+    signing_in()?
+        .run_mobile_plugin::<()>("browse", Page { url })
+        .map_err(|e| e.to_string())
+}
+
+/// The last link the browser handed back to the app, taken so it is read once.
+pub fn returned() -> Result<Option<String>, String> {
+    let said: Returned = signing_in()?
+        .run_mobile_plugin("returned", ())
+        .map_err(|e| e.to_string())?;
+    if said.closed {
+        return Err(crate::consenting::CLOSED.to_string());
+    }
+    Ok(Some(said.url).filter(|url| !url.is_empty()))
+}
+
+pub fn google() -> TauriPlugin<Wry> {
+    tauri::plugin::Builder::new("google")
+        .setup(|_, api| {
+            let handle = api.register_android_plugin(PLUGIN_PACKAGE, GOOGLE_CLASS)?;
+            let _ = GOOGLE.set(handle);
+            Ok(())
+        })
+        .build()
+}
+
+#[derive(serde::Serialize)]
+struct Asked<'a> {
+    scope: &'a str,
+    account: Option<&'a str>,
+    interactive: bool,
+    stale: Option<&'a str>,
+}
+
+#[derive(serde::Deserialize)]
+struct Available {
+    available: bool,
+}
+
+/// Whether Google Play services is on this phone and ready; without it Drive is not reached.
+pub fn google_services() -> bool {
+    GOOGLE
+        .get()
+        .and_then(|handle| handle.run_mobile_plugin::<Available>("available", ()).ok())
+        .is_some_and(|said| said.available)
+}
+
+#[derive(serde::Deserialize)]
+struct Access {
+    access: String,
+}
+
+/// A short access token from Play services; `interactive` lets Google ask the person, else a grant gone is `Lost`.
+/// `stale` is the token handed out before, which Play services is told to drop so it never comes back.
+pub fn google_token(
+    scope: &str,
+    account: Option<&str>,
+    interactive: bool,
+    stale: Option<&str>,
+) -> Result<String, Hitch> {
+    let handle = GOOGLE
+        .get()
+        .ok_or_else(|| Hitch::Broke("the Google plugin is not loaded".into()))?;
+    let said: Access = handle
+        .run_mobile_plugin(
+            "token",
+            Asked {
+                scope,
+                account,
+                interactive,
+                stale,
+            },
+        )
+        .map_err(|e| match e {
+            PluginInvokeError::InvokeRejected(said) => match said.code.as_deref() {
+                Some(LOST) => Hitch::Lost,
+                Some(NOT_OFFERED) => Hitch::Missing(NOT_OFFERED.into()),
+                Some(NO_SERVICES) => Hitch::Missing(NO_SERVICES.into()),
+                _ => Hitch::Troubled(said.message.unwrap_or_default()),
+            },
+            other => Hitch::Broke(other.to_string()),
+        })?;
+    Ok(said.access)
 }
 
 pub fn scanner() -> TauriPlugin<Wry> {

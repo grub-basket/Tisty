@@ -113,3 +113,75 @@ fn only_a_grant_of_the_app_folder_counts() {
     )));
     assert!(!only_app_folder(None));
 }
+
+const HANDED_BACK: &str = "dev.example.app://auth";
+const GRANT: &str = r#"{"access_token":"a1","expires_in":3600,"refresh_token":"r1","scope":"https://graph.microsoft.com/Files.ReadWrite.AppFolder https://graph.microsoft.com/User.Read"}"#;
+
+fn said_in_handed(consent: &HandedConsent, key: &str) -> String {
+    let query = consent.url.split_once('?').unwrap().1;
+    url::form_urlencoded::parse(query.as_bytes())
+        .find(|(one, _)| one == key)
+        .unwrap()
+        .1
+        .into_owned()
+}
+
+#[test]
+fn the_handed_page_asks_for_the_app_folder_with_a_challenge_and_the_apps_own_address() {
+    let consent = HandedConsent::begin(CLIENT, HANDED_BACK).unwrap();
+
+    assert!(consent.url.starts_with(CONSENT_URL));
+    assert_eq!(said_in_handed(&consent, "client_id"), "client-1");
+    assert_eq!(said_in_handed(&consent, "scope"), SCOPES);
+    assert_eq!(said_in_handed(&consent, "redirect_uri"), HANDED_BACK);
+    assert_eq!(said_in_handed(&consent, "code_challenge_method"), "S256");
+    assert_eq!(
+        said_in_handed(&consent, "code_challenge"),
+        challenge_of(&consent.verifier)
+    );
+    assert!(!consent.url.contains("client_secret"));
+}
+
+#[test]
+fn a_handed_code_is_traded_with_the_handed_redirect_and_the_verifier_without_a_secret() {
+    let (at, heard) = crate::tests::answering("200 OK", GRANT);
+    let consent = HandedConsent::begin(CLIENT, HANDED_BACK).unwrap();
+
+    let granted = consent.traded("c1", &at).unwrap();
+
+    assert_eq!(granted.refresh, "r1");
+    assert_eq!(granted.access, "a1");
+    let asked = heard.join().unwrap();
+    let body = asked.split_once("\r\n\r\n").unwrap().1;
+    let said: std::collections::HashMap<String, String> =
+        url::form_urlencoded::parse(body.as_bytes())
+            .into_owned()
+            .collect();
+    assert_eq!(said["grant_type"], "authorization_code");
+    assert_eq!(said["code"], "c1");
+    assert_eq!(said["redirect_uri"], HANDED_BACK);
+    assert_eq!(said["code_verifier"], consent.verifier);
+    assert!(!said.contains_key("client_secret"));
+}
+
+#[test]
+fn a_handed_grant_without_the_app_folder_is_refused() {
+    let (at, _heard) = crate::tests::answering(
+        "200 OK",
+        r#"{"access_token":"a1","expires_in":3600,"refresh_token":"r1","scope":"https://graph.microsoft.com/User.Read"}"#,
+    );
+    let consent = HandedConsent::begin(CLIENT, HANDED_BACK).unwrap();
+
+    assert!(matches!(consent.traded("c1", &at), Err(Hitch::Broke(_))));
+}
+
+#[test]
+fn a_handed_grant_without_a_refresh_token_is_refused() {
+    let (at, _heard) = crate::tests::answering(
+        "200 OK",
+        r#"{"access_token":"a1","expires_in":3600,"scope":"https://graph.microsoft.com/Files.ReadWrite.AppFolder"}"#,
+    );
+    let consent = HandedConsent::begin(CLIENT, HANDED_BACK).unwrap();
+
+    assert!(matches!(consent.traded("c1", &at), Err(Hitch::Broke(_))));
+}

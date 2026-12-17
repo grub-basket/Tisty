@@ -1,6 +1,6 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use tisty_core::config::{GOOGLE, WEBDAV};
+use tisty_core::config::{GOOGLE, ONEDRIVE, WEBDAV};
 
 use super::*;
 
@@ -36,6 +36,7 @@ fn a_webdav_invite_over_https_gives_the_account_read_back_and_shows_its_own_addr
     let account = account_at("https://dav.example.org/files/");
     let invite = invite_of(WEBDAV, &account, "ana@example.org");
     let (dav, at) = place_of(&invite).unwrap();
+    let dav = dav.unwrap();
     assert_eq!(at.provider, WEBDAV);
     assert_eq!(at.account, dav.account());
     assert_eq!(at.account, account);
@@ -52,16 +53,22 @@ fn the_email_a_code_claims_never_hides_where_the_password_goes() {
 }
 
 #[test]
-fn an_invite_for_google_is_refused() {
-    let invite = invite_of(GOOGLE, "ana@example.org", "ana@example.org");
-    let refused = place_of(&invite).err().unwrap();
-    assert!(refused.contains(GOOGLE));
+fn a_drive_or_onedrive_invite_names_the_account_its_sign_in_must_match() {
+    for provider in [GOOGLE, ONEDRIVE] {
+        let invite = invite_of(provider, "account-7", "ana@example.org");
+        let (dav, at) = place_of(&invite).unwrap();
+        assert!(dav.is_none(), "{provider} asks for no password here");
+        assert_eq!(at.provider, provider);
+        assert_eq!(at.account, "account-7");
+        assert_eq!(at.email, "ana@example.org");
+    }
 }
 
 #[test]
-fn an_invite_for_onedrive_is_refused() {
-    let invite = invite_of("onedrive", "ana@example.org", "ana@example.org");
-    assert!(place_of(&invite).is_err());
+fn an_invite_for_a_cloud_the_phone_does_not_know_is_refused_by_name() {
+    let invite = invite_of("dropbox", "ana@example.org", "ana@example.org");
+    let refused = place_of(&invite).err().unwrap();
+    assert!(refused.contains("dropbox"), "{refused}");
 }
 
 #[test]
@@ -300,4 +307,35 @@ fn stopping_a_join_takes_down_this_phones_ask_and_leaves_the_others() {
     let pending = phone.pending();
     assert!(pending.scanned.is_none());
     assert!(pending.joining.is_none());
+}
+
+#[test]
+fn a_scanned_drive_or_onedrive_code_is_refused_by_the_password_join_since_it_signs_in_on_its_own_page()
+ {
+    for provider in [GOOGLE, ONEDRIVE] {
+        let phone = Phone::new();
+        phone.pending().scanned = Some(invite_of(provider, "account-7", "ana@example.org"));
+
+        let refused = phone.join("secret").unwrap_err();
+
+        assert!(refused.contains("signs in on its own page"), "{refused}");
+    }
+}
+
+#[test]
+fn a_scanned_webdav_code_is_refused_by_the_signed_join_since_it_asks_for_its_password() {
+    let phone = Phone::new();
+    let account = account_at("https://dav.example.org/files/");
+    phone.pending().scanned = Some(invite_of(WEBDAV, &account, ""));
+
+    let refused = phone.join_signed().unwrap_err();
+
+    assert!(refused.contains("password"), "{refused}");
+}
+
+#[test]
+fn joining_signed_with_nothing_scanned_asks_for_the_scan_first() {
+    let phone = Phone::new();
+
+    assert!(phone.join_signed().unwrap_err().contains("scan"));
 }

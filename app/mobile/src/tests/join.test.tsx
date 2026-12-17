@@ -36,6 +36,18 @@ const submit = async (user: ReturnType<typeof userEvent.setup>, word = SECRET) =
   await user.click(screen.getByRole("button", { name: t("mobileContinue") }));
 };
 
+const codeOf = (provider: string) =>
+  `TISTYJOIN1.${btoa(provider).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")}`;
+
+const ONEDRIVE_EMAIL = "mario@example.com";
+
+const toSignIn = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
+  return screen.findByRole("button", { name: t("mobileSignInGo", t("cloudOneDrive")) });
+};
+
+const onedrive = { [SCAN]: () => ({ content: codeOf("onedrive") }) };
+
 const later = (ms: number) =>
   act(async () => {
     await new Promise((done) => setTimeout(done, ms));
@@ -337,5 +349,210 @@ describe("Join", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(t("mobileJoinGone"));
     expect(screen.getByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
     expect(count(seen, "phone_join_cancel")).toBe(1);
+  });
+
+  it("shows the sign-in stage with the cloud and the email for a OneDrive code and no password field", async () => {
+    const { user } = boot(onedrive);
+    render(<App />);
+
+    await toSignIn(user);
+
+    expect(
+      screen.getByRole("heading", { name: t("mobileSignInTitle", t("cloudOneDrive")) }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(t("mobileSignInBody", t("cloudOneDrive"), ONEDRIVE_EMAIL)),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText(t("mobilePassword"))).toBeNull();
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("signs in on the button, then asks until the computer lets it in", async () => {
+    const { seen, user } = boot(onedrive);
+    render(<App />);
+
+    await user.click(await toSignIn(user));
+
+    expect(
+      await screen.findByRole("heading", { name: t("mobileInTitle") }, { timeout: 8000 }),
+    ).toBeTruthy();
+    const order = seen.map((one) => one.name).filter((one) => one !== "phone_standing");
+    expect(order.indexOf("phone_join_signed")).toBeGreaterThan(order.indexOf("phone_scan"));
+    expect(order.indexOf("phone_joined")).toBeGreaterThan(order.indexOf("phone_join_signed"));
+    expect(count(seen, "phone_join")).toBe(0);
+  });
+
+  it("waits in the browser stage while the sign-in is open", async () => {
+    const { user } = boot({ ...onedrive, phone_join_signed: () => new Promise(() => {}) });
+    render(<App />);
+
+    await user.click(await toSignIn(user));
+
+    expect(
+      await screen.findByRole("heading", { name: t("mobileSignInWaitTitle", t("cloudOneDrive")) }),
+    ).toBeTruthy();
+    expect(screen.getByText(t("mobileSignInWaitBody", t("cloudOneDrive")))).toBeTruthy();
+  });
+
+  it("says it was another account and names the one the computer uses", async () => {
+    const { user } = boot({
+      ...onedrive,
+      phone_join_signed: () => Promise.reject({ code: "cloudOtherAccount", message: "x" }),
+    });
+    render(<App />);
+
+    await user.click(await toSignIn(user));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      t("mobileSignInOtherAccount", t("cloudOneDrive"), ONEDRIVE_EMAIL),
+    );
+    expect(
+      screen.getByRole("button", { name: t("mobileSignInGo", t("cloudOneDrive")) }),
+    ).toBeTruthy();
+  });
+
+  it("stays silent when the sign-in was dropped by a cancel", async () => {
+    const { user } = boot({
+      ...onedrive,
+      phone_join_signed: () => Promise.reject({ code: "cloudDropped" }),
+    });
+    render(<App />);
+
+    await user.click(await toSignIn(user));
+    await later(50);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("goes back to the button without a word when the page was closed unfinished", async () => {
+    const { user } = boot({
+      ...onedrive,
+      phone_join_signed: () => Promise.reject({ code: "cloudClosed" }),
+    });
+    render(<App />);
+
+    await user.click(await toSignIn(user));
+
+    expect(
+      await screen.findByRole("button", { name: t("mobileSignInGo", t("cloudOneDrive")) }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("explains a denied sign-in and lets it be tried again", async () => {
+    const { user } = boot({
+      ...onedrive,
+      phone_join_signed: () => Promise.reject({ code: "cloudDenied" }),
+    });
+    render(<App />);
+
+    await user.click(await toSignIn(user));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      t("mobileSignInDenied", t("cloudOneDrive"), ONEDRIVE_EMAIL),
+    );
+    expect(
+      (
+        screen.getByRole("button", {
+          name: t("mobileSignInGo", t("cloudOneDrive")),
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+
+  it("disables the button and shows the not-offered note when this build lacks the cloud", async () => {
+    const { seen, user } = boot({
+      [SCAN]: () => ({ content: codeOf("onedrive") }),
+      phone_scan: () => ({
+        provider: "onedrive",
+        email: ONEDRIVE_EMAIL,
+        until: Date.now() + 300_000,
+        offered: false,
+        ready: true,
+      }),
+    });
+    render(<App />);
+
+    const button = (await toSignIn(user)) as HTMLButtonElement;
+
+    expect(button.disabled).toBe(true);
+    expect(screen.getByRole("note").textContent).toBe(
+      t("mobileCloudNotOffered", t("cloudOneDrive")),
+    );
+    await user.click(button);
+    expect(count(seen, "phone_join_signed")).toBe(0);
+  });
+
+  it("says a phone without Google Play services cannot reach Google Drive and opens nothing", async () => {
+    const { seen, user } = boot({
+      [SCAN]: () => ({ content: codeOf("google") }),
+      phone_scan: () => ({
+        provider: "google",
+        email: ONEDRIVE_EMAIL,
+        until: Date.now() + 300_000,
+        offered: true,
+        ready: false,
+      }),
+    });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("mobileJoinAsk") }));
+    const button = (await screen.findByRole("button", {
+      name: t("mobileSignInGo", t("cloudGoogle")),
+    })) as HTMLButtonElement;
+
+    expect(button.disabled).toBe(true);
+    expect(screen.getByRole("note").textContent).toBe(t("mobileGoogleNoServices"));
+    await user.click(button);
+    expect(count(seen, "phone_join_signed")).toBe(0);
+  });
+
+  it("words a sign-in refused for want of Google Play services", async () => {
+    const { user } = boot({
+      ...onedrive,
+      phone_join_signed: () => Promise.reject({ code: "cloudNoServices" }),
+    });
+    render(<App />);
+
+    await user.click(await toSignIn(user));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mobileGoogleNoServices"));
+  });
+
+  it("takes down the join on Cancel while the browser is open", async () => {
+    const { seen, user } = boot({ ...onedrive, phone_join_signed: () => new Promise(() => {}) });
+    render(<App />);
+
+    await user.click(await toSignIn(user));
+    expect(
+      await screen.findByRole("heading", { name: t("mobileSignInWaitTitle", t("cloudOneDrive")) }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
+    expect(count(seen, "phone_join_cancel")).toBe(1);
+  });
+
+  it("does not take down the join on Cancel at the sign-in", async () => {
+    const { seen, user } = boot(onedrive);
+    render(<App />);
+
+    await toSignIn(user);
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+
+    expect(await screen.findByRole("button", { name: t("mobileJoinAsk") })).toBeTruthy();
+    expect(count(seen, "phone_join_cancel")).toBe(0);
+  });
+
+  it("still asks for the password on a WebDAV code", async () => {
+    const { user } = boot({ [SCAN]: () => ({ content: codeOf("webdav") }) });
+    render(<App />);
+
+    const field = await toPassword(user);
+
+    expect(field).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("mobileSignInGo", t("cloudOneDrive")) }),
+    ).toBeNull();
   });
 });

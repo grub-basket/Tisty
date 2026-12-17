@@ -5876,7 +5876,9 @@ dependencies = [
  "tempfile",
  "tisty-carrier",
  "tisty-core",
+ "tisty-google",
  "tisty-markdown",
+ "tisty-onedrive",
  "tisty-platform",
  "tisty-reminders",
  "tisty-session",
@@ -5948,7 +5950,10 @@ dependencies = [
  "tempfile",
  "tisty-carrier",
  "tisty-core",
+ "tisty-google",
+ "tisty-onedrive",
  "tisty-share-proto",
+ "tisty-webdav",
  "ulid",
 ]
 

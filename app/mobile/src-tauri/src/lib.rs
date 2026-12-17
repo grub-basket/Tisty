@@ -1,3 +1,4 @@
+mod consenting;
 mod holding;
 mod joining;
 mod papers;
@@ -5,6 +6,10 @@ mod platform;
 pub mod reaching;
 mod reminders;
 mod tending;
+
+#[cfg(test)]
+#[path = "store_test.rs"]
+mod store_test;
 
 use std::sync::Arc;
 
@@ -53,6 +58,11 @@ async fn phone_scan(phone: Held<'_>, said: String) -> Result<Scanned, String> {
 #[tauri::command]
 async fn phone_join(phone: Held<'_>, password: String) -> Result<(), String> {
     away(&phone, move |phone| phone.join(&password)).await
+}
+
+#[tauri::command]
+async fn phone_join_signed(phone: Held<'_>) -> Result<(), String> {
+    away(&phone, Phone::join_signed).await
 }
 
 #[tauri::command]
@@ -132,6 +142,45 @@ async fn phone_trust(phone: Held<'_>) -> Result<usize, String> {
     away(&phone, Phone::trust_every_machine).await
 }
 
+// Phase 0's question: a store copies a file by linking it, and falls back to a plain copy when the link fails.
+#[cfg(debug_assertions)]
+#[tauri::command]
+async fn phone_probe_link() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let room = platform::folders()?.files.join("link-probe");
+        let _ = std::fs::remove_dir_all(&room);
+        std::fs::create_dir_all(&room).map_err(|e| e.to_string())?;
+        let from = room.join("from");
+        std::fs::write(&from, b"probe").map_err(|e| e.to_string())?;
+        let linked = std::fs::hard_link(&from, room.join("linked"));
+        let copied = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(room.join("copied"))
+            .and_then(|mut file| std::io::Write::write_all(&mut file, b"probe"))
+            .and_then(|()| std::fs::read(room.join("copied")));
+        let nlink = std::fs::metadata(&from).map(|kept| {
+            #[cfg(unix)]
+            {
+                std::os::unix::fs::MetadataExt::nlink(&kept)
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = kept;
+                0
+            }
+        });
+        let _ = std::fs::remove_dir_all(&room);
+        Ok(serde_json::json!({
+            "linked": linked.as_ref().map(|()| true).map_err(ToString::to_string),
+            "links_to_the_first": nlink.map_err(|e| e.to_string()),
+            "copied": copied.map(|said| said == b"probe").map_err(|e| e.to_string()),
+        }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn phone_tasks(phone: Held<'_>) -> Result<Vec<String>, String> {
     away(&phone, Phone::task_titles).await
@@ -153,6 +202,8 @@ pub fn run() {
     let built = tauri::Builder::default()
         .plugin(platform::plugin())
         .plugin(platform::scanner())
+        .plugin(platform::sign_in())
+        .plugin(platform::google())
         .plugin(tisty_reminders::init())
         .manage(Arc::new(Phone::new()))
         .setup(|app| {
@@ -169,11 +220,14 @@ pub fn run() {
             phone_connect,
             phone_scan,
             phone_join,
+            phone_join_signed,
             phone_joined,
             phone_join_cancel,
             phone_round,
             #[cfg(debug_assertions)]
             phone_trust,
+            #[cfg(debug_assertions)]
+            phone_probe_link,
             phone_tasks,
             phone_docs,
             phone_read,

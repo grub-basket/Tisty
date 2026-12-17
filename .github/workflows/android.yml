@@ -124,6 +124,10 @@ jobs:
         env:
           TISTY_VERSION_CODE: ${{ steps.version.outputs.code }}
           TISTY_VERSION_NAME: ${{ steps.version.outputs.version }}
+          # The same public client the window signs in to OneDrive with; empty, the phone offers no OneDrive.
+          TISTY_MICROSOFT_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID }}
+          # Google lets the phone in through Play services by its package and signature; empty, the phone offers no Drive.
+          TISTY_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.GOOGLE_ANDROID_CLIENT_ID }}
           TISTY_UPLOAD_STORE_PASSWORD: ${{ steps.key.outputs.signed == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
           TISTY_UPLOAD_KEY_ALIAS: ${{ steps.key.outputs.signed == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
           TISTY_UPLOAD_KEY_PASSWORD: ${{ steps.key.outputs.signed == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}

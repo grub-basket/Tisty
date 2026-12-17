@@ -5,7 +5,10 @@ const field = (id) => document.getElementById(id).value;
 const runs = {
   scan: () => invoke("phone_scan", { said: field("invite") }),
   join: () => invoke("phone_join", { password: field("password") }),
+  signed: () => invoke("phone_join_signed"),
   joined: () => invoke("phone_joined"),
+  cancel: () => invoke("phone_join_cancel"),
+  link: () => invoke("phone_probe_link"),
   connect: () =>
     invoke("phone_connect", { address: field("address"), user: field("user"), password: field("password") }),
   round: () => invoke("phone_round"),

@@ -374,7 +374,16 @@ export const simulate = (options: Options = {}): Simulation => {
     phone_round: round,
     phone_scan: ({ said }) => {
       if (!said.startsWith("TISTYJOIN1.")) throw { code: "joinUnreadable" };
-      return { provider: "webdav", email: "mario@dav.example", until: now().getTime() + 300_000 };
+      const until = now().getTime() + 300_000;
+      const provider = providerOf(said);
+      if (provider === "webdav")
+        return { provider, email: "mario@dav.example", until, offered: true, ready: true };
+      return { provider, email: "mario@example.com", until, offered: true, ready: true };
+    },
+    phone_join_signed: () => {
+      if (offline) throw { code: "cloudNotNow" };
+      asked = 0;
+      return later(null);
     },
     phone_join: ({ password }) => {
       if (offline) throw { code: "cloudNotNow" };
@@ -424,6 +433,17 @@ const fromAddress = (): Options => {
     joined: asked.get("joined") !== "0",
     needs: asked.get("needs"),
   };
+};
+
+// The code's first field names the cloud, as on the computer; anything unreadable stays WebDAV.
+const providerOf = (said: string): string => {
+  const field = said.slice("TISTYJOIN1.".length).split(".")[0] ?? "";
+  try {
+    const named = atob(field.replace(/-/g, "+").replace(/_/g, "/"));
+    return ["google", "onedrive"].includes(named) ? named : "webdav";
+  } catch {
+    return "webdav";
+  }
 };
 
 export const simulated = (): Bridge => {

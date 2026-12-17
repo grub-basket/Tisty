@@ -216,7 +216,7 @@ pub fn offers(provider: &str) -> bool {
     }
 }
 
-type Reached = (Arc<dyn tisty_carrier::Remote>, Arc<Tokens>);
+use tisty_session::reach::Reached;
 
 pub fn plain_at(home: &Path, at: &CloudAt) -> Result<Arc<dyn tisty_carrier::Remote>, String> {
     tisty_carrier::off::away(|| remote_of(home, at)).map(|(remote, _)| remote)
@@ -244,55 +244,9 @@ fn cloud_of(
 }
 
 fn remote_of(home: &Path, at: &CloudAt) -> Result<Reached, String> {
-    match at.provider.as_str() {
-        GOOGLE => google_of(home, at),
-        ONEDRIVE => onedrive_of(home, at),
-        WEBDAV => webdav_of(home, at),
-        other => Err(format!("this build does not know the cloud {other}")),
-    }
-}
-
-fn off_runtime<R: tisty_carrier::Remote + 'static>(inner: R) -> Arc<dyn tisty_carrier::Remote> {
-    Arc::new(tisty_carrier::off::OffRuntime(inner))
-}
-
-fn onedrive_of(home: &Path, at: &CloudAt) -> Result<Reached, String> {
-    let client = tisty_onedrive::client().ok_or("this build has no access to OneDrive")?;
+    let renew = tisty_session::reach::renew_of(&at.provider)?;
     let secrets = secrets_for(at).map_err(|e| format!("{e:?}"))?;
-    let renew = tisty_onedrive::MicrosoftRenew::new(client, tisty_onedrive::Endpoints::microsoft())
-        .map_err(|e| format!("{e:?}"))?;
-    let tokens = Arc::new(Tokens::new(secrets, Arc::new(renew), KEPT_AS, home));
-    let drive = tisty_onedrive::OneDrive::new(tokens.clone(), tisty_onedrive::GraphAt::microsoft())
-        .map_err(|e| format!("{e:?}"))?
-        .for_account(&at.account)
-        .keeping_at(home);
-    Ok((off_runtime(drive), tokens))
-}
-
-fn webdav_of(home: &Path, at: &CloudAt) -> Result<Reached, String> {
-    let dav = tisty_webdav::DavAt::of_account(&at.account).map_err(|e| format!("{e:?}"))?;
-    let secrets = secrets_for(at).map_err(|e| format!("{e:?}"))?;
-    let tokens = Arc::new(Tokens::new(
-        secrets,
-        Arc::new(tisty_webdav::Password),
-        KEPT_AS,
-        home,
-    ));
-    let server = tisty_webdav::WebDav::new(tokens.clone(), dav).map_err(|e| format!("{e:?}"))?;
-    Ok((off_runtime(server), tokens))
-}
-
-fn google_of(home: &Path, at: &CloudAt) -> Result<Reached, String> {
-    let client = tisty_google::client().ok_or("this build has no access to Google Drive")?;
-    let secrets = secrets_for(at).map_err(|e| format!("{e:?}"))?;
-    let renew = tisty_google::GoogleRenew::new(client, tisty_google::Endpoints::google())
-        .map_err(|e| format!("{e:?}"))?;
-    let tokens = Arc::new(Tokens::new(secrets, Arc::new(renew), KEPT_AS, home));
-    let drive = tisty_google::Drive::new(tokens.clone(), tisty_google::DriveAt::google())
-        .map_err(|e| format!("{e:?}"))?
-        .for_account(&at.account)
-        .owing_at(home);
-    Ok((off_runtime(drive), tokens))
+    tisty_session::reach::remote_of(home, at, secrets, renew, KEPT_AS)
 }
 
 // Google's tokens stay where 1.30 kept them, under the account alone; every later provider is named first.

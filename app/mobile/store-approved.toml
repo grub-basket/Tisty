@@ -1,0 +1,4 @@
+# The newest phone release the store approved, set when Google Play approves one; empty while none is out.
+# A desktop release that asks for a newer reader than this would leave every phone unable to sync until
+# the store approves one, so the phone's own tests refuse it: the phone goes out first.
+approved = ""
