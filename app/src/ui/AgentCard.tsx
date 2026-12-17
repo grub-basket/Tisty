@@ -5,6 +5,7 @@ import { folderShown } from "../agentsSync";
 import { asLink } from "../copying";
 import type { Folded } from "../core";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 import { Action, AgentFacts, HereNote, Link, LinkedFact, Pill, STATE } from "./AgentCardParts";
 import AgentProposal from "./AgentProposal";
 import { SharedFact, SharedWindows } from "./AgentShared";
@@ -66,11 +67,12 @@ interface Props {
 }
 
 function Sides({ wrote, place }: { wrote: AgentDoc["wrote"]; place: Place }) {
-  const tisty = tistySide(wrote);
+  const minute = useMinute();
+  const tisty = tistySide(wrote, minute);
   return (
     <ul className="mt-0.5">
       {tisty && <li>{tisty}</li>}
-      <li>{fileSide(place)}</li>
+      <li>{fileSide(place, minute)}</li>
     </ul>
   );
 }

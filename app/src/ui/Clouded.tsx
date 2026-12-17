@@ -22,6 +22,7 @@ import { named } from "../previews";
 import { plainly, saidPlainly } from "../refusal";
 import { sure } from "../sure";
 import { syncingSaid } from "../syncSaid";
+import { useMinute } from "../today";
 import BackSteps from "./BackSteps";
 import type { Run, Word } from "./Card";
 import { useCareful } from "./Careful";
@@ -55,6 +56,7 @@ const LOOK_AGAIN = 10_000;
 const SYNCING_SHOWN = 600;
 
 export default function Clouded({ state, busy, run, fail, carry, onMove, lead, children }: Props) {
+  const minute = useMinute();
   const [status, setStatus] = useState<CloudStatus | null>(null);
   const [which, setWhich] = useState(false);
   const [signedAt, setSignedAt] = useState<number>();
@@ -311,7 +313,7 @@ export default function Clouded({ state, busy, run, fail, carry, onMove, lead, c
           <span className="ml-auto text-[11.5px] text-faint">
             {awaits
               ? t("syncChoosing")
-              : fill("syncLast", state.last ? stamped(state.last) : t("syncNever"))}
+              : fill("syncLast", state.last ? stamped(state.last, minute) : t("syncNever"))}
           </span>
         </div>
 

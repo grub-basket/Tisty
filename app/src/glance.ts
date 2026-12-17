@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFleetingHeld } from "./fleeting";
 
 // Long enough to have walked away from: past this, the notice waits rather than fading.
 export const AT_A_GLANCE = 20_000;
@@ -6,15 +7,19 @@ export const AT_A_GLANCE = 20_000;
 export const SHOWN = 3_200;
 
 export function useNote() {
-  const [note, setNote] = useState<string | null>(null);
+  const note = useFleetingHeld<string | null>(null);
+  const setNote = note.set;
   const [waited, setWaited] = useState(false);
   const fading = useRef<number | undefined>(undefined);
 
-  const showing = useCallback((text: string | null, fades: number | null) => {
-    window.clearTimeout(fading.current);
-    setNote(text);
-    if (fades !== null) fading.current = window.setTimeout(() => setNote(null), fades);
-  }, []);
+  const showing = useCallback(
+    (text: string | null, fades: number | null) => {
+      window.clearTimeout(fading.current);
+      setNote(text);
+      if (fades !== null) fading.current = window.setTimeout(() => setNote(null), fades);
+    },
+    [setNote],
+  );
 
   // Stable, because what listens for the round depends on it and would start over on every render.
   const noted = useCallback(
@@ -53,7 +58,7 @@ export function useNote() {
       window.removeEventListener("pointerdown", gone);
       window.removeEventListener("keydown", gone);
     };
-  }, [waited, showing]);
+  }, [waited, setNote]);
 
   useEffect(() => () => window.clearTimeout(fading.current), []);
 

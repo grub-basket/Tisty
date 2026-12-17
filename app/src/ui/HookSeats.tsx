@@ -5,6 +5,7 @@ import { stamped } from "../format";
 import { EVENT_WORD } from "../hookWords";
 import { fill, t, type Word } from "../locales";
 import { saidPlainly } from "../refusal";
+import { useMinute } from "../today";
 import {
   type AgentHook,
   type DistroState,
@@ -36,10 +37,10 @@ const REGISTER_ASKED = "tisty:hook-register-asked";
 export const askHookRegister = (file: string) =>
   window.dispatchEvent(new CustomEvent(REGISTER_ASKED, { detail: file }));
 
-const cameSaid = (came: NonNullable<HookLook["came"]>): string =>
+const cameSaid = (came: NonNullable<HookLook["came"]>, now: Date): string =>
   came.via
-    ? fill("agentHookCame", came.via, stamped(came.at))
-    : fill("agentHookCameSomeone", "", stamped(came.at));
+    ? fill("agentHookCame", came.via, stamped(came.at, now))
+    : fill("agentHookCameSomeone", "", stamped(came.at, now));
 
 const STATE_WORD: Record<HookState, Word> = {
   registered: "agentHookRegistered",
@@ -168,6 +169,7 @@ function RegisterAsk({
   onYes,
   onClose,
 }: Readonly<{ look: HookLook; seat: Seat; onYes: () => void; onClose: () => void }>) {
+  const minute = useMinute();
   const touched = takers(seat.rows);
   const title = seat.distro
     ? fill("agentHookAskTitleWsl", look.name, seat.distro)
@@ -177,7 +179,9 @@ function RegisterAsk({
       <p className="text-[13px] leading-relaxed text-soft">
         {fill("agentHookAskSaid", t(EVENT_WORD[look.event]).toLowerCase())}
       </p>
-      {look.came && <p className="mt-2 text-[12.5px] text-hue-amber">{cameSaid(look.came)}</p>}
+      {look.came && (
+        <p className="mt-2 text-[12.5px] text-hue-amber">{cameSaid(look.came, minute)}</p>
+      )}
       <Script text={look.script} />
       <RegisterWarnings look={look} here={seat.distro === null} />
       {touched.length === 0 ? (
@@ -541,6 +545,7 @@ export function HookSeatFacts({
   fallback,
   again,
 }: Readonly<{ file: string; writable: boolean; fallback: string; again?: string }>) {
+  const minute = useMinute();
   const { look, trouble, opened, windows } = useHookSeats(file, writable, again);
   const troubleIn = (distro: string | null) =>
     trouble?.distro === distro ? trouble.said : undefined;
@@ -575,7 +580,9 @@ export function HookSeatFacts({
           )}
         </LinkedFact>
       ))}
-      {look?.came && <LinkedFact label={t("agentHookCameLabel")} value={cameSaid(look.came)} />}
+      {look?.came && (
+        <LinkedFact label={t("agentHookCameLabel")} value={cameSaid(look.came, minute)} />
+      )}
       {look && registrable(look.state) && (
         <HookMeterFacts
           name={look.name}

@@ -44,7 +44,9 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 vi.mock("../desk", () => ({
   useDesk: () => ({ papersChanged: vi.fn() }),
+  useDeskActs: () => ({ papersChanged: vi.fn() }),
   useDeskIfAny: () => null,
+  useDeskActsIfAny: () => null,
 }));
 
 const folder = (

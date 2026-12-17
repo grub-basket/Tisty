@@ -7,6 +7,7 @@ import { fill, locale, perCount, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { NUDGE_AT, NUDGE_WEEKDAY, type Reviewing, reviewOf, reviewRemind } from "../reviewing";
 import { dropWord } from "../tidying";
+import { useMinute } from "../today";
 import { shown } from "../tongues";
 import { useForgotten } from "../useForgotten";
 import { usePinned } from "../usePinned";
@@ -27,6 +28,7 @@ const weekdays = () =>
   });
 
 export default function Review() {
+  const minute = useMinute();
   const { act, dropping, data, papers, setChosen, opening, dropDoc, lookPapers, setError, load } =
     useDesk();
   const [seen, setSeen] = useState<Reviewing | null>(null);
@@ -126,7 +128,7 @@ export default function Review() {
               {doc.title || t("untitledDoc")}
             </button>
             <span className="text-[11.5px] text-faint">
-              {[folderOf(doc), longAgo(last)].join(" · ")}
+              {[folderOf(doc), longAgo(last, minute)].join(" · ")}
             </span>
             <span className="ml-auto">
               <button type="button" onClick={() => void putAway(doc)} className={MILD}>
@@ -139,7 +141,7 @@ export default function Review() {
 
       {seen?.routine ? (
         <footer className="mt-8 flex flex-wrap items-center gap-3">
-          {seen.routine.date && daysFrom(seen.routine.date.at) <= 0 && (
+          {seen.routine.date && daysFrom(seen.routine.date.at, minute) <= 0 && (
             <button
               type="button"
               onClick={() => seen.routine && act(complete(seen.routine.id))}
@@ -204,12 +206,15 @@ function TaskRow({
   onDone: () => void;
   onDrop: () => void;
 }) {
+  const minute = useMinute();
   return (
     <div className={ROW}>
       <button type="button" onClick={onOpen} className={TITLE}>
         {task.title}
       </button>
-      {task.date && <span className="text-[11.5px] text-faint">{whenLabel(task.date)}</span>}
+      {task.date && (
+        <span className="text-[11.5px] text-faint">{whenLabel(task.date, minute)}</span>
+      )}
       <span className="ml-auto flex gap-2">
         <button type="button" onClick={onOpen} className={MILD}>
           {t("weeklyOpen")}

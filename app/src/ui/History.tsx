@@ -2,6 +2,7 @@ import type { Task } from "../core";
 import { useSigning } from "../crediting";
 import { wroteAt } from "../format";
 import { perCount, t } from "../locales";
+import { useMinute } from "../today";
 import { NoteMark } from "./LayerBits";
 import Signature from "./Signature";
 import Written from "./Written";
@@ -45,6 +46,7 @@ export function JournalLink({ task }: { task: Task }) {
 }
 
 export default function History({ task, onError, onDoc, onTask, onUnmark }: Readonly<Props>) {
+  const minute = useMinute();
   const signing = useSigning("inside");
   const kept = noted(task);
   if (kept.length === 0) return null;
@@ -58,7 +60,7 @@ export default function History({ task, onError, onDoc, onTask, onUnmark }: Read
         {kept.map((entry) => (
           <li key={entry.id} className={replaced.has(entry.id) ? "opacity-60" : undefined}>
             <span className="flex items-baseline gap-1.5 text-[11.5px] tabular-nums text-faint">
-              {wroteAt(entry.at, entry.tz)}
+              {wroteAt(entry.at, entry.tz, minute)}
               <Signature by={entry.by} via={entry.via} signing={signing} />
               {replaced.has(entry.id) && <span>· {t("historyReplaced")}</span>}
               {task.marks?.[entry.id] && <NoteMark note={entry.id} onUnmark={onUnmark} />}

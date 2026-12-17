@@ -9,6 +9,7 @@ import {
   weakestSaid,
 } from "../hookMeter";
 import { fill, perCount, t } from "../locales";
+import { useStored } from "../stored";
 import { mild } from "./Rows";
 
 // A low grade says itself the way the card does, «2 de 5 · …», apart from the warnings before it.
@@ -25,7 +26,7 @@ const said = (one: Amiss): string =>
 export default function HooksAmiss({ onDoc }: Readonly<{ onDoc?: (file: string) => void }>) {
   const meters = useMeters();
   const graded = useSkillUse();
-  const shown = unheard(meters, quieted.use().said, graded);
+  const shown = unheard(meters, useStored(quieted).said, graded);
   if (shown.length === 0) return null;
   const title = perCount("hooksAmiss", shown.length);
   return (

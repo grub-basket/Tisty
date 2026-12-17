@@ -444,11 +444,11 @@ function Can() {
   );
 }
 
-const wroteSaid = (hand: Assistant | undefined): string => {
+const wroteSaid = (hand: Assistant | undefined, now = new Date()): string => {
   if (!hand || hand.wrote === 0) return t("assistantNothing");
   const said = [fill("assistantFiled", String(hand.filed))];
   if (hand.wrote > hand.filed) said.push(fill("assistantWrote", String(hand.wrote)));
-  if (hand.last) said.push(fill("assistantLast", stamped(hand.last)));
+  if (hand.last) said.push(fill("assistantLast", stamped(hand.last, now)));
   return said.join(" · ");
 };
 

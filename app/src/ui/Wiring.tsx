@@ -19,6 +19,7 @@ import {
 import { connectedByPlugin } from "../hookBringers";
 import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
+import { useMinute } from "../today";
 import { trustedByHand } from "../wiredHooks";
 import { looked, remember } from "../wslLooked";
 import type { Run, Word } from "./Card";
@@ -55,7 +56,7 @@ interface Props {
   quietly: Run;
   tell: (word?: Word) => void;
   fail: (word?: Word) => void;
-  wroteSaid: (hand: Assistant | undefined) => string;
+  wroteSaid: (hand: Assistant | undefined, now: Date) => string;
 }
 
 export default function Wiring({
@@ -75,6 +76,7 @@ export default function Wiring({
   fail,
   wroteSaid,
 }: Props) {
+  const minute = useMinute();
   const [distros, setDistros] = useState<string[]>([]);
   const [inside, setInside] = useState<Record<string, { shut: boolean; seen: Wired[] }>>({});
   const [known, setKnown] = useState<Wired[] | null>(null);
@@ -298,7 +300,11 @@ export default function Wiring({
     lookHere();
     for (const name of Object.keys(inside)) look(name);
   };
-  const hand = (one: Wired) => wroteSaid(hands?.find((it) => it.via === one.id));
+  const hand = (one: Wired) =>
+    wroteSaid(
+      hands?.find((it) => it.via === one.id),
+      minute,
+    );
   const others = hands?.filter((it) => !agents?.some((one) => one.id === it.via)) ?? [];
   const found = (known ?? []).filter(
     (one) => asked.trim().length > 0 && one.name.toLowerCase().includes(asked.trim().toLowerCase()),
@@ -461,7 +467,7 @@ export default function Wiring({
                 <span className="block text-[13px] font-semibold">
                   {it.named || t("assistantUnnamed")}
                 </span>
-                <span className="block text-[12.5px] text-soft">{wroteSaid(it)}</span>
+                <span className="block text-[12.5px] text-soft">{wroteSaid(it, minute)}</span>
               </span>
             </div>
           ))}

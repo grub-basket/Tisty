@@ -5,6 +5,8 @@ import { attention, firstSteps, type Item, type Known, tiles, whole } from "../a
 import type { About, Carrying, CloudStatus, Ready, Reviewed, Settings, Wired } from "../core";
 import { cloudNamed } from "../locales";
 import type { SettingsDesk } from "../settingsDesk";
+import { useStored } from "../stored";
+import { useMinute } from "../today";
 import { leaf } from "./Mode";
 import { told } from "./SyncFoot";
 import { checkedOf, type Seen, waitingIn } from "./Upkeep";
@@ -31,7 +33,8 @@ const said = <T>(one: T | null): string | null => (one === null ? null : JSON.st
 const unsaid = <T>(one: string | null): T | null => (one === null ? null : (JSON.parse(one) as T));
 
 export function useOverview(read: Read) {
-  hushedHere.use();
+  useStored(hushedHere);
+  const minute = useMinute();
   const { state, status, audit, seen, desk } = read;
   const { foot } = useFoot(state, status);
   const own = audit && seen ? checkedOf(audit, seen) : null;
@@ -41,13 +44,13 @@ export function useOverview(read: Read) {
     checked: own ?? desk?.lastChecked ?? null,
     machines: audit ? waitingIn(audit) : null,
   };
-  const items = attention(known);
+  const items = attention(known, minute);
   const named = !state
     ? ""
     : state.mode === "cloud"
       ? cloudNamed(status?.provider ?? state.cloudProvider)
       : leaf(state.chosen ?? "");
-  const line = foot && state ? told(foot, state, named).line : undefined;
+  const line = foot && state ? told(foot, state, named, minute).line : undefined;
 
   const ownSaid = said(own);
   const keepChecked = desk?.setLastChecked;
@@ -72,6 +75,6 @@ export function useOverview(read: Read) {
     items,
     whole: whole(known),
     steps: firstSteps(known),
-    tiles: tiles(known, { named, line }),
+    tiles: tiles(known, { named, line }, minute),
   };
 }

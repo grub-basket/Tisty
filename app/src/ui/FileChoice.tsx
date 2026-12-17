@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type AgentDoc, type Place, touched } from "../agentDocs";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 import { Action } from "./AgentCardParts";
 import { fileSide, tistySide } from "./agentSides";
 import ComparedLines from "./ComparedLines";
@@ -50,6 +51,7 @@ function Reach({ doc, place }: { doc: AgentDoc; place: Place }) {
 }
 
 export default function FileChoice(props: Props) {
+  const minute = useMinute();
   const { doc, place, text, bring, overwrite, onBring, onOverwrite, onClose } = props;
   const lines = place.lines ?? [];
   const [picked, setPicked] = useState<boolean | null>(null);
@@ -83,8 +85,8 @@ export default function FileChoice(props: Props) {
         <ComparedLines
           tall
           lines={lines}
-          gone={(both && tistySide(doc.wrote)) || t("agentsInTisty")}
-          came={both ? fileSide(place) : t("agentsInFile")}
+          gone={(both && tistySide(doc.wrote, minute)) || t("agentsInTisty")}
+          came={both ? fileSide(place, minute) : t("agentsInFile")}
         />
       )}
       {place.cut && bring && (

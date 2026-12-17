@@ -15,6 +15,7 @@ import { saidPlainly } from "../refusal";
 import { endMove, useMove } from "../relocation";
 import { settingAt } from "../settingsRows";
 import { syncingSaid } from "../syncSaid";
+import { useMinute } from "../today";
 import type { Run, Word } from "./Card";
 import { useCareful } from "./Careful";
 import Clouded from "./Clouded";
@@ -98,6 +99,7 @@ export default function Syncing({
   onMove,
   children,
 }: Props) {
+  const minute = useMinute();
   const { said } = useRows();
   const held = isHeld(busy, "sync");
   const carrying = busy.has("sync");
@@ -179,7 +181,7 @@ export default function Syncing({
               {state.chosen && awaits
                 ? t("syncChoosing")
                 : state.chosen
-                  ? fill("syncLast", state.last ? stamped(state.last) : t("syncNever"))
+                  ? fill("syncLast", state.last ? stamped(state.last, minute) : t("syncNever"))
                   : state.later
                     ? ""
                     : t("noDestination")}
@@ -188,7 +190,9 @@ export default function Syncing({
           {state.chosen && (
             <>
               <p className="mt-2 text-[12.5px] text-soft">
-                {state.heard ? fill("syncHeard", stamped(state.heard)) : t("syncHeardNever")}
+                {state.heard
+                  ? fill("syncHeard", stamped(state.heard, minute))
+                  : t("syncHeardNever")}
               </p>
               <p className="mt-1.5 text-[12.5px] leading-relaxed text-faint">
                 {t("syncOnlyFolder")}

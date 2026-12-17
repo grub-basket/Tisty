@@ -42,7 +42,8 @@ export type Compared =
 export const docCompared = (id: string, was: string, now: string | null): Promise<Compared> =>
   invoke("doc_compared", { id, was, now });
 
-export const whenOf = (one: Earlier): string => stamped(one.wrote ?? one.replaced);
+export const whenOf = (one: Earlier, now = new Date()): string =>
+  stamped(one.wrote ?? one.replaced, now);
 
 // A version the log never named has nobody to say wrote it, which is not the same as the person.
 export const writerOf = (one: Earlier, signing: Signing = "named"): string | undefined => {
@@ -65,5 +66,5 @@ export const awayOf = (one: Earlier): string => {
   return machine ? fill("earlierAwayOn", machine) : t("earlierAway");
 };
 
-export const saidOf = (one: Earlier, signing?: Signing): string =>
-  [whenOf(one), writerOf(one, signing), weigh(one.bytes)].filter(Boolean).join(" · ");
+export const saidOf = (one: Earlier, signing?: Signing, now = new Date()): string =>
+  [whenOf(one, now), writerOf(one, signing), weigh(one.bytes)].filter(Boolean).join(" · ");

@@ -183,7 +183,7 @@ const skillRows = (doc: AgentDoc): FactRow[] => [
   ...doc.places.map((place): FactRow => ({ kind: "copy", place })),
 ];
 
-export const agentRows = (doc: AgentDoc, body: string): FactRow[] => {
+export const agentRows = (doc: AgentDoc, body: string, now = new Date()): FactRow[] => {
   const wrote = latest(doc.places);
   const said = (label: Parameters<typeof t>[0], value: string): FactRow => ({
     kind: "said",
@@ -222,7 +222,7 @@ export const agentRows = (doc: AgentDoc, body: string): FactRow[] => {
   return [
     ...where,
     said("agentFileFormat", formatOf(doc, body)),
-    ...(wrote ? [said("agentFileWrote", stamped(wrote))] : []),
+    ...(wrote ? [said("agentFileWrote", stamped(wrote, now))] : []),
     // A hook's card tells it per computer and per WSL distro, with its Register and Verify beside.
     ...(doc.kind === "hook" ? [] : [said("agentFileSyncs", syncsOf(doc))]),
     ...ownRows(doc),

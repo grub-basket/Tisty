@@ -2,6 +2,7 @@ import type { Proposal } from "../agentDocs";
 import { stamped } from "../format";
 import { signalSaid } from "../hookMeter";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 import { Action } from "./AgentCardParts";
 import ComparedLines from "./ComparedLines";
 import Glyph from "./Glyph";
@@ -22,6 +23,7 @@ export default function AgentProposal({
   onApproveRegister,
   onDiscard,
 }: Props) {
+  const minute = useMinute();
   const said = proposal.via ? fill("agentProposalBy", proposal.via) : t("agentProposalSomeone");
   const hook = proposal.against !== null;
   return (
@@ -32,7 +34,7 @@ export default function AgentProposal({
       <p className="flex items-center gap-1.5 font-medium text-hue-purple">
         <Glyph name="pencil" className="h-[14px] w-[14px] shrink-0" />
         {said}
-        <span className="font-normal text-faint">· {stamped(proposal.at)}</span>
+        <span className="font-normal text-faint">· {stamped(proposal.at, minute)}</span>
       </p>
       {hook && <p className="mt-1 text-hue-amber">{watched(proposal)}</p>}
       <p className="mt-1 text-soft">{t(hook ? "agentProposalHookLead" : "agentProposalLead")}</p>

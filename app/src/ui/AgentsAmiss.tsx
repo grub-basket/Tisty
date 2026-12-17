@@ -3,9 +3,10 @@ import { noticeSaid } from "../agentsSaid";
 import type { Wired } from "../core";
 import type { KnownAgents } from "../knownAgents";
 import { t } from "../locales";
+import { useStored } from "../stored";
 
 export const useUnheeded = (known: KnownAgents | undefined): Wired[] => {
-  const quiet = hushedHere.use().said;
+  const quiet = useStored(hushedHere).said;
   return unheeded(known?.agent?.on ? known.everywhere : null, "lost", quiet);
 };
 

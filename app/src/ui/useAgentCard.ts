@@ -13,7 +13,7 @@ import {
   type Proposal,
 } from "../agentDocs";
 import { agentsKeep, agentsLead, agentsTurn } from "../agentsSync";
-import { useDesk } from "../desk";
+import { useDeskActs } from "../desk";
 import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { keepTheirs } from "../skillReaders";
@@ -95,7 +95,7 @@ export function useAgentCard(props: CardProps, shelf: AgentShelf) {
   const { shown, setShown } = shelf;
   const single = doc.places.length === 1 ? doc.places[0] : null;
   const takes = !locked;
-  const { papersChanged } = useDesk();
+  const { papersChanged } = useDeskActs();
   const showing = useRef<string | null>(file);
   useEffect(() => {
     showing.current = file;

@@ -5,6 +5,7 @@ import { weigh } from "../format";
 import { serve } from "../inUse";
 import { fill, t } from "../locales";
 import { pictured, previewOf } from "../previews";
+import { useMinute } from "../today";
 import { cameWords } from "./arrived";
 import { mild, strong } from "./Rows";
 
@@ -54,6 +55,7 @@ function Copy({
   onStay,
   onDoc,
 }: Readonly<{ one: Twin; stays: boolean; onStay: () => void; onDoc?: (id: string) => void }>) {
+  const minute = useMinute();
   return (
     <li
       className={`flex flex-col gap-1.5 rounded-[10px] border p-2.5 ${
@@ -63,7 +65,7 @@ function Copy({
       <span className="font-mono text-[11.5px] break-all text-soft">
         {one.at.replace("attachments/", "")}
       </span>
-      {one.came && <span className="text-[11.5px] text-faint">{cameWords(one.came)}</span>}
+      {one.came && <span className="text-[11.5px] text-faint">{cameWords(one.came, minute)}</span>}
       <Seen at={one.at} />
       <span className="text-[11.5px] text-faint">
         {one.links.length === 0 ? t("twinsNowhere") : `${t("twinsLinked")} `}

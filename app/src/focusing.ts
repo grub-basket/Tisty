@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { stored } from "./stored";
+import { stored, useStored } from "./stored";
 
 export type FocusWays = {
   readonly count: boolean;
@@ -23,7 +23,7 @@ const ways = stored<FocusWays>("tisty.focus", (said) => ({
 
 export const focusWays = ways.current;
 
-export const useFocusWays = ways.use;
+export const useFocusWays = () => useStored(ways);
 
 export const focusWay = (way: FocusWay, on: boolean) => ways.put({ ...ways.current(), [way]: on });
 

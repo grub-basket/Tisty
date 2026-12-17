@@ -1,4 +1,4 @@
-import { stored } from "./stored";
+import { stored, useStored } from "./stored";
 
 const aside = stored<Record<string, string>>("tisty.aside", (said) =>
   Object.fromEntries(
@@ -18,4 +18,4 @@ export const letAsideGo = (id: string): void => {
   aside.put(rest);
 };
 
-export const useAside = (id: string): string | undefined => aside.use()[id];
+export const useAside = (id: string): string | undefined => useStored(aside)[id];

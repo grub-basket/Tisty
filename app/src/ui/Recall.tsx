@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { DateSpec } from "../core";
 import { t } from "../locales";
+import { useMinute } from "../today";
 import When from "./When";
 
 interface Props {
@@ -21,8 +22,9 @@ const SAID = {
 const OPENS = "09:00";
 
 export default function Recall({ on, due, taken, onAdd, onClose }: Props) {
+  const minute = useMinute();
   const [day, setDay] = useState<string | null>(null);
-  const worth = (at: string) => new Date(at) > new Date() && !taken.includes(at);
+  const worth = (at: string) => new Date(at) > minute && !taken.includes(at);
   const offsets = on?.has_time ? AHEAD : AHEAD.filter((m) => m !== 0);
   const ahead = on
     ? offsets.map((m) => [m, before(on, m)] as const).filter(([, at]) => worth(at))

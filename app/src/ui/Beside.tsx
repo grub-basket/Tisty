@@ -23,6 +23,7 @@ import { unlikeSaid, waysOut } from "../leaving";
 import { fill, t } from "../locales";
 import { MEASURE_WORDS } from "../measureMenu";
 import { type Mother, mothersOffered, type WithTask } from "../mothers";
+import { useMinute } from "../today";
 import { tongueName } from "../tongues";
 import { designing } from "./designing";
 import LanguageReview from "./LanguageReview";
@@ -189,9 +190,10 @@ const editedOf = ({ by, editors }: NonNullable<DocFacts["edited"]>) => ({
 
 // Read once per version of the text and its facts: the column is drawn again far more often than either changes.
 const useFacts = (props: Props, facts: DocFacts | null): Facts => {
+  const minute = useMinute();
   const { body, tags, heads } = props;
   const onFront = heads.find((one) => one.level === 0)?.go;
-  return useMemo(() => {
+  const read = useMemo(() => {
     const times = often(body);
     const holds = holdsOf(body, facts).join(" · ");
     return {
@@ -200,8 +202,6 @@ const useFacts = (props: Props, facts: DocFacts | null): Facts => {
       born: facts?.born ?? undefined,
       editor: facts?.editor ?? undefined,
       edited: facts?.edited ? editedOf(facts.edited) : undefined,
-      made: facts ? dated(facts.made) : undefined,
-      wrote: facts ? dated(facts.wrote) : undefined,
       weighs: facts ? weigh(facts.bytes) : undefined,
       holds: holds || undefined,
       fields: fields(body),
@@ -210,6 +210,14 @@ const useFacts = (props: Props, facts: DocFacts | null): Facts => {
       tags: tags.map((name) => ({ name, times: times.get(name) ?? 0 })),
     };
   }, [body, facts, tags, onFront]);
+  return useMemo(
+    () => ({
+      ...read,
+      made: facts ? dated(facts.made, minute) : undefined,
+      wrote: facts ? dated(facts.wrote, minute) : undefined,
+    }),
+    [read, facts, minute],
+  );
 };
 
 export default function Beside(props: Props) {

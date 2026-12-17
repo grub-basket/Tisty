@@ -5,7 +5,7 @@ import App from "../App";
 import type { Snapshot, Task } from "../core";
 import { every, unlisted } from "../examples";
 import { filledTo, focusTo, focusWay } from "../focusing";
-import { t } from "../locales";
+import { adopt, t } from "../locales";
 
 Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
 
@@ -765,5 +765,20 @@ describe("the window in focus mode", () => {
 
     act(() => filledTo(true));
     expect(bars()).toBeLessThan(before);
+  });
+});
+
+describe("a language chosen while the window is open", () => {
+  afterEach(() => adopt("en"));
+
+  it("draws the memoized window again in the new language", async () => {
+    await started();
+    expect(screen.queryAllByText("Tareas")).toHaveLength(0);
+
+    act(() => adopt("es"));
+
+    expect((await screen.findAllByText("Tareas")).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText("Tasks")).toHaveLength(0);
+    expect(screen.getByText("write the report")).toBeTruthy();
   });
 });

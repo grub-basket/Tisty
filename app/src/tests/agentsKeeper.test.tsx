@@ -34,7 +34,7 @@ const desk = vi.hoisted(() => ({
   setError: (_said: string | null) => {},
 }));
 
-vi.mock("../desk", () => ({ useDesk: () => desk }));
+vi.mock("../desk", () => ({ useDesk: () => desk, useDeskActs: () => desk }));
 
 const heard = vi.hoisted(() => ({ stirred: null as (() => void) | null }));
 vi.mock("@tauri-apps/api/event", () => ({

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { platform } from "tisty-platform";
-import { useDeskIfAny } from "../desk";
+import { useDeskActsIfAny } from "../desk";
 import { fill, t } from "../locales";
 import { READER_ASKED, readerOn, readerTo, readingHere, useReader } from "../readerMode";
 import { covered } from "./finding";
@@ -92,7 +92,7 @@ export function Reader({
   readonly on: boolean;
   readonly page: Document | null;
 }) {
-  const say = useDeskIfAny()?.say;
+  const say = useDeskActsIfAny()?.say;
   const was = useRef(on);
   useEffect(() => {
     if (was.current === on) return;

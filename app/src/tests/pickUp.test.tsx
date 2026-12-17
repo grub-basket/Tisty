@@ -106,7 +106,7 @@ const desk = vi.hoisted(() => ({
   opening: vi.fn(),
   setError: vi.fn(),
 }));
-vi.mock("../desk", () => ({ useDesk: () => desk }));
+vi.mock("../desk", () => ({ useDesk: () => desk, useDeskActs: () => desk }));
 
 const row = (more: Partial<RelayRow> = {}): RelayRow => ({
   task: "01TASK",

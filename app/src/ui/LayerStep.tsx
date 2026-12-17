@@ -3,6 +3,7 @@ import { docRead, type Task } from "../core";
 import { stamped } from "../format";
 import { type Layers, notesOn, recordsOf, stepNumber, type TaskRecord } from "../layered";
 import { fill, perCount, t } from "../locales";
+import { useMinute } from "../today";
 import { agentNamed } from "../who";
 import { ImportantMark, Notes, RecordRow, StageGlyph } from "./LayerBits";
 import { type Layer, layerOf, MOTHER } from "./LayerPages";
@@ -77,6 +78,7 @@ export default function LayerStep({
   onTask,
   onError,
 }: Props) {
+  const minute = useMinute();
   const found = task.steps?.find((one) => one.id === step);
   const layer = layerOf(layers, step);
   const page = useAsked(
@@ -140,7 +142,7 @@ export default function LayerStep({
       {found.dropped && (
         <div className="my-2.5 rounded-[10px] border border-hair bg-hover px-3 py-2 text-[12.5px] text-soft">
           <b className="font-semibold">⊘ {fill("layerDiscardedBy", whoDid(found.dropped.by))}</b> ·{" "}
-          {stamped(found.dropped.at)}
+          {stamped(found.dropped.at, minute)}
           <p className="mt-0.5">{found.dropped.why}</p>
         </div>
       )}

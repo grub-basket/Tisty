@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, use, useContext, useLayoutEffect, useRef, useState } from "react";
 import { brainstormBegun } from "./brainstorm";
 import type { Filed, Folded, List, Snapshot, Task } from "./core";
 import { detailOf, erasing } from "./detailing";
@@ -15,6 +15,27 @@ import type { Chosen } from "./views";
 import type { Mode, useWindow } from "./windowing";
 
 type State = ReturnType<typeof useWindow>;
+
+const NOTHING: Task[] = [];
+const NONE = {};
+const joins = new WeakMap<object, WeakMap<object, object>>();
+
+// The same pair of answers gives back the same map, so what the list keeps from it holds.
+const joined = <T extends object>(found: T | undefined, held: T | undefined): T => {
+  const first = found ?? NONE;
+  const then = held ?? NONE;
+  let after = joins.get(first);
+  if (!after) {
+    after = new WeakMap();
+    joins.set(first, after);
+  }
+  let both = after.get(then);
+  if (!both) {
+    both = { ...found, ...held };
+    after.set(then, both);
+  }
+  return both as T;
+};
 
 export function deskOf(state: State, data: Snapshot) {
   const {
@@ -39,7 +60,7 @@ export function deskOf(state: State, data: Snapshot) {
     setEditingList,
     docRoom,
     noted,
-    afoot,
+    afootNow,
     setMenu,
     carries,
     papers,
@@ -89,7 +110,8 @@ export function deskOf(state: State, data: Snapshot) {
     mode,
     tight,
     docRoom,
-    calm: !asking && !greet && !leaving && !torn && !asked && !afoot && !error && !parcels.asking,
+    calm:
+      !asking && !greet && !leaving && !torn && !asked && !afootNow && !error && !parcels.asking,
   });
 
   const remember = (next: Mode) => {
@@ -210,17 +232,17 @@ export function deskOf(state: State, data: Snapshot) {
       choices: taskChoices(task, { noted, fail: (e) => setError(saidPlainly(e)) }),
     });
 
-  const shown = found?.tasks ?? (chosen.named === "search" ? [] : data.tasks);
+  const shown = found?.tasks ?? (chosen.named === "search" ? NOTHING : data.tasks);
 
   const shut = () => {
     setReturning(selected ?? null);
     setSelected(undefined);
   };
 
-  const wholes = { ...found?.wholes, ...data.wholes };
-  const standings = { ...found?.standings, ...data.standings };
-  const paces = { ...found?.paces, ...data.paces };
-  const heldUp = { ...found?.held_up, ...data.held_up };
+  const wholes = joined(found?.wholes, data.wholes);
+  const standings = joined(found?.standings, data.standings);
+  const paces = joined(found?.paces, data.paces);
+  const heldUp = joined(found?.held_up, data.held_up);
   const detailing = (one: Task) =>
     detailOf(one, {
       data,
@@ -329,4 +351,55 @@ export const useDesk = (): Desk => {
   const desk = useContext(Shared);
   if (!desk) throw new Error("the desk was read outside the window");
   return desk;
+};
+
+const ACTING = [
+  "act",
+  "dropping",
+  "marking",
+  "markingAway",
+  "load",
+  "choose",
+  "say",
+  "noted",
+  "setError",
+  "setSelected",
+  "setChosen",
+  "setHere",
+  "setMenu",
+  "papersChanged",
+  "opening",
+  "openDoc",
+  "hangIt",
+] as const;
+
+export type DeskActs = Pick<Desk, (typeof ACTING)[number] | "carries" | "paging">;
+
+const Acting = createContext<DeskActs | null>(null);
+
+export const DeskActsProvider = Acting.Provider;
+
+// The same hands for the window's whole life, so what only acts is not drawn again with the desk.
+export const useDeskActsHeld = (state: State, desk: Desk | null): DeskActs => {
+  const live = useRef(desk);
+  useLayoutEffect(() => {
+    live.current = desk;
+  });
+  const [acts] = useState(() => {
+    const hands: Record<string, unknown> = { carries: state.carries, paging: state.paging };
+    for (const name of ACTING) {
+      hands[name] = (...args: unknown[]) =>
+        (live.current?.[name] as ((...args: unknown[]) => unknown) | undefined)?.(...args);
+    }
+    return hands as DeskActs;
+  });
+  return acts;
+};
+
+export const useDeskActsIfAny = (): DeskActs | null => useContext(Acting) ?? use(Shared);
+
+export const useDeskActs = (): DeskActs => {
+  const acts = useDeskActsIfAny();
+  if (!acts) throw new Error("the desk's hands were asked for outside the window");
+  return acts;
 };

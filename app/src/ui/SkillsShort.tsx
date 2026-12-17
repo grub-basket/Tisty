@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AGENTS_CHANGED } from "../agentsSync";
-import { useDeskIfAny } from "../desk";
+import { useDeskActsIfAny } from "../desk";
 import { fill, perCount, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { type Short, shortLeft, skillsShort, skillsToAll } from "../skillMaking";
+import { useStored } from "../stored";
 import Modal from "./Modal";
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 
 export function useShort(): Short[] {
   const [found, setFound] = useState<Short[]>([]);
-  const left = shortLeft.use();
+  const left = useStored(shortLeft);
   useEffect(() => {
     let live = true;
     const look = () => {
@@ -34,7 +35,7 @@ export function useShort(): Short[] {
 
 function Review({ short, onClose }: Readonly<{ short: readonly Short[]; onClose: () => void }>) {
   const [trouble, setTrouble] = useState<string | null>(null);
-  const desk = useDeskIfAny();
+  const desk = useDeskActsIfAny();
   const give = () =>
     skillsToAll(short.map((one) => one.file))
       .then(() => desk?.papersChanged())

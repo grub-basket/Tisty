@@ -7,6 +7,7 @@ import type { Change, List, Task } from "../core";
 import { cadence, clockOf, whenLabel } from "../format";
 import { t } from "../locales";
 import { placed, QUADRANTS, said } from "../quadrants";
+import { useMinute } from "../today";
 import { useEdge } from "./edge";
 import Recall from "./Recall";
 import When from "./When";
@@ -22,6 +23,7 @@ interface Props {
 type Slot = "date" | "deadline" | "priority" | "list" | "tags" | "recall" | "repeat";
 
 export default function Fields({ task, lists, known, onPatch, onError }: Props) {
+  const minute = useMinute();
   const [open, setOpen] = useState<Slot | null>(null);
   const cycle = task.repeat;
   const [until, setUntil] = useState(false);
@@ -65,7 +67,7 @@ export default function Fields({ task, lists, known, onPatch, onError }: Props) 
             onOpen={setOpen}
             tint={slot === "date" ? "bg-mark-date" : "bg-mark-deadline"}
             empty={!spec}
-            label={`${slot === "date" ? "☀" : "⚑"} ${spec ? whenLabel(spec) : t(fieldOf(slot))}`}
+            label={`${slot === "date" ? "☀" : "⚑"} ${spec ? whenLabel(spec, minute) : t(fieldOf(slot))}`}
           >
             <Sheet roomy onClose={close}>
               <When
@@ -182,7 +184,7 @@ export default function Fields({ task, lists, known, onPatch, onError }: Props) 
           label={
             task.repeat
               ? `⏰↻ ${cadence(task.repeat)}${clockOf(at) ? ` · ${clockOf(at)}` : ""}`
-              : `⏰ ${whenLabel(at)}`
+              : `⏰ ${whenLabel(at, minute)}`
           }
           onDrop={() => onPatch({ unremind: civil(at.at) })}
         />

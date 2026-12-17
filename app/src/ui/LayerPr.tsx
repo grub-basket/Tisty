@@ -6,6 +6,7 @@ import { shortStamp, wroteAt } from "../format";
 import { type CommitLine, type Fit, openFilesSettings, prCommits, repoChoose } from "../gitReading";
 import { isBranch, repoOf, stepNumber, type TaskRecord } from "../layered";
 import { fill, perCount, t } from "../locales";
+import { useMinute } from "../today";
 import { agentNamed } from "../who";
 import { prNumber, StagePill } from "./LayerBits";
 import type { Layer } from "./LayerPages";
@@ -105,6 +106,7 @@ function Commits({
   record: TaskRecord;
   onError?: (problem: unknown) => void;
 }) {
+  const minute = useMinute();
   const [chosen, setChosen] = useState(0);
   const [said, setSaid] = useState<string | null>(null);
   const repo = repoOf(record) ?? "";
@@ -211,7 +213,7 @@ function Commits({
         {line.commits.map((one) => (
           <li key={one.hash} className="grid grid-cols-[76px_minmax(0,1fr)] gap-2.5 py-[5px]">
             <time
-              title={one.at ? wroteAt(one.at) : undefined}
+              title={one.at ? wroteAt(one.at, undefined, minute) : undefined}
               className="pt-px text-right text-[11.5px] leading-[1.9] whitespace-nowrap tabular-nums text-faint"
             >
               {one.at ? shortStamp(one.at) : ""}

@@ -17,6 +17,7 @@ import type { TistySkills } from "../agentsSync";
 import type { Wired } from "../core";
 import type { KnownAgents } from "../knownAgents";
 import { fill, perCount, t, type Word } from "../locales";
+import { useStored } from "../stored";
 import type { Run } from "./Card";
 import HooksAmiss from "./HooksAmiss";
 import { ExtrasTicks, Files, PluginSaid } from "./MendAsk";
@@ -41,7 +42,7 @@ export interface Told {
 export default function AgentsMending({ known, busy, quietly, sentAt, onDoc }: Readonly<Props>) {
   const [told, setTold] = useState<Told | null>(null);
   const { extras, decline } = useExtras(known);
-  const quiet = hushedHere.use().said;
+  const quiet = useStored(hushedHere).said;
   const held = isHeld(busy, "wiring");
   const open = known.agent?.on === true;
   const lost = open ? inState(known.everywhere, "lost") : [];

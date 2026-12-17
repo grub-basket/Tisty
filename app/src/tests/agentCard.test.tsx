@@ -28,7 +28,7 @@ vi.mock("../core", async (real) => ({
 }));
 
 const desk = vi.hoisted(() => ({ papersChanged: vi.fn() }));
-vi.mock("../desk", () => ({ useDesk: () => desk }));
+vi.mock("../desk", () => ({ useDesk: () => desk, useDeskActs: () => desk }));
 
 const asking = vi.hoisted(() => ({
   said: [] as string[],

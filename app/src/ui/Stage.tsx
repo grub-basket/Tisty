@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { agentsTree, folderShown, isAgentsFolder } from "../agentsSync";
 import { taskStepMarked } from "../citing";
 import { discard, patch, sow } from "../core";
@@ -58,7 +58,7 @@ export default function Stage() {
     noted,
     openDoc,
     opening,
-    paging,
+    paging: pagingRef,
     papers,
     papersChanged,
     parcels,
@@ -124,7 +124,9 @@ export default function Stage() {
     });
 
   const fresh = useRef(refreshed);
-  fresh.current = refreshed;
+  useLayoutEffect(() => {
+    fresh.current = refreshed;
+  });
   useEffect(() => afterMove(() => fresh.current()), []);
   return chosen.named === "help" ? (
     <Help
@@ -165,7 +167,7 @@ export default function Stage() {
       open={chosen.doc}
       visit={chosen}
       onPaging={(put) => {
-        paging.current = put;
+        pagingRef.current = put;
       }}
       known={papers.docs}
       folders={papers.folders}

@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
-import react from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defines, OVERRIDE, parseFlags, turnedOn } from "./src/flagsFile";
 import { globeShaders } from "./src/ui/brainsty/globeShader";
@@ -19,6 +20,13 @@ const locales = (function up(from: string): string {
   const above = dirname(from);
   return above === from ? join(repository, "locales") : up(above);
 })(app);
+// Found the same way, so a mutation sandbox still leaves the repository's packages out of the compiler.
+const packages = (function up(from: string): string {
+  const here = join(from, "packages");
+  if (existsSync(join(here, "tisty-light-viewer"))) return here;
+  const above = dirname(from);
+  return above === from ? join(repository, "packages") : up(above);
+})(app);
 const featuresFile = (function up(from: string): string {
   const here = join(from, "features.toml");
   if (existsSync(here)) return here;
@@ -29,6 +37,35 @@ const featuresFile = (function up(from: string): string {
 // A flag that is off is a literal `false` to the bundler, so what it gates falls out of the bundle.
 const flags = turnedOn(parseFlags(readFileSync(featuresFile, "utf8")), process.env[OVERRIDE]);
 const EDITOR_PAGE = /[\\/]src[\\/]ui[\\/]Page\.tsx$/;
+
+// The React Compiler memoizes the window's own components and hooks. The packages beside it keep
+// their own memos, and the tests are not compiled. TISTY_COMPILER_LOG=1 says what it left as written, and why.
+const inside = (folder: string) =>
+  new RegExp(`^${folder.replaceAll("\\", "/").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`);
+type Heard = { kind: string; fnName?: string | null; reason?: unknown; detail?: unknown };
+const preset = reactCompilerPreset({
+  panicThreshold: "none",
+  logger: process.env.TISTY_COMPILER_LOG
+    ? {
+        logEvent(file: string | null, event: Heard) {
+          if (event.kind === "CompileSuccess") return;
+          const said = event.detail ?? event.reason;
+          const words = typeof said === "object" ? JSON.stringify(said) : String(said ?? "");
+          console.warn(`[react-compiler] ${event.kind} ${file} ${event.fnName ?? ""} ${words}`);
+        },
+      }
+    : undefined,
+});
+const compiler = {
+  ...preset,
+  rolldown: {
+    ...preset.rolldown,
+    filter: {
+      ...preset.rolldown.filter,
+      id: { exclude: [/[\\/]node_modules[\\/]/, inside(packages), /[\\/]src[\\/]tests[\\/]/] },
+    },
+  },
+};
 
 // The viewer builds apart so no React meets its Solid; in development its own server answers under the same address.
 const lightViewer: Plugin = {
@@ -53,7 +90,7 @@ const lightViewer: Plugin = {
 export default defineConfig(async ({ command }) => ({
   resolve: { alias: { "@locales": locales } },
   define: defines(flags),
-  plugins: [react(), tailwindcss(), lightViewer, globeShaders({ mustSew: command === "build" })],
+  plugins: [react(), babel({ presets: [compiler] }), tailwindcss(), lightViewer, globeShaders({ mustSew: command === "build" })],
   optimizeDeps: { rolldownOptions: { plugins: [globeShaders()] } },
   build: {
     rolldownOptions: {

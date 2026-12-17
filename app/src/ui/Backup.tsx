@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { BackedUp, Carrying } from "../core";
 import { stamped, weigh } from "../format";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 import { Line, mild } from "./Rows";
 
 export const whereToBackUp = () =>
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export default function Backup({ state, holds, held, onMake, children }: Props) {
+  const minute = useMinute();
   return (
     <div className="mt-3 border-t border-hair">
       <Line
@@ -35,7 +37,7 @@ export default function Backup({ state, holds, held, onMake, children }: Props) 
                 state.weight > state.carries
                   ? fill("backupPastIt", weigh(state.weight), weigh(state.carries))
                   : fill("backupAbout", weigh(state.weight)),
-                state.backedUpAt ? stamped(state.backedUpAt) : t("backupNever"),
+                state.backedUpAt ? stamped(state.backedUpAt, minute) : t("backupNever"),
               ].join(" · ")}
             </span>
           </>

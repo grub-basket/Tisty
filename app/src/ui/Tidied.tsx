@@ -13,6 +13,7 @@ import {
   plainWord,
   pointedWord,
 } from "../tidying";
+import { useMinute } from "../today";
 import { clientNamed } from "../who";
 import { keepsWords } from "./wordsBack";
 
@@ -126,6 +127,7 @@ export function MarkBar({
   onDoc,
   onTask,
 }: MarkProps) {
+  const minute = useMinute();
   const mark = own.flagged;
   if (!mark) return null;
   const named = clientNamed(mark.via);
@@ -146,7 +148,7 @@ export function MarkBar({
         {said ? <Reason mark={mark} known={known} onDoc={onDoc} onTask={onTask} /> : who}
       </span>
       {said && <span className="text-soft">{who}</span>}
-      <span className="text-faint">{stamped(mark.at)}</span>
+      <span className="text-faint">{stamped(mark.at, minute)}</span>
       <button type="button" onClick={onAway} className={MILD}>
         {t("putAway")}
       </button>

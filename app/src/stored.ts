@@ -4,8 +4,11 @@ export type Stored<T> = {
   current: () => T;
   /** False when the browser refused to keep it (its room is full): it lasts only until the window goes. */
   put: (next: T) => boolean;
-  use: () => T;
+  subscribe: (change: () => void) => () => void;
 };
+
+/** Reads what is kept, and draws again when it changes. A hook by name, so the compiler never caches its call. */
+export const useStored = <T>(one: Stored<T>): T => useSyncExternalStore(one.subscribe, one.current);
 
 export const stored = <T>(key: string, read: (said: Record<string, unknown>) => T): Stored<T> => {
   const told = new Set<() => void>();
@@ -51,5 +54,5 @@ export const stored = <T>(key: string, read: (said: Record<string, unknown>) => 
     };
   };
 
-  return { current, put, use: () => useSyncExternalStore(subscribe, current) };
+  return { current, put, subscribe };
 };

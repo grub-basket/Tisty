@@ -2,7 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
 import { wordsIn } from "tisty-editor/read";
 import { platform } from "tisty-platform";
-import { useDeskIfAny } from "../desk";
+import { useDeskActsIfAny } from "../desk";
 import {
   FOCUS_ASKED,
   type FocusWays,
@@ -294,7 +294,7 @@ export function Focused({ body, page }: { readonly body: string; readonly page: 
 // The window already has one polite voice; a second live region would speak over it.
 export function FocusSaid() {
   const on = useFocused();
-  const say = useDeskIfAny()?.say;
+  const say = useDeskActsIfAny()?.say;
   const was = useRef(on);
   useEffect(() => {
     if (was.current === on) return;

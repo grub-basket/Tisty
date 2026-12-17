@@ -17,6 +17,7 @@ const store = vi.hoisted(() => ({
 vi.mock("../desk", async (real) => ({
   ...(await real<typeof import("../desk")>()),
   useDesk: () => ({ papersChanged: () => {} }),
+  useDeskActs: () => ({ papersChanged: () => {} }),
 }));
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({

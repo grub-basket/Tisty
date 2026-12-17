@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import type { AgentDoc, Agreeing, Here, NamedDoc, Place, Said } from "../agentDocs";
 import { copied } from "../core";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 import { agentRows, backupsSaid, copySize, type FactRow } from "./agentFile";
 import ComparedLines from "./ComparedLines";
 import Glyph from "./Glyph";
@@ -447,12 +448,13 @@ export function AgentFacts({
   onWhen,
   children,
 }: Facts) {
+  const minute = useMinute();
   return (
     <dl
       aria-label={t("agentFileTitle")}
       className="mt-3 rounded-[10px] bg-desk px-3.5 py-1 text-[12.5px]"
     >
-      {agentRows(doc, body).map((row) =>
+      {agentRows(doc, body, minute).map((row) =>
         row.kind === "whom" ? (
           <WhomFact key={keyOf(row)} row={row} onWhom={onWhom} />
         ) : row.kind === "when" ? (

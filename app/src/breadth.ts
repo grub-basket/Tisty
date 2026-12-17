@@ -1,6 +1,6 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { platform } from "tisty-platform";
-import { stored } from "./stored";
+import { stored, useStored } from "./stored";
 
 export type Breadth = { width: number | null; folded: boolean };
 
@@ -68,9 +68,9 @@ const seen = (now: Breadth, how: Sway): Breadth => ({
 
 const current = (): Breadth => seen(kept.current(), sway());
 
-export const useBreadth = (): Breadth => seen(kept.use(), useSyncExternalStore(watch, sway));
+export const useBreadth = (): Breadth => seen(useStored(kept), useSyncExternalStore(watch, sway));
 
-export const useChosenBreadth = (): Breadth => kept.use();
+export const useChosenBreadth = (): Breadth => useStored(kept);
 
 export const useRoomFor = (need: number) =>
   useLayoutEffect(() => {
@@ -152,7 +152,7 @@ export const measureOf = (doc: string, kept: Record<string, Measure>): Measure =
 export const measureNow = (doc: string): Measure => measureOf(doc, measured.current());
 
 export const useMeasure = (doc: string | undefined): Measure => {
-  const kept = measured.use();
+  const kept = useStored(measured);
   return doc ? measureOf(doc, kept) : SHOWN_MEASURE;
 };
 

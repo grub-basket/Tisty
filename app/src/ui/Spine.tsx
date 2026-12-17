@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Coming, Habit } from "../core";
+import { useMinute } from "../today";
 import Ahead, { HEAVY, specOf, spreadOf, weekday } from "./Ahead";
 
 interface Props {
@@ -12,10 +13,11 @@ interface Props {
 const DOTS = 3;
 
 export default function Spine({ coming, routines, days, onOpen }: Props) {
+  const minute = useMinute();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const from = useRef<HTMLButtonElement | null>(null);
-  const spread = spreadOf(coming, days, new Date());
+  const spread = spreadOf(coming, days, minute);
 
   useEffect(() => {
     if (!open) return;

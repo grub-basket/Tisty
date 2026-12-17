@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useDeskIfAny } from "../desk";
+import { useDeskActsIfAny } from "../desk";
 import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { skillWhom, type Whom, whomOfLevel } from "../skillMaking";
@@ -18,7 +18,7 @@ export default function SkillWhomChange({ file, name, level, start, onClose }: R
   const [whom, setWhom] = useState<Whom>(start ?? whomOfLevel(level));
   const [trouble, setTrouble] = useState<string | null>(null);
   const same = whom === whomOfLevel(level);
-  const desk = useDeskIfAny();
+  const desk = useDeskActsIfAny();
   const save = () =>
     skillWhom(file, whom)
       .then(() => desk?.papersChanged())

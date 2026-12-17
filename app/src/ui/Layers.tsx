@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { folderShown } from "../agentsSync";
 import {
+  type Afoot,
   FOLDER_NAME_AT_MOST,
   folderAdd,
   folderLook,
@@ -14,6 +15,7 @@ import {
   viewWelcomed,
 } from "../core";
 import { useDesk } from "../desk";
+import { type Fleeting, useFleeting } from "../fleeting";
 import { fill, t } from "../locales";
 import { offerMoved, saidPlainly } from "../refusal";
 import type { ShapeChoice } from "../reshaping";
@@ -183,9 +185,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
 
       {parcels}
 
-      <p role="status" aria-live="polite" className="sr-only">
-        {aloud}
-      </p>
+      <Aloud words={aloud} />
 
       <GoingWith />
 
@@ -271,7 +271,7 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
         />
       )}
 
-      <Progress settling={settling && !error} note={!error && !afoot ? note : null} afoot={afoot} />
+      <Passing settling={settling} error={Boolean(error)} note={note} afoot={afoot} />
       <Raised />
 
       {leaving && (
@@ -406,5 +406,31 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
         />
       )}
     </>
+  );
+}
+
+function Aloud({ words }: { words: Fleeting<string> }) {
+  return (
+    <p role="status" aria-live="polite" className="sr-only">
+      {useFleeting(words)}
+    </p>
+  );
+}
+
+function Passing({
+  settling,
+  error,
+  note,
+  afoot,
+}: {
+  settling: boolean;
+  error: boolean;
+  note: Fleeting<string | null>;
+  afoot: Fleeting<Afoot | null>;
+}) {
+  const going = useFleeting(afoot);
+  const noted = useFleeting(note);
+  return (
+    <Progress settling={settling && !error} note={!error && !going ? noted : null} afoot={going} />
   );
 }

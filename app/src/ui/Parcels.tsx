@@ -1,6 +1,7 @@
 import { save as intoFile, open as pick } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { type Afoot, docsPack, docsUnpack, type ParcelAnswer, spelled } from "../core";
+import type { Fleeting } from "../fleeting";
 import { fill, perCount, t } from "../locales";
 import { type Refusal, saidPlainly } from "../refusal";
 import { HOW_MANY } from "./Digits";
@@ -9,7 +10,7 @@ import ParcelAsks, { type Question } from "./ParcelAsks";
 const PARCEL = "tistyx";
 
 interface Hands {
-  afoot: Afoot | null;
+  afoot: Fleeting<Afoot | null>;
   setAfoot: (afoot: Afoot | null) => void;
   setError: (text: string) => void;
   said: (text: string, since: number) => void;
@@ -26,7 +27,7 @@ export function useParcels({ afoot, setAfoot, setError, said, papersChanged }: H
 
   // One at a time, and only everything at once may be a move, so only that one asks first.
   const packUp = (which: string[], named: string) => {
-    if (afoot) return Promise.resolve();
+    if (afoot.get()) return Promise.resolve();
     if (which.length) return packing(which, named);
     setWhoFor(named);
     return Promise.resolve();
@@ -68,7 +69,7 @@ export function useParcels({ afoot, setAfoot, setError, said, papersChanged }: H
   };
 
   const takeParcel = () =>
-    afoot
+    afoot.get()
       ? Promise.resolve()
       : pick({ multiple: false, filters: [{ name: "Tisty", extensions: [PARCEL] }] }).then((at) =>
           typeof at === "string" ? landing(at) : undefined,

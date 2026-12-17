@@ -16,6 +16,7 @@ import { todayLong } from "../format";
 import { fill, t } from "../locales";
 import { settledTogether } from "../owners";
 import { saidPlainly } from "../refusal";
+import { noonOf, useToday } from "../today";
 import { accepts, asView, headerCount, invite, nothing, offers, title } from "../views";
 import { ArchiveBar, SliceBar } from "./Bars";
 import { Head, Paws, useBeaver } from "./Beaver";
@@ -32,6 +33,7 @@ const AWAKES = 5;
 
 export default function Board() {
   const peeks = useBeaver();
+  const day = useToday();
   const [typed, setTyped] = useState(0);
   const field = useRef<CaptureHandle>(null);
   const {
@@ -100,7 +102,7 @@ export default function Board() {
           paces={paces}
           heldUp={heldUp}
           title={title(chosen, data.lists)}
-          when={chosen.named === "tasks" ? todayLong() : undefined}
+          when={chosen.named === "tasks" ? todayLong(noonOf(day)) : undefined}
           count={headerCount(chosen, found, data.counts, data.total)}
           onBack={
             chosen.list

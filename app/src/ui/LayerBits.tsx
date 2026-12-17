@@ -5,6 +5,7 @@ import { shortStamp, wroteAt } from "../format";
 import { type RecordStanding, recordStanding } from "../gitReading";
 import { isBranch, openStage, type RecordStage, type StepStage, type TaskRecord } from "../layered";
 import { fill, perCount, t } from "../locales";
+import { useMinute } from "../today";
 import { RECORD_HUE, recordStageWord, stepStageWord } from "./layerWords";
 import Signature from "./Signature";
 import Written from "./Written";
@@ -183,6 +184,7 @@ export function NoteMark({ note, onUnmark }: { note: string; onUnmark?: (note: s
 }
 
 export function Notes({ notes, steps, marks, onUnmark, onError, onDoc, onTask }: NotesProps) {
+  const minute = useMinute();
   const signing = useSigning("inside");
   const replaced = new Set(notes.flatMap((entry) => (entry.replaces ? [entry.replaces] : [])));
   return (
@@ -193,7 +195,7 @@ export function Notes({ notes, steps, marks, onUnmark, onError, onDoc, onTask }:
           className={`grid grid-cols-[76px_minmax(0,1fr)] gap-2.5 py-[5px] ${replaced.has(entry.id) ? "opacity-60" : ""}`}
         >
           <time
-            title={wroteAt(entry.at, entry.tz)}
+            title={wroteAt(entry.at, entry.tz, minute)}
             className="pt-px text-right text-[11.5px] leading-[1.9] whitespace-nowrap tabular-nums text-faint"
           >
             {shortStamp(entry.at)}

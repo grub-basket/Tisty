@@ -78,6 +78,18 @@ export const matched = (tag: string, codes: readonly string[]): string | undefin
 let code = navigator.language;
 let spoken = FALLBACK;
 
+const hearers = new Set<() => void>();
+let heardAs = "";
+
+export const tongueNow = (): string => `${spoken}|${code}`;
+
+export const onTongue = (hear: () => void): (() => void) => {
+  hearers.add(hear);
+  return () => {
+    hearers.delete(hear);
+  };
+};
+
 export function adopt(configured?: string) {
   code = configured ?? navigator.language;
   spoken =
@@ -85,6 +97,9 @@ export function adopt(configured?: string) {
       code,
       tongues.map((one) => one.code),
     ) ?? FALLBACK;
+  if (tongueNow() === heardAs) return;
+  heardAs = tongueNow();
+  for (const one of [...hearers]) one();
 }
 
 adopt();

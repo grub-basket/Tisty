@@ -1,4 +1,4 @@
-import { stored } from "./stored";
+import { stored, useStored } from "./stored";
 
 export type Signing = "named" | "agent" | "mark";
 export type Place = "rows" | "inside";
@@ -31,6 +31,6 @@ const chosen = stored<Credit>("tisty.credit", creditRead);
 export const credit = (place: Place, how: Signing) =>
   chosen.put({ ...chosen.current(), [place]: how });
 
-export const useCredit = chosen.use;
+export const useCredit = () => useStored(chosen);
 
 export const useSigning = (place: Place): Signing => useCredit()[place];

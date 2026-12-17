@@ -21,6 +21,7 @@ import { stamped } from "../format";
 import { fill, t } from "../locales";
 import { offerMoved, saidPlainly } from "../refusal";
 import { settingAt } from "../settingsRows";
+import { useMinute } from "../today";
 import Glyph from "./Glyph";
 import { nothingFound, waitingOn } from "./Older";
 import { Feedback, Note, RowsContext } from "./RowNotes";
@@ -64,6 +65,7 @@ export default function About({
   onError: (problem: unknown) => void;
   onGaveUp?: () => void;
 }) {
+  const minute = useMinute();
   const [build, setBuild] = useState<Build | null>(null);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [asked, setAsked] = useState(false);
@@ -112,7 +114,7 @@ export default function About({
   const newer = found === "none" ? null : (found ?? ready);
   // A copy that updates itself says it is on the newest one only after a look that got an answer today.
   const looked = build?.standing?.looked;
-  const unheard = !build?.keptByTheStore && found !== "none" && !heardToday(looked);
+  const unheard = !build?.keptByTheStore && found !== "none" && !heardToday(looked, minute);
 
   return (
     <RowsContext.Provider value={cards}>
@@ -272,7 +274,7 @@ export default function About({
                     ? t("lookingNow")
                     : unheard
                       ? looked
-                        ? fill("lookLastHeard", stamped(looked))
+                        ? fill("lookLastHeard", stamped(looked, minute))
                         : t("lookNotHeard")
                       : t(
                           found === "none" || !build?.keptByTheStore || build.notSold

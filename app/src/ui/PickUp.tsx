@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chosenPlace } from "../carrying";
 import { type Carried, type Carrying, copied, syncState, taskOf, watchedAgents } from "../core";
-import { useDesk } from "../desk";
+import { useDeskActs } from "../desk";
 import { stamped } from "../format";
 import { fill, perCount, t } from "../locales";
 import { saidPlainly } from "../refusal";
@@ -28,6 +28,7 @@ import {
   whoSaid,
 } from "../relaying";
 import { landedOn } from "../settingsRows";
+import { useMinute } from "../today";
 import { RELAY_HEARD } from "./pickingUp";
 
 const COPIED_SHOWN = 1_500;
@@ -47,7 +48,8 @@ const BUTTON =
   "rounded-md border border-line px-2.5 py-0.5 text-[12.5px] text-soft hover:border-accent hover:text-accent";
 
 export default function PickUp() {
-  const { carries, opening, setChosen, setError } = useDesk();
+  const minute = useMinute();
+  const { carries, opening, setChosen, setError } = useDeskActs();
   const [rows, setRows] = useState<RelayRow[] | null>(null);
   const [older, setOlder] = useState(0);
   const [olderShown, setOlderShown] = useState(false);
@@ -220,7 +222,7 @@ export default function PickUp() {
 
       <div className="mt-3.5 flex items-center gap-2">
         <span className="mr-auto text-[12.5px] text-faint">
-          {rows && at ? perCount("pickupCount", rows.length, { when: stamped(at) }) : null}
+          {rows && at ? perCount("pickupCount", rows.length, { when: stamped(at, minute) }) : null}
         </span>
         <button
           type="button"
@@ -268,7 +270,7 @@ export default function PickUp() {
                   {row.list ? (
                     <span className="ml-1.5 text-[11.5px] text-faint">{row.list}</span>
                   ) : null}
-                  <span className="block text-[11.5px] text-soft">{whoSaid(row)}</span>
+                  <span className="block text-[11.5px] text-soft">{whoSaid(row, minute)}</span>
                   {far ? <span className="block text-[11.5px] text-soft">{far}</span> : null}
                   {row.stale ? (
                     <span className="block text-[11.5px] text-hue-amber">{t("relayStale")}</span>
@@ -280,7 +282,7 @@ export default function PickUp() {
                   ) : null}
                   {row.git?.cut ? (
                     <span className="block text-[11.5px] text-hue-amber">
-                      {fill("relayCut", stamped(row.git.cut))}
+                      {fill("relayCut", stamped(row.git.cut, minute))}
                     </span>
                   ) : null}
                 </span>
@@ -354,7 +356,9 @@ export default function PickUp() {
       <footer className="flex items-center gap-2 text-[11.5px] text-faint">
         {syncing ? (
           <span>
-            {carrying?.last ? fill("relaySynced", stamped(carrying.last)) : t("relayNeverSynced")}
+            {carrying?.last
+              ? fill("relaySynced", stamped(carrying.last, minute))
+              : t("relayNeverSynced")}
           </span>
         ) : carrying ? (
           <>

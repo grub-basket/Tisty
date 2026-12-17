@@ -12,10 +12,10 @@ const HOW = new Map<string, Word>([
 ]);
 
 // One kept before 1.33 never said how, so it tells only where and when.
-export const cameWords = (came?: Came | null): string | null => {
+export const cameWords = (came?: Came | null, now = new Date()): string | null => {
   if (!came) return null;
   const how = came.how ? HOW.get(came.how) : undefined;
-  return [how && t(how), came.mine ? t("cameHere") : came.machine, dated(came.when)]
+  return [how && t(how), came.mine ? t("cameHere") : came.machine, dated(came.when, now)]
     .filter(Boolean)
     .join(" · ");
 };

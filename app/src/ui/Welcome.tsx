@@ -18,7 +18,7 @@ import {
   syncState,
   wakeFor,
 } from "../core";
-import { adopt, spokenTongues, t } from "../locales";
+import { adopt, spokenTongues, t, tongueNow } from "../locales";
 import { folderAhead, saidPlainly } from "../refusal";
 import { causeSaid, lasts } from "../syncSaid";
 import Apart, { type Door } from "./Apart";
@@ -90,11 +90,14 @@ const failedSaid = (how?: Settled): string | null => {
   return null;
 };
 
+// A language taken draws the whole window anew, so the next step is found here and not in the step lost with it.
+let spokenTo: string | undefined;
+
 export default function Welcome({ onDone }: Props) {
-  const [step, setStep] = useState<Step>("tongue");
+  const [step, setStep] = useState<Step>(() => (spokenTo ? "copies" : "tongue"));
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string>();
-  const [tongue, setTongue] = useState<string>();
+  const [tongue, setTongue] = useState<string | undefined>(() => spokenTo);
   const [alias, setAlias] = useState("");
   const [deciding, setDeciding] = useState(false);
   const [carrying, setCarrying] = useState(false);
@@ -112,6 +115,10 @@ export default function Welcome({ onDone }: Props) {
   const sowOwed = useRef(false);
 
   useEffect(() => {
+    spokenTo = undefined;
+  }, []);
+
+  useEffect(() => {
     syncState()
       .then((state) => setOffered(state.cloudOffered))
       .catch(() => undefined);
@@ -125,7 +132,12 @@ export default function Welcome({ onDone }: Props) {
     setBusy(true);
     setTrouble(undefined);
     keepLocale(code)
-      .then(() => adopt(code))
+      .then(() => {
+        const was = tongueNow();
+        spokenTo = code;
+        adopt(code);
+        if (tongueNow() === was) spokenTo = undefined;
+      })
       .then(() => {
         setTongue(code);
         setStep("copies");

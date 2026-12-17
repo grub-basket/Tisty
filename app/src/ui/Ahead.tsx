@@ -1,6 +1,7 @@
 import type { Coming, DateSpec, Habit } from "../core";
 import { cadence, clockOf } from "../format";
 import { locale, t } from "../locales";
+import { useMinute } from "../today";
 import { laid, paint } from "./Routine";
 
 interface Props {
@@ -66,7 +67,8 @@ export const spreadOf = (coming: Coming[], days: number, now: Date): Day[] =>
   });
 
 export default function Ahead({ coming, routines, days, onOpen }: Props) {
-  const spread = spreadOf(coming, days, new Date());
+  const minute = useMinute();
+  const spread = spreadOf(coming, days, minute);
   const kept = routines.filter((one) => one.task.repeat);
 
   const strip =

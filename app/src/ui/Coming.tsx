@@ -34,15 +34,16 @@ export default function Coming({ onOpen }: { onOpen?: (heading: Heading) => void
   const stuck =
     reading || ((told as { code?: string } | null)?.code === carded && carded) ? null : told;
   const move = useMove();
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
     if (!coming) return;
-    const ticking = setInterval(() => tick((was) => was + 1), 1_000);
+    setNow(Date.now());
+    const ticking = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(ticking);
   }, [coming]);
 
-  const long = coming ? Date.now() - coming.since : 0;
+  const long = coming ? now - coming.since : 0;
   // A move tells its own steps beside this, so the round's raw stages would only say them twice.
   const moving = move !== null && underway(move);
   const step =

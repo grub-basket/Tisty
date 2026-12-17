@@ -3,6 +3,7 @@ import { type Heard, sealingHeard, sealingPhrase } from "../core";
 import { stamped } from "../format";
 import { fill, t } from "../locales";
 import { doorShut, saidPlainly } from "../refusal";
+import { useMinute } from "../today";
 import Modal from "./Modal";
 import { mild, strong } from "./Rows";
 
@@ -15,6 +16,7 @@ export default function Entering({
   onIn: () => void;
   onReconnect: () => void;
 }) {
+  const minute = useMinute();
   const [said, setSaid] = useState("");
   const [heard, setHeard] = useState<Heard[]>([]);
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export default function Entering({
                   {[one.name, one.os].filter(Boolean).join(" · ")}
                 </span>
                 <span className="shrink-0 text-faint">
-                  {fill("enterSeen", stamped(new Date(one.at * 1000).toISOString()))}
+                  {fill("enterSeen", stamped(new Date(one.at * 1000).toISOString(), minute))}
                 </span>
               </li>
             ))}

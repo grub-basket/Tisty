@@ -1,9 +1,10 @@
 import { type Erasing, useErasing } from "../erasing";
 import { filled, t } from "../locales";
 import { dismissMove, type Run, useMove } from "../relocation";
+import { useMinute } from "../today";
 import { alongSaid, doneSaid, pauseSaid, sayFor, useTicking, waitingSaid } from "./RelocatingSteps";
 
-const said = (run: Run, erasing: Erasing | null): string => {
+const said = (run: Run, erasing: Erasing | null, now: number): string => {
   if (run.failed) return t("moveStopped");
   if (erasing?.going)
     return erasing.erased?.of
@@ -12,10 +13,10 @@ const said = (run: Run, erasing: Erasing | null): string => {
   if (erasing?.failed !== undefined) return t("moveErasingStopped");
   if (erasing?.gone !== undefined) return t("moveErasedAll");
   if (run.going) return alongSaid(run) ?? t("moveMoving");
-  const paused = pauseSaid(run);
+  const paused = pauseSaid(run, now);
   if (paused) return paused;
   if (run.result?.state === "waiting")
-    return waitingSaid(run.result, run.failing, sayFor(run.toward));
+    return waitingSaid(run.result, run.failing, sayFor(run.toward), now);
   return run.result?.state === "done" ? doneSaid(run.toward) : t("moveWaiting");
 };
 
@@ -24,7 +25,8 @@ export default function MoveNotice({ onOpen }: { onOpen: () => void }) {
   const anyErasing = useErasing();
   const left = run?.result?.state === "done" ? run.result.leftCloud : undefined;
   const erasing = anyErasing && anyErasing.account === left?.account ? anyErasing : null;
-  useTicking(run?.pausedUntil !== undefined);
+  const ticked = useTicking(run?.pausedUntil !== undefined);
+  const now = Math.max(ticked, useMinute().getTime());
   if (!run || run.watched) return null;
   const done = run.result?.state === "done" && !run.going;
   // What becomes of the copies in a cloud left behind is asked only in the move's last step.
@@ -46,7 +48,7 @@ export default function MoveNotice({ onOpen }: { onOpen: () => void }) {
           failed ? "text-urgent" : done || waiting ? "text-ink" : "text-soft"
         }`}
       >
-        {said(run, erasing)}
+        {said(run, erasing, now)}
       </span>
       <button
         type="button"

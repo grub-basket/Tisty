@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { defaultRangeExtractor, observeElementRect, useVirtualizer } from "@tanstack/react-virtual";
+import { memo, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { platform } from "tisty-platform";
 import { type Axis, banded, monthly, regrouped, shelved } from "../archive";
 import { useAsked } from "../asked";
@@ -6,12 +7,13 @@ import { useComing } from "../coming";
 import { type List, partsOf, type Task, type Whole } from "../core";
 import { type Signing, useSigning } from "../crediting";
 import type { Paced, Standing } from "../deadlines";
+import { type Fleeting, useFleeting, useFleetingHeld, useFleetingOf } from "../fleeting";
 import { cadence, dueLabel, lateLabel, running, stamped, whenLabel } from "../format";
 import { group, useGrouped } from "../grouping";
 import { fill, t } from "../locales";
 import {
   type Companion,
-  companionOf,
+  companionBeside,
   confirmable,
   type Owner,
   ownerOf,
@@ -19,6 +21,7 @@ import {
   useFirstMeeting,
 } from "../owners";
 import { edge, placed, said, tint } from "../quadrants";
+import { noonOf, useNoon, useToday } from "../today";
 import { agentNamed, agentTag } from "../who";
 import AgentWord from "./AgentWord";
 import Grouping from "./Axis";
@@ -161,6 +164,7 @@ export default function TaskList({
   const joining = coming?.stage === "log" && coming.joining === true;
   const offered = axis === undefined && bands === "day";
   const grouped = useGrouped();
+  const day = useToday();
   const by = axis ?? (offered ? grouped : undefined);
   const rows = useMemo(
     () =>
@@ -171,9 +175,9 @@ export default function TaskList({
         : bands === "month"
           ? monthly(top)
           : bands === "day"
-            ? banded(top, standings)
+            ? banded(top, standings, noonOf(day))
             : top.map((task) => ({ kind: "one" as const, key: task.id, task, band: "" })),
-    [top, bands, by, lists, offered, standings],
+    [top, bands, by, lists, offered, standings, day],
   );
   const heads = useMemo(() => new Set(rows.map((row) => row.band)).size > 1, [rows]);
   const first = useMemo(() => {
@@ -208,53 +212,113 @@ export default function TaskList({
   }, [rows, owned]);
   const heading = (at: number) =>
     owned && (at === 0 || sheets[at - 1].owner !== sheets[at].owner) ? sheets[at].owner : undefined;
-  const ownedBy = (owner: Owner) =>
-    sheets
-      .filter((leaf) => leaf.owner === owner)
-      .flatMap((leaf) => leaf.rows.map((row) => row.task));
+  // Each owner's tasks once, though a task can show under more than one band.
+  const counted = useMemo(() => {
+    const out: Record<Owner, Set<string>> = { person: new Set(), agent: new Set() };
+    for (const leaf of sheets) for (const row of leaf.rows) out[leaf.owner].add(row.task.id);
+    return out;
+  }, [sheets]);
   const ready = (owner: Owner) => {
     if (!onConfirmAll || (owner === "person" && !confirming)) return [];
-    const shown = sheets
+    const once = new Set<string>();
+    return sheets
       .filter((leaf) => leaf.owner === owner && !hidden(leaf.band, owner))
       .flatMap((leaf) => leaf.rows.map((row) => row.task))
-      .filter(confirming ? settleable : confirmable);
-    return shown.filter((task, at) => shown.findIndex((one) => one.id === task.id) === at);
+      .filter(confirming ? settleable : confirmable)
+      .filter((task) => !once.has(task.id) && once.add(task.id));
   };
 
-  const named = (id: string) => lists.find((list) => list.id === id)?.name;
+  const names = useMemo(() => new Map(lists.map((list) => [list.id, list.name])), [lists]);
   const signing = useSigning("rows");
-  const columns = onFold
-    ? "grid-cols-[20px_minmax(0,1fr)_auto_16px]"
-    : "grid-cols-[20px_minmax(0,1fr)_auto]";
   const width = "mx-auto w-full max-w-[820px]";
 
   const asked = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    asked.current?.scrollIntoView?.({
-      block: "nearest",
-      behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    });
-  }, [reveal]);
 
   const listed = useRef<HTMLDivElement>(null);
-  const [reached, setReached] = useState<string | null>(null);
+  // The one row Tab lands on is read by the rows themselves, so moving it draws two rows, not the list.
+  const reached = useFleetingHeld<string | null>(null);
+  const setReached = reached.set;
 
-  const drawn = sheets
+  // The rows in the order the keys walk them, whether or not a long sheet has them on screen.
+  const drawn: Drawn[] = sheets
     .flatMap((leaf) => leaf.rows.filter((row) => !hidden(row.band, leaf.owner)))
-    .flatMap((row) => [row.key, ...under(row.task.id).map((part) => `${row.key}/${part.id}`)]);
-  const anchor = reached !== null && drawn.includes(reached) ? reached : drawn[0];
-  const stops = (id: string) => anchor === id;
+    .flatMap((row) => [
+      { key: row.key, task: row.task.id },
+      ...under(row.task.id).map((part) => ({
+        key: `${row.key}/${part.id}`,
+        task: part.id,
+        whole: part.part_of,
+      })),
+    ]);
+  const drawnAt = new Map(drawn.map((row, at) => [row.key, at]));
+  const opening = drawn[0]?.key ?? null;
+  useLayoutEffect(() => {
+    const now = reached.get();
+    if (now === null || !drawnAt.has(now)) reached.set(opening);
+  });
+  const placed = new Map<string, Place>();
+  for (const leaf of sheets) {
+    const sheet = sheetOf(title, leaf);
+    leaf.rows.forEach((row, index) => {
+      placed.set(row.key, { sheet, index });
+      for (const part of under(row.task.id)) placed.set(`${row.key}/${part.id}`, { sheet, index });
+    });
+  }
+  const [long, setLong] = useState<ReadonlySet<string>>(new Set());
+  const longNow = sheets
+    .filter((leaf) => leaf.rows.length > LONG)
+    .map((leaf) => sheetOf(title, leaf));
+  useLayoutEffect(() => {
+    if (longNow.some((sheet) => !long.has(sheet))) setLong((was) => new Set([...was, ...longNow]));
+  });
+
+  // The open task's row stays drawn, so closing its detail can hand the focus back to it.
+  const openKey = selected ? drawn.find((row) => row.task === selected)?.key : undefined;
+  const heldAt = (sheet: string) => {
+    const place = openKey ? placed.get(openKey) : undefined;
+    return place?.sheet === sheet ? place.index : -1;
+  };
+
+  const lengthiesRef = useRef(new Map<string, (index: number) => void>());
+  // What waits for a far row to be drawn lapses soon, so it never takes the focus long after.
+  const pending = useRef<{ focus?: string; reveal?: boolean; until: number }>({ until: 0 });
+  const waitFor = (what: { focus?: string; reveal?: boolean }) => {
+    pending.current = { ...what, until: performance.now() + PATIENCE };
+  };
+  const rowAt = (key: string) =>
+    Array.from(listed.current?.querySelectorAll<HTMLElement>("[data-row]") ?? []).find(
+      (row) => row.dataset.row === key,
+    );
+  const bringNear = (key: string) => {
+    const place = placed.get(key);
+    if (place) lengthiesRef.current.get(place.sheet)?.(place.index);
+  };
+  const settle = () => {
+    if (performance.now() > pending.current.until) pending.current = { until: 0 };
+    const focus = pending.current.focus;
+    const there = focus ? rowAt(focus) : undefined;
+    if (there) {
+      pending.current.focus = undefined;
+      there.focus();
+    }
+    if (pending.current.reveal && asked.current) {
+      pending.current.reveal = false;
+      asked.current.scrollIntoView?.({ block: "nearest" });
+    }
+  };
 
   const walk = (from: string, by: number, leaving?: string) => {
-    const rows = Array.from(listed.current?.querySelectorAll<HTMLElement>("[data-row]") ?? []);
-    const now = rows.findIndex((row) => row.dataset.row === from);
-    let at = now + by;
-    while (leaving && (rows[at]?.dataset.task === leaving || rows[at]?.dataset.whole === leaving))
-      at += by;
-    const next = rows[at];
+    let at = (drawnAt.get(from) ?? -1) + by;
+    while (leaving && (drawn[at]?.task === leaving || drawn[at]?.whole === leaving)) at += by;
+    const next = drawn[at];
     if (!next) return;
-    setReached(next.dataset.row ?? null);
-    next.focus();
+    setReached(next.key);
+    const there = rowAt(next.key);
+    if (there) there.focus();
+    else {
+      waitFor({ focus: next.key });
+      bringNear(next.key);
+    }
   };
 
   const menued = (event: React.MouseEvent, task: Task) => {
@@ -313,202 +377,119 @@ export default function TaskList({
     walk(at, by);
   };
 
+  // A row is drawn again only when what it shows changes: what it can do is said in flags, and
+  // what it does goes through hands that never change, reading the list's latest props.
+  const completes = Boolean(onComplete);
+  const folding = Boolean(onFold);
+  const confirms = Boolean(onConfirm);
+  const words = Boolean(onConfirm && onKeepOpen);
+  const gives = Boolean(onGive && onOwnerSeen);
+  const reopens = Boolean(onReopen && onLeaveClosed);
+  const tray = Boolean(confirming);
+  const can = useMemo<Can>(
+    () => ({ completes, folding, confirms, words, gives, reopens, tray }),
+    [completes, folding, confirms, words, gives, reopens, tray],
+  );
+  const latest = {
+    drawn,
+    bringNear,
+    waitFor,
+    typed,
+    menued,
+    walk,
+    onSelect,
+    onComplete,
+    onFold,
+    onConfirm,
+    onKeepOpen,
+    onGive,
+    onOwnerSeen,
+    onReopen,
+    onLeaveClosed,
+  };
+  const live = useRef(latest);
+  useLayoutEffect(() => {
+    live.current = latest;
+  });
+  const [acts] = useState<RowActs>(() => ({
+    focus: (at) => setReached(at),
+    key: (event, task, at) => live.current.typed(event, task, at),
+    menu: (event, task) => live.current.menued(event, task),
+    select: (task) => live.current.onSelect(task.id, task),
+    complete: (task) => {
+      if (task.resolved?.drop) live.current.onSelect(task.id, task);
+      else live.current.onComplete?.(task.id, task.title);
+    },
+    fold: (task) => live.current.onFold?.(task.id, !task.hidden),
+    foldOn: (task, at) => {
+      live.current.walk(at, 1);
+      live.current.onFold?.(task.id, !task.hidden);
+    },
+    flip: (id) => setFlipped((was) => flip(was, id)),
+    confirm: (task) => live.current.onConfirm?.(task),
+    keepOpen: (task) => live.current.onKeepOpen?.(task),
+    give: (task) => live.current.onGive?.(task),
+    seen: (task) => live.current.onOwnerSeen?.(task),
+    reopen: (task) => live.current.onReopen?.(task),
+    leaveClosed: (task) => live.current.onLeaveClosed?.(task),
+  }));
+
+  useEffect(() => {
+    if (asked.current) {
+      asked.current.scrollIntoView?.({
+        block: "nearest",
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+      return;
+    }
+    const key = reveal ? live.current.drawn.find((row) => row.task === reveal)?.key : undefined;
+    if (!key) return;
+    live.current.waitFor({ reveal: true });
+    // Scrolling from inside the commit would ask the virtualizer to draw while React still is.
+    queueMicrotask(() => live.current.bringNear(key));
+  }, [reveal]);
+
   const line = (task: Task, at: string, nested = false): React.ReactNode => {
-    const agents = owned && ownerOf(task) === "agent";
     if (dense) {
       return (
-        <div
+        <DenseRow
           key={at}
-          data-row={at}
-          data-task={task.id}
-          role="listitem"
-          tabIndex={stops(at) ? 0 : -1}
-          aria-label={spokenLabel(task)}
-          onFocus={() => setReached(at)}
-          onKeyDown={(event) => typed(event, task, at)}
-          onContextMenu={(event) => menued(event, task)}
-          onClick={() => onSelect(task.id, task)}
-          className={`group grid cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto_auto] items-baseline gap-2.5 rounded-md px-2.5 py-1 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent ${
-            selected === task.id ? "bg-active" : ""
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`text-center text-[11.5px] ${
-              task.status === "dropped" ? "text-faint" : "text-accent"
-            }`}
-          >
-            {task.status === "dropped" ? "⨯" : "✓"}
-          </span>
-          <span className="truncate text-[13px] text-soft">{task.title}</span>
-          <span className="flex items-baseline gap-1.5 text-[11.5px] whitespace-nowrap text-faint tabular-nums">
-            <Lozenge task={task} />
-            {task.completed_at ? stamped(task.completed_at) : ""}
-          </span>
-          {onFold && task.status !== "dropped" ? (
-            <button
-              type="button"
-              aria-label={task.hidden ? t("showIt") : t("hideIt")}
-              title={task.hidden ? t("showIt") : t("hideIt")}
-              tabIndex={-1}
-              onKeyDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                walk(at, 1);
-                onFold(task.id, !task.hidden);
-              }}
-              className="flex h-4 w-4 items-center justify-center self-center rounded-md text-[13px] leading-none text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-line hover:text-ink"
-            >
-              {task.hidden ? "⊕" : "⊖"}
-            </button>
-          ) : (
-            <span aria-hidden="true" className="h-4 w-4" />
-          )}
-        </div>
+          task={task}
+          at={at}
+          reached={reached}
+          selected={selected === task.id}
+          folding={folding}
+          acts={acts}
+        />
       );
     }
     return (
       <div key={at}>
-        <div
-          ref={reveal === task.id ? asked : undefined}
-          data-row={at}
-          data-task={task.id}
-          data-whole={nested ? task.part_of : undefined}
-          role="listitem"
-          tabIndex={stops(at) ? 0 : -1}
-          aria-label={[
-            spokenLabel(task),
-            heldUp?.[task.id] && t("heldUp"),
-            paces?.[task.id] && paceSaid(paces[task.id]),
-          ]
-            .filter(Boolean)
-            .join(" — ")}
-          aria-keyshortcuts={
-            [
-              (agents
-                ? Boolean(onConfirm && task.status === "open" && task.resolved)
-                : Boolean(onComplete && task.status === "open")) || onFold
-                ? KEEP_SHORTCUT
-                : "",
-              !nested && folds(task.id) ? "ArrowRight ArrowLeft" : "",
-            ]
-              .filter(Boolean)
-              .join(" ") || undefined
-          }
-          onFocus={() => setReached(at)}
-          onKeyDown={(event) => typed(event, task, at)}
-          onContextMenu={(event) => menued(event, task)}
-          onClick={() => onSelect(task.id, task)}
-          className={`group grid cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent ${columns} items-start gap-2.5 rounded-[10px] px-2.5 py-2 hover:bg-hover ${
-            selected === task.id ? "bg-active" : ""
-          } ${fresh === task.id ? "bg-accent-soft transition-colors duration-700" : ""}`}
-        >
-          {agents && task.status === "open" ? (
-            <span title={t("agentDoesIt")} className="mt-px text-center text-[13px] text-hue-teal">
-              <span aria-hidden="true">◇</span>
-              <span className="sr-only">{t("agentDoesIt")}</span>
-            </span>
-          ) : onComplete && task.status === "open" ? (
-            <button
-              type="button"
-              aria-label={task.resolved?.drop ? saidWhen(task) : fill("completeIt", task.title)}
-              title={task.resolved?.drop ? saidWhen(task) : fill("completeIt", task.title)}
-              tabIndex={-1}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (task.resolved?.drop) onSelect(task.id, task);
-                else onComplete(task.id, task.title);
-              }}
-              className={`mt-0.5 flex h-4 w-4 items-center justify-center rounded-full border-[1.5px] ${edge(task.priority)} ${
-                closing === task.id ? "bg-accent" : ""
-              }`}
-            >
-              {closing !== task.id && <Pip task={task} />}
-            </button>
-          ) : (
-            <span
-              title={task.status === "dropped" ? t("dropped") : t("done")}
-              className={`mt-px text-[13px] ${task.status === "dropped" ? "text-faint" : "text-accent"}`}
-            >
-              {task.status === "dropped" ? "⨯" : "✓"}
-            </span>
-          )}
-
-          <div className="min-w-0">
-            <h2
-              className={`text-[13px] leading-snug ${
-                closing === task.id ? "text-faint line-through" : ""
-              }`}
-            >
-              {task.title}
-            </h2>
-            <Meta
-              task={task}
-              list={task.list ? named(task.list) : undefined}
-              whole={nested || !task.part_of ? undefined : wholes?.[task.part_of]?.title}
-              companion={companionOf(task, wholes)}
-              stands={standings?.[task.id]}
-              held={task.status === "open" && Boolean(heldUp?.[task.id])}
-              signing={signing}
-            />
-            {onConfirm && onKeepOpen && (confirming || agents) && (
-              <AgentWord
-                task={task}
-                signing={signing}
-                onConfirm={onConfirm}
-                onKeepOpen={onKeepOpen}
-              />
-            )}
-            {onGive && onOwnerSeen && (
-              <>
-                <OwnerAsk
-                  task={task}
-                  compact
-                  onGive={() => onGive(task)}
-                  onKeep={() => onOwnerSeen(task)}
-                />
-                <Handed
-                  task={task}
-                  compact
-                  onSeen={() => onOwnerSeen(task)}
-                  onHandBack={() => onGive(task)}
-                />
-              </>
-            )}
-            {onReopen && onLeaveClosed && (
-              <ReopenAsk
-                task={task}
-                compact
-                onReopen={() => onReopen(task)}
-                onLeaveClosed={() => onLeaveClosed(task)}
-              />
-            )}
-            {paces?.[task.id] && <PaceBar paced={paces[task.id]} />}
-          </div>
-
-          <Volume
-            task={task}
-            whole={wholes?.[task.id]}
-            folded={folded(task.id)}
-            onFold={folds(task.id) ? () => setFlipped((was) => flip(was, task.id)) : undefined}
-          />
-          {onFold && task.status !== "dropped" && (
-            <button
-              type="button"
-              aria-label={task.hidden ? t("showIt") : t("hideIt")}
-              title={task.hidden ? t("showIt") : t("hideIt")}
-              tabIndex={-1}
-              onKeyDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onFold(task.id, !task.hidden);
-              }}
-              className="mt-0.5 flex h-4 w-4 items-center justify-center rounded-md text-[13px] leading-none text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-line hover:text-ink"
-            >
-              {task.hidden ? "⊕" : "⊖"}
-            </button>
-          )}
-        </div>
+        <Row
+          task={task}
+          at={at}
+          nested={nested}
+          agents={owned && ownerOf(task) === "agent"}
+          reached={reached}
+          selected={selected === task.id}
+          fresh={fresh === task.id}
+          closing={closing === task.id}
+          revealed={reveal === task.id}
+          askedRef={asked}
+          list={task.list ? names.get(task.list) : undefined}
+          parent={task.part_of ? wholes?.[task.part_of] : undefined}
+          own={wholes?.[task.id]}
+          stands={standings?.[task.id]}
+          held={Boolean(heldUp?.[task.id])}
+          paced={paces?.[task.id]}
+          folds={folds(task.id)}
+          folded={folded(task.id)}
+          signing={signing}
+          can={can}
+          acts={acts}
+        />
         {!nested && folds(task.id) && !folded(task.id) && (
           <div className="ml-[30px] border-l border-hair pl-3">
             {inside.get(task.id)?.map((part) => line(part, `${at}/${part.id}`, true))}
@@ -594,7 +575,7 @@ export default function TaskList({
               {heading(at) && (
                 <OwnerHead
                   owner={leaf.owner}
-                  count={new Set(ownedBy(leaf.owner).map((task) => task.id)).size}
+                  count={counted[leaf.owner].size}
                   ready={ready(leaf.owner)}
                   onConfirmAll={onConfirmAll}
                   tray={confirming}
@@ -621,12 +602,31 @@ export default function TaskList({
                   </button>
                 )}
 
-                {leaf.rows.map((row) => (
-                  <div key={row.key}>
-                    {!hidden(row.band, leaf.owner) && line(row.task, row.key)}
-                    {!hidden(row.band, leaf.owner) && first.has(row.key) && ask?.(row.task.id)}
-                  </div>
-                ))}
+                {leaf.rows.length > LONG || long.has(sheetOf(title, leaf))
+                  ? !hidden(leaf.band, leaf.owner) && (
+                      <Lengthy
+                        sheet={sheetOf(title, leaf)}
+                        rows={leaf.rows}
+                        scrollerRef={listed}
+                        reached={reached}
+                        placed={placed}
+                        registryRef={lengthiesRef}
+                        held={heldAt(sheetOf(title, leaf))}
+                        settle={settle}
+                        draw={(row) => (
+                          <>
+                            {line(row.task, row.key)}
+                            {first.has(row.key) && ask?.(row.task.id)}
+                          </>
+                        )}
+                      />
+                    )
+                  : leaf.rows.map((row) => (
+                      <div key={row.key}>
+                        {!hidden(row.band, leaf.owner) && line(row.task, row.key)}
+                        {!hidden(row.band, leaf.owner) && first.has(row.key) && ask?.(row.task.id)}
+                      </div>
+                    ))}
               </section>
             </div>
           ))}
@@ -635,6 +635,402 @@ export default function TaskList({
         {below}
       </div>
     </main>
+  );
+}
+
+/** What the list lets its rows do, as flags that keep their identity while they hold. */
+interface Can {
+  completes: boolean;
+  folding: boolean;
+  confirms: boolean;
+  words: boolean;
+  gives: boolean;
+  reopens: boolean;
+  tray: boolean;
+}
+
+/** The rows' hands: one object for the list's whole life, so a row never draws again for them. */
+interface RowActs {
+  focus: (at: string) => void;
+  key: (event: React.KeyboardEvent, task: Task, at: string) => void;
+  menu: (event: React.MouseEvent, task: Task) => void;
+  select: (task: Task) => void;
+  complete: (task: Task) => void;
+  fold: (task: Task) => void;
+  foldOn: (task: Task, at: string) => void;
+  flip: (id: string) => void;
+  confirm: (task: Task) => void;
+  keepOpen: (task: Task) => void;
+  give: (task: Task) => void;
+  seen: (task: Task) => void;
+  reopen: (task: Task) => void;
+  leaveClosed: (task: Task) => void;
+}
+
+interface RowProps {
+  task: Task;
+  at: string;
+  nested: boolean;
+  agents: boolean;
+  reached: Fleeting<string | null>;
+  selected: boolean;
+  fresh: boolean;
+  closing: boolean;
+  revealed: boolean;
+  askedRef: RefObject<HTMLDivElement | null>;
+  list?: string;
+  /** The whole this task is a part of. */
+  parent?: Whole;
+  /** This task's own parts, counted. */
+  own?: Whole;
+  stands?: Standing;
+  held: boolean;
+  paced?: Paced;
+  folds: boolean;
+  folded: boolean;
+  signing: Signing;
+  can: Can;
+  acts: RowActs;
+}
+
+const Row = memo(function Row({
+  task,
+  at,
+  nested,
+  agents,
+  reached,
+  selected,
+  fresh,
+  closing,
+  revealed,
+  askedRef,
+  list,
+  parent,
+  own,
+  stands,
+  held,
+  paced,
+  folds,
+  folded,
+  signing,
+  can,
+  acts,
+}: RowProps) {
+  const tabbable = useFleetingOf(reached, (now) => now === at);
+  const today = useNoon();
+  const open = task.status === "open";
+  const settles = agents ? can.confirms && open && Boolean(task.resolved) : can.completes && open;
+  const shortcuts: string[] = [];
+  if (settles || can.folding) shortcuts.push(KEEP_SHORTCUT);
+  if (!nested && folds) shortcuts.push("ArrowRight ArrowLeft");
+  return (
+    <div
+      ref={revealed ? askedRef : undefined}
+      data-row={at}
+      data-task={task.id}
+      data-whole={nested ? task.part_of : undefined}
+      role="listitem"
+      tabIndex={tabbable ? 0 : -1}
+      aria-label={[spokenLabel(task), held && t("heldUp"), paced && paceSaid(paced)]
+        .filter(Boolean)
+        .join(" — ")}
+      aria-keyshortcuts={shortcuts.length ? shortcuts.join(" ") : undefined}
+      onFocus={() => acts.focus(at)}
+      onKeyDown={(event) => acts.key(event, task, at)}
+      onContextMenu={(event) => acts.menu(event, task)}
+      onClick={() => acts.select(task)}
+      className={`group grid cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+        can.folding
+          ? "grid-cols-[20px_minmax(0,1fr)_auto_16px]"
+          : "grid-cols-[20px_minmax(0,1fr)_auto]"
+      } items-start gap-2.5 rounded-[10px] px-2.5 py-2 hover:bg-hover ${selected ? "bg-active" : ""} ${
+        fresh ? "bg-accent-soft transition-colors duration-700" : ""
+      }`}
+    >
+      {agents && open ? (
+        <span title={t("agentDoesIt")} className="mt-px text-center text-[13px] text-hue-teal">
+          <span aria-hidden="true">◇</span>
+          <span className="sr-only">{t("agentDoesIt")}</span>
+        </span>
+      ) : can.completes && open ? (
+        <button
+          type="button"
+          aria-label={task.resolved?.drop ? saidWhen(task, today) : fill("completeIt", task.title)}
+          title={task.resolved?.drop ? saidWhen(task, today) : fill("completeIt", task.title)}
+          tabIndex={-1}
+          onClick={(e) => {
+            e.stopPropagation();
+            acts.complete(task);
+          }}
+          className={`mt-0.5 flex h-4 w-4 items-center justify-center rounded-full border-[1.5px] ${edge(task.priority)} ${
+            closing ? "bg-accent" : ""
+          }`}
+        >
+          {!closing && <Pip task={task} />}
+        </button>
+      ) : (
+        <span
+          title={task.status === "dropped" ? t("dropped") : t("done")}
+          className={`mt-px text-[13px] ${task.status === "dropped" ? "text-faint" : "text-accent"}`}
+        >
+          {task.status === "dropped" ? "⨯" : "✓"}
+        </span>
+      )}
+
+      <div className="min-w-0">
+        <h2 className={`text-[13px] leading-snug ${closing ? "text-faint line-through" : ""}`}>
+          {task.title}
+        </h2>
+        <Meta
+          task={task}
+          list={list}
+          whole={nested ? undefined : parent?.title}
+          companion={companionBeside(task, parent)}
+          stands={stands}
+          held={open && held}
+          signing={signing}
+        />
+        {can.words && (can.tray || agents) && (
+          <AgentWord
+            task={task}
+            signing={signing}
+            onConfirm={acts.confirm}
+            onKeepOpen={acts.keepOpen}
+          />
+        )}
+        {can.gives && (
+          <>
+            <OwnerAsk
+              task={task}
+              compact
+              onGive={() => acts.give(task)}
+              onKeep={() => acts.seen(task)}
+            />
+            <Handed
+              task={task}
+              compact
+              onSeen={() => acts.seen(task)}
+              onHandBack={() => acts.give(task)}
+            />
+          </>
+        )}
+        {can.reopens && (
+          <ReopenAsk
+            task={task}
+            compact
+            onReopen={() => acts.reopen(task)}
+            onLeaveClosed={() => acts.leaveClosed(task)}
+          />
+        )}
+        {paced && <PaceBar paced={paced} />}
+      </div>
+
+      <Volume
+        task={task}
+        whole={own}
+        folded={folded}
+        onFold={folds ? () => acts.flip(task.id) : undefined}
+      />
+      {can.folding && task.status !== "dropped" && (
+        <button
+          type="button"
+          aria-label={task.hidden ? t("showIt") : t("hideIt")}
+          title={task.hidden ? t("showIt") : t("hideIt")}
+          tabIndex={-1}
+          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            acts.fold(task);
+          }}
+          className="mt-0.5 flex h-4 w-4 items-center justify-center rounded-md text-[13px] leading-none text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-line hover:text-ink"
+        >
+          {task.hidden ? "⊕" : "⊖"}
+        </button>
+      )}
+    </div>
+  );
+});
+
+/** A row of the archive's dense layer: what was settled, and when. */
+const DenseRow = memo(function DenseRow({
+  task,
+  at,
+  reached,
+  selected,
+  folding,
+  acts,
+}: {
+  task: Task;
+  at: string;
+  reached: Fleeting<string | null>;
+  selected: boolean;
+  folding: boolean;
+  acts: RowActs;
+}) {
+  const tabbable = useFleetingOf(reached, (now) => now === at);
+  const today = useNoon();
+  return (
+    <div
+      data-row={at}
+      data-task={task.id}
+      role="listitem"
+      tabIndex={tabbable ? 0 : -1}
+      aria-label={spokenLabel(task)}
+      onFocus={() => acts.focus(at)}
+      onKeyDown={(event) => acts.key(event, task, at)}
+      onContextMenu={(event) => acts.menu(event, task)}
+      onClick={() => acts.select(task)}
+      className={`group grid cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto_auto] items-baseline gap-2.5 rounded-md px-2.5 py-1 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-accent ${
+        selected ? "bg-active" : ""
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`text-center text-[11.5px] ${
+          task.status === "dropped" ? "text-faint" : "text-accent"
+        }`}
+      >
+        {task.status === "dropped" ? "⨯" : "✓"}
+      </span>
+      <span className="truncate text-[13px] text-soft">{task.title}</span>
+      <span className="flex items-baseline gap-1.5 text-[11.5px] whitespace-nowrap text-faint tabular-nums">
+        <Lozenge task={task} />
+        {task.completed_at ? stamped(task.completed_at, today) : ""}
+      </span>
+      {folding && task.status !== "dropped" ? (
+        <button
+          type="button"
+          aria-label={task.hidden ? t("showIt") : t("hideIt")}
+          title={task.hidden ? t("showIt") : t("hideIt")}
+          tabIndex={-1}
+          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            acts.foldOn(task, at);
+          }}
+          className="flex h-4 w-4 items-center justify-center self-center rounded-md text-[13px] leading-none text-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 hover:bg-line hover:text-ink"
+        >
+          {task.hidden ? "⊕" : "⊖"}
+        </button>
+      ) : (
+        <span aria-hidden="true" className="h-4 w-4" />
+      )}
+    </div>
+  );
+});
+
+// Past this many rows a sheet draws only what is near the screen, and stays so while the view lasts.
+const LONG = 150;
+const ROW_GUESS = 52;
+const UNMEASURED = { width: 820, height: 900 };
+const PATIENCE = 1500;
+
+interface Drawn {
+  key: string;
+  task: string;
+  whole?: string;
+}
+
+interface Place {
+  sheet: string;
+  index: number;
+}
+
+const sheetOf = (title: string, leaf: { owner: Owner; band: string }) =>
+  `${title}|${leaf.owner}:${leaf.band || "all"}`;
+
+function Lengthy<T extends { key: string }>({
+  sheet,
+  rows,
+  scrollerRef,
+  reached,
+  placed,
+  registryRef,
+  held,
+  settle,
+  draw,
+}: {
+  sheet: string;
+  rows: readonly T[];
+  scrollerRef: RefObject<HTMLDivElement | null>;
+  reached: Fleeting<string | null>;
+  placed: ReadonlyMap<string, Place>;
+  registryRef: RefObject<Map<string, (index: number) => void>>;
+  held: number;
+  settle: () => void;
+  draw: (row: T) => React.ReactNode;
+}) {
+  // The virtualizer answers from one object it changes in place, which the compiler would hold still.
+  "use no memo";
+  const topRef = useRef<HTMLDivElement>(null);
+  const [margin, setMargin] = useState(0);
+  const measure = () => {
+    const top = topRef.current;
+    const scroller = scrollerRef.current;
+    if (!top || !scroller) return;
+    const next =
+      top.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    setMargin((was) => (Math.abs(was - next) < 1 ? was : next));
+  };
+  useLayoutEffect(measure);
+  // What lies above can grow or wrap without this sheet drawing again, so scrolling measures anew.
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    scroller?.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      scroller?.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  });
+  const anchor = useFleeting(reached);
+  const place = anchor === null ? undefined : placed.get(anchor);
+  const keep = place?.sheet === sheet ? place.index : -1;
+  const lines = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollerRef.current,
+    estimateSize: () => ROW_GUESS,
+    overscan: 8,
+    scrollMargin: margin,
+    getItemKey: (index) => rows[index].key,
+    initialRect: UNMEASURED,
+    // A list not laid out yet, or under a test, has no height: it draws a screenful rather than nothing.
+    observeElementRect: (instance, change) =>
+      observeElementRect(instance, (rect) => change(rect.height > 0 ? rect : UNMEASURED)),
+    // The row Tab lands on stays drawn wherever the list is scrolled, or Tab would skip the list.
+    rangeExtractor: (range) => {
+      const shown = new Set(defaultRangeExtractor(range));
+      if (keep >= 0) shown.add(keep);
+      if (held >= 0) shown.add(held);
+      return [...shown].sort((a, b) => a - b);
+    },
+    measureElement: (element, entry) =>
+      entry?.borderBoxSize?.[0]?.blockSize || element.getBoundingClientRect().height || ROW_GUESS,
+  });
+  useEffect(() => {
+    const registry = registryRef.current;
+    registry.set(sheet, (index) => lines.scrollToIndex(index, { align: "auto" }));
+    return () => {
+      registry.delete(sheet);
+    };
+  }, [sheet, lines, registryRef]);
+  useLayoutEffect(() => {
+    settle();
+  });
+  return (
+    <div ref={topRef} className="relative" style={{ height: lines.getTotalSize() }}>
+      {lines.getVirtualItems().map((item) => (
+        <div
+          key={item.key}
+          data-index={item.index}
+          ref={lines.measureElement}
+          className="absolute top-0 left-0 w-full"
+          style={{ transform: `translateY(${item.start - margin}px)` }}
+        >
+          {draw(rows[item.index])}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -684,12 +1080,12 @@ function Edge({ onReach }: { onReach: () => void }) {
   return <div ref={mark} aria-hidden="true" className="h-px shrink-0" />;
 }
 
-function dated(task: Task, stands?: Standing): React.ReactNode[] {
+function dated(task: Task, today: Date, stands?: Standing): React.ReactNode[] {
   const bits: React.ReactNode[] = [];
   if (task.date && !(task.deadline && running(stands))) {
     bits.push(
       <span key="date" className={stands === "late" ? "text-hue-amber" : "text-accent"}>
-        {stands === "late" ? lateLabel(task.date) : whenLabel(task.date)}
+        {stands === "late" ? lateLabel(task.date, today) : whenLabel(task.date, today)}
       </span>,
     );
   }
@@ -699,7 +1095,7 @@ function dated(task: Task, stands?: Standing): React.ReactNode[] {
     const near = stands === "underway" || stands === "due_soon";
     bits.push(
       <span key="deadline" className={tone}>
-        ⚑ {near ? dueLabel(task.deadline) : whenLabel(task.deadline)}
+        ⚑ {near ? dueLabel(task.deadline, today) : whenLabel(task.deadline, today)}
       </span>,
     );
   }
@@ -765,6 +1161,7 @@ function Meta({
   held?: boolean;
   signing: Signing;
 }) {
+  const today = useNoon();
   const bits: React.ReactNode[] = [];
   if (held) {
     bits.push(
@@ -774,7 +1171,7 @@ function Meta({
       </span>,
     );
   }
-  bits.push(...dated(task, stands));
+  bits.push(...dated(task, today, stands));
   if (task.repeat) {
     bits.push(
       <span key="repeat" title={cadence(task.repeat)}>
@@ -831,17 +1228,18 @@ function Volume({
   folded?: boolean;
   onFold?: () => void;
 }) {
+  const today = useNoon();
   const v = task.volume ?? {};
   const counted = whole && whole.open + whole.closed > 0 && (
     <Counted whole={whole} folded={folded ?? false} onFold={onFold} key="whole" />
   );
 
   if (task.resolved && task.status === "open") {
-    const when = stamped(task.resolved.at);
+    const when = stamped(task.resolved.at, today);
     return (
       <span className="flex items-baseline gap-1.5 pt-px text-[11.5px] whitespace-nowrap">
         {counted && <span className="text-faint">{counted}</span>}
-        <span title={saidWhen(task)} className="text-hue-teal">
+        <span title={saidWhen(task, today)} className="text-hue-teal">
           <span aria-hidden="true">◆ </span>
           {when}
         </span>

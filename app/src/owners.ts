@@ -55,10 +55,12 @@ export type Companion = { key: "waitsOn" | "yourPartOf"; title: string };
 export const companionOf = (
   task: Task,
   wholes: Record<string, Whole> | undefined,
-): Companion | undefined => {
-  if (!task.for_person || !task.part_of) return undefined;
-  const whole = wholes?.[task.part_of];
-  if (!whole) return undefined;
+): Companion | undefined =>
+  companionBeside(task, task.part_of ? wholes?.[task.part_of] : undefined);
+
+/** The same, from the whole itself, so a row is handed only what it shows. */
+export const companionBeside = (task: Task, whole: Whole | undefined): Companion | undefined => {
+  if (!task.for_person || !task.part_of || !whole) return undefined;
   return { key: whole.working ? "waitsOn" : "yourPartOf", title: whole.title };
 };
 

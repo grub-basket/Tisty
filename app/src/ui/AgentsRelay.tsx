@@ -12,6 +12,7 @@ import {
   relayTurn,
   relayWipeAll,
 } from "../relaying";
+import { useMinute } from "../today";
 import type { Run, Word } from "./Card";
 import { useCareful } from "./Careful";
 import type { Danger } from "./dangers";
@@ -272,6 +273,7 @@ function Rows({ title, children }: { title: string; children: React.ReactNode })
 }
 
 function Row({ row, children }: { row: RecordRow; children?: React.ReactNode }) {
+  const minute = useMinute();
   const where =
     row.computer.kind === "named"
       ? row.computer.name
@@ -284,7 +286,7 @@ function Row({ row, children }: { row: RecordRow; children?: React.ReactNode }) 
     row.branch ?? t("relayRecordDetached"),
     row.commit,
     figures,
-    stamped(row.last),
+    stamped(row.last, minute),
     row.openTurn ? t("relayRecordOpenTurn") : null,
     row.computer.kind === "here"
       ? row.travels

@@ -12,6 +12,7 @@ import {
   type Task,
 } from "./core";
 import { decidesByBlock, decidesWhole } from "./deciding";
+import { useFleetingHeld, useFleetingOf } from "./fleeting";
 import { freshness } from "./freshness";
 import { useNote } from "./glance";
 import { chosenAtStart, useLeftDoc } from "./lastDoc";
@@ -35,6 +36,14 @@ import { useAloneOffer, useAloud, useTight, useUpdates } from "./watching";
 
 export type Mode = "columns" | "sheet";
 
+const modeKept = (): Mode => {
+  try {
+    return localStorage.getItem("detail") === "sheet" ? "sheet" : "columns";
+  } catch {
+    return "columns";
+  }
+};
+
 export function useWindow() {
   const { ready, lookAgain, underway, setUnderway, behind, setBehind } = useUpdates();
   const tight = useTight();
@@ -49,13 +58,7 @@ export function useWindow() {
 
   const [reveal, setReveal] = useState<string | undefined>();
   const [returning, setReturning] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>(() => {
-    try {
-      return localStorage.getItem("detail") === "sheet" ? "sheet" : "columns";
-    } catch {
-      return "columns";
-    }
-  });
+  const [mode, setMode] = useState<Mode>(modeKept);
   const [chosen, setChosen] = useState<Chosen>(chosenAtStart);
   useLeftDoc(chosen, setChosen);
   const [found, setFound] = useState<Found | null>(null);
@@ -73,7 +76,9 @@ export function useWindow() {
   const [editingList, setEditingList] = useState<List | null>(null);
   const [docRoom, setDocRoom] = useState(DOC_ASIDE_FROM);
   const { note, noted, said } = useNote();
-  const [afoot, setAfoot] = useState<Afoot | null>(null);
+  const afoot = useFleetingHeld<Afoot | null>(null);
+  const setAfoot = afoot.set;
+  const afootNow = useFleetingOf(afoot, (now) => now !== null);
   const [backing, setBacking] = useState<Filed | null>(null);
   const [menu, setMenu] = useState<MenuOpen | null>(null);
   const [here, setHere] = useState<string | null | undefined>(undefined);
@@ -254,6 +259,7 @@ export function useWindow() {
     noted,
     said,
     afoot,
+    afootNow,
     setAfoot,
     backing,
     setBacking,

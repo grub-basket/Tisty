@@ -8,6 +8,7 @@ import { cloudNamed, fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import type { Spot } from "../settingsRows";
 import { lookAgain, useSyncSeen } from "../syncSeen";
+import { useMinute } from "../today";
 import { leaf } from "./Mode";
 import { useFoot } from "./useFoot";
 
@@ -38,12 +39,14 @@ const DOT: Record<Footing["kind"], string> = {
   sealing: "bg-accent",
 };
 
-const until = (secs: number): string => stamped(new Date(secs * 1000).toISOString());
+const until = (secs: number, now: Date): string =>
+  stamped(new Date(secs * 1000).toISOString(), now);
 
 export function told(
   foot: Footing,
   state: Carrying,
   cloud: string,
+  now = new Date(),
 ): { line: string; why?: string } {
   switch (foot.kind) {
     case "syncing":
@@ -58,9 +61,9 @@ export function told(
         ? { line: fill("footTroubled", cloud), why: t("footTroubledWhy") }
         : { line: fill("footWait", cloud), why: fill("footWaitWhy", cloud) };
     case "halted":
-      return { line: fill("footHalted", until(foot.until)), why: t("footHaltedWhy") };
+      return { line: fill("footHalted", until(foot.until, now)), why: t("footHaltedWhy") };
     case "spent":
-      return { line: t("footSpent"), why: fill("stateBudgetWhy", budgetResets()) };
+      return { line: t("footSpent"), why: fill("stateBudgetWhy", budgetResets(now)) };
     case "offline":
       return { line: t("footOffline"), why: t("footOfflineWhy") };
     case "lost":
@@ -77,13 +80,14 @@ export function told(
         : { line: t("footSealingOff"), why: t("stateSealingOffWhy") };
     default:
       return {
-        line: fill("footUpToDate", state.last ? stamped(state.last) : t("syncNever")),
+        line: fill("footUpToDate", state.last ? stamped(state.last, now) : t("syncNever")),
         why: t("syncNow"),
       };
   }
 }
 
 export default function SyncFoot({ onSync, onOpen, onTrouble, fallback, narrow }: Props) {
+  const minute = useMinute();
   const { state, status } = useSyncSeen();
   const [mine, setMine] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -135,7 +139,7 @@ export default function SyncFoot({ onSync, onOpen, onTrouble, fallback, narrow }
   const { line, why } =
     finished && foot.kind === "ok"
       ? { line: t("footDone"), why: t("syncNow") }
-      : told(foot, state, named);
+      : told(foot, state, named, minute);
 
   const failed = (problem: unknown) => onTrouble?.(saidPlainly(problem));
 

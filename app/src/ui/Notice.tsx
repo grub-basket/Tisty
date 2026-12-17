@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { List, Task } from "../core";
 import { whenLabel } from "../format";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 
 interface Props {
   elsewhere?: boolean;
@@ -14,6 +15,7 @@ interface Props {
 const LINGERS = 6000;
 
 export default function Notice({ task, lists, elsewhere, onOpen, onDismiss }: Props) {
+  const minute = useMinute();
   const [reading, setReading] = useState(false);
 
   useEffect(() => {
@@ -24,8 +26,8 @@ export default function Notice({ task, lists, elsewhere, onOpen, onDismiss }: Pr
 
   const list = lists.find((candidate) => candidate.id === task.list)?.name;
   const said = [
-    task.date && whenLabel(task.date),
-    task.deadline && `⚑ ${whenLabel(task.deadline)}`,
+    task.date && whenLabel(task.date, minute),
+    task.deadline && `⚑ ${whenLabel(task.deadline, minute)}`,
     list && `@${list}`,
     ...(task.tags ?? []).map((tag) => `#${tag}`),
   ].filter(Boolean);

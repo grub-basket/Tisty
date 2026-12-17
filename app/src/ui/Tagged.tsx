@@ -1,6 +1,7 @@
 import type { Filed } from "../core";
 import { stamped } from "../format";
 import { t } from "../locales";
+import { useMinute } from "../today";
 import Glyph from "./Glyph";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export default function Tagged({ docs, onOpen }: Props) {
+  const minute = useMinute();
   if (docs.length === 0) return null;
 
   return (
@@ -32,7 +34,9 @@ export default function Tagged({ docs, onOpen }: Props) {
             {(doc.tags ?? []).map((one) => `#${one}`).join(" ")}
           </span>
           {doc.wrote && (
-            <span className="ml-auto shrink-0 text-[11.5px] text-faint">{stamped(doc.wrote)}</span>
+            <span className="ml-auto shrink-0 text-[11.5px] text-faint">
+              {stamped(doc.wrote, minute)}
+            </span>
           )}
         </button>
       ))}

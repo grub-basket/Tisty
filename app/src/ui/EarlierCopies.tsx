@@ -5,6 +5,7 @@ import { AGENTS_CHANGED } from "../agentsSync";
 import { stamped, weigh } from "../format";
 import { fill, t } from "../locales";
 import { sure } from "../sure";
+import { useMinute } from "../today";
 import Page from "./Page";
 import { strong } from "./Rows";
 
@@ -13,9 +14,9 @@ const ROW = "block w-full rounded-[10px] px-3 py-2 text-left";
 export const copySaid = (one: Copy): string =>
   fill(one.pinned ? "agentCopyOriginal" : "agentCopyOf", one.named);
 
-const factsOf = (one: Copy): string =>
+const factsOf = (one: Copy, now: Date): string =>
   [
-    one.when ? stamped(one.when) : fill("agentCopyNumber", String(one.n)),
+    one.when ? stamped(one.when, now) : fill("agentCopyNumber", String(one.n)),
     weigh(one.bytes),
     one.pinned && t("agentCopyStays"),
   ]
@@ -27,6 +28,7 @@ export function CopyListed({
   chosen,
   onPick,
 }: Readonly<{ one: Copy; chosen: boolean; onPick: () => void }>) {
+  const minute = useMinute();
   return (
     <button
       type="button"
@@ -35,7 +37,7 @@ export function CopyListed({
       className={`${ROW} hover:bg-hover ${chosen ? "bg-active" : ""}`}
     >
       <span className="block text-[13px]">{copySaid(one)}</span>
-      <span className="block text-[11.5px] text-faint tabular-nums">{factsOf(one)}</span>
+      <span className="block text-[11.5px] text-faint tabular-nums">{factsOf(one, minute)}</span>
     </button>
   );
 }
@@ -57,6 +59,7 @@ export function CopyBar({
   onBack: () => void;
   onError: (problem: unknown) => void;
 }>) {
+  const minute = useMinute();
   const back = async () => {
     if (working || !(await sure(fill("agentRestoreSure", one.at)))) return;
     onWorking(true);
@@ -72,7 +75,9 @@ export function CopyBar({
   };
   return (
     <>
-      <span className="min-w-0 flex-1 truncate text-[12.5px] text-soft">{factsOf(one)}</span>
+      <span className="min-w-0 flex-1 truncate text-[12.5px] text-soft">
+        {factsOf(one, minute)}
+      </span>
       {restores && (
         <button type="button" disabled={working} onClick={back} className={strong}>
           {t("agentCopyBack")}

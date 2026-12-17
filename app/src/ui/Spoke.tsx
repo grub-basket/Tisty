@@ -1,6 +1,7 @@
 import type { Task } from "../core";
 import { stamped } from "../format";
 import { fill, t } from "../locales";
+import { useNoon } from "../today";
 import { clientNamed, signedBy } from "../who";
 
 export function spokenLabel(task: Task): string {
@@ -25,12 +26,13 @@ export function saidBy(task: Task, naming = true): string {
 }
 
 export function Pip({ task }: { task: Task }) {
+  const now = useNoon();
   if (!task.resolved) return null;
   return (
     <span
       aria-hidden="true"
       className="h-1.5 w-1.5 rounded-full bg-hue-teal"
-      title={saidWhen(task)}
+      title={saidWhen(task, now)}
     />
   );
 }
@@ -44,8 +46,8 @@ export function Lozenge({ task }: { task: Task }) {
   );
 }
 
-export function saidWhen(task: Task): string | undefined {
+export function saidWhen(task: Task, now = new Date()): string | undefined {
   if (!task.resolved) return undefined;
-  const when = stamped(task.resolved.at);
+  const when = stamped(task.resolved.at, now);
   return fill(task.resolved.drop ? "agentSaidNotDoingWhen" : "agentSaidWhen", when);
 }

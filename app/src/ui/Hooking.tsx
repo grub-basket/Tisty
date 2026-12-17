@@ -2,6 +2,7 @@ import type { Wired } from "../core";
 import { stamped } from "../format";
 import { broughtSaid } from "../hookBringers";
 import { fill, t, type Word } from "../locales";
+import { useMinute } from "../today";
 import { hooksRunning, joinedHere, missesNewest, shadowSaid, waitsApproval } from "../wiredHooks";
 import { Knob } from "./Rows";
 import WiredPart, { AMBER, PLAIN } from "./WiredPart";
@@ -13,10 +14,10 @@ const strayOf = (one: Wired) => one.hooks?.stray ?? [];
 const button =
   "shrink-0 self-start rounded-md border px-2.5 py-0.5 text-[12.5px] disabled:text-faint hover:border-accent hover:text-accent";
 
-export function ranSaid(one: Wired): string | undefined {
+export function ranSaid(one: Wired, now = new Date()): string | undefined {
   if (one.place || !hooksRunning(one)) return undefined;
   const ran = one.hooks?.ran;
-  return ran ? fill("wiredRan", stamped(ran)) : t("wiredNeverRan");
+  return ran ? fill("wiredRan", stamped(ran, now)) : t("wiredNeverRan");
 }
 
 function Said({ children, asks }: Readonly<{ children: string; asks?: boolean }>) {
@@ -159,10 +160,11 @@ export function HooksPart({
   held,
   onHook,
 }: Readonly<{ one: Wired; paused: boolean; held: boolean; onHook: OnHook }>) {
+  const minute = useMinute();
   if (!one.hooks) return null;
   const on = one.hooks.on;
   const state = stateOf(one);
-  const ran = ranSaid(one);
+  const ran = ranSaid(one, minute);
   return (
     <WiredPart
       glyph="bolt"

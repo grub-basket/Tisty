@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fill, locale, t } from "../locales";
+import { useMinute } from "../today";
 
 interface Props {
   days: string[];
@@ -7,6 +8,7 @@ interface Props {
 }
 
 export default function Owed({ days, onConfirm }: Props) {
+  const minute = useMinute();
   const [taken, setTaken] = useState<string[]>([]);
   const first = useRef<HTMLButtonElement>(null);
 
@@ -56,7 +58,7 @@ export default function Owed({ days, onConfirm }: Props) {
                   : "border-line bg-bg text-soft"
               }`}
             >
-              {dayLabel(day)}
+              {dayLabel(day, minute)}
             </button>
           );
         })}
@@ -75,10 +77,9 @@ export default function Owed({ days, onConfirm }: Props) {
 }
 
 /// A civil date read as UTC lands on the day before west of Greenwich.
-function dayLabel(day: string): string {
+function dayLabel(day: string, now: Date): string {
   const [year, month, date] = day.split("-").map(Number);
   const at = new Date(year, month - 1, date);
-  const now = new Date();
   const away = Math.round(
     (at.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) /
       86_400_000,

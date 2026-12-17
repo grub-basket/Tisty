@@ -3,6 +3,7 @@ import type { Papers } from "../core";
 import { capped, exactly } from "../format";
 import { lately } from "../lately";
 import { t } from "../locales";
+import { useMinute } from "../today";
 import type { Lean } from "../views";
 import { Tiles } from "./DayCounts";
 import { Leaning } from "./SideTasks";
@@ -16,7 +17,7 @@ interface Props {
 }
 
 export default function LibraryGlance({ papers, many, lit, onLean, onLibrary }: Props) {
-  const day = new Date().toDateString();
+  const day = useMinute().toDateString();
   const seen = useMemo(() => lately(papers, new Date(day)), [papers, day]);
   const tiles = [
     { key: "today", said: t("glanceToday"), many: seen.today, tone: "text-hue-amber" },

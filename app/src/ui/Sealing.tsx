@@ -21,6 +21,7 @@ import { plainly, saidPlainly } from "../refusal";
 import { sure } from "../sure";
 import { causeSaid, waitSaid } from "../syncSaid";
 import { lookAgain, useSyncSeen } from "../syncSeen";
+import { useMinute } from "../today";
 import { LetMeIn, LetThemIn } from "./Admitting";
 import BackSteps from "./BackSteps";
 import Card, { type Run, type Word } from "./Card";
@@ -581,10 +582,10 @@ function Before({
 
 const STEPS = ["copying", "settling", "done"] as const;
 
-const waitingSaid = (on: NonNullable<SealTold["waiting"]>, provider: string): string => {
+const waitingSaid = (on: NonNullable<SealTold["waiting"]>, provider: string, now: Date): string => {
   if (on === "local") return t("sealWaitLocal");
   if (on === "busy") return t("deferredBusy");
-  if (on === "budget") return waitSaid("deferredBudget");
+  if (on === "budget") return waitSaid("deferredBudget", now);
   if (on === "paused") return t("deferredPaused");
   if (on === "cloud") return fill("sealWaitCloud", provider);
   if (on === "offline") return fill("sealWaitOffline", provider);
@@ -602,6 +603,7 @@ function Progress({
   onCancel: () => void;
   onAgain: () => void;
 }) {
+  const minute = useMinute();
   const at = told.step === "claimed" ? 0 : told.step === "closed" ? 1 : STEPS.indexOf(told.step);
   const step = (index: number, label: string, detail?: string) => (
     <li className="flex gap-2">
@@ -646,7 +648,7 @@ function Progress({
       )}
       {told.waiting && !told.stopped && (
         <p role="status" className="mt-2 text-[12.5px] text-soft">
-          {waitingSaid(told.waiting, provider)}
+          {waitingSaid(told.waiting, provider, minute)}
         </p>
       )}
       {told.stopped && (

@@ -3,6 +3,7 @@ import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { capped, exactly, pill, todayLong, todayShort } from "../format";
 import { fill, t } from "../locales";
 import { keepOnly } from "../only";
+import { useMinute } from "../today";
 import type { Chosen, Lean, Named } from "../views";
 import DayCounts from "./DayCounts";
 import { FIND_KEY, FINDER } from "./finding";
@@ -60,6 +61,7 @@ export default function SideTasks({
   onSearch,
   pickup = 0,
 }: Props) {
+  const minute = useMinute();
   const wide = leaning === "tasks";
   const plain = !chosen.list && !chosen.tags?.length;
   const on = (key: Named) => plain && chosen.named === key;
@@ -91,8 +93,8 @@ export default function SideTasks({
             {pill(counts.tasks)}
           </span>
         ) : null}
-        <span title={todayLong()} className="min-w-0 truncate text-[11.5px] text-faint">
-          {todayShort()}
+        <span title={todayLong(minute)} className="min-w-0 truncate text-[11.5px] text-faint">
+          {todayShort(minute)}
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-0.5">
           <NewButton

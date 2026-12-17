@@ -14,6 +14,7 @@ import { whenCalendarsHover } from "../dropped";
 import { cadence, whenLabel } from "../format";
 import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
+import { useMinute } from "../today";
 import Modal from "./Modal";
 
 export const CALENDAR_DROPPED = "tisty:calendar";
@@ -207,6 +208,7 @@ export function Importing({
 }
 
 function Row({ one, on, onToggle }: { one: IcsFound; on: boolean; onToggle: () => void }) {
+  const minute = useMinute();
   const when = one.date ?? one.deadline;
   const notes = [
     one.already ? t("icsAlready") : null,
@@ -231,10 +233,10 @@ function Row({ one, on, onToggle }: { one: IcsFound; on: boolean; onToggle: () =
           </span>
           <span className="block text-[11.5px] text-soft">
             {[
-              when ? whenLabel(when) : null,
+              when ? whenLabel(when, minute) : null,
               one.place || null,
               one.repeat ? cadence(one.repeat) : null,
-              one.reminder ? fill("icsReminder", whenLabel(one.reminder)) : null,
+              one.reminder ? fill("icsReminder", whenLabel(one.reminder, minute)) : null,
             ]
               .filter(Boolean)
               .join(" · ")}

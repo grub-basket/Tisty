@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { platform } from "tisty-platform";
 import { useFocused } from "../focusing";
 import { t } from "../locales";
-import { stored } from "../stored";
+import { stored, useStored } from "../stored";
 import { type PageReach, pageReach } from "./editorReach";
 import { covered } from "./finding";
 import Glyph from "./Glyph";
@@ -86,7 +86,7 @@ export function QuietBar({
   readonly still: boolean;
 }) {
   const focused = useFocused();
-  const { pinned } = pins.use();
+  const { pinned } = useStored(pins);
   const [called, setCalled] = useState(false);
   const [shape, setShape] = useState<string | null>(null);
   const [left, setLeft] = useState<number | null>(null);

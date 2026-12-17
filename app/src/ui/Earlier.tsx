@@ -17,6 +17,7 @@ import { weigh } from "../format";
 import { fill, t } from "../locales";
 import { sure } from "../sure";
 import { tipUsed } from "../tipCalls";
+import { useMinute } from "../today";
 import EarlierCompared from "./EarlierCompared";
 import { CopyBar, CopyListed, CopyShown } from "./EarlierCopies";
 import { useHeldFocus } from "./heldFocus";
@@ -58,11 +59,12 @@ function Listed({
   onAgainst?: () => void;
   signing?: Signing;
 }>) {
+  const minute = useMinute();
   const facts = [writerOf(one, signing), weigh(one.bytes)].filter(Boolean).join(" · ");
   if (!one.here)
     return (
       <div aria-disabled="true" className={`${ROW} text-faint`}>
-        <span className="block text-[13px] tabular-nums">{whenOf(one)}</span>
+        <span className="block text-[13px] tabular-nums">{whenOf(one, minute)}</span>
         <span className="block text-[11.5px]" title={writerWhy(one, signing)}>
           {facts}
         </span>
@@ -77,7 +79,7 @@ function Listed({
         onClick={onPick}
         className={`${ROW} hover:bg-hover ${chosen ? "bg-active" : ""}`}
       >
-        <span className="block text-[13px] tabular-nums">{whenOf(one)}</span>
+        <span className="block text-[13px] tabular-nums">{whenOf(one, minute)}</span>
         <span className="block text-[11.5px] text-faint" title={writerWhy(one, signing)}>
           {facts}
         </span>
@@ -86,7 +88,7 @@ function Listed({
         <button
           type="button"
           aria-pressed={against}
-          aria-label={fill("earlierCompareWith", whenOf(one))}
+          aria-label={fill("earlierCompareWith", whenOf(one, minute))}
           onClick={onAgainst}
           className={`shrink-0 rounded-md px-2 py-1 text-[11.5px] ${against ? "bg-active text-ink" : "text-faint hover:bg-hover"}`}
         >
@@ -152,6 +154,7 @@ export default function Earlier({
   onClose,
   onError,
 }: Readonly<Props>) {
+  const minute = useMinute();
   const box = useRef<HTMLDivElement>(null);
   const closing = useRef<HTMLButtonElement>(null);
   const comparing = useRef<HTMLButtonElement>(null);
@@ -222,8 +225,8 @@ export default function Earlier({
     one && other && rows && rows.indexOf(other) > rows.indexOf(one) ? [other, one] : [one, other];
   const between =
     older && newer
-      ? fill("earlierBetween", whenOf(older), whenOf(newer))
-      : one && fill("earlierToNow", whenOf(one));
+      ? fill("earlierBetween", whenOf(older, minute), whenOf(newer, minute))
+      : one && fill("earlierToNow", whenOf(one, minute));
 
   const pick = (print: string) => {
     setChosen(print);
@@ -233,7 +236,7 @@ export default function Earlier({
 
   const back = async () => {
     if (!one || !onBack || working) return;
-    const asked = [fill("earlierBackSure", whenOf(one)), page ? t("earlierPageSure") : ""];
+    const asked = [fill("earlierBackSure", whenOf(one, minute)), page ? t("earlierPageSure") : ""];
     if (!(await sure(asked.filter(Boolean).join(" ")))) return;
     setWorking(true);
     try {
@@ -350,7 +353,7 @@ export default function Earlier({
                 className="min-w-0 flex-1 truncate text-[12.5px] text-soft"
                 title={one ? writerWhy(one, signing) : undefined}
               >
-                {one ? saidOf(one, signing) : ""}
+                {one ? saidOf(one, signing, minute) : ""}
               </span>
             )}
             {one && (

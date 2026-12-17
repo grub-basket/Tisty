@@ -12,6 +12,7 @@ import {
 import { weigh } from "../format";
 import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
+import { useMinute } from "../today";
 import Card, { type Run, type Which, type Word } from "./Card";
 import { useCareful } from "./Careful";
 import { DANGERS } from "./dangers";
@@ -56,6 +57,7 @@ export default function Leftovers({
   relook,
   onSecurity,
 }: Props) {
+  const minute = useMinute();
   const { said, trouble } = useRows();
   const careful = useCareful();
   const recovering = isHeld(busy, "recover");
@@ -137,7 +139,7 @@ export default function Leftovers({
                     <span className="min-w-0">
                       <span className="block truncate">{one.title || t("untitledDoc")}</span>
                       <span className="block font-mono text-[10.5px] text-faint">
-                        {`${one.file} · ${weigh(one.bytes)} · ${dated(one.when)}`}
+                        {`${one.file} · ${weigh(one.bytes)} · ${dated(one.when, minute)}`}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-baseline gap-2.5">

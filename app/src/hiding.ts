@@ -1,5 +1,5 @@
 import { t } from "./locales";
-import { stored } from "./stored";
+import { stored, useStored } from "./stored";
 import type { Choice } from "./ui/Menu";
 
 export const DIARY = "diary";
@@ -11,7 +11,7 @@ const kept = stored<{ keys: string[] }>("tisty.hidden", (said) => ({
   keys: Array.isArray(said.keys) ? said.keys.filter((one) => typeof one === "string") : [],
 }));
 
-export const useHidden = (): string[] => kept.use().keys;
+export const useHidden = (): string[] => useStored(kept).keys;
 
 export const isHidden = (key: string): boolean => kept.current().keys.includes(key);
 

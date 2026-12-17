@@ -2,13 +2,14 @@ import { movedOnceSure } from "./agentsMoving";
 import { folderShown, inAgents } from "./agentsSync";
 import { chosenWidth, railed, useBreadth } from "./breadth";
 import { docAway, docFile, type Filed, folderFile } from "./core";
-import { DeskProvider, deskOf } from "./desk";
+import { DeskActsProvider, DeskProvider, deskOf, useDeskActsHeld } from "./desk";
 import { deleteKey, hereChoices, NEW_DOC_KEY } from "./docMenus";
 import { useFilled, useFocused } from "./focusing";
 import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
 import { fill, t } from "./locales";
 import { saidPlainly } from "./refusal";
+import { useTongue } from "./speaking";
 import AgentsDropping from "./ui/AgentsDropping";
 import AgentsKeeper from "./ui/AgentsKeeper";
 import { WEEK } from "./ui/Ahead";
@@ -32,13 +33,21 @@ import WindowChrome from "./ui/WindowChrome";
 import { TextSizeKeys } from "./ui/wholeKeys";
 import { useWindow } from "./windowing";
 
+// Words are read from the language at hand, not from props, so memoized drawing is drawn anew when it changes.
 export default function App() {
   const held = useWindow();
+  const tongue = useTongue();
+  return <Drawn key={tongue} held={held} />;
+}
+
+function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
   const kept = useBreadth();
   const focused = useFocused();
   const filled = useFilled();
   const { data, error } = held;
-  if (!data) {
+  const shown = data ? deskOf(held, data) : null;
+  const acting = useDeskActsHeld(held, shown);
+  if (!data || !shown) {
     return (
       <div className="grid h-full font-sans" style={{ gridTemplateColumns: "1fr" }}>
         <WindowChrome />
@@ -46,7 +55,7 @@ export default function App() {
       </div>
     );
   }
-  const desk = deskOf(held, data);
+  const desk = shown;
   const {
     papers,
     chosen,
@@ -154,114 +163,120 @@ export default function App() {
 
   return (
     <DeskProvider value={desk}>
-      <div
-        className={`grid h-full bg-rail font-sans transition-[grid-template-columns] duration-200 ease-out [grid-template-columns:var(--tisty-side-live,var(--tisty-side))_minmax(0,1fr)] [--tisty-side:304px] motion-reduce:transition-none min-[1440px]:[--tisty-side:316px] [html[data-resizing]_&]:transition-none ${focused ? "[&>aside]:hidden" : ""}`}
-        style={
-          side === null
-            ? columns
-            : ({ "--tisty-side": `${side}px`, ...columns } as React.CSSProperties)
-        }
-      >
-        {!filled && <WindowChrome />}
-        <FocusSaid />
-
-        <Layers parcels={desk.parcels.shown} />
-        <News />
-        <AgentsKeeper />
-        <AgentsDropping />
-        <FolderDropping folders={papers.folders} />
-        <DropUndo />
-        <Trash onChanged={papersChanged} onTrouble={setError} />
-        <NewDocKey onNew={acts.newDoc} />
-        <TextSizeKeys />
-        <Calendars />
-        <HelpKey
-          onHelp={(topic) => choose({ named: "help", topic, from: cameFrom(chosen) })}
-          onShortcuts={() =>
-            choose({ named: "help", article: t("helpSlugShortcuts"), from: cameFrom(chosen) })
-          }
-        />
-        <Palette />
-
-        <Sidebar
-          lists={data.lists}
-          tags={data.tags}
-          papers={papers}
-          counts={data.counts}
-          chosen={chosen}
-          waiting={ready ? ready.version || t("updateWaiting") : undefined}
-          tried={desk.offering?.why === "knocked"}
-          here={here}
-          acting={menu?.on ?? null}
-          onHere={(folder) => {
-            setHere(folder ?? null);
-            setChosen({ named: "docs" });
-          }}
-          onMove={(folder, parent, before) =>
-            movedOnceSure("folder", folder, parent, () =>
-              folderFile(folder, parent, before).then(papersChanged),
-            ).catch((e) => setError(saidPlainly(e)))
-          }
-          onFile={(doc, folder, before) =>
-            movedOnceSure("doc", doc, folder, () =>
-              docFile(doc, folder, before).then(papersChanged),
-            ).catch((e) => setError(saidPlainly(e)))
-          }
-          onPage={(doc, pageOf) => hangIt(doc, pageOf)}
-          onDiary={toDiary}
-          onIdeas={toIdeas}
-          onBrainsty={openNetwork}
-          onDiaryMenu={diaryMenu}
-          onIdeasMenu={ideasMenu}
-          onAgentsMenu={agentsMenu}
-          onFolderMenu={folderMenu}
-          onDocMenu={docMenu}
-          onHereMenu={hereMenu}
-          onListMenu={listMenu}
-          room={desk.room}
-          acts={acts}
-          onDocsMenu={(at) =>
-            setMenu({ at, label: t("docsActions"), choices: hereChoices(hands, here ?? undefined) })
-          }
-          onChoose={choose}
-          query={query}
-          onSearch={(asked) => {
-            if (chosen.named !== "search") choose({ named: "search" });
-            setQuery(asked);
-          }}
-          onSync={() => held.carries.current?.now()}
-          onTrouble={setError}
-          finder={desk.settingsDesk}
-        />
-
+      <DeskActsProvider value={acting}>
         <div
-          className={`@container flex min-w-0 flex-col overflow-hidden ${
-            focused ? "" : "my-2 mr-2 rounded-[10px] border border-hair shadow-lift"
-          } ${papered ? "bg-desk" : "bg-bg"}`}
+          className={`grid h-full bg-rail font-sans transition-[grid-template-columns] duration-200 ease-out [grid-template-columns:var(--tisty-side-live,var(--tisty-side))_minmax(0,1fr)] [--tisty-side:304px] motion-reduce:transition-none min-[1440px]:[--tisty-side:316px] [html[data-resizing]_&]:transition-none ${focused ? "[&>aside]:hidden" : ""}`}
+          style={
+            side === null
+              ? columns
+              : ({ "--tisty-side": `${side}px`, ...columns } as React.CSSProperties)
+          }
         >
-          <div className="relative flex min-h-0 w-full min-w-0 flex-1 overflow-hidden">
-            <div
-              className={`grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden motion-safe:transition-[padding] motion-safe:duration-150 ${lane}`}
-            >
-              <Stage />
+          {!filled && <WindowChrome />}
+          <FocusSaid />
+
+          <Layers parcels={desk.parcels.shown} />
+          <News />
+          <AgentsKeeper />
+          <AgentsDropping />
+          <FolderDropping folders={papers.folders} />
+          <DropUndo />
+          <Trash onChanged={papersChanged} onTrouble={setError} />
+          <NewDocKey onNew={acts.newDoc} />
+          <TextSizeKeys />
+          <Calendars />
+          <HelpKey
+            onHelp={(topic) => choose({ named: "help", topic, from: cameFrom(chosen) })}
+            onShortcuts={() =>
+              choose({ named: "help", article: t("helpSlugShortcuts"), from: cameFrom(chosen) })
+            }
+          />
+          <Palette />
+
+          <Sidebar
+            lists={data.lists}
+            tags={data.tags}
+            papers={papers}
+            counts={data.counts}
+            chosen={chosen}
+            waiting={ready ? ready.version || t("updateWaiting") : undefined}
+            tried={desk.offering?.why === "knocked"}
+            here={here}
+            acting={menu?.on ?? null}
+            onHere={(folder) => {
+              setHere(folder ?? null);
+              setChosen({ named: "docs" });
+            }}
+            onMove={(folder, parent, before) =>
+              movedOnceSure("folder", folder, parent, () =>
+                folderFile(folder, parent, before).then(papersChanged),
+              ).catch((e) => setError(saidPlainly(e)))
+            }
+            onFile={(doc, folder, before) =>
+              movedOnceSure("doc", doc, folder, () =>
+                docFile(doc, folder, before).then(papersChanged),
+              ).catch((e) => setError(saidPlainly(e)))
+            }
+            onPage={(doc, pageOf) => hangIt(doc, pageOf)}
+            onDiary={toDiary}
+            onIdeas={toIdeas}
+            onBrainsty={openNetwork}
+            onDiaryMenu={diaryMenu}
+            onIdeasMenu={ideasMenu}
+            onAgentsMenu={agentsMenu}
+            onFolderMenu={folderMenu}
+            onDocMenu={docMenu}
+            onHereMenu={hereMenu}
+            onListMenu={listMenu}
+            room={desk.room}
+            acts={acts}
+            onDocsMenu={(at) =>
+              setMenu({
+                at,
+                label: t("docsActions"),
+                choices: hereChoices(hands, here ?? undefined),
+              })
+            }
+            onChoose={choose}
+            query={query}
+            onSearch={(asked) => {
+              if (chosen.named !== "search") choose({ named: "search" });
+              setQuery(asked);
+            }}
+            onSync={() => held.carries.current?.now()}
+            onTrouble={setError}
+            finder={desk.settingsDesk}
+          />
+
+          <div
+            className={`@container flex min-w-0 flex-col overflow-hidden ${
+              focused ? "" : "my-2 mr-2 rounded-[10px] border border-hair shadow-lift"
+            } ${papered ? "bg-desk" : "bg-bg"}`}
+          >
+            <div className="relative flex min-h-0 w-full min-w-0 flex-1 overflow-hidden">
+              <div
+                className={`grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden motion-safe:transition-[padding] motion-safe:duration-150 ${lane}`}
+              >
+                <Stage />
+              </div>
+
+              <Margins />
             </div>
 
-            <Margins />
+            {aside && (
+              <div className={beside ? "hidden @max-[1536px]:block" : "hidden @max-[884px]:block"}>
+                <Spine
+                  coming={data.ahead ?? []}
+                  routines={data.routines ?? []}
+                  days={WEEK}
+                  onOpen={(id) => setSelected(id)}
+                />
+              </div>
+            )}
           </div>
-
-          {aside && (
-            <div className={beside ? "hidden @max-[1536px]:block" : "hidden @max-[884px]:block"}>
-              <Spine
-                coming={data.ahead ?? []}
-                routines={data.routines ?? []}
-                days={WEEK}
-                onOpen={(id) => setSelected(id)}
-              />
-            </div>
-          )}
+          <LinkQuestions />
         </div>
-        <LinkQuestions />
-      </div>
+      </DeskActsProvider>
     </DeskProvider>
   );
 }

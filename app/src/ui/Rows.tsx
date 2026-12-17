@@ -8,9 +8,9 @@ import { ROWS, type RowId, settingAt } from "../settingsRows";
 import type { Which } from "./Card";
 import { Feedback, Heeded } from "./RowNotes";
 
-export const dated = (when: number): string => {
+export const dated = (when: number, now = new Date()): string => {
   const at = new Date(when * 1000);
-  return Number.isNaN(at.getTime()) ? "—" : stamped(at.toISOString());
+  return Number.isNaN(at.getTime()) ? "—" : stamped(at.toISOString(), now);
 };
 
 export const off = "disabled:border-hair disabled:bg-hair disabled:text-soft";

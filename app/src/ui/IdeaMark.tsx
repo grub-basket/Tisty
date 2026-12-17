@@ -2,6 +2,7 @@ import type { Filed, IdeaMarked, Marked, Task } from "../core";
 import { stamped } from "../format";
 import { fill, perCount, t, type Word } from "../locales";
 import type { Note } from "../notes";
+import { useMinute } from "../today";
 import { clientNamed } from "../who";
 import { Reason, reasoned } from "./Tidied";
 
@@ -43,6 +44,7 @@ interface BarProps {
 }
 
 export function IdeaMarkBar({ marks, reading, onDropAll, onUnmarkAll }: Readonly<BarProps>) {
+  const minute = useMinute();
   const latest = marks.map((one) => one.mark.at).sort((one, other) => one.localeCompare(other))[
     marks.length - 1
   ];
@@ -52,7 +54,7 @@ export function IdeaMarkBar({ marks, reading, onDropAll, onUnmarkAll }: Readonly
         <span aria-hidden="true">◆ </span>
         {countSaid(marks)}
       </span>
-      {latest && <span className="text-faint">{stamped(latest)}</span>}
+      {latest && <span className="text-faint">{stamped(latest, minute)}</span>}
       {!reading && (
         <>
           <button type="button" onClick={onDropAll} className={RISKY}>

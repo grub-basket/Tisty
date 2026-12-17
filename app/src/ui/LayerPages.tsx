@@ -13,6 +13,7 @@ import {
   taskLayers,
 } from "../layered";
 import { fill, perCount, t } from "../locales";
+import { useMinute } from "../today";
 import { StageGlyph } from "./LayerBits";
 import Section from "./Section";
 
@@ -149,6 +150,7 @@ export default function LayerPages({ task, layers, at, onGo }: Props) {
 }
 
 export function LayerFacts({ task }: { task: Task }) {
+  const minute = useMinute();
   const born = bornAt(task.id);
   const volume = task.volume ?? {};
   // A branch with no pull request yet is not counted as one.
@@ -156,7 +158,7 @@ export function LayerFacts({ task }: { task: Task }) {
   const issues = (task.records ?? []).filter((one) => one.kind === "issue");
   const open = (all: typeof prs) => all.filter((one) => openStage(one.stage)).length;
   const kept: [string, string][] = [
-    [born ? String(Math.max(0, -daysFrom(born.toISOString()))) : "–", t("factDays")],
+    [born ? String(Math.max(0, -daysFrom(born.toISOString(), minute))) : "–", t("factDays")],
     [`${volume.steps_done ?? 0}/${volume.steps ?? 0}`, t("factSteps")],
     [String(prs.length), perCount("layerFactPrs", open(prs))],
     [String(issues.length), perCount("layerFactIssues", open(issues))],

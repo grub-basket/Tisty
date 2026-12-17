@@ -1,4 +1,4 @@
-import { stored } from "./stored";
+import { stored, useStored } from "./stored";
 
 // How large the pages read, as the zoom on each page's root: text, pictures and room all grow together.
 export const TEXT_SIZES: readonly number[] = [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75];
@@ -21,7 +21,7 @@ const kept = stored<{ size: number }>("tisty.textSize", (said) => ({ size: sizeS
 
 export const textSizeNow = (): number => kept.current().size;
 
-export const useTextSize = (): number => kept.use().size;
+export const useTextSize = (): number => useStored(kept).size;
 
 export const sizeText = (size: number) => {
   const next = sizeStep(size);

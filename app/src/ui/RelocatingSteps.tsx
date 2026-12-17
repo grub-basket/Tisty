@@ -5,6 +5,7 @@ import { goesOnAt, weigh } from "../format";
 import { cloudNamed, fill, filled, perCount, said, t, type Word } from "../locales";
 import type { Run, Waited } from "../relocation";
 import { causeSaid, type Failing, lasts, offlineNow, waitSaid } from "../syncSaid";
+import { useMinute } from "../today";
 
 const WAITS = {
   budget: "deferredBudget",
@@ -52,13 +53,16 @@ const plainWait = (
 
 const causeOf = (run: Run) => (run.result?.state === "waiting" ? run.result.cause : undefined);
 
-export const useTicking = (on: boolean) => {
-  const [, tick] = useState(0);
+/** The time now, read again each second while `on`: a count down says it from this, never from a clock of its own. */
+export const useTicking = (on: boolean): number => {
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (!on) return;
-    const ticking = setInterval(() => tick((was) => was + 1), 1_000);
+    setNow(Date.now());
+    const ticking = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(ticking);
   }, [on]);
+  return now;
 };
 
 const comingDownSaid = (left: Weight): string =>
@@ -135,23 +139,28 @@ const shareOf = (run: Run): number => {
 
 type Waits = Extract<Moving, { state: "waiting" }>;
 
-const waitWhy = (result: Waits, failing?: Failing, say: Say = t): string => {
+const waitWhy = (result: Waits, failing?: Failing, say: Say = t, now = Date.now()): string => {
   if (result.reason === "offline")
     return (
-      lastingCause(result.cause, failing, Date.now(), say) ??
+      lastingCause(result.cause, failing, now, say) ??
       say(offlineNow() ? "moveOfflineWhy" : "moveTroubledWhy")
     );
   if (result.reason === "troubled") return say("moveTroubledWhy");
   if (!result.reason || !(result.reason in WAITS)) return t("moveStuck");
   const word = WAITS[result.reason as keyof typeof WAITS];
-  return word === "deferredBudget" ? waitSaid(word) : say(word);
+  return word === "deferredBudget" ? waitSaid(word, new Date(now)) : say(word);
 };
 
 /** A waiting move said in a line, never a bare "waiting". */
-export const waitingSaid = (result: Waits, failing?: Failing, say: Say = t): string =>
+export const waitingSaid = (
+  result: Waits,
+  failing?: Failing,
+  say: Say = t,
+  now = Date.now(),
+): string =>
   result.reason === "offline" || result.reason === "troubled" || result.reason === "limit"
-    ? `${t("moveWaiting")} · ${plainWait(result.reason, result.cause, failing, Date.now(), say)}`
-    : `${t("moveWaiting")} · ${waitWhy(result, failing, say)}`;
+    ? `${t("moveWaiting")} · ${plainWait(result.reason, result.cause, failing, now, say)}`
+    : `${t("moveWaiting")} · ${waitWhy(result, failing, say, now)}`;
 
 const row =
   "flex w-full items-center gap-2.5 rounded-[10px] border border-line px-3 py-2 text-left hover:bg-hover disabled:opacity-50";
@@ -317,10 +326,10 @@ export function Plan({
 }
 
 export function Underway({ run, onHide }: { run: Run; onHide: () => void }) {
-  useTicking(run.pausedUntil !== undefined);
+  const now = useTicking(run.pausedUntil !== undefined);
   const share = Math.min(100, Math.round(shareOf(run) * 100));
   const fetching = fetchingLeft(run) !== undefined;
-  const paused = fetching ? looksAgainSaid(run) : pauseSaid(run);
+  const paused = fetching ? looksAgainSaid(run, now) : pauseSaid(run, now);
   const along = alongSaid(run);
   return (
     <div role="status" aria-live="polite" className="flex flex-col gap-2">
@@ -367,7 +376,8 @@ export function Waiting({
   onLater: () => void;
   onAgain: () => void;
 }) {
-  const why = waitWhy(result, failing, toward ? sayFor(toward) : t);
+  const minute = useMinute();
+  const why = waitWhy(result, failing, toward ? sayFor(toward) : t, minute.getTime());
   return (
     <div className="flex flex-col gap-3">
       <div className={box}>

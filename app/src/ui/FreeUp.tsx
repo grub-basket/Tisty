@@ -21,6 +21,7 @@ import { weigh } from "../format";
 import { fill, perCount, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { sure } from "../sure";
+import { useMinute } from "../today";
 import { cameWords } from "./arrived";
 import { type Run, type Which, type Word, working } from "./Card";
 import { useCareful } from "./Careful";
@@ -39,17 +40,18 @@ function LooseRow({
   held,
   onDrop,
 }: Readonly<{ one: Astray; came?: Came; held: boolean; onDrop: () => void }>) {
+  const minute = useMinute();
   return (
     <li className="flex items-baseline justify-between gap-4">
       <span className="flex min-w-0 flex-col">
         <span className="font-mono text-[11.5px] break-all text-soft">
           {one.at.split("/").pop()}
         </span>
-        {came && <span className="text-[11.5px] text-faint">{cameWords(came)}</span>}
+        {came && <span className="text-[11.5px] text-faint">{cameWords(came, minute)}</span>}
       </span>
       <span className="flex shrink-0 items-baseline gap-2.5 tabular-nums">
         <span className="text-faint">
-          {`${weigh(one.bytes)}${came ? "" : ` · ${dated(one.when)}`}${
+          {`${weigh(one.bytes)}${came ? "" : ` · ${dated(one.when, minute)}`}${
             one.shared ? ` · ${t("looseShared")}` : ""
           }`}
         </span>

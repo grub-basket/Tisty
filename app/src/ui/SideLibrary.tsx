@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { platform } from "tisty-platform";
 import { newRuleForAll } from "../agentsSync";
 import { useAttended } from "../attended";
 import type { Filed, Folded, Papers, Wired } from "../core";
-import { useDeskIfAny } from "../desk";
+import { useDeskActsIfAny } from "../desk";
 import { useGoing, useHiddenGoing } from "../dropLater";
 import { capped, exactly } from "../format";
 import type { KnownAgents } from "../knownAgents";
@@ -139,7 +139,7 @@ function Wide({
 }: Props & { title: React.ReactNode; hidden: boolean }) {
   const [hookAsked, setHookAsked] = useState(false);
   const [skillAsked, setSkillAsked] = useState<{ here: boolean } | null>(null);
-  const desk = useDeskIfAny();
+  const desk = useDeskActsIfAny();
   const newRule = (level: string) =>
     newRuleForAll(level)
       .then((made) => {
@@ -150,28 +150,32 @@ function Wide({
   const [sifting, setSifting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const going = useHiddenGoing();
-  const handed = useGoing().flatMap((one) => (one.moves ? [one.moves] : []));
+  const waiting = useGoing();
+  const handed = useMemo(() => waiting.flatMap((one) => (one.moves ? [one.moves] : [])), [waiting]);
   const [query, setQuery] = useState("");
   const pinned = usePinned(papers);
-  const pane = useFades<HTMLDivElement>();
+  const paneRef = useFades<HTMLDivElement>();
   const scrolled = useRef(0);
   useLayoutEffect(() => {
-    if (!hidden && pane.current) pane.current.scrollTop = scrolled.current;
-  }, [hidden, pane]);
+    if (!hidden && paneRef.current) paneRef.current.scrollTop = scrolled.current;
+  }, [hidden, paneRef]);
   const asked = sifting ? query.trim() : "";
-  const landing = (at: string | null): string | null => {
-    const moved = handed.find((one) => one.from === at);
-    return moved ? landing(moved.to) : at;
-  };
-  const seen = {
-    folders: papers.folders
-      .filter((one) => !going.has(one.id))
-      .map((one) => (handed.length ? { ...one, parent: landing(one.parent) } : one)),
-    docs: shown(papers.docs, chosen.doc)
-      .filter((one) => !going.has(one.id))
-      .map((one) => (handed.length ? { ...one, folder: landing(one.folder ?? null) } : one)),
-  };
-  const left = sifted(seen, asked);
+  // Kept while nothing it reads changes, so the tree's index is not built again on every draw.
+  const seen = useMemo(() => {
+    const landing = (at: string | null): string | null => {
+      const moved = handed.find((one) => one.from === at);
+      return moved ? landing(moved.to) : at;
+    };
+    return {
+      folders: papers.folders
+        .filter((one) => !going.has(one.id))
+        .map((one) => (handed.length ? { ...one, parent: landing(one.parent) } : one)),
+      docs: shown(papers.docs, chosen.doc)
+        .filter((one) => !going.has(one.id))
+        .map((one) => (handed.length ? { ...one, folder: landing(one.folder ?? null) } : one)),
+    };
+  }, [papers, going, handed, chosen.doc]);
+  const left = useMemo(() => sifted(seen, asked), [seen, asked]);
   // Only what is on screen stays picked: a row the filter hides is not deleted unseen.
   const pickedDocs = left.docs.filter((one) => picked.has(one.id));
   const pick = (ids: string[]) => setPicked(new Set(ids));
@@ -245,7 +249,7 @@ function Wide({
         </div>
         {sifting && <Sift query={query} onQuery={setQuery} onClose={close} />}
         <div
-          ref={pane}
+          ref={paneRef}
           onScroll={(e) => {
             if (!hidden) scrolled.current = e.currentTarget.scrollTop;
           }}

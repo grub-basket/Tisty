@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Group, Network, Neuron } from "../brainsty";
 import { adopt, t } from "../locales";
 import BrainstyView from "../ui/BrainstyView";
@@ -170,6 +170,9 @@ const drawnNetwork = async (View = BrainstyView) => {
   await waitFor(() => expect(sigma.hands).not.toBeNull());
   return { user, shown, network };
 };
+
+// The drawing is loaded apart and compiled on its first import, which can outlast a test's own wait.
+beforeAll(() => import("../ui/Brainsty"), 30000);
 
 beforeEach(() => {
   ipc.calls = [];

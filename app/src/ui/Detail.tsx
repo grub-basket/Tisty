@@ -16,6 +16,7 @@ import { readsInLayers } from "../layered";
 import { fill, perCount, t } from "../locales";
 import { placed, said } from "../quadrants";
 import { taskLinkChoice } from "../taskMenus";
+import { useMinute } from "../today";
 import { agentNamed, clientNamed } from "../who";
 import { discardedSaid, leftOpenOf } from "./AgentWord";
 import Belongs from "./Belongs";
@@ -135,6 +136,7 @@ export default function Detail({
   onWentBack,
   onCopyLink,
 }: Props) {
+  const minute = useMinute();
   const opened = useRef<HTMLElement>(null);
   const [shaping, setShaping] = useState(false);
   const layered = readsInLayers(task);
@@ -251,7 +253,7 @@ export default function Detail({
           onError={onError}
           heading={<Section label={t("trail")} />}
           before={(from) => <Facts task={task} from={from} />}
-          summed={task.status === "open" ? undefined : journalled(task)}
+          summed={task.status === "open" ? undefined : journalled(task, minute)}
         />
       )}
       <Left
@@ -300,7 +302,9 @@ export default function Detail({
               · {discardedSaid(task.volume.steps_discarded)}
             </span>
           ) : null}
-          <span className="ml-auto font-normal text-faint">{stamped(task.resolved.at)}</span>
+          <span className="ml-auto font-normal text-faint">
+            {stamped(task.resolved.at, minute)}
+          </span>
         </p>
       )}
       {onLeaveClosed && <ReopenAsk task={task} onReopen={onReopen} onLeaveClosed={onLeaveClosed} />}
@@ -847,6 +851,7 @@ export function Title({ task, onRename }: { task: Task; onRename: (title: string
 }
 
 function Stamps({ task, lists }: { task: Task; lists: List[] }) {
+  const minute = useMinute();
   const signing = useSigning("inside");
   const seals: { key: string; text: string; look?: string }[] = [];
   const list = lists.find((one) => one.id === task.list);
@@ -858,11 +863,11 @@ function Stamps({ task, lists }: { task: Task; lists: List[] }) {
   if (placed(task.priority)) {
     seals.push({ key: "priority", text: `⊞ ${said(task.priority)}`, look: "bg-accent-soft" });
   }
-  if (task.date) seals.push({ key: "date", text: whenLabel(task.date) });
-  if (task.deadline) seals.push({ key: "deadline", text: `⚑ ${whenLabel(task.deadline)}` });
+  if (task.date) seals.push({ key: "date", text: whenLabel(task.date, minute) });
+  if (task.deadline) seals.push({ key: "deadline", text: `⚑ ${whenLabel(task.deadline, minute)}` });
   if (task.repeat) seals.push({ key: "repeat", text: `↻ ${cadence(task.repeat)}` });
 
-  const closed = task.completed_at ? wroteAt(task.completed_at) : "";
+  const closed = task.completed_at ? wroteAt(task.completed_at, undefined, minute) : "";
 
   return (
     <>
@@ -898,7 +903,8 @@ function Stamps({ task, lists }: { task: Task; lists: List[] }) {
 }
 
 function Facts({ task, from }: { task: Task; from: string }) {
-  const days = Math.max(0, -daysFrom(from));
+  const minute = useMinute();
+  const days = Math.max(0, -daysFrom(from, minute));
   const volume = task.volume ?? {};
   const kept: [ReactNode, string][] = [
     [String(days), t("factDays")],
@@ -921,13 +927,13 @@ function Facts({ task, from }: { task: Task; from: string }) {
   );
 }
 
-function journalled(task: Task): { count: number; last: string } {
+function journalled(task: Task, now: Date): { count: number; last: string } {
   const kept = (task.log ?? []).filter((entry) => entry.body.trim());
   const last = kept.reduce<(typeof kept)[number] | undefined>(
     (latest, entry) => (latest && latest.at >= entry.at ? latest : entry),
     undefined,
   );
-  return { count: kept.length, last: last ? wroteAt(last.at, last.tz) : "" };
+  return { count: kept.length, last: last ? wroteAt(last.at, last.tz, now) : "" };
 }
 
 function Vouched({

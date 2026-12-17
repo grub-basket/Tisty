@@ -3,6 +3,7 @@ import type { List } from "../core";
 import { taskStory } from "../core";
 import { shortStamp, wroteAt } from "../format";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 import { glyph, phrase, plainly } from "./trailWords";
 
 interface Props {
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export default function Trail({ task, moved, lists, onError, heading, before, summed }: Props) {
+  const minute = useMinute();
   const told = useAsked(() => taskStory(task), [task, moved], onError, true);
 
   if (!told) return null;
@@ -48,7 +50,7 @@ export default function Trail({ task, moved, lists, onError, heading, before, su
               className="grid grid-cols-[76px_14px_minmax(0,1fr)] items-start gap-2.5 py-1.5"
             >
               <span
-                title={wroteAt(page.at)}
+                title={wroteAt(page.at, undefined, minute)}
                 className="pt-px text-right text-[11.5px] whitespace-nowrap tabular-nums text-faint"
               >
                 {shortStamp(page.at)}

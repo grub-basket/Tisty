@@ -5,6 +5,7 @@ import type { Standing } from "../deadlines";
 import { running, whenLabel } from "../format";
 import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
+import { useMinute } from "../today";
 import Glyph from "./Glyph";
 import { painted } from "./Hue";
 import ListNaming from "./ListNaming";
@@ -39,6 +40,7 @@ export default function Lists({
   onChanged,
   onError,
 }: Props) {
+  const minute = useMinute();
   const away = (one: List) => one.archived && !counts[one.id];
   const lists = every.filter((one) => !away(one));
   const shelved = every.filter(away);
@@ -177,7 +179,7 @@ export default function Lists({
                               (when && TONE[standings?.[task.id] ?? "ahead"]) || "text-faint"
                             }`}
                           >
-                            {when ? whenLabel(when) : "—"}
+                            {when ? whenLabel(when, minute) : "—"}
                           </span>
                         </button>
                       );

@@ -7,6 +7,7 @@ import { credit } from "../crediting";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { adopt, fill, perCount, t } from "../locales";
 import { ROW_IDS, ROWS, type Row, type RowId, type Shelf } from "../settingsRows";
+import { useTongue } from "../speaking";
 import About from "../ui/About";
 import Choosing from "../ui/Choosing";
 import Coming from "../ui/Coming";
@@ -173,6 +174,10 @@ const arriving = {
   holds: false,
   alias: null as string | null,
 };
+
+function Respoken() {
+  return <Welcome key={useTongue()} onDone={() => {}} />;
+}
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -1928,6 +1933,15 @@ describe("the first-run assistant", () => {
 
     expect(sent("keep_locale")[0].args.locale).toBe("en");
     expect(await screen.findByRole("button", { name: /google drive/i })).toBeTruthy();
+  });
+
+  it("goes on to the copies after a language that draws the window anew", async () => {
+    render(<Respoken />);
+
+    await userEvent.click(await screen.findByRole("button", { name: /^español$/i }));
+
+    expect(await screen.findByTestId("welcome-alone")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^español$/i })).toBeNull();
   });
 
   it("offers English and Español, in that order, from the discovered files", async () => {

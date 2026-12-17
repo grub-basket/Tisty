@@ -60,6 +60,7 @@ import { crowd } from "../previews";
 import { saidPlainly } from "../refusal";
 import { busy, cut, holds, stalledOn, turned, unansweredWords } from "../saving";
 import { steady } from "../steady";
+import { useStored } from "../stored";
 import { sure } from "../sure";
 import { chooseTongue, datedAll, dressAll, tonguesOf, twinOf } from "../tongues";
 import { type Clash, opening, type Read, remembered } from "../weaving";
@@ -246,7 +247,7 @@ export default function Docs({
   const spare = room - sideWidth(breadth, wide) - GUTTER;
   const spareChosen = room - sideWidth(useChosenBreadth(), wide) - GUTTER;
   const [heads, setHeads] = useState<Head[]>([]);
-  const sized = sizedPapers.use();
+  const sized = useStored(sizedPapers);
   const drawn = useRef<Window | null>(null);
   const [pageNow, setPageNow] = useState<Document | null>(null);
   const putting = useRef<((page: Filed) => boolean) | null>(null);

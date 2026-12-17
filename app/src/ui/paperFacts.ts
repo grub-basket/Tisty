@@ -8,8 +8,8 @@ export const held = (pages: number): string => perCount("pagesHeld", pages);
 
 export const counted = (body: string, needle: string): number => body.split(needle).length - 1;
 
-export const dated = (when: number | null): string =>
-  when ? stamped(new Date(when * 1000).toISOString()) : "—";
+export const dated = (when: number | null, now = new Date()): string =>
+  when ? stamped(new Date(when * 1000).toISOString(), now) : "—";
 
 // What a document holds besides its words, each said on its own: its pages, the documents and the files it names.
 export const holdsOf = (body: string, facts: DocFacts | null): string[] => {

@@ -11,6 +11,7 @@ import { synced } from "../footing";
 import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
 import { settingAt } from "../settingsRows";
+import { useMinute } from "../today";
 import type { Run, Word } from "./Card";
 import { useCareful } from "./Careful";
 import { DANGERS } from "./dangers";
@@ -33,6 +34,7 @@ interface Props {
 }
 
 export default function Computers({ state, audit, setAudit, busy, run, tell, fail, ours }: Props) {
+  const minute = useMinute();
   const held = isHeld(busy, "machines");
   const careful = useCareful();
   const [keyOf, setKeyOf] = useState<Machine | null>(null);
@@ -70,7 +72,10 @@ export default function Computers({ state, audit, setAudit, busy, run, tell, fai
 
   const dropMachine = (one: Machine) => {
     if (held) return;
-    const last = fill("machineDropWhen", one.when === 0 ? t("machineNever") : dated(one.when));
+    const last = fill(
+      "machineDropWhen",
+      one.when === 0 ? t("machineNever") : dated(one.when, minute),
+    );
     careful
       .ask(DANGERS.drop(one.called, last))
       .then(

@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Ready, type Underway, updateAloneDue, updateReady } from "./core";
+import { useFleetingHeld } from "./fleeting";
 import { noticeBehind } from "./refusal";
 
 const LOOKS_AGAIN = 6 * 60 * 60 * 1000;
@@ -87,11 +88,13 @@ export function useTight() {
 }
 
 export function useAloud() {
-  const [aloud, setAloud] = useState("");
-  const twice = useRef(0);
-  const say = (words: string) => {
-    twice.current += 1;
-    setAloud(words + "\u200b".repeat(twice.current % 2));
-  };
+  const aloud = useFleetingHeld("");
+  const [say] = useState(() => {
+    let twice = 0;
+    return (words: string) => {
+      twice += 1;
+      aloud.set(words + "\u200b".repeat(twice % 2));
+    };
+  });
   return { aloud, say };
 }

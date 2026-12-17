@@ -4,6 +4,7 @@ import type { DateSpec } from "../core";
 import { cadence, whenLabel } from "../format";
 import { t } from "../locales";
 import { placed, said } from "../quadrants";
+import { useMinute } from "../today";
 import Calendar from "./Calendar";
 
 type Slot = "date" | "deadline" | "list" | "priority" | "repeat" | { tag: string };
@@ -26,8 +27,9 @@ interface Props {
 }
 
 export default function Chips({ seen, edits, onEdit, empty }: Props) {
+  const minute = useMinute();
   const [open, setOpen] = useState<string | null>(null);
-  const chips = shown(seen, edits);
+  const chips = shown(seen, edits, minute);
 
   if (chips.length === 0) return empty;
 
@@ -93,7 +95,7 @@ export default function Chips({ seen, edits, onEdit, empty }: Props) {
 
 const name = (slot: Slot): string => (typeof slot === "string" ? slot : `tag:${slot.tag}`);
 
-function shown(seen: Parsed, edits: Edits): Chip[] {
+function shown(seen: Parsed, edits: Edits, now: Date): Chip[] {
   const chips: Chip[] = [];
   const guessed = seen.spans.some(
     (s) => s.certainty === "assumed" && (s.mark === "date" || s.mark === "deadline"),
@@ -105,7 +107,7 @@ function shown(seen: Parsed, edits: Edits): Chip[] {
     chips.push({
       slot,
       glyph,
-      value: picked ? plainly(picked) : whenLabel(spec as DateSpec),
+      value: picked ? plainly(picked, now) : whenLabel(spec as DateSpec, now),
       tint: slot === "deadline" ? "bg-mark-deadline" : "bg-mark-date",
       guessed: !picked && guessed,
       on: picked ?? (spec as DateSpec).at.slice(0, 10),
@@ -161,7 +163,7 @@ function shown(seen: Parsed, edits: Edits): Chip[] {
       chips.push({
         slot: "date",
         glyph: "☀",
-        value: whenLabel(offer.date),
+        value: whenLabel(offer.date, now),
         tint: "bg-mark-date",
         guessed: false,
         offer: {
@@ -197,5 +199,5 @@ function without(edits: Edits, slot: Slot): Edits {
 const set = (slot: Slot, iso: string): Edits =>
   slot === "deadline" ? { noDeadline: false, deadline: iso } : { noDate: false, date: iso };
 
-const plainly = (iso: string): string =>
-  whenLabel({ at: `${iso}T00:00:00`, tz: "", floating: true, has_time: false });
+const plainly = (iso: string, now: Date): string =>
+  whenLabel({ at: `${iso}T00:00:00`, tz: "", floating: true, has_time: false }, now);

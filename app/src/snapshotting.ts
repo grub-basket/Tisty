@@ -4,6 +4,7 @@ import { adopt, t } from "./locales";
 import { saidPlainly } from "./refusal";
 import { steady } from "./steady";
 import { useTicked } from "./ticking";
+import { onDayTurn } from "./today";
 import { asView, type Chosen } from "./views";
 import { knowAgents } from "./who";
 
@@ -22,22 +23,27 @@ export function useSnapshot({ seen, reach, acted, setError }: Hands) {
   // Moving between settings sections reads no tasks, so it never reads them again.
   const asked = seen.named === "keeping" ? "keeping" : seen;
 
-  const load = useCallback(() => {
-    snapshot(asView(typeof asked === "string" ? { named: asked } : asked, reach))
-      .then((fresh) => {
-        adopt(fresh.locale);
-        knowAgents(fresh.agents, {
-          tag: fresh.agent_tag,
-          hosts: fresh.hosts,
-          machines: fresh.machines,
-          here: fresh.machine_here,
-          clients: fresh.clients,
-        });
-        setData((was) => (was ? steady(was, fresh) : fresh));
-        acted.current = null;
-      })
-      .catch((e) => setError(saidPlainly(e)));
-  }, [asked, reach, setError, acted]);
+  // Anew, every task comes as a new object, so each row is drawn again even if nothing it shows moved.
+  const fetched = useCallback(
+    (anew: boolean) => {
+      snapshot(asView(typeof asked === "string" ? { named: asked } : asked, reach))
+        .then((fresh) => {
+          adopt(fresh.locale);
+          knowAgents(fresh.agents, {
+            tag: fresh.agent_tag,
+            hosts: fresh.hosts,
+            machines: fresh.machines,
+            here: fresh.machine_here,
+            clients: fresh.clients,
+          });
+          setData((was) => (was && !anew ? steady(was, fresh) : fresh));
+          acted.current = null;
+        })
+        .catch((e) => setError(saidPlainly(e)));
+    },
+    [asked, reach, setError, acted],
+  );
+  const load = useCallback(() => fetched(false), [fetched]);
 
   const latest = useRef(load);
   latest.current = load;
@@ -59,6 +65,9 @@ export function useSnapshot({ seen, reach, acted, setError }: Hands) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Past midnight what is due, late or today has moved though no task did.
+  useEffect(() => onDayTurn(() => fetched(true)), [fetched]);
 
   const shown = useTicked(data);
 

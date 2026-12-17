@@ -2,6 +2,7 @@ import { useAsked } from "../asked";
 import { type Task, taskSeries } from "../core";
 import { wroteAt } from "../format";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 import Written from "./Written";
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 
 // A routine keeps one page for every round, so what each round left is read here, round by round.
 export default function Rounds({ task, onError, onDoc, onTask }: Readonly<Props>) {
+  const minute = useMinute();
   const routine = Boolean(task.repeat || task.after);
   const told = useAsked(
     () => (routine ? taskSeries(task.id) : Promise.resolve(null)),
@@ -31,7 +33,7 @@ export default function Rounds({ task, onError, onDoc, onTask }: Readonly<Props>
           <li key={turn.id}>
             <span className="flex items-baseline gap-1.5 text-[11.5px] tabular-nums text-faint">
               <span aria-hidden="true">{turn.status === "dropped" ? "⨯" : "✓"}</span>
-              {turn.closed ? wroteAt(turn.closed, turn.zone) : ""}
+              {turn.closed ? wroteAt(turn.closed, turn.zone, minute) : ""}
               {turn.steps ? (
                 <span>{fill("roundSteps", `${turn.steps_done ?? 0}`, `${turn.steps}`)}</span>
               ) : null}

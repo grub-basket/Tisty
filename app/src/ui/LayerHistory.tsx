@@ -3,6 +3,7 @@ import { type List, type Task, taskStory } from "../core";
 import { clockAt, dayOf, wroteAt } from "../format";
 import { notesOn, orderedSteps, stepNumber } from "../layered";
 import { fill, t } from "../locales";
+import { useMinute } from "../today";
 import { agentNamed, clientNamed } from "../who";
 import { Notes } from "./LayerBits";
 import type { Layer } from "./LayerPages";
@@ -81,6 +82,7 @@ export function TaskLog({
 }
 
 export default function LayerHistory({ task, lists, step, onGo, onError }: Props) {
+  const minute = useMinute();
   const moved = `${task.log?.length ?? 0}|${task.records?.length ?? 0}|${(task.steps ?? []).length}|${task.status}`;
   const told = useAsked(() => taskStory(task.id), [task.id, moved], onError, true);
   const named = (id?: string | null) => lists.find((one) => one.id === id)?.name;
@@ -135,7 +137,7 @@ export default function LayerHistory({ task, lists, step, onGo, onError }: Props
               )}
               <span className="col-span-3 grid grid-cols-subgrid items-baseline py-[5px]">
                 <time
-                  title={wroteAt(page.at)}
+                  title={wroteAt(page.at, undefined, minute)}
                   className="text-[11.5px] whitespace-nowrap tabular-nums text-faint"
                 >
                   {clockAt(page.at)}
