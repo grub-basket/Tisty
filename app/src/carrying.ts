@@ -17,10 +17,14 @@ import { lastingCause } from "./syncSaid";
 import { lookAgain } from "./syncSeen";
 
 const AFTER_A_CHANGE = 4_000;
-const AGENT_AT_MOST_EVERY = 30_000;
+// An agent's writes come in bursts, so they are gathered, but the person waits on the other machine for them.
+const AGENT_AT_MOST_EVERY = 8_000;
 const EVERY_SO_OFTEN = 15 * 60_000;
 const TAKING_LONG = 60_000;
 const A_GLANCE = 30_000;
+// Only metadata is read, and a cloud answers from the mark it keeps until its own floor has passed,
+// so the window the person is looking at can afford to glance often.
+const A_GLANCE_IN_FRONT = 5_000;
 
 type Way = "push" | "pull" | undefined;
 
@@ -170,9 +174,9 @@ export function carrying(
       .catch(() => {});
 
   // The provider also says when this machine's own upload landed, so its word is weighed like a glance.
-  const stirred = (heard = false) => {
-    if (gone) return;
-    folderAstir()
+  const stirred = (heard = false): Promise<unknown> => {
+    if (gone) return Promise.resolve();
+    return folderAstir()
       .then((mark) => {
         if (gone) return undefined;
         const was = astir;
@@ -200,23 +204,61 @@ export function carrying(
       .catch(() => {});
   };
 
+  const inFront = () => document.visibilityState === "visible" && document.hasFocus();
+  const every = () => (inFront() ? A_GLANCE_IN_FRONT : A_GLANCE);
+  let glancing: ReturnType<typeof setTimeout> | undefined;
+  let armed = 0;
+  let looking = false;
+  let looked = 0;
+  let waited: ReturnType<typeof setTimeout> | undefined;
+  const glanceLater = () => {
+    clearTimeout(glancing);
+    if (gone) return;
+    armed = every();
+    glancing = setTimeout(glance, armed);
+  };
+  // One glance at a time, and none over a round: a folder in the cloud can take longer to walk than the wait.
   const glance = () => {
-    if (folder !== undefined) stirred();
+    glancing = undefined;
+    if (gone) return;
+    if (folder === undefined || running || looking) return glanceLater();
+    looking = true;
+    const mine = ++looked;
+    const done = () => {
+      if (mine !== looked) return;
+      clearTimeout(waited);
+      looked++;
+      looking = false;
+      glanceLater();
+    };
+    // A glance that never comes back must not end every glance after it.
+    waited = setTimeout(done, TAKING_LONG);
+    void stirred().finally(done);
+  };
+  // Coming to the front or leaving it changes the pace at once, not after a wait set for the other.
+  const retimed = () => {
+    if (!looking && every() !== armed) glanceLater();
   };
 
   const back = cameBack(() => void pull());
+  const focused = () => {
+    back();
+    retimed();
+  };
 
   const seen = () => {
     if (document.visibilityState === "visible") back();
+    retimed();
   };
 
   void settings(() => void pull());
 
-  window.addEventListener("focus", back);
+  window.addEventListener("focus", focused);
+  window.addEventListener("blur", retimed);
   document.addEventListener("visibilitychange", seen);
-  const told = listen("told", () => stirred(true));
+  const told = listen("told", () => void stirred(true));
   const beat = setInterval(both, EVERY_SO_OFTEN);
-  const glancing = setInterval(glance, A_GLANCE);
+  glanceLater();
 
   return {
     now: both,
@@ -238,9 +280,11 @@ export function carrying(
       clearTimeout(later);
       rung.stop();
       clearInterval(beat);
-      clearInterval(glancing);
+      clearTimeout(glancing);
+      clearTimeout(waited);
       void told.then((stop) => stop());
-      window.removeEventListener("focus", back);
+      window.removeEventListener("focus", focused);
+      window.removeEventListener("blur", retimed);
       document.removeEventListener("visibilitychange", seen);
     },
   };

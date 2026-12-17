@@ -21,6 +21,7 @@ let carried: ReturnType<typeof carrying> | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.spyOn(document, "hasFocus").mockReturnValue(false);
   ipc.calls = [];
   ipc.answer = (cmd) =>
     cmd === "sync_state"
@@ -29,6 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   carried?.stop();
   carried = undefined;
   vi.useRealTimers();
@@ -68,7 +70,7 @@ describe("a bell from an agent", () => {
     expect(pushes()).toBe(before + 1);
   });
 
-  it("holds the next push until thirty seconds after the last, however many rings came between", async () => {
+  it("holds the next push until eight seconds after the last, however many rings came between", async () => {
     const before = await start();
     carried?.rung();
     await vi.advanceTimersByTimeAsync(4_000);
@@ -79,17 +81,17 @@ describe("a bell from an agent", () => {
     carried?.rung();
     await vi.advanceTimersByTimeAsync(1_000);
     carried?.rung();
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(5_900);
     expect(pushes()).toBe(before + 1);
 
-    await vi.advanceTimersByTimeAsync(8_100);
+    await vi.advanceTimersByTimeAsync(200);
     expect(pushes()).toBe(before + 2);
 
     await vi.advanceTimersByTimeAsync(60_000);
     expect(pushes()).toBe(before + 2);
   });
 
-  it("pushes again after four seconds once thirty have passed since the last push", async () => {
+  it("pushes again after four seconds once eight have passed since the last push", async () => {
     const before = await start();
     carried?.rung();
     await vi.advanceTimersByTimeAsync(4_100);
@@ -100,6 +102,20 @@ describe("a bell from an agent", () => {
     await vi.advanceTimersByTimeAsync(3_900);
     expect(pushes()).toBe(before + 1);
     await vi.advanceTimersByTimeAsync(200);
+    expect(pushes()).toBe(before + 2);
+  });
+
+  it("pushes a ring that comes right after a push eight seconds after that push, not four after the ring", async () => {
+    const before = await start();
+    carried?.rung();
+    await vi.advanceTimersByTimeAsync(4_100);
+    expect(pushes()).toBe(before + 1);
+
+    carried?.rung();
+    await vi.advanceTimersByTimeAsync(7_700);
+    expect(pushes()).toBe(before + 1);
+
+    await vi.advanceTimersByTimeAsync(300);
     expect(pushes()).toBe(before + 2);
   });
 

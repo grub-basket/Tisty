@@ -33,6 +33,7 @@ let carried: ReturnType<typeof carrying> | undefined;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.spyOn(document, "hasFocus").mockReturnValue(false);
   ipc.calls = [];
   state.chosen = "G:/My Drive/tisty";
   state.mode = "folder";
@@ -44,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   carried?.stop();
   carried = undefined;
   vi.useRealTimers();
@@ -840,5 +842,145 @@ describe("the mark the glance weighs", () => {
     await settle();
 
     expect(sent("sync_now").map((one) => one.args.way)).toEqual(["push", "pull"]);
+  });
+});
+
+describe("the pace of the glance", () => {
+  const front = (on: boolean) => vi.spyOn(document, "hasFocus").mockReturnValue(on);
+  const astir = () => sent("folder_astir").length;
+
+  const folderAt = (marks: { now: string }) => {
+    ipc.answer = (cmd) => {
+      if (cmd === "sync_state") return Promise.resolve({ ...state });
+      if (cmd === "folder_astir") return Promise.resolve(marks.now);
+      return Promise.resolve({ carried: "same", undecided: [] });
+    };
+  };
+
+  const pulls = () => sent("sync_now").filter((one) => one.args.way === "pull").length;
+
+  it("pulls within five seconds what moved while the window is in front", async () => {
+    front(true);
+    const marks = { now: "one" };
+    folderAt(marks);
+    carried = carrying(() => {});
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_100);
+    ipc.calls = [];
+
+    marks.now = "two";
+    await vi.advanceTimersByTimeAsync(5_100);
+
+    expect(pulls()).toBe(1);
+  });
+
+  it("waits the thirty seconds for what moved while the window is behind", async () => {
+    front(false);
+    const marks = { now: "one" };
+    folderAt(marks);
+    carried = carrying(() => {});
+    await settle();
+    await vi.advanceTimersByTimeAsync(30_100);
+    ipc.calls = [];
+
+    marks.now = "two";
+    await vi.advanceTimersByTimeAsync(28_000);
+    expect(pulls()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(pulls()).toBe(1);
+  });
+
+  it("glances about twelve times a minute and pulls nothing while the mark stands still in front", async () => {
+    front(true);
+    folderAt({ now: "one" });
+    carried = carrying(() => {});
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_100);
+    ipc.calls = [];
+
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(astir()).toBeGreaterThanOrEqual(11);
+    expect(astir()).toBeLessThanOrEqual(12);
+    expect(sent("sync_now")).toHaveLength(0);
+  });
+
+  it("shortens the wait at once when the window comes to the front, and goes back to thirty seconds when it leaves", async () => {
+    front(false);
+    folderAt({ now: "one" });
+    carried = carrying(() => {});
+    await settle();
+    await vi.advanceTimersByTimeAsync(10_000);
+    ipc.calls = [];
+
+    front(true);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(5_100);
+    expect(astir()).toBeGreaterThanOrEqual(1);
+
+    front(false);
+    window.dispatchEvent(new Event("blur"));
+    await settle();
+    ipc.calls = [];
+    await vi.advanceTimersByTimeAsync(28_000);
+    expect(astir()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(2_500);
+    expect(astir()).toBe(1);
+  });
+
+  it("does not glance again while a glance waits for its answer, until it is given up at sixty seconds", async () => {
+    front(true);
+    let asked = 0;
+    ipc.answer = (cmd) => {
+      if (cmd === "sync_state") return Promise.resolve({ ...state });
+      if (cmd === "folder_astir")
+        return ++asked === 1 ? Promise.resolve("one") : new Promise(() => {});
+      return Promise.resolve({ carried: "same", undecided: [] });
+    };
+    carried = carrying(() => {});
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_100);
+    const first = astir();
+    expect(first).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(55_000);
+    expect(astir()).toBe(first);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(astir()).toBe(first + 1);
+  });
+
+  it("does not glance while a round is running", async () => {
+    front(true);
+    ipc.answer = (cmd) => {
+      if (cmd === "sync_state") return Promise.resolve({ ...state });
+      if (cmd === "folder_astir") return Promise.resolve("one");
+      return new Promise(() => {});
+    };
+    carried = carrying(() => {});
+    await settle();
+    const during = astir();
+
+    await vi.advanceTimersByTimeAsync(55_000);
+
+    expect(sent("sync_now").length).toBeGreaterThanOrEqual(1);
+    expect(astir()).toBe(during);
+  });
+
+  it("sends no glance once it was stopped", async () => {
+    front(true);
+    folderAt({ now: "one" });
+    carried = carrying(() => {});
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_100);
+
+    carried.stop();
+    carried = undefined;
+    ipc.calls = [];
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(astir()).toBe(0);
   });
 });
