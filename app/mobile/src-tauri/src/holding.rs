@@ -83,7 +83,7 @@ fn opened() -> Result<Ledger, String> {
 }
 
 // The log's word wins; before it names the cloud, the key a computer handed this phone opens it.
-fn sealed_of(
+pub(crate) fn sealed_of(
     state: &State,
     config: &Config,
     paths: &Paths,

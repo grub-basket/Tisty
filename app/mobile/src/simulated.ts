@@ -1,18 +1,20 @@
-import type {
-  Admission,
-  AnswerOf,
-  ArgsOf,
-  Attached,
-  Bridge,
-  Drawn,
-  Folder,
-  List,
-  Name,
-  Paper,
-  Photo,
-  Standing,
-  Task,
-  Urgency,
+import {
+  type AnswerOf,
+  type ArgsOf,
+  type Attached,
+  type Bridge,
+  type Drawn,
+  type Folder,
+  type List,
+  type Name,
+  type Paper,
+  type Photo,
+  SCAN,
+  SCAN_ASK,
+  SCAN_CANCEL,
+  type Standing,
+  type Task,
+  type Urgency,
 } from "./bridge";
 import { civilOf, midnight } from "./when";
 
@@ -26,6 +28,7 @@ export interface Options {
   readonly offline?: boolean;
   readonly joined?: boolean;
   readonly needs?: string | null;
+  readonly unwritable?: boolean;
   readonly pace?: number;
   readonly now?: () => Date;
 }
@@ -264,7 +267,7 @@ export const simulate = (options: Options = {}): Simulation => {
 
   const known = (id: string): Task => {
     const one = tasks.get(id);
-    if (!one) throw { code: "noSuchTask", name: id };
+    if (!one) throw { code: "notATaskId" };
     return one;
   };
 
@@ -274,48 +277,32 @@ export const simulate = (options: Options = {}): Simulation => {
     return one;
   };
 
-  const standing = (): Standing => {
-    const all = [...docs.values()];
-    const kept = all.flatMap((one) => one.attached).filter((one) => one.here);
-    return {
-      cloud: joined ? "m•••@gmail.com" : null,
-      provider: joined ? "google" : null,
-      device: "Pixel 8",
-      synced_at: syncedAt,
-      docs: all.length,
-      docs_bytes: 3_100_000,
-      kept: kept.length,
-      kept_bytes: kept.reduce((sum, one) => sum + one.bytes, 0),
-      reminders: "allowed",
-      version: "1.59.0",
-      needs: options.needs ?? null,
-      waiting,
-    };
-  };
+  const standing = (): Standing => ({
+    cloud: joined ? "mario@dav.example" : null,
+    device: "Pixel 8",
+    synced_at: syncedAt,
+    tasks: tasks.size,
+    docs: docs.size,
+  });
 
   const paper = (one: Doc): Paper => ({
     id: one.id,
     title: one.title,
     folder: one.folder,
     edited: one.edited,
-    attachments: one.attached.length,
   });
 
   const shown = ({ in: _in, ...one }: Held): Attached => one;
 
-  const bring = async ({ reference, progress }: ArgsOf<"phone_bring">): Promise<Attached> => {
+  const bring = async ({ reference }: ArgsOf<"phone_bring">): Promise<Attached> => {
     const holder = [...docs.values()].find((one) =>
       one.attached.some((held) => held.reference === reference),
     );
     const held = holder?.attached.find((one) => one.reference === reference);
-    if (!holder || !held) return refused("noSuchAttachment", reference);
+    if (!holder || !held) return refused("cannotRead", reference);
     if (held.here) return shown(held);
-    if (offline) return refused("offline");
-    const parts = 8;
-    for (let part = 1; part <= parts; part += 1) {
-      await later(null, pace / 2);
-      progress({ got: Math.round((held.bytes * part) / parts), of: held.bytes });
-    }
+    if (offline) return refused("cloudNotNow");
+    await later(null, pace * 4);
     const kept = { ...held, here: true };
     docs.set(holder.id, {
       ...holder,
@@ -324,20 +311,17 @@ export const simulate = (options: Options = {}): Simulation => {
     return shown(kept);
   };
 
-  const round = async ({ coming }: ArgsOf<"phone_round">) => {
-    if (options.needs) return refused("needs", options.needs);
-    if (offline) return refused("offline");
-    const of = docs.size;
-    for (let done = 1; coming && done <= of; done += 1) {
-      await later(null, pace / 2);
-      coming({ done, of });
-    }
-    await later(null);
-    const carried = waiting > 0 ? "sent" : "none";
+  const round = async () => {
+    if (options.needs) return refused("syncNeeds", options.needs);
+    if (offline) return refused("cloudNotNow");
+    await later(null, pace * 3);
+    const carried = waiting > 0 ? "sent" : "same";
     waiting = 0;
     syncedAt = now().toISOString();
-    return { carried, refused: null };
+    return { carried, refused: null, deferred: null };
   };
+
+  let asked = 0;
 
   const answers: { [N in Name]: (args: ArgsOf<N>) => AnswerOf<N> | Promise<AnswerOf<N>> } = {
     phone_standing: () => standing(),
@@ -346,7 +330,6 @@ export const simulate = (options: Options = {}): Simulation => {
     phone_complete: ({ id }) =>
       written({ ...known(id), status: "done", completed_at: now().toISOString() }),
     phone_reopen: ({ id }) => written({ ...known(id), status: "open", completed_at: undefined }),
-    phone_undo: ({ id }) => written({ ...known(id), status: "open", completed_at: undefined }),
     phone_step: ({ id, step, done }) => {
       const one = known(id);
       return written({
@@ -363,20 +346,32 @@ export const simulate = (options: Options = {}): Simulation => {
       return { ...rest, place, attachments: attached.map(shown) };
     },
     phone_bring: bring,
-    phone_open: () => undefined,
+    phone_open: () => null,
     phone_round: round,
-    phone_join_scan: () => later("tisty-join:simulated"),
-    phone_join_ask: () => {
-      if (offline) throw { code: "offline" };
-      return later({ name: "Pixel 8", cloud: "m•••@gmail.com", provider: "google" });
+    phone_scan: ({ said }) => {
+      if (!said.startsWith("TISTYJOIN1.")) throw { code: "joinUnreadable" };
+      return { provider: "webdav", email: "mario@dav.example", until: now().getTime() + 300_000 };
     },
-    phone_join_wait: async (): Promise<Admission> => {
-      await later(null, pace * 6);
+    phone_join: ({ password }) => {
+      if (offline) throw { code: "cloudNotNow" };
+      if (!password) throw { code: "joinWrongPassword" };
+      asked = 0;
+      return later(null);
+    },
+    phone_joined: async () => {
+      asked += 1;
+      await later(null);
+      if (asked < 3) return false;
       joined = true;
-      return "in";
+      return true;
     },
-    phone_join_cancel: () => undefined,
-    phone_store: () => undefined,
+    reminders_book: () => [...tasks.values()].filter((one) => one.status === "open").length,
+    reminders_standing: () => ({ notifications: "granted", shows: true, exact: true }),
+    reminders_ask: () => ({ notifications: "granted", shows: true, exact: true }),
+    reminders_opened: () => null,
+    [SCAN_ASK]: () => ({ camera: "granted" }),
+    [SCAN]: () => later({ content: "TISTYJOIN1.simulated" }, pace * 4),
+    [SCAN_CANCEL]: () => null,
   };
 
   const bridge: Bridge = async (name, args) => {

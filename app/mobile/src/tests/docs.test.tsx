@@ -68,7 +68,6 @@ const paper = (
   title,
   edited,
   folder,
-  attachments: 0,
 });
 
 describe("chosen", () => {

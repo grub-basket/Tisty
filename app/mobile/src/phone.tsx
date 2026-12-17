@@ -20,6 +20,7 @@ export interface Phone {
   readonly syncing: boolean;
   readonly synced: Synced;
   readonly trouble: Refusal | null;
+  readonly needs: string | null;
   readonly turn: number;
   readonly toast: Toast | null;
   readonly lists: readonly List[];
@@ -41,6 +42,12 @@ export const usePhone = (): Phone => {
 const SYNC_AFTER_WRITE = 1500;
 const TOAST_FOR = 5000;
 
+const UNREACHED = new Set(["offline", "cloudNotNow"]);
+const NEEDS = "syncNeeds";
+
+// Reminders come with the shell's reminders; until then a write goes on without them.
+const booked = () => void call("reminders_book", {}).catch(() => undefined);
+
 const online = (): boolean => typeof navigator === "undefined" || navigator.onLine !== false;
 
 export const PhoneProvider = ({ children }: { children: ReactNode }) => {
@@ -49,6 +56,7 @@ export const PhoneProvider = ({ children }: { children: ReactNode }) => {
   const [syncing, setSyncing] = useState(false);
   const [synced, setSynced] = useState<Synced>(null);
   const [trouble, setTrouble] = useState<Refusal | null>(null);
+  const [needs, setNeeds] = useState<string | null>(null);
   const [turn, setTurn] = useState(0);
   const [toast, setToast] = useState<Toast | null>(null);
   const [lists, remember] = useState<readonly List[]>([]);
@@ -72,14 +80,18 @@ export const PhoneProvider = ({ children }: { children: ReactNode }) => {
     setSyncing(true);
     try {
       const settled = await call("phone_round", {});
-      setOffline(false);
-      setTrouble(settled.refused ?? null);
-      setSynced(settled.carried === "none" ? "nothing" : "came");
+      const stuck = settled.refused ?? null;
+      setOffline(settled.deferred?.reason === "offline" || UNREACHED.has(stuck?.code ?? ""));
+      setNeeds(stuck?.code === NEEDS ? (stuck.name ?? "") : null);
+      setTrouble(stuck && !UNREACHED.has(stuck.code) && stuck.code !== NEEDS ? stuck : null);
+      setSynced(settled.carried === "same" || settled.carried === "none" ? "nothing" : "came");
       setTurn((one) => one + 1);
+      booked();
     } catch (thrown) {
       const refusal = refusalOf(thrown);
-      if (refusal.code === "offline") setOffline(true);
-      else if (refusal.code !== "needs") setTrouble(refusal);
+      if (UNREACHED.has(refusal.code)) setOffline(true);
+      else if (refusal.code === NEEDS) setNeeds(refusal.name ?? "");
+      else setTrouble(refusal);
     } finally {
       busy.current = false;
       setSyncing(false);
@@ -88,6 +100,7 @@ export const PhoneProvider = ({ children }: { children: ReactNode }) => {
   }, [reload]);
 
   const wrote = useCallback(() => {
+    booked();
     void reload().catch(() => undefined);
     clearTimeout(soon.current);
     soon.current = setTimeout(() => void sync(), SYNC_AFTER_WRITE);
@@ -127,6 +140,7 @@ export const PhoneProvider = ({ children }: { children: ReactNode }) => {
       syncing,
       synced,
       trouble,
+      needs,
       turn,
       toast,
       lists,
@@ -136,7 +150,21 @@ export const PhoneProvider = ({ children }: { children: ReactNode }) => {
       tell,
       reload,
     }),
-    [standing, offline, syncing, synced, trouble, turn, toast, lists, sync, wrote, tell, reload],
+    [
+      standing,
+      offline,
+      syncing,
+      synced,
+      trouble,
+      needs,
+      turn,
+      toast,
+      lists,
+      sync,
+      wrote,
+      tell,
+      reload,
+    ],
   );
   return <Context.Provider value={phone}>{children}</Context.Provider>;
 };

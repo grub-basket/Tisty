@@ -1,21 +1,29 @@
-import { describe, expect, it, vi } from "vitest";
-import type { Progress } from "../bridge";
+import { describe, expect, it } from "vitest";
+import { SCAN, SCAN_ASK } from "../bridge";
 import { simulate } from "../simulated";
 
 describe("the simulated phone", () => {
-  it("completes without a network, writes and counts what waits", async () => {
+  it("completes without a network and counts what waits", async () => {
     const sim = simulate({ offline: true, pace: 0 });
     const done = await sim.bridge("phone_complete", { id: "t3" });
     expect(done.status).toBe("done");
     expect(sim.tasks.get("t3")?.status).toBe("done");
     expect(sim.waiting()).toBe(1);
-    expect((await sim.bridge("phone_standing", {})).waiting).toBe(1);
+    expect((await sim.bridge("phone_standing", {})).tasks).toBe(sim.tasks.size);
+  });
+
+  it("reopens a task it completed", async () => {
+    const sim = simulate({ pace: 0 });
+    await sim.bridge("phone_complete", { id: "t3" });
+    const back = await sim.bridge("phone_reopen", { id: "t3" });
+    expect(back.status).toBe("open");
+    expect(sim.tasks.get("t3")?.status).toBe("open");
   });
 
   it("refuses a round without a network and keeps what waits", async () => {
     const sim = simulate({ offline: true, pace: 0 });
     await sim.bridge("phone_complete", { id: "t3" });
-    await expect(sim.bridge("phone_round", {})).rejects.toMatchObject({ code: "offline" });
+    await expect(sim.bridge("phone_round", {})).rejects.toMatchObject({ code: "cloudNotNow" });
     expect(sim.waiting()).toBe(1);
   });
 
@@ -26,40 +34,71 @@ describe("the simulated phone", () => {
     const settled = await sim.bridge("phone_round", {});
     expect(settled.carried).toBe("sent");
     expect(sim.waiting()).toBe(0);
-    expect((await sim.bridge("phone_round", {})).carried).toBe("none");
+    expect((await sim.bridge("phone_round", {})).carried).toBe("same");
   });
 
-  it("reports progress when it brings an attachment and keeps it here", async () => {
+  it("keeps an attachment here once it is brought", async () => {
     const sim = simulate({ pace: 0 });
     const reference = "attachments/muro-de-la-ducha.jpg";
-    const seen: Progress[] = [];
-    const kept = await sim.bridge("phone_bring", { reference, progress: (at) => seen.push(at) });
+    const kept = await sim.bridge("phone_bring", { reference });
 
     expect(kept.here).toBe(true);
-    expect(seen.length).toBeGreaterThan(1);
-    expect(seen[seen.length - 1]).toEqual({ got: kept.bytes, of: kept.bytes });
-    expect(seen.map((one) => one.got)).toEqual(
-      [...seen.map((one) => one.got)].sort((a, b) => a - b),
-    );
     const doc = await sim.bridge("phone_doc", { id: "d1" });
     expect(doc.attachments.find((one) => one.reference === reference)?.here).toBe(true);
   });
 
   it("does not bring an attachment without a network", async () => {
     const sim = simulate({ offline: true, pace: 0 });
-    const progress = vi.fn();
     await expect(
-      sim.bridge("phone_bring", { reference: "attachments/muro-de-la-ducha.jpg", progress }),
-    ).rejects.toMatchObject({ code: "offline" });
-    expect(progress).not.toHaveBeenCalled();
+      sim.bridge("phone_bring", { reference: "attachments/muro-de-la-ducha.jpg" }),
+    ).rejects.toMatchObject({ code: "cloudNotNow" });
   });
 
-  it("refuses the round with needs when the desktop is newer", async () => {
+  it("refuses the round with syncNeeds when the desktop is newer", async () => {
     const sim = simulate({ needs: "1.60.0", pace: 0 });
     await expect(sim.bridge("phone_round", {})).rejects.toMatchObject({
-      code: "needs",
+      code: "syncNeeds",
       name: "1.60.0",
     });
-    expect((await sim.bridge("phone_standing", {})).needs).toBe("1.60.0");
+  });
+
+  it("reads a join code only with its prefix", async () => {
+    const sim = simulate({ joined: false, pace: 0 });
+    await expect(sim.bridge("phone_scan", { said: "hello" })).rejects.toMatchObject({
+      code: "joinUnreadable",
+    });
+    const scanned = await sim.bridge("phone_scan", { said: "TISTYJOIN1.abc" });
+    expect(scanned.provider).toBe("webdav");
+  });
+
+  it("refuses an empty password and offline joins", async () => {
+    const sim = simulate({ joined: false, pace: 0 });
+    await expect(sim.bridge("phone_join", { password: "" })).rejects.toMatchObject({
+      code: "joinWrongPassword",
+    });
+    sim.offline(true);
+    await expect(sim.bridge("phone_join", { password: "x" })).rejects.toMatchObject({
+      code: "cloudNotNow",
+    });
+  });
+
+  it("joins on the third ask and then stands with a cloud", async () => {
+    const sim = simulate({ joined: false, pace: 0 });
+    expect((await sim.bridge("phone_standing", {})).cloud).toBeNull();
+    await sim.bridge("phone_join", { password: "secret" });
+    expect(await sim.bridge("phone_joined", {})).toBe(false);
+    expect(await sim.bridge("phone_joined", {})).toBe(false);
+    expect(await sim.bridge("phone_joined", {})).toBe(true);
+    expect((await sim.bridge("phone_standing", {})).cloud).toBeTruthy();
+  });
+
+  it("books reminders for the open tasks and answers the camera", async () => {
+    const sim = simulate({ pace: 0 });
+    const open = [...sim.tasks.values()].filter((one) => one.status === "open").length;
+    expect(await sim.bridge("reminders_book", {})).toBe(open);
+    expect(await sim.bridge(SCAN_ASK, {})).toEqual({ camera: "granted" });
+    expect((await sim.bridge(SCAN, { formats: ["QR_CODE"], windowed: false })).content).toMatch(
+      /^TISTYJOIN1\./,
+    );
   });
 });

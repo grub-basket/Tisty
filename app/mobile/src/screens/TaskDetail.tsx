@@ -5,7 +5,7 @@ import type { Nav } from "../nav";
 import { usePhone } from "../phone";
 import { hueOf, isDone, useLoaded, useTicking } from "../tasks";
 import { civilOf, clock, dayOf, daysFrom } from "../when";
-import { locale, t } from "../words";
+import { locale, plainly, t } from "../words";
 
 type Spec = NonNullable<Task["date"]>;
 
@@ -48,7 +48,7 @@ export const TaskDetail = ({
       set(await call("phone_step", { id: task.id, step: stepId, done }));
       phone.wrote();
     } catch (thrown) {
-      phone.tell({ text: t("mobileRefusal", refusalOf(thrown).code) });
+      phone.tell({ text: plainly(refusalOf(thrown)) });
     }
   };
 
@@ -65,9 +65,7 @@ export const TaskDetail = ({
           {t(from === "today" ? "today" : "lists")}
         </button>
       </header>
-      {loaded.failed && !task && (
-        <p className="empty trouble">{t("mobileRefusal", loaded.failed.code)}</p>
-      )}
+      {loaded.failed && !task && <p className="empty trouble">{plainly(loaded.failed)}</p>}
       {task && (
         <>
           <main className="detail">

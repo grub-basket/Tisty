@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { DocTab, Gear, TasksTab } from "./icons";
 import { type Nav, type Route, type Tab, tabOf, useNav } from "./nav";
 import { PhoneProvider, usePhone } from "./phone";
+import { useReminded } from "./reminded";
 import { Docs } from "./screens/Docs";
 import { Join } from "./screens/Join";
 import { Lists } from "./screens/Lists";
@@ -93,6 +94,10 @@ const Main = () => {
       () => setOpened(true),
     );
   }, [reload, sync]);
+
+  const { open } = nav;
+  const remindedOf = useCallback((id: string) => open({ at: "task", id, from: "today" }), [open]);
+  useReminded(remindedOf, Boolean(phone.standing?.cloud));
 
   if (!opened || !phone.standing) return null;
   if (!phone.standing.cloud) return <Join onIn={() => void reload()} />;

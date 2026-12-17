@@ -1,3 +1,4 @@
+use tisty_core::event::StepRef;
 use tisty_core::model::{Task, TaskId};
 use tisty_core::{Op, State};
 
@@ -53,6 +54,35 @@ pub fn complete<D: Desk>(
 pub fn reopen<D: Desk>(desk: &mut D, id: TaskId) -> Answer<Task> {
     let ops = desk.state().reopening(id);
     desk.commit_all(ops)?;
+    as_it_stands(desk, id)
+}
+
+/// A step already where it was asked to be, or one gone, is left alone.
+pub fn marking(state: &State, id: TaskId, step: &str, done: bool) -> Answer<Option<Op>> {
+    let task = state
+        .tasks
+        .get(&id)
+        .ok_or_else(|| Refusal::of("notATaskId"))?;
+    if !task.is_open() {
+        return Err(Refusal::of("taskClosed"));
+    }
+    let Some(found) = task.steps.iter().find(|one| one.id.to_string() == step) else {
+        return Ok(None);
+    };
+    if found.done == done {
+        return Ok(None);
+    }
+    let d = StepRef { step: found.id };
+    Ok(Some(match done {
+        true => Op::StepDone { id, d },
+        false => Op::StepUndone { id, d },
+    }))
+}
+
+pub fn step_marked<D: Desk>(desk: &mut D, id: TaskId, step: &str, done: bool) -> Answer<Task> {
+    if let Some(op) = marking(desk.state(), id, step, done)? {
+        desk.commit_all(vec![op])?;
+    }
     as_it_stands(desk, id)
 }
 

@@ -2,7 +2,7 @@
 
 <!-- Written by `npm run notices`. Do not edit by hand. -->
 
-The licence texts of the 368 crates named in
+The licence texts of the 369 crates named in
 [THIRD-PARTY-BUNDLED.md](https://github.com/rgdevment/Tisty/blob/main/THIRD-PARTY-BUNDLED.md), each written once with
 the crates that carry it: 249 texts. A text is read in full from the
 crate as it is published, from its licence, copying and notice files and its
@@ -1564,7 +1564,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## Text 19
 
-Carried by `arboard` 3.7.0, `fdeflate` 0.3.7, `half` 2.7.1, `image` 0.25.10, `image-webp` 0.2.5, `miniz_oxide` 0.8.9, `miniz_oxide` 0.9.1, `num-conv` 0.2.2, `pin-project-lite` 0.2.19, `raw-window-handle` 0.6.2, `simdutf8` 0.1.5, `sync_wrapper` 1.0.3, `tauri` 2.13.0, `tauri-plugin-clipboard-manager` 2.5.0, `tauri-plugin-dialog` 2.9.0, `tauri-plugin-fs` 2.8.0, `tauri-plugin-global-shortcut` 2.4.1, `tauri-plugin-notification` 2.8.1, `tauri-plugin-opener` 2.7.3, `tauri-plugin-single-instance` 2.5.5, `tauri-plugin-updater` 2.14.1, `tauri-runtime` 2.13.0, `tauri-runtime-wry` 2.13.0, `tauri-utils` 2.11.0, `tauri-winrt-notification` 0.8.1, `time` 0.3.55, `time-core` 0.1.9.
+Carried by `arboard` 3.7.0, `fdeflate` 0.3.7, `half` 2.7.1, `image` 0.25.10, `image-webp` 0.2.5, `miniz_oxide` 0.8.9, `miniz_oxide` 0.9.1, `num-conv` 0.2.2, `pin-project-lite` 0.2.19, `raw-window-handle` 0.6.2, `simdutf8` 0.1.5, `sync_wrapper` 1.0.3, `tauri` 2.13.0, `tauri-plugin-barcode-scanner` 2.5.3, `tauri-plugin-clipboard-manager` 2.5.0, `tauri-plugin-dialog` 2.9.0, `tauri-plugin-fs` 2.8.0, `tauri-plugin-global-shortcut` 2.4.1, `tauri-plugin-notification` 2.8.1, `tauri-plugin-opener` 2.7.3, `tauri-plugin-single-instance` 2.5.5, `tauri-plugin-updater` 2.14.1, `tauri-runtime` 2.13.0, `tauri-runtime-wry` 2.13.0, `tauri-utils` 2.11.0, `tauri-winrt-notification` 0.8.1, `time` 0.3.55, `time-core` 0.1.9.
 
 ```text
 Apache License
@@ -13342,7 +13342,7 @@ DEALINGS IN THE SOFTWARE.
 
 ## Text 207
 
-Carried by `tauri` 2.13.0, `tauri-plugin-clipboard-manager` 2.5.0, `tauri-plugin-dialog` 2.9.0, `tauri-plugin-fs` 2.8.0, `tauri-plugin-global-shortcut` 2.4.1, `tauri-plugin-notification` 2.8.1, `tauri-plugin-opener` 2.7.3, `tauri-plugin-updater` 2.14.1, `tauri-runtime` 2.13.0, `tauri-runtime-wry` 2.13.0, `tauri-utils` 2.11.0, `tauri-winrt-notification` 0.8.1.
+Carried by `tauri` 2.13.0, `tauri-plugin-barcode-scanner` 2.5.3, `tauri-plugin-clipboard-manager` 2.5.0, `tauri-plugin-dialog` 2.9.0, `tauri-plugin-fs` 2.8.0, `tauri-plugin-global-shortcut` 2.4.1, `tauri-plugin-notification` 2.8.1, `tauri-plugin-opener` 2.7.3, `tauri-plugin-updater` 2.14.1, `tauri-runtime` 2.13.0, `tauri-runtime-wry` 2.13.0, `tauri-utils` 2.11.0, `tauri-winrt-notification` 0.8.1.
 
 ```text
 MIT License

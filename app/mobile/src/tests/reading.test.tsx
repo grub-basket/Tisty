@@ -63,6 +63,34 @@ describe("Reading", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
+  it("shows a plain status when the size of an attachment is not known", async () => {
+    const sim = simulate({ pace: 0 });
+    const bridge = (async (name, args) => {
+      const answer = await sim.bridge(name, args);
+      if (name === "phone_doc") {
+        const doc = answer as Drawn;
+        return { ...doc, attachments: doc.attachments.map((one) => ({ ...one, bytes: null })) };
+      }
+      if (name === "phone_bring") return { ...(answer as Attached), bytes: null };
+      return answer;
+    }) as Bridge;
+    use(bridge);
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: t("docs") }));
+    await user.click(await screen.findByText("Reforma del baño"));
+
+    expect(await screen.findByText(t("mobileAttachSavedPlain"))).toBeTruthy();
+    const away = await screen.findByRole("button", { name: /Muro de la ducha/ });
+    expect(screen.getByText(t("mobileAttachTapPlain"))).toBeTruthy();
+    expect(screen.queryByText(/kB|MB/)).toBeNull();
+
+    await user.click(away);
+
+    await waitFor(() => expect(screen.getAllByText(t("mobileAttachSavedPlain"))).toHaveLength(2));
+    expect(screen.queryByText(t("mobileAttachTapPlain"))).toBeNull();
+  });
+
   it("says it could not download without a connection", async () => {
     const { user } = await read({ offline: true, pace: 0 });
 

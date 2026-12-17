@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { designNamed, dressed, readAs, shell } from "tisty-editor/read";
-import { type Attached, call, type Drawn, type Progress, refusalOf } from "../bridge";
+import { type Attached, call, type Drawn, refusalOf } from "../bridge";
 import { Backward, Download, Forward } from "../icons";
 import type { Nav } from "../nav";
 import { usePhone } from "../phone";
 import { useLoaded } from "../tasks";
 import { weighed } from "../when";
-import { locale, say, t } from "../words";
+import { locale, plainly, say, t } from "../words";
 import { editedSaid } from "./Docs";
 
 const isDark = (): boolean => document.documentElement.dataset.theme === "dark";
@@ -64,18 +64,12 @@ export const Sheet = ({ doc }: { doc: Drawn }) => {
   );
 };
 
-type Fetching =
-  | { readonly at: "idle" }
-  | { readonly at: "loading"; readonly progress: Progress | null }
-  | { readonly at: "failed" };
+type Fetching = { readonly at: "idle" } | { readonly at: "loading" } | { readonly at: "failed" };
 
 const kindOf = (name: string): string => {
   const cut = name.lastIndexOf(".");
   return cut > 0 ? name.slice(cut + 1, cut + 5).toUpperCase() : "";
 };
-
-const percentOf = (progress: Progress | null): number | null =>
-  progress?.of ? Math.min(100, Math.round((progress.got / progress.of) * 100)) : null;
 
 export const AttachmentRow = ({
   one,
@@ -86,24 +80,20 @@ export const AttachmentRow = ({
 }) => {
   const phone = usePhone();
   const [fetching, setFetching] = useState<Fetching>({ at: "idle" });
-  const size = weighed(locale(), one.bytes);
+  const size = one.bytes == null ? null : weighed(locale(), one.bytes);
   const loading = fetching.at === "loading";
-  const percent = loading ? percentOf(fetching.progress) : null;
 
   const act = async () => {
     if (loading) return;
     if (one.here) {
       await call("phone_open", { reference: one.reference }).catch((thrown) =>
-        phone.tell({ text: t("mobileRefusal", refusalOf(thrown).code) }),
+        phone.tell({ text: plainly(refusalOf(thrown)) }),
       );
       return;
     }
-    setFetching({ at: "loading", progress: null });
+    setFetching({ at: "loading" });
     try {
-      const kept = await call("phone_bring", {
-        reference: one.reference,
-        progress: (progress) => setFetching({ at: "loading", progress }),
-      });
+      const kept = await call("phone_bring", { reference: one.reference });
       setFetching({ at: "idle" });
       onHere(kept);
       void phone.reload().catch(() => undefined);
@@ -113,14 +103,16 @@ export const AttachmentRow = ({
   };
 
   const status = one.here
-    ? t("mobileAttachSaved", size)
+    ? size === null
+      ? t("mobileAttachSavedPlain")
+      : t("mobileAttachSaved", size)
     : loading
-      ? percent === null
-        ? t("mobileAttachWaiting")
-        : t("mobileAttachLoading", percent)
+      ? t("mobileAttachWaiting")
       : fetching.at === "failed"
         ? t("mobileAttachFailed")
-        : t("mobileAttachTap", size);
+        : size === null
+          ? t("mobileAttachTapPlain")
+          : t("mobileAttachTap", size);
 
   return (
     <button type="button" className="attachment" aria-busy={loading} onClick={() => void act()}>
@@ -135,12 +127,9 @@ export const AttachmentRow = ({
           <span
             role="progressbar"
             aria-label={t("mobileAttachWaiting")}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent ?? undefined}
-            className={`progress${percent === null ? " unknown" : ""}`}
+            className="progress unknown"
           >
-            <span style={percent === null ? undefined : { width: `${percent}%` }} />
+            <span />
           </span>
         )}
         <span
@@ -183,9 +172,7 @@ export const Reading = ({ nav, id }: { nav: Nav; id: string }) => {
         </button>
         <span className="tag">{t("mobileReadOnly")}</span>
       </header>
-      {loaded.failed && !doc && (
-        <p className="empty trouble">{t("mobileRefusal", loaded.failed.code)}</p>
-      )}
+      {loaded.failed && !doc && <p className="empty trouble">{plainly(loaded.failed)}</p>}
       {doc && (
         <main className="reading">
           {(doc.place || doc.edited) && (

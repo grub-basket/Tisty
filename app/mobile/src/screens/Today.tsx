@@ -4,7 +4,7 @@ import type { Nav } from "../nav";
 import { usePhone } from "../phone";
 import { isDone, TaskRow, useLoaded, useTicking } from "../tasks";
 import { todayLine } from "../when";
-import { locale, perCount, t, type Word } from "../words";
+import { locale, perCount, plainly, t, type Word } from "../words";
 import { OfflineNote, Segmented, SyncPill } from "./TasksHead";
 
 const LATE: readonly Urgency[] = ["late", "overdue"];
@@ -86,9 +86,7 @@ export const Today = ({ nav }: { nav: Nav }) => {
       </header>
       <OfflineNote />
       <main className="scroll">
-        {day.failed && !shown && (
-          <p className="empty trouble">{t("mobileRefusal", day.failed.code)}</p>
-        )}
+        {day.failed && !shown && <p className="empty trouble">{plainly(day.failed)}</p>}
         {shown && bands.length === 0 && <p className="empty">{t("mobileNothingToday")}</p>}
         {bands.map((band) => (
           <section className="band" key={band.name} aria-label={t(band.name)}>

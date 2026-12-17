@@ -25,8 +25,11 @@ tauri-build = { workspace = true }
 # the window's 392 commands, so `tauri` is named here without the workspace's desktop features.
 [dependencies]
 tauri = { version = "2", features = [] }
+# Empty anywhere but a phone; built everywhere so the permission it names is known to every build.
+tauri-plugin-barcode-scanner = "2"
 tisty-carrier.workspace = true
 tisty-core.workspace = true
+tisty-markdown.workspace = true
 tisty-platform.workspace = true
 tisty-reminders.workspace = true
 tisty-session.workspace = true

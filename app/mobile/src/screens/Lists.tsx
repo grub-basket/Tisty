@@ -5,7 +5,7 @@ import type { Nav } from "../nav";
 import { usePhone } from "../phone";
 import { hueOf, tintOf, useLoaded } from "../tasks";
 import { whenOf } from "../when";
-import { locale, perCount, t } from "../words";
+import { locale, perCount, plainly, t } from "../words";
 import { OfflineNote, Segmented } from "./TasksHead";
 
 const LOOSE = "";
@@ -50,9 +50,7 @@ export const Lists = ({ nav }: { nav: Nav }) => {
       </header>
       <OfflineNote />
       <main className="scroll">
-        {photo.failed && !photo.value && (
-          <p className="empty trouble">{t("mobileRefusal", photo.failed.code)}</p>
-        )}
+        {photo.failed && !photo.value && <p className="empty trouble">{plainly(photo.failed)}</p>}
         {shelves.map(({ list, tasks }) => {
           const expanded = open === list.id;
           return (

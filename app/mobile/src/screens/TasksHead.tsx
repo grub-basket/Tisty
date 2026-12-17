@@ -5,12 +5,12 @@ import { clock } from "../when";
 import { locale, t } from "../words";
 
 export const SyncPill = ({ nav }: { nav: Nav }) => {
-  const { standing, offline } = usePhone();
+  const { standing, offline, needs } = usePhone();
   const at = standing?.synced_at ? clock(locale(), new Date(standing.synced_at)) : null;
-  const held = offline || Boolean(standing?.needs);
+  const held = offline || needs !== null;
   const said = offline
     ? t("footOffline")
-    : standing?.needs
+    : needs !== null
       ? t("mobileUnsynced")
       : (at ?? t("mobileNeverSynced"));
   const full = !held && at ? t("syncResultAt", at) : said;

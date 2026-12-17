@@ -1,0 +1,236 @@
+use std::path::Path;
+
+use tisty_core::State;
+use tisty_core::attach;
+use tisty_session::finding::{self, Where};
+use tisty_session::{Desk, Refusal};
+
+use crate::holding::{Phone, sealed_of};
+use crate::tending::said;
+use crate::{Held, away, platform, reaching};
+
+const PIECE_ABOUT: usize = 64 * 1024;
+
+#[derive(serde::Serialize)]
+pub struct Folder {
+    pub id: String,
+    pub name: String,
+    pub color: Option<String>,
+}
+
+#[derive(serde::Serialize)]
+pub struct Paper {
+    pub id: String,
+    pub title: String,
+    pub folder: Option<String>,
+    pub edited: Option<jiff::Timestamp>,
+}
+
+#[derive(serde::Serialize)]
+pub struct Papers {
+    pub folders: Vec<Folder>,
+    pub docs: Vec<Paper>,
+}
+
+#[derive(serde::Serialize)]
+pub struct Attached {
+    pub reference: String,
+    pub name: String,
+    pub bytes: Option<u64>,
+    pub here: bool,
+}
+
+#[derive(serde::Serialize)]
+pub struct Drawn {
+    pub id: String,
+    pub title: String,
+    pub place: Option<String>,
+    pub edited: Option<jiff::Timestamp>,
+    pub design: Option<String>,
+    pub pieces: Vec<String>,
+    pub attachments: Vec<Attached>,
+}
+
+fn titled(title: Option<&String>, file: &str) -> String {
+    title.cloned().unwrap_or_else(|| {
+        Path::new(file).file_stem().map_or_else(
+            || file.to_string(),
+            |stem| stem.to_string_lossy().into_owned(),
+        )
+    })
+}
+
+fn folder_named(state: &State, folder: Option<tisty_core::model::FolderId>) -> Option<String> {
+    folder
+        .and_then(|id| state.folders.get(&id))
+        .map(|one| one.name.clone())
+}
+
+fn attached(state: &State, data: &Path, reference: &str, label: Option<&str>) -> Attached {
+    let key = attach::canonical(reference).unwrap_or_else(|| finding::plain(reference).to_string());
+    let leaf = attach::leaf_of(&key).unwrap_or(&key).to_string();
+    let logged = state.kept.get(&key).map(|(_, bytes)| *bytes);
+    Attached {
+        name: label
+            .map(str::trim)
+            .filter(|one| !one.is_empty())
+            .map_or(leaf, str::to_string),
+        bytes: finding::weight_of(&key, data, None, logged),
+        here: finding::where_it_lies(&key, data, None).is_some(),
+        reference: key,
+    }
+}
+
+fn attachments_in(state: &State, data: &Path, body: &str) -> Vec<Attached> {
+    let mut seen = std::collections::BTreeSet::new();
+    tisty_core::refs::extract(body)
+        .into_iter()
+        .filter(|one| attach::names_an_attachment(&one.target))
+        .filter(|one| seen.insert(one.target.clone()))
+        .map(|one| attached(state, data, &one.target, one.label.as_deref()))
+        .collect()
+}
+
+// The whole digest the log wrote down answers for the file, or else the few bits its name carries.
+fn vouches(at: &Path, reference: &str, avowed: Option<&str>) -> Option<bool> {
+    let leaf = attach::leaf_of(reference)?;
+    let (sha256, _) = attach::hashed(at).ok()?;
+    Some(attach::vouched(leaf, &sha256) && avowed.is_none_or(|one| one == sha256))
+}
+
+impl Phone {
+    pub fn papers(&self) -> Result<Papers, String> {
+        self.with(|ledger| {
+            let state = ledger.state();
+            let mut folders: Vec<&tisty_core::model::Folder> =
+                state.folders.values().filter(|one| !one.archived).collect();
+            folders.sort_by(|one, two| one.order.cmp(&two.order));
+            Ok(Papers {
+                folders: folders
+                    .into_iter()
+                    .map(|one| Folder {
+                        id: one.id.to_string(),
+                        name: one.name.clone(),
+                        color: one.color.clone(),
+                    })
+                    .collect(),
+                docs: state
+                    .papers()
+                    .filter(|kept| !state.held_away(kept))
+                    .map(|kept| Paper {
+                        id: kept.id.to_string(),
+                        title: titled(kept.title.as_ref(), &kept.file),
+                        folder: kept.folder.map(|id| id.to_string()),
+                        edited: kept.wrote.or(kept.made),
+                    })
+                    .collect(),
+            })
+        })
+    }
+
+    pub fn doc(&self, id: &str) -> Result<Drawn, String> {
+        self.with(|ledger| {
+            let state = ledger.state();
+            let kept = state
+                .docs
+                .values()
+                .find(|one| one.id.to_string() == id)
+                .ok_or_else(|| said(Refusal::about("noSuchDoc", id)))?;
+            let body =
+                tisty_session::reading::doc(&ledger.paths().docs(), id, || true).map_err(said)?;
+            let read = tisty_markdown::read(&body);
+            Ok(Drawn {
+                id: id.to_string(),
+                title: titled(kept.title.as_ref(), &kept.file),
+                place: folder_named(state, kept.folder),
+                edited: kept.wrote.or(kept.made),
+                design: tisty_markdown::front::laid(&body).design,
+                pieces: tisty_markdown::pieces(&read, PIECE_ABOUT),
+                attachments: attachments_in(state, ledger.paths().data(), &body),
+            })
+        })
+    }
+
+    fn looking(&self, reference: &str) -> Result<(Where, Attached), String> {
+        self.with(|ledger| {
+            let paths = ledger.paths().clone();
+            let at = tisty_carrier::cloud_of(ledger.config().sync.as_ref())
+                .cloned()
+                .ok_or("this phone has no cloud yet")?;
+            let sealed = sealed_of(ledger.state(), ledger.config(), &paths)?;
+            let carrier = reaching::carrier(
+                &paths,
+                &at,
+                sealed
+                    .as_ref()
+                    .map(|(cloud, named)| (cloud.as_str(), named.as_str())),
+            )?;
+            let home = tisty_carrier::Here::of(&paths, ledger.config());
+            let found = Where::looking(
+                &paths,
+                ledger.state(),
+                None,
+                Some((carrier, home)),
+                reference,
+            );
+            Ok((
+                found,
+                attached(ledger.state(), paths.data(), reference, None),
+            ))
+        })
+    }
+
+    // Alone as a round is, yet without the store's lock: a tick on the phone never waits on the network.
+    pub fn bring(&self, reference: &str) -> Result<Attached, String> {
+        if !attach::names_an_attachment(reference) {
+            return Err(said(Refusal::about("cannotRead", reference.to_string())));
+        }
+        let _alone = self.alone();
+        platform::reach_ready()?;
+        let (at, named) = self.looking(reference)?;
+        finding::handed_over_with(&named.reference, &at, &vouches).map_err(said)?;
+        tisty_core::lately::used(&at.reached, &named.reference);
+        self.with(|ledger| {
+            Ok(attached(
+                ledger.state(),
+                ledger.paths().data(),
+                &named.reference,
+                Some(&named.name),
+            ))
+        })
+    }
+
+    pub fn open(&self, reference: &str) -> Result<(), String> {
+        let found = self.with(|ledger| {
+            let key = attach::canonical(reference)
+                .ok_or_else(|| said(Refusal::about("cannotRead", reference.to_string())))?;
+            finding::where_it_lies(&key, ledger.paths().data(), None)
+                .ok_or_else(|| said(Refusal::about("heldAway", key)))
+        })?;
+        platform::show(&found)
+    }
+}
+
+#[tauri::command]
+pub async fn phone_papers(phone: Held<'_>) -> Result<Papers, String> {
+    away(&phone, Phone::papers).await
+}
+
+#[tauri::command]
+pub async fn phone_doc(phone: Held<'_>, id: String) -> Result<Drawn, String> {
+    away(&phone, move |phone| phone.doc(&id)).await
+}
+
+#[tauri::command]
+pub async fn phone_bring(phone: Held<'_>, reference: String) -> Result<Attached, String> {
+    away(&phone, move |phone| phone.bring(&reference)).await
+}
+
+#[tauri::command]
+pub async fn phone_open(phone: Held<'_>, reference: String) -> Result<(), String> {
+    away(&phone, move |phone| phone.open(&reference)).await
+}
+
+#[cfg(test)]
+#[path = "papers_test.rs"]
+mod tests;

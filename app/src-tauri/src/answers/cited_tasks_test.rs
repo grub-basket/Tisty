@@ -1,6 +1,7 @@
 use super::*;
 use tisty_core::event::{DeviceId, Event, StepAdd, TaskAdd};
-use tisty_core::model::StepId;
+use tisty_core::model::{StepId, TaskId};
+use tisty_core::{Op, State};
 
 fn ev(ms: i64, op: Op) -> Event {
     Event::new(

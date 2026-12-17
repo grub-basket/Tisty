@@ -7,27 +7,18 @@ export type Refusal = { readonly code: string; readonly name?: string };
 
 export type Photo = Pick<Snapshot, "tasks" | "total" | "lists" | "standings">;
 
-export type Reminders = "allowed" | "asked" | "denied";
-
 export interface Standing {
-  readonly cloud?: string | null;
-  readonly provider?: string | null;
   readonly device: string;
+  readonly cloud?: string | null;
   readonly synced_at?: string | null;
+  readonly tasks: number;
   readonly docs: number;
-  readonly docs_bytes: number;
-  readonly kept: number;
-  readonly kept_bytes: number;
-  readonly reminders: Reminders;
-  readonly version: string;
-  readonly needs?: string | null;
-  readonly waiting: number;
 }
 
 export interface Folder {
   readonly id: string;
   readonly name: string;
-  readonly color?: string;
+  readonly color?: string | null;
 }
 
 export interface Paper {
@@ -35,7 +26,6 @@ export interface Paper {
   readonly title: string;
   readonly folder?: string | null;
   readonly edited?: string | null;
-  readonly attachments: number;
 }
 
 export interface Papers {
@@ -46,7 +36,7 @@ export interface Papers {
 export interface Attached {
   readonly reference: string;
   readonly name: string;
-  readonly bytes: number;
+  readonly bytes?: number | null;
   readonly here: boolean;
 }
 
@@ -60,25 +50,34 @@ export interface Drawn {
   readonly attachments: readonly Attached[];
 }
 
-export type Progress = { readonly got: number; readonly of?: number };
-
-export interface Asked {
-  readonly name: string;
-  readonly cloud: string;
+export interface Scanned {
   readonly provider: string;
+  readonly email: string;
+  readonly until: number;
 }
-
-export type Admission = "waiting" | "in" | "refused" | "gone";
 
 export interface Settled {
   readonly carried: string;
   readonly refused?: Refusal | null;
+  readonly deferred?: { readonly reason: string } | null;
 }
 
-export type Coming = { readonly done: number; readonly of: number };
+export interface Reminding {
+  readonly notifications: "granted" | "denied" | "prompt";
+  readonly shows: boolean;
+  readonly exact: boolean;
+}
+
+export type Camera = { readonly camera: string };
+
+export type Seen = { readonly content: string };
 
 type Command<A, R> = { args: A; answer: R };
 type Bare = Record<string, never>;
+
+export const SCAN = "plugin:barcode-scanner|scan";
+export const SCAN_ASK = "plugin:barcode-scanner|request_permissions";
+export const SCAN_CANCEL = "plugin:barcode-scanner|cancel";
 
 export interface Commands {
   phone_standing: Command<Bare, Standing>;
@@ -86,18 +85,22 @@ export interface Commands {
   phone_task: Command<{ id: string }, Task>;
   phone_complete: Command<{ id: string }, Task>;
   phone_reopen: Command<{ id: string }, Task>;
-  phone_undo: Command<{ id: string }, Task>;
   phone_step: Command<{ id: string; step: string; done: boolean }, Task>;
   phone_papers: Command<Bare, Papers>;
   phone_doc: Command<{ id: string }, Drawn>;
-  phone_bring: Command<{ reference: string; progress: (at: Progress) => void }, Attached>;
-  phone_open: Command<{ reference: string }, void>;
-  phone_round: Command<{ coming?: (at: Coming) => void }, Settled>;
-  phone_join_scan: Command<Bare, string | null>;
-  phone_join_ask: Command<{ code: string }, Asked>;
-  phone_join_wait: Command<Bare, Admission>;
-  phone_join_cancel: Command<Bare, void>;
-  phone_store: Command<Bare, void>;
+  phone_bring: Command<{ reference: string }, Attached>;
+  phone_open: Command<{ reference: string }, null>;
+  phone_round: Command<Bare, Settled>;
+  phone_scan: Command<{ said: string }, Scanned>;
+  phone_join: Command<{ password: string }, null>;
+  phone_joined: Command<Bare, boolean>;
+  reminders_book: Command<Bare, number>;
+  reminders_standing: Command<Bare, Reminding>;
+  reminders_ask: Command<Bare, Reminding>;
+  reminders_opened: Command<Bare, string | null>;
+  [SCAN_ASK]: Command<Bare, Camera>;
+  [SCAN]: Command<{ formats: readonly string[]; windowed: boolean }, Seen>;
+  [SCAN_CANCEL]: Command<Bare, null>;
 }
 
 export type Name = keyof Commands;
@@ -121,20 +124,10 @@ export const refusalOf = (thrown: unknown): Refusal => {
 };
 
 const tauri = async (): Promise<Bridge> => {
-  const { Channel, invoke } = await import("@tauri-apps/api/core");
+  const { invoke } = await import("@tauri-apps/api/core");
   return async (name, args) => {
-    const sent: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(args as Record<string, unknown>)) {
-      if (typeof value !== "function") {
-        sent[key] = value;
-        continue;
-      }
-      const channel = new Channel<unknown>();
-      channel.onmessage = value as (message: unknown) => void;
-      sent[key] = channel;
-    }
     try {
-      return await invoke(name, sent);
+      return await invoke(name, args);
     } catch (thrown) {
       throw refusalOf(thrown);
     }
@@ -156,4 +149,10 @@ export const call = async <N extends Name>(name: N, args: ArgsOf<N>): Promise<An
 
 export const use = (one: Bridge): void => {
   chosen = Promise.resolve(one);
+};
+
+export const version = async (): Promise<string> => {
+  if (!inShell()) return "simulated";
+  const { getVersion } = await import("@tauri-apps/api/app");
+  return getVersion();
 };

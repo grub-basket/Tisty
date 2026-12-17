@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from "react";
-import { type Asked, type Coming, call, refusalOf } from "../bridge";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { call, SCAN, SCAN_ASK, SCAN_CANCEL, type Scanned } from "../bridge";
 import { Tick } from "../icons";
 import { t, type Word } from "../words";
 
 type Stage =
   | { readonly at: "intro"; readonly said?: Word | null }
   | { readonly at: "scan" }
-  | { readonly at: "wait"; readonly asked: Asked }
-  | { readonly at: "in"; readonly coming: Coming | null; readonly settled: boolean };
+  | { readonly at: "password"; readonly scanned: Scanned; readonly said?: Word | null }
+  | { readonly at: "wait"; readonly scanned: Scanned }
+  | { readonly at: "in"; readonly settled: boolean };
 
 const ASK_AGAIN = 1500;
 
-const NUMBER: Record<Stage["at"], number> = { intro: 1, scan: 2, wait: 3, in: 3 };
+const NUMBER: Record<Stage["at"], number> = { intro: 1, scan: 2, password: 2, wait: 3, in: 3 };
 
 const Steps = ({ stage }: { stage: Stage }) => {
   const at = NUMBER[stage.at];
@@ -24,8 +25,11 @@ const Steps = ({ stage }: { stage: Stage }) => {
   );
 };
 
+const pause = () => new Promise((done) => setTimeout(done, ASK_AGAIN));
+
 export const Join = ({ onIn }: { onIn: () => void }) => {
   const [stage, setStage] = useState<Stage>({ at: "intro" });
+  const [password, setPassword] = useState("");
   const attempt = useRef(0);
   useEffect(
     () => () => {
@@ -34,46 +38,65 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
     [],
   );
 
-  const cancel = () => {
-    attempt.current += 1;
-    void call("phone_join_cancel", {}).catch(() => undefined);
-    setStage({ at: "intro" });
-  };
-
   // A cancel or a fresh start makes every answer still on its way from an older attempt moot.
-  const scan = async () => {
+  const begun = () => {
     attempt.current += 1;
     const mine = attempt.current;
     const go = (next: Stage) => {
       if (attempt.current === mine) setStage(next);
       return attempt.current === mine;
     };
+    return { mine, go };
+  };
+
+  const cancel = () => {
+    attempt.current += 1;
+    if (stage.at === "scan") void call(SCAN_CANCEL, {}).catch(() => undefined);
+    setPassword("");
+    setStage({ at: "intro" });
+  };
+
+  const scan = async () => {
+    const { go } = begun();
     go({ at: "scan" });
     try {
-      const code = await call("phone_join_scan", {});
-      if (!code) return void go({ at: "intro" });
-      const asked = await call("phone_join_ask", { code });
-      if (!go({ at: "wait", asked })) return;
-      let admission = await call("phone_join_wait", {});
-      while (admission === "waiting" && attempt.current === mine) {
-        await new Promise((done) => setTimeout(done, ASK_AGAIN));
-        if (attempt.current !== mine) return;
-        admission = await call("phone_join_wait", {});
-      }
-      if (attempt.current !== mine) return;
-      if (admission !== "in") {
-        go({ at: "intro", said: admission === "refused" ? "mobileJoinRefused" : "mobileJoinGone" });
-        return;
-      }
-      if (!go({ at: "in", coming: null, settled: false })) return;
-      await call("phone_round", {
-        coming: (coming) => go({ at: "in", coming, settled: false }),
-      }).catch(() => undefined);
-      go({ at: "in", coming: null, settled: true });
+      const asked = await call(SCAN_ASK, {});
+      if (asked.camera !== "granted") return void go({ at: "intro", said: "mobileCameraDenied" });
+      const seen = await call(SCAN, { formats: ["QR_CODE"], windowed: false });
+      const scanned = await call("phone_scan", { said: seen.content });
+      go({ at: "password", scanned });
     } catch (thrown) {
-      const refusal = refusalOf(thrown);
-      go({ at: "intro", said: refusal.code === "offline" ? "footOffline" : "mobileJoinGone" });
+      const cancelled = String((thrown as { code?: unknown })?.code ?? thrown).includes("cancel");
+      go({ at: "intro", said: cancelled ? null : "mobileJoinUnusable" });
     }
+  };
+
+  const join = async (event: FormEvent) => {
+    event.preventDefault();
+    if (stage.at !== "password" || !password) return;
+    const { scanned } = stage;
+    const { mine, go } = begun();
+    go({ at: "wait", scanned });
+    try {
+      await call("phone_join", { password });
+      setPassword("");
+    } catch {
+      go({ at: "password", scanned, said: "mobileJoinPassword" });
+      return;
+    }
+    try {
+      while (!(await call("phone_joined", {}))) {
+        await pause();
+        if (attempt.current !== mine) return;
+      }
+    } catch {
+      go({ at: "intro", said: "mobileJoinGone" });
+      return;
+    }
+    // Let in is let in: the shell already keeps the cloud, even if a cancel came while it answered.
+    if (!go({ at: "in", settled: false })) return onIn();
+    await call("phone_round", {}).catch(() => undefined);
+    go({ at: "in", settled: true });
   };
 
   return (
@@ -124,18 +147,45 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
           </div>
         </>
       )}
+      {stage.at === "password" && (
+        <form className="join-form" onSubmit={(event) => void join(event)}>
+          <main className="join">
+            <h1>{t("mobilePasswordTitle")}</h1>
+            <p>{t("mobilePasswordBody", stage.scanned.email)}</p>
+            <label className="field">
+              <span>{t("mobilePassword")}</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+            {stage.said && (
+              <p role="alert" className="trouble">
+                {t(stage.said)}
+              </p>
+            )}
+          </main>
+          <div className="join-foot">
+            <button type="submit" className="primary" disabled={!password}>
+              {t("mobileContinue")}
+            </button>
+            <button type="button" className="secondary" onClick={cancel}>
+              {t("cancel")}
+            </button>
+          </div>
+        </form>
+      )}
       {stage.at === "wait" && (
         <>
           <main className="join centered">
             <span className="spinner" aria-hidden="true" />
             <h1>{t("mobileWaitTitle")}</h1>
-            <p>{t("mobileWaitBody", stage.asked.name, t("admitTake"))}</p>
+            <p>{t("mobileWaitBody", t("mobileThisPhone"), t("admitTake"))}</p>
             <div className="who">
               <div>
-                <strong>{t("mobileCloud")}:</strong> {stage.asked.cloud}
-              </div>
-              <div>
-                <strong>{t("mobileThisDevice")}:</strong> {stage.asked.name}
+                <strong>{t("mobileCloud")}:</strong> {stage.scanned.email}
               </div>
             </div>
           </main>
@@ -158,24 +208,14 @@ export const Join = ({ onIn }: { onIn: () => void }) => {
               <div className="first-sync">
                 <span className="first-sync-line">
                   <span>{t("mobileFirstSync")}</span>
-                  {stage.coming && <span>{t("mobileOf", stage.coming.done, stage.coming.of)}</span>}
                 </span>
                 <span
                   role="progressbar"
                   aria-label={t("mobileFirstSync")}
-                  aria-valuemin={0}
-                  aria-valuemax={stage.coming?.of}
-                  aria-valuenow={stage.coming?.done}
-                  className={`progress${stage.coming ? "" : " unknown"}`}
+                  className="progress unknown"
                   style={{ height: 6 }}
                 >
-                  <span
-                    style={
-                      stage.coming
-                        ? { width: `${(stage.coming.done / stage.coming.of) * 100}%`, height: 6 }
-                        : { height: 6 }
-                    }
-                  />
+                  <span style={{ height: 6 }} />
                 </span>
               </div>
             )}

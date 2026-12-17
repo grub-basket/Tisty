@@ -187,7 +187,7 @@ written once with the crates that carry it.
 | `w3c-keyname` | 2.2.8 | MIT |
 | `zustand` | 5.1.0 | MIT |
 
-## In the core (368 crates)
+## In the core (369 crates)
 
 | Crate | Version | Licence |
 | --- | --- | --- |
@@ -465,6 +465,7 @@ written once with the crates that carry it.
 | `tao` | 0.38.0 | Apache-2.0 |
 | `tar` | 0.4.46 | MIT OR Apache-2.0 |
 | `tauri` | 2.13.0 | Apache-2.0 OR MIT |
+| `tauri-plugin-barcode-scanner` | 2.5.3 | Apache-2.0 OR MIT |
 | `tauri-plugin-clipboard-manager` | 2.5.0 | Apache-2.0 OR MIT |
 | `tauri-plugin-dialog` | 2.9.0 | Apache-2.0 OR MIT |
 | `tauri-plugin-fs` | 2.8.0 | Apache-2.0 OR MIT |

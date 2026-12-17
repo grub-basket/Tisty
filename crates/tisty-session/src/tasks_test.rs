@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use tisty_core::event::TaskAdd;
+use tisty_core::event::{StepAdd, TaskAdd};
 use tisty_core::model::{Cadence, DateSpec, Repeat, Status, Unit};
 use ulid::Ulid;
 
@@ -148,4 +148,117 @@ fn the_callback_sees_the_state_before_the_commit_and_the_ops_committed() {
     assert_eq!(status, Status::Open);
     assert_eq!(ops, vec![Op::TaskDone { id, filled: false }]);
     assert_eq!(desk.state().tasks[&id].status, Status::Done);
+}
+
+fn with_step(desk: &mut Ledger, id: TaskId, text: &str) -> Ulid {
+    let step = Ulid::generate();
+    let d = StepAdd {
+        step,
+        text: text.into(),
+        order: "a0".into(),
+    };
+    desk.commit_all(vec![Op::StepAdd { id, d }]).unwrap();
+    step
+}
+
+fn ticked(desk: &Ledger, id: TaskId, step: Ulid) -> bool {
+    desk.state().tasks[&id]
+        .steps
+        .iter()
+        .find(|one| one.id == step)
+        .unwrap()
+        .done
+}
+
+#[test]
+fn a_step_marked_done_comes_back_ticked() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let id = plain(&mut desk);
+    let step = with_step(&mut desk, id, "buy soil");
+
+    let task = step_marked(&mut desk, id, &step.to_string(), true).unwrap();
+
+    assert!(task.steps.iter().any(|one| one.id == step && one.done));
+    assert!(ticked(&desk, id, step));
+}
+
+#[test]
+fn a_ticked_step_marked_undone_comes_back_unticked() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let id = plain(&mut desk);
+    let step = with_step(&mut desk, id, "buy soil");
+    step_marked(&mut desk, id, &step.to_string(), true).unwrap();
+
+    let task = step_marked(&mut desk, id, &step.to_string(), false).unwrap();
+
+    assert!(task.steps.iter().all(|one| !one.done));
+    assert!(!ticked(&desk, id, step));
+}
+
+#[test]
+fn a_step_already_where_it_was_asked_commits_nothing() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let id = plain(&mut desk);
+    let step = with_step(&mut desk, id, "buy soil");
+    let before = desk.state().clone();
+
+    step_marked(&mut desk, id, &step.to_string(), false).unwrap();
+
+    assert_eq!(desk.state(), &before);
+}
+
+#[test]
+fn an_unknown_step_is_left_alone() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let id = plain(&mut desk);
+    let step = with_step(&mut desk, id, "buy soil");
+
+    let task = step_marked(&mut desk, id, &Ulid::generate().to_string(), true).unwrap();
+
+    assert_eq!(task.steps.len(), 1);
+    assert!(!ticked(&desk, id, step));
+    let task = step_marked(&mut desk, id, "not-a-step", true).unwrap();
+    assert!(task.steps.iter().all(|one| !one.done));
+}
+
+#[test]
+fn a_step_of_a_closed_task_is_refused() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+    let id = plain(&mut desk);
+    let step = with_step(&mut desk, id, "buy soil");
+    complete(
+        &mut desk,
+        id,
+        &[],
+        None,
+        noon(jiff::civil::date(2026, 3, 2)),
+        |_, _| {},
+    )
+    .unwrap();
+
+    let refused = step_marked(&mut desk, id, &step.to_string(), true).unwrap_err();
+
+    assert_eq!(refused.code, "taskClosed");
+    assert!(!ticked(&desk, id, step));
+}
+
+#[test]
+fn a_step_of_an_unknown_task_is_refused_as_not_a_task() {
+    let room = tempfile::tempdir().unwrap();
+    let mut desk = desk_in(&room);
+
+    let refused = step_marked(
+        &mut desk,
+        Ulid::generate(),
+        &Ulid::generate().to_string(),
+        true,
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.code, "notATaskId");
 }

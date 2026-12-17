@@ -10,7 +10,7 @@ import { call, type List, type Refusal, refusalOf, type Task } from "./bridge";
 import { Bell, Calendar, Tick } from "./icons";
 import { usePhone } from "./phone";
 import { ringOf, whenOf } from "./when";
-import { locale, t } from "./words";
+import { locale, plainly, t } from "./words";
 
 export const hueOf = (color?: string): string =>
   !color ? "var(--tisty-hue-gray)" : color.startsWith("#") ? color : `var(--tisty-hue-${color})`;
@@ -65,17 +65,17 @@ export const useTicking = (changed: (task: Task) => void) => {
             undo: async () => {
               phone.tell(null);
               try {
-                changed(await call("phone_undo", { id: task.id }));
+                changed(await call("phone_reopen", { id: task.id }));
                 phone.wrote();
               } catch (thrown) {
-                phone.tell({ text: t("mobileRefusal", refusalOf(thrown).code) });
+                phone.tell({ text: plainly(refusalOf(thrown)) });
               }
             },
           });
         }
         phone.wrote();
       } catch (thrown) {
-        phone.tell({ text: t("mobileRefusal", refusalOf(thrown).code) });
+        phone.tell({ text: plainly(refusalOf(thrown)) });
       }
     },
     [changed, phone],

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { use } from "../bridge";
 import { simulate } from "../simulated";
-import { perCount, t } from "../words";
+import { t } from "../words";
 
 describe("without a connection", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -24,7 +24,7 @@ describe("without a connection", () => {
     expect(sim.waiting()).toBe(1);
   });
 
-  it("counts what is queued in Settings and can retry while the device has a network", async () => {
+  it("can retry from Settings while the device has a network", async () => {
     use(simulate({ offline: true, pace: 0 }).bridge);
     const user = userEvent.setup();
     render(<App />);
@@ -37,7 +37,7 @@ describe("without a connection", () => {
     );
     await user.click(screen.getByRole("button", { name: t("keeping") }));
 
-    expect(await screen.findByText(perCount("mobileQueued", 1))).toBeTruthy();
+    expect(await screen.findByText(t("footOffline"))).toBeTruthy();
     const sync = screen.getByRole("button", { name: t("syncNow") }) as HTMLButtonElement;
     expect(sync.disabled).toBe(false);
   });

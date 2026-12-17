@@ -2,128 +2,282 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../App";
-import { type Admission, type Bridge, use } from "../bridge";
+import { type Bridge, type Name, SCAN, SCAN_ASK, SCAN_CANCEL, use } from "../bridge";
 import { simulate } from "../simulated";
 import { t } from "../words";
 
+const SECRET = "hunter2-correct-horse";
+
+type Seen = { name: string; args: unknown };
+type Hooks = Partial<Record<Name, (args: never) => unknown>>;
+
+const boot = (hooks: Hooks = {}) => {
+  const sim = simulate({ joined: false, pace: 0 });
+  const seen: Seen[] = [];
+  const bridge = ((name, args) => {
+    seen.push({ name, args });
+    const hook = hooks[name as Name];
+    return hook ? Promise.resolve(hook(args as never)) : sim.bridge(name, args);
+  }) as Bridge;
+  use(bridge);
+  return { seen, user: userEvent.setup() };
+};
+
+const count = (seen: Seen[], name: string) => seen.filter((one) => one.name === name).length;
+
+const toPassword = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+  return screen.findByLabelText(t("mobilePassword"));
+};
+
+const submit = async (user: ReturnType<typeof userEvent.setup>, word = SECRET) => {
+  const field = await toPassword(user);
+  await user.type(field, word);
+  await user.click(screen.getByRole("button", { name: t("mobileContinue") }));
+};
+
+const later = (ms: number) =>
+  act(async () => {
+    await new Promise((done) => setTimeout(done, ms));
+  });
+
 describe("Join", () => {
   it("offers to authorize this device when it has no cloud", async () => {
-    use(simulate({ joined: false, pace: 0 }).bridge);
+    boot();
     render(<App />);
 
     expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
     expect(screen.getByRole("heading", { name: t("mobileJoinTitle") })).toBeTruthy();
   });
 
-  it("goes through scanning and waiting to authorized", async () => {
-    use(simulate({ joined: false, pace: 0 }).bridge);
-    const user = userEvent.setup();
+  it("goes through scan, password and waiting to authorized with one round", async () => {
+    const { seen, user } = boot();
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    await submit(user);
 
-    expect(await screen.findByRole("heading", { name: t("mobileInTitle") })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: t("mobileInTitle") }, { timeout: 8000 }),
+    ).toBeTruthy();
     expect(screen.getByText(t("mobileSeeTasks"))).toBeTruthy();
+    const order = seen.map((one) => one.name).filter((one) => one !== "phone_standing");
+    expect(order.slice(0, 4)).toEqual([SCAN_ASK, SCAN, "phone_scan", "phone_join"]);
+    await waitFor(() => expect(count(seen, "phone_round")).toBe(1));
+    expect(seen.find((one) => one.name === "phone_scan")?.args).toEqual({
+      said: "TISTYJOIN1.simulated",
+    });
   });
 
-  it("goes back to the start on Cancel and ignores a late answer", async () => {
-    const sim = simulate({ joined: false, pace: 0 });
-    let admit: (one: Admission) => void = () => {};
-    const gate = new Promise<Admission>((done) => {
-      admit = done;
-    });
-    const bridge = ((name, args) =>
-      name === "phone_join_wait" ? gate : sim.bridge(name, args)) as Bridge;
-    use(bridge);
-    const user = userEvent.setup();
+  it("asks for the password for the account that was scanned", async () => {
+    const { user } = boot();
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
-    expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: t("cancel") }));
-    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    await toPassword(user);
 
-    await act(async () => {
-      admit("in");
-      await new Promise((done) => setTimeout(done, 20));
-    });
-
-    await waitFor(() => expect(screen.getByRole("button", { name: t("admitAsk") })).toBeTruthy());
-    expect(screen.queryByRole("heading", { name: t("mobileInTitle") })).toBeNull();
+    expect(screen.getByText(t("mobilePasswordBody", "mario@dav.example"))).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: t("mobileContinue") }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect((screen.getByLabelText(t("mobilePassword")) as HTMLInputElement).type).toBe("password");
   });
 
-  it("keeps waiting while the desktop has not answered and then reaches authorized", async () => {
-    const sim = simulate({ joined: false, pace: 0 });
+  it("sends the password once and never leaves it in the page, the history or a toast", async () => {
+    const { seen, user } = boot();
+    render(<App />);
+
+    await submit(user);
+    await screen.findByRole("heading", { name: t("mobileInTitle") }, { timeout: 8000 });
+
+    const carrying = seen.filter((one) => JSON.stringify(one.args ?? null).includes(SECRET));
+    expect(carrying.map((one) => one.name)).toEqual(["phone_join"]);
+    expect(location.href).not.toContain(SECRET);
+    expect(JSON.stringify(history.state)).not.toContain(SECRET);
+    expect(document.body.textContent).not.toContain(SECRET);
+    expect(document.body.innerHTML).not.toContain(SECRET);
+    expect(screen.queryByRole("status")?.textContent ?? "").not.toContain(SECRET);
+  });
+
+  it("does not show the password while it waits", async () => {
+    const { user } = boot({ phone_joined: () => false });
+    render(<App />);
+
+    await submit(user);
+
+    expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
+    expect(screen.queryByLabelText(t("mobilePassword"))).toBeNull();
+    expect(document.body.innerHTML).not.toContain(SECRET);
+    expect(location.href).not.toContain(SECRET);
+  });
+
+  it("keeps asking while the desktop has not answered and then reaches authorized", async () => {
     let asked = 0;
-    const bridge = ((name, args) => {
-      if (name === "phone_join_wait") {
+    const { user } = boot({
+      phone_joined: () => {
         asked += 1;
-        if (asked === 1) return Promise.resolve("waiting" as Admission);
-      }
-      return sim.bridge(name, args);
-    }) as Bridge;
-    use(bridge);
-    const user = userEvent.setup();
+        return asked >= 2;
+      },
+    });
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
-    expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
+    await submit(user);
 
-    // The screen asks again after a pause of 1.5 s.
     expect(
       await screen.findByRole("heading", { name: t("mobileInTitle") }, { timeout: 8000 }),
     ).toBeTruthy();
     expect(asked).toBe(2);
   });
 
-  it("goes back to the start on Cancel while waiting", async () => {
-    const sim = simulate({ joined: false, pace: 0 });
-    const bridge = ((name, args) => {
-      return name === "phone_join_wait"
-        ? Promise.resolve("waiting" as Admission)
-        : sim.bridge(name, args);
-    }) as Bridge;
-    use(bridge);
-    const user = userEvent.setup();
-    render(<App />);
-
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
-    expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: t("cancel") }));
-    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
-
-    await act(async () => {
-      await new Promise((done) => setTimeout(done, 1900));
-    });
-
-    expect(screen.getByRole("button", { name: t("admitAsk") })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: t("mobileWaitTitle") })).toBeNull();
-  });
-
-  it("does not ask the desktop again after Cancel", async () => {
-    const sim = simulate({ joined: false, pace: 0 });
+  it("goes back to the start on Cancel while waiting and stops asking", async () => {
     let asked = 0;
-    const bridge = ((name, args) => {
-      if (name === "phone_join_wait") {
+    const { user } = boot({
+      phone_joined: () => {
         asked += 1;
-        return Promise.resolve("waiting" as Admission);
-      }
-      return sim.bridge(name, args);
-    }) as Bridge;
-    use(bridge);
-    const user = userEvent.setup();
+        return false;
+      },
+    });
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    await submit(user);
     expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: t("cancel") }));
     expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
     const before = asked;
 
-    await act(async () => {
-      await new Promise((done) => setTimeout(done, 1900));
-    });
+    await later(1900);
 
     expect(asked).toBe(before);
+    expect(screen.queryByRole("heading", { name: t("mobileWaitTitle") })).toBeNull();
+    expect(screen.queryByRole("heading", { name: t("mobileInTitle") })).toBeNull();
+  });
+
+  it("still takes the phone in when the desktop lets it in as Cancel is tapped", async () => {
+    let answer: (joined: boolean) => void = () => {};
+    const { seen, user } = boot({
+      phone_joined: () =>
+        new Promise<boolean>((done) => {
+          answer = done;
+        }),
+    });
+    render(<App />);
+
+    await submit(user);
+    expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
+    const before = count(seen, "phone_standing");
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+    await act(async () => answer(true));
+
+    await waitFor(() => expect(count(seen, "phone_standing")).toBeGreaterThan(before));
+  });
+
+  it("ignores a join that answers after Cancel", async () => {
+    let finish: () => void = () => {};
+    const gate = new Promise<null>((done) => {
+      finish = () => done(null);
+    });
+    const { seen, user } = boot({ phone_join: () => gate });
+    render(<App />);
+
+    await submit(user);
+    expect(await screen.findByRole("heading", { name: t("mobileWaitTitle") })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+    await act(async () => finish());
+    await later(50);
+
+    expect(screen.getByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: t("mobileInTitle") })).toBeNull();
+    expect(count(seen, "phone_round")).toBe(0);
+  });
+
+  it("clears the password on Cancel", async () => {
+    const { user } = boot();
+    render(<App />);
+
+    const field = (await toPassword(user)) as HTMLInputElement;
+    await user.type(field, SECRET);
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+
+    expect((await screen.findByLabelText(t("mobilePassword"))) as HTMLInputElement).toHaveProperty(
+      "value",
+      "",
+    );
+  });
+
+  it("says why when the camera is not allowed", async () => {
+    const { seen, user } = boot({ [SCAN_ASK]: () => ({ camera: "denied" }) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mobileCameraDenied"));
+    expect(count(seen, SCAN)).toBe(0);
+    expect(screen.getByRole("button", { name: t("admitAsk") })).toBeTruthy();
+  });
+
+  it("goes back silently when the scan is cancelled", async () => {
+    const { user } = boot({
+      [SCAN]: () => Promise.reject({ code: "cancelled" }),
+    });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+
+    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("tells the code is no good when it cannot be read", async () => {
+    const { user } = boot({ [SCAN]: () => ({ content: "not a join code" }) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mobileJoinUnusable"));
+  });
+
+  it("cancels the camera when Cancel is tapped while scanning", async () => {
+    const { seen, user } = boot({ [SCAN]: () => new Promise(() => {}) });
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: t("admitAsk") }));
+    expect(await screen.findByRole("heading", { name: t("mobileScanTitle") })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: t("cancel") }));
+
+    expect(await screen.findByRole("button", { name: t("admitAsk") })).toBeTruthy();
+    expect(count(seen, SCAN_CANCEL)).toBe(1);
+  });
+
+  it("stays on the password with a message when the join is refused", async () => {
+    const { user } = boot({ phone_join: () => Promise.reject({ code: "joinWrongPassword" }) });
+    render(<App />);
+
+    await submit(user);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mobileJoinPassword"));
+    expect(screen.getByLabelText(t("mobilePassword"))).toBeTruthy();
+    expect(document.body.textContent).not.toContain(SECRET);
+  });
+
+  it("goes back to the start when the shell loses the join", async () => {
+    const { user } = boot({ phone_joined: () => Promise.reject({ code: "joinGone" }) });
+    render(<App />);
+
+    await submit(user);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(t("mobileJoinGone"));
+    expect(screen.getByRole("button", { name: t("admitAsk") })).toBeTruthy();
+  });
+
+  it("still lets it in when the first round fails", async () => {
+    const { user } = boot({ phone_round: () => Promise.reject({ code: "cloudNotNow" }) });
+    render(<App />);
+
+    await submit(user);
+
+    expect(
+      await screen.findByRole("heading", { name: t("mobileInTitle") }, { timeout: 8000 }),
+    ).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
+    expect(screen.getByRole("button", { name: t("mobileSeeTasks") })).toBeTruthy();
   });
 });

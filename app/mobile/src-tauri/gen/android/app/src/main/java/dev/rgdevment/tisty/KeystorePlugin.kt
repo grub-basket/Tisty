@@ -1,16 +1,21 @@
 package dev.rgdevment.tisty
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
 import java.security.KeyStore
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -21,6 +26,11 @@ import javax.crypto.spec.GCMParameterSpec
 @InvokeArg
 class Bytes {
     lateinit var data: String
+}
+
+@InvokeArg
+class Shown {
+    lateinit var path: String
 }
 
 // Seals the phone's tokens under an AES key the Keystore never lets out; a key gone means what it sealed is lost.
@@ -87,6 +97,26 @@ class KeystorePlugin(private val activity: Activity) : Plugin(activity) {
             invoke.reject("another key sealed it", "lost")
         } catch (e: Exception) {
             invoke.reject("the Keystore did not open: ${e.javaClass.simpleName}", "broke")
+        }
+    }
+
+    // An attachment leaves the app's private folder only as a read grant to the app the person picks.
+    @Command
+    fun show(invoke: Invoke) {
+        val args = invoke.parseArgs(Shown::class.java)
+        try {
+            val file = File(args.path)
+            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file)
+            val kind = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
+            val viewing = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, kind)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            activity.startActivity(Intent.createChooser(viewing, null))
+            invoke.resolve()
+        } catch (e: ActivityNotFoundException) {
+            invoke.reject("no app opens it", "nothingOpensIt")
+        } catch (e: Exception) {
+            invoke.reject("it did not open: ${e.javaClass.simpleName}", "broke")
         }
     }
 

@@ -993,7 +993,19 @@ button {
   font-size: 15px;
 }
 
+button.table-row {
+  width: 100%;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
 .table-row > span:last-child {
+  min-width: 0;
   color: var(--tisty-soft);
   text-align: right;
 }
@@ -1100,7 +1112,38 @@ button {
 }
 
 .join-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   padding: 16px 24px calc(var(--m-bottom) + 16px);
+}
+
+.join-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--tisty-soft);
+}
+
+.field input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--m-fill);
+  font-size: 16px;
+  color: var(--tisty-ink);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .viewfinder {

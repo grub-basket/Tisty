@@ -76,6 +76,17 @@ export const t = (key: Word, name?: string | number, other?: string | number): s
     }),
   );
 
+const CODE = /^[a-z][A-Za-z0-9]*$/;
+
+// A refusal speaks through its code, as on the desktop; the shell's own English never reaches the person.
+export const plainly = (refusal: { code: string; name?: string }): string => {
+  if (CODE.test(refusal.code) && words.exists(refusal.code, { lng: spoken })) {
+    return t(refusal.code as Word, refusal.name);
+  }
+  console.warn("tisty: the shell said", refusal.name ?? refusal.code);
+  return t("mobileFailed");
+};
+
 export const perCount = (key: Counted, count: number): string =>
   String(words.t(key, { lng: spoken, count, replace: { count } }));
 

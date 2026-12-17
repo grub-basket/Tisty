@@ -18,8 +18,8 @@ describe("Undo", () => {
     process.on("unhandledRejection", noted);
     const sim = simulate({ pace: 0 });
     const bridge = ((name, args) =>
-      name === "phone_undo"
-        ? Promise.reject({ code: "noSuchTask", name: "t4" })
+      name === "phone_reopen"
+        ? Promise.reject({ code: "notATaskId" })
         : sim.bridge(name, args)) as Bridge;
     use(bridge);
     const user = userEvent.setup();
@@ -29,7 +29,7 @@ describe("Undo", () => {
     await user.click(await screen.findByRole("button", { name: t("mobileCheckDone", title) }));
     await user.click(await screen.findByRole("button", { name: t("undoIt") }));
 
-    expect(await screen.findByText(t("mobileRefusal", "noSuchTask"))).toBeTruthy();
+    expect(await screen.findByText(t("notATaskId"))).toBeTruthy();
     expect(screen.queryByRole("button", { name: t("undoIt") })).toBeNull();
     await waitFor(() => expect(sim.tasks.get("t4")?.status).toBe("done"));
     await new Promise((done) => setTimeout(done, 20));

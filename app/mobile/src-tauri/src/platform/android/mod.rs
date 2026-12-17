@@ -28,6 +28,11 @@ struct Said {
     cache: PathBuf,
 }
 
+#[derive(serde::Serialize)]
+struct Shown<'a> {
+    path: &'a Path,
+}
+
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Bytes {
     data: String,
@@ -41,6 +46,21 @@ pub fn plugin() -> TauriPlugin<Wry> {
             Ok(())
         })
         .build()
+}
+
+pub fn scanner() -> TauriPlugin<Wry> {
+    tauri_plugin_barcode_scanner::init()
+}
+
+/// Hands the file to the app the person picks; Android asks which when more than one opens it.
+pub fn show(path: &Path) -> Result<(), String> {
+    keystore()
+        .map_err(|e| format!("{e:?}"))?
+        .run_mobile_plugin::<()>("show", Shown { path })
+        .map_err(|e| match e {
+            PluginInvokeError::InvokeRejected(said) => said.code.unwrap_or_default(),
+            other => other.to_string(),
+        })
 }
 
 pub fn started() {

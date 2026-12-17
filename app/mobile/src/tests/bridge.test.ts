@@ -28,14 +28,11 @@ describe("refusalOf", () => {
 
 describe("the Tauri bridge", () => {
   const invoke = vi.fn();
-  class Channel {
-    onmessage: ((message: unknown) => void) | undefined;
-  }
 
   beforeEach(() => {
     vi.resetModules();
     invoke.mockReset();
-    vi.doMock("@tauri-apps/api/core", () => ({ Channel, invoke }));
+    vi.doMock("@tauri-apps/api/core", () => ({ invoke }));
     (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
   });
 
@@ -51,20 +48,18 @@ describe("the Tauri bridge", () => {
     expect(inShell()).toBe(false);
   });
 
-  it("turns a function argument into a Channel and sends the rest as is", async () => {
-    invoke.mockResolvedValue({ carried: "none" });
+  it("sends the name and the arguments to invoke as they are", async () => {
+    invoke.mockResolvedValue({ carried: "same" });
     const { call } = await import("../bridge");
-    const coming = vi.fn();
-    await call("phone_round", { coming });
-
-    expect(invoke).toHaveBeenCalledTimes(1);
-    const [name, sent] = invoke.mock.calls[0];
-    expect(name).toBe("phone_round");
-    expect(sent.coming).toBeInstanceOf(Channel);
-    expect(sent.coming.onmessage).toBe(coming);
-
+    await call("phone_round", {});
     await call("phone_task", { id: "t1" });
-    expect(invoke.mock.calls[1]).toEqual(["phone_task", { id: "t1" }]);
+    await call("phone_step", { id: "t1", step: "s0", done: true });
+
+    expect(invoke.mock.calls).toEqual([
+      ["phone_round", {}],
+      ["phone_task", { id: "t1" }],
+      ["phone_step", { id: "t1", step: "s0", done: true }],
+    ]);
   });
 
   it("throws what the shell refused as a refusal", async () => {

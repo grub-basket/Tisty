@@ -1,47 +1,65 @@
-import { call, type Reminders, type Standing } from "../bridge";
+import { useEffect, useState } from "react";
+import { call, type Reminding, type Standing, version } from "../bridge";
 import { CloudIcon } from "../icons";
 import { usePhone } from "../phone";
-import { clock, weighed } from "../when";
-import { locale, perCount, t, type Word } from "../words";
-
-const CLOUDS: Record<string, string> = {
-  google: "Google Drive",
-  onedrive: "OneDrive",
-  dropbox: "Dropbox",
-  webdav: "WebDAV",
-};
-
-const REMINDERS: Record<Reminders, Word> = {
-  allowed: "mobileRemindersAllowed",
-  asked: "mobileRemindersAsked",
-  denied: "mobileRemindersDenied",
-};
+import { clock } from "../when";
+import { locale, plainly, t, type Word } from "../words";
 
 type Look = { title: string; line: string; tone: "" | "warn" | "busy" };
 
 export const lookOf = (
   standing: Standing,
-  { offline, syncing, synced }: { offline: boolean; syncing: boolean; synced: string | null },
+  {
+    offline,
+    syncing,
+    synced,
+    needs,
+  }: { offline: boolean; syncing: boolean; synced: string | null; needs: string | null },
 ): Look => {
   const at = standing.synced_at ? clock(locale(), new Date(standing.synced_at)) : null;
   const when = at ? t("syncResultAt", at) : t("mobileNeverSynced");
   if (syncing) return { title: t("syncing_"), line: t("mobileSyncingLine"), tone: "busy" };
-  if (standing.needs) return { title: t("mobileUnsynced"), line: t("mobileNewer"), tone: "warn" };
+  if (needs !== null) return { title: t("mobileUnsynced"), line: t("mobileNewer"), tone: "warn" };
   if (offline) return { title: t("footOffline"), line: when, tone: "warn" };
   const line = at && synced === "nothing" ? t("mobileSyncedNothing", at) : when;
   return { title: t("mobileSynced"), line, tone: "" };
 };
 
+const remindersSaid = (one: Reminding | null): Word | null => {
+  if (!one) return null;
+  if (one.shows) return "mobileRemindersAllowed";
+  return one.notifications === "denied" ? "mobileRemindersDenied" : "mobileRemindersAsked";
+};
+
 export const Settings = () => {
   const phone = usePhone();
-  const { standing, offline, syncing, trouble } = phone;
+  const { standing, offline, syncing, trouble, needs } = phone;
+  const [reminding, setReminding] = useState<Reminding | null>(null);
+  const [running, setRunning] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void call("reminders_standing", {})
+      .then((one) => live && setReminding(one))
+      .catch(() => undefined);
+    void version()
+      .then((one) => live && setRunning(one))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   if (!standing) return null;
   const look = lookOf(standing, phone);
   const unplugged = offline && typeof navigator !== "undefined" && navigator.onLine === false;
-  const cantSync = unplugged || syncing || Boolean(standing.needs);
-  const cloud = [CLOUDS[standing.provider ?? ""] ?? standing.provider, standing.cloud]
-    .filter(Boolean)
-    .join(" · ");
+  const cantSync = unplugged || syncing || needs !== null;
+  const reminders = remindersSaid(reminding);
+
+  // Android asks only from a tap, never on its own; once refused, it no longer asks at all.
+  const askable = Boolean(reminding && !reminding.shows && reminding.notifications === "prompt");
+  const ask = async () => {
+    if (!askable) return;
+    setReminding(await call("reminders_ask", {}).catch(() => reminding));
+  };
 
   return (
     <>
@@ -49,13 +67,10 @@ export const Settings = () => {
         <h1 className="title">{t("keeping")}</h1>
       </header>
       <main className="settings-scroll">
-        {standing.needs && (
+        {needs !== null && (
           <div role="alert" className="alert">
-            <strong>{t("mobileUpdateTitle", standing.needs)}</strong>
+            <strong>{t("mobileUpdateTitle", needs)}</strong>
             <span>{t("mobileUpdateBody")}</span>
-            <button type="button" onClick={() => void call("phone_store", {})}>
-              {t("mobileOpenPlay")}
-            </button>
           </div>
         )}
 
@@ -69,12 +84,7 @@ export const Settings = () => {
               <span className="status-line">{look.line}</span>
             </span>
           </div>
-          {offline && standing.waiting > 0 && (
-            <p className="queued">{perCount("mobileQueued", standing.waiting)}</p>
-          )}
-          {trouble && !offline && (
-            <p className="queued trouble">{t("mobileRefusal", trouble.name ?? trouble.code)}</p>
-          )}
+          {trouble && !offline && <p className="queued trouble">{plainly(trouble)}</p>}
           <button
             type="button"
             className="primary"
@@ -89,32 +99,30 @@ export const Settings = () => {
           <h2>{t("mobileThisDevice")}</h2>
           <div className="table-row">
             <span>{t("mobileCloud")}</span>
-            <span>{cloud}</span>
+            <span className="ellipsis">{standing.cloud}</span>
           </div>
           <div className="table-row">
             <span>{t("docs")}</span>
-            <span>
-              {standing.docs} · {weighed(locale(), standing.docs_bytes)}
-            </span>
+            <span>{standing.docs}</span>
           </div>
-          <div className="table-row">
-            <span>{t("mobileKept")}</span>
-            <span>
-              {standing.kept} · {weighed(locale(), standing.kept_bytes)}
-            </span>
-          </div>
-          <div className="table-row">
-            <span>{t("mobileReminders")}</span>
-            <span className={standing.reminders === "allowed" ? "good" : undefined}>
-              {t(REMINDERS[standing.reminders])}
-            </span>
-          </div>
-          <div className="table-row">
-            <span>{t("pdfVersion")}</span>
-            <span>
-              {standing.needs ? t("mobileVersionNewer", standing.version) : standing.version}
-            </span>
-          </div>
+          {reminders && askable && (
+            <button type="button" className="table-row" onClick={() => void ask()}>
+              <span>{t("mobileReminders")}</span>
+              <span>{t(reminders)}</span>
+            </button>
+          )}
+          {reminders && !askable && (
+            <div className="table-row">
+              <span>{t("mobileReminders")}</span>
+              <span className={reminding?.shows ? "good" : undefined}>{t(reminders)}</span>
+            </div>
+          )}
+          {running && (
+            <div className="table-row">
+              <span>{t("pdfVersion")}</span>
+              <span>{needs ? t("mobileVersionNewer", running) : running}</span>
+            </div>
+          )}
         </section>
 
         <p className="note" style={{ margin: "0 4px" }}>
