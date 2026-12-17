@@ -3,6 +3,8 @@ import { arrival, type Clipboard, pastedWords, type Translator } from "../ui/cli
 import edgeChat from "./fixtures/clipboard/edge-chat.dt.json";
 import edgeChatPlain from "./fixtures/clipboard/edge-chat.dt-plain.json";
 import edgePage from "./fixtures/clipboard/edge-page.dt.json";
+import macExcel from "./fixtures/clipboard/mac-excel-table.dt.json";
+import macWord from "./fixtures/clipboard/mac-word-doc.dt.json";
 import conhost from "./fixtures/clipboard/powershell-conhost.dt.json";
 import conhostPlain from "./fixtures/clipboard/powershell-conhost.dt-plain.json";
 
@@ -10,14 +12,14 @@ interface Captured {
   readonly types: readonly string[];
   readonly plain: string;
   readonly html: string;
-  readonly tisty: string;
+  readonly tisty?: string;
 }
 
 const board = (captured: Captured): Clipboard => {
   const held: Record<string, string> = {
     "text/plain": captured.plain,
     "text/html": captured.html,
-    "text/x-tisty-markdown": captured.tisty,
+    "text/x-tisty-markdown": captured.tisty ?? "",
   };
   return { getData: (format) => (captured.types.includes(format) ? (held[format] ?? "") : "") };
 };
@@ -89,5 +91,23 @@ describe("real clipboards", () => {
     expect(arrived.text).toContain(`AggregatorHost ${nb}1956`);
     expect(arrived.text).toContain(`reserved.${nl}${nl}${nb}${nl}Name`);
     expect(arrived.text.endsWith(`PS C:${bs}${bs}harness${bs}${bs}in${bs}>`)).toBe(true);
+  });
+
+  it("the Mac Excel copy arrives as html even though its types include Files, with plain text free of CR", () => {
+    expect(macExcel.types).toContain("Files");
+    const arrived = arrival(board(macExcel));
+    expect(arrived.kind).toBe("html");
+    if (arrived.kind !== "html") return;
+    expect(arrived.html).toBe(macExcel.html);
+    expect(arrived.plain).not.toContain("\r");
+    expect(arrived.plain).toContain("Producto");
+  });
+
+  it("the Mac Word copy arrives as html", () => {
+    const arrived = arrival(board(macWord));
+    expect(arrived.kind).toBe("html");
+    if (arrived.kind !== "html") return;
+    expect(arrived.html).toBe(macWord.html);
+    expect(arrived.plain).not.toContain("\r");
   });
 });

@@ -493,3 +493,70 @@ fn a_typed_list_with_a_keyboard_key_takes_the_formatted_path() {
     assert!(said.starts_with(r"\- pulsa"), "{said:?}");
     assert!(said.contains("Ctrl"), "{said:?}");
 }
+
+#[test]
+fn a_level_one_lettered_marker_stays_as_words_at_the_top() {
+    let out = pasted_html(&word(&[
+        word_item("l0", 1, "1.", "uno"),
+        word_item("l0", 1, "a)", "primero"),
+    ]));
+    let all: Vec<&str> = out.lines().collect();
+    let at = all.iter().position(|l| *l == "a) primero").expect(&out);
+    assert!(at > 0 && !all[at].starts_with(' '), "{out:?}");
+}
+
+#[test]
+fn a_level_two_outline_number_stays_inside_its_item_as_words() {
+    let out = pasted_html(&word(&[
+        word_item("l0", 1, "1.", "uno"),
+        word_item("l0", 2, "1.1.", "Alcance"),
+    ]));
+    let all: Vec<&str> = out.lines().collect();
+    let at = all
+        .iter()
+        .position(|l| l.trim() == "1.1. Alcance")
+        .expect(&out);
+    assert!(all[at].starts_with("   "), "{out:?}");
+}
+
+#[test]
+fn a_level_two_roman_numeral_stays_inside_its_numbered_item() {
+    let out = pasted_html(&word(&[
+        word_item("l0", 1, "1.", "uno"),
+        word_item("l0", 2, "i.", "uno i"),
+        word_item("l0", 2, "ii.", "uno ii"),
+        word_item("l0", 1, "2.", "dos"),
+    ]));
+    let all: Vec<&str> = out.lines().collect();
+    let i = all.iter().position(|l| l.trim() == "i. uno i").expect(&out);
+    let ii = all
+        .iter()
+        .position(|l| l.trim() == "ii. uno ii")
+        .expect(&out);
+    let dos = all.iter().position(|l| *l == "2. dos").expect(&out);
+    assert!(
+        all[i].starts_with("   ") && all[ii].starts_with("   "),
+        "{out:?}"
+    );
+    assert!(i < ii && ii < dos, "{out:?}");
+}
+
+#[test]
+fn a_level_two_lettered_paragraph_with_no_item_before_it_is_a_plain_paragraph() {
+    let out = pasted_html(&word(&[word_item("l0", 2, "c.", "suelto")]));
+    assert_eq!(out, "c. suelto");
+}
+
+#[test]
+fn a_level_two_lettered_paragraph_after_a_level_two_item_is_not_put_inside_it() {
+    let out = pasted_html(&word(&[
+        word_item("l0", 1, "·", "x"),
+        word_item("l0", 2, "o", "y"),
+        word_item("l0", 2, "a)", "z"),
+    ]));
+    let all: Vec<&str> = out.lines().collect();
+    let y = all.iter().position(|l| l.trim() == "- y").expect(&out);
+    let z = all.iter().position(|l| l.trim() == "a) z").expect(&out);
+    let depth = |l: &str| l.len() - l.trim_start().len();
+    assert!(depth(all[z]) <= depth(all[y]), "{out:?}");
+}

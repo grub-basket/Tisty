@@ -58,6 +58,14 @@ fn worded(html: &str) -> Option<String> {
             Marker::Bullet => None,
             Marker::Number(one) => Some(one),
             Marker::Words(said) => {
+                let depth = level.saturating_sub(base).max(1);
+                let under = |last: &&mut Item| level > 1 && last.level < depth && quiet(between);
+                if let Some(last) = run.last_mut().filter(under) {
+                    last.body.push_str(&format!("<p>{said} {body}</p>"));
+                    copied = shut + "</p>".len();
+                    seek = copied;
+                    continue;
+                }
                 if !run.is_empty() {
                     out.push_str(&nested(&run));
                     run.clear();

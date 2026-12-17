@@ -1,0 +1,5 @@
+Producto	Cantidad	Precio	Nota
+Manzanas	12	3500	ácida
+Peras	7	2100	
+Ñandú «raro»	1	0,5	con | barra
+Total		5600,5	

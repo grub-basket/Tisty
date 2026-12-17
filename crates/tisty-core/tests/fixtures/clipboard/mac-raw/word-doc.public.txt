@@ -1,0 +1,15 @@
+Informe de prueba
+Texto con negrita, cursiva y subrayado con acción.
+-	Uno
+o	Uno punto uno
+	Tercer nivel
+o	Uno punto dos
+-	Dos
+1.	Primero
+a.	Primero a
+b.	Primero b
+2.	Segundo
+Nombre	Ciudad	Edad
+Ana	Concepción	34
+Luis	Valparaíso	41
+

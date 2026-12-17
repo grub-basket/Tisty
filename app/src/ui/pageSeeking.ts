@@ -87,9 +87,11 @@ export const rangesIn = (sheet: Element, sought: string): Range[] => {
   );
 };
 
+type Painted = { readonly add: (range: Range) => unknown; readonly clear: () => void };
+
 type Painting = Window & {
-  readonly CSS?: { readonly highlights?: Map<string, unknown> };
-  readonly Highlight?: new (...ranges: Range[]) => unknown;
+  readonly CSS?: { readonly highlights?: Map<string, Painted> };
+  readonly Highlight?: new (...ranges: Range[]) => Painted;
 };
 
 // The page lives in a frame, so the frame's own highlights and rules paint it.
@@ -105,10 +107,20 @@ const painter = (page: Document) => {
     page.head?.append(rules);
   }
   return {
-    paint: (name: string, ranges: Range[]) => highlights.set(name, new Highlight(...ranges)),
+    paint: (name: string, ranges: Range[]) => {
+      const painted = highlights.get(name);
+      if (!painted) {
+        highlights.set(name, new Highlight(...ranges));
+        return;
+      }
+      painted.clear();
+      for (const range of ranges) painted.add(range);
+    },
     wipe: () => {
-      highlights.delete(FOUND);
-      highlights.delete(HERE);
+      for (const name of [FOUND, HERE]) {
+        highlights.get(name)?.clear();
+        highlights.delete(name);
+      }
     },
   };
 };
