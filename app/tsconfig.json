@@ -22,6 +22,8 @@
   },
   "include": [
     "src",
+    "mobile/main.tsx",
+    "mobile/src",
     "../packages/tisty-diagrams/src",
     "../packages/tisty-diagrams/tests",
     "../packages/tisty-editor/src",

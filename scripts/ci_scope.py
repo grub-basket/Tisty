@@ -269,10 +269,15 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         return False
 
     # The phone's shell builds only for Android; its APK job and the crates on Android follow it.
-    if path.startswith("app/mobile/"):
+    if path.startswith(("app/mobile/src-tauri/", "app/mobile/debug/")):
         if path == "app/mobile/src-tauri/Cargo.toml":
             _mark(scope, "deps_rust", "notices")
         _mark(scope, "rust", "rust_fmt")
+        return True
+
+    # The phone's window is linted, built and tested by the window job, as `npm test` runs it.
+    if path.startswith("app/mobile/"):
+        _mark(scope, "window")
         return True
 
     if path.startswith("app/src-tauri/"):

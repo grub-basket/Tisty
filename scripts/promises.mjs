@@ -20,8 +20,8 @@ const projectsOf = (root) => {
 
 const scanned = (root, file) => {
   const path = relative(root, file).split(sep).join("/");
-  if (path.endsWith(".d.ts") || path.startsWith("app/src/tests/")) return null;
-  return /^(app\/src|packages\/[^/]+\/src)\//.test(path) ? path : null;
+  if (path.endsWith(".d.ts") || /^app\/(mobile\/)?src\/tests\//.test(path)) return null;
+  return /^(app\/src|app\/mobile\/src|packages\/[^/]+\/src)\//.test(path) ? path : null;
 };
 
 const withoutPackages = (options) => {

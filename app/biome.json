@@ -10,6 +10,12 @@
       "src/**/*.ts",
       "src/**/*.tsx",
       "src/**/*.css",
+      "mobile/**/*.ts",
+      "mobile/**/*.tsx",
+      "mobile/**/*.css",
+      "!mobile/src-tauri/**",
+      "!mobile/debug/**",
+      "!mobile/dist/**",
       "*.json",
       "!src-tauri/**",
       "!dist/**"

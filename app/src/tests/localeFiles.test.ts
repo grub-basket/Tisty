@@ -123,6 +123,7 @@ describe("the language folders", () => {
       "editing",
       "help",
       "layers",
+      "mobile",
       "relay",
       "relayRecord",
       "tips",
