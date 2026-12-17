@@ -187,20 +187,20 @@ fn two_stores_asked_in_turn_each_get_their_own_ledger() {
 #[test]
 fn a_segment_rewritten_with_the_same_length_and_a_new_time_is_read_again() {
     let one = tempfile::tempdir().unwrap();
-    let other = tempfile::tempdir().unwrap();
     join(one.path(), "uno", "aaaa");
-    join(other.path(), "uno", "bbbb");
     aged(one.path(), 30);
-    aged(other.path(), 30);
     let before = same_as_fresh(one.path());
     assert!(before.named.contains(&id("aaaa")));
 
     let target = segment_of(one.path(), "uno");
-    let swapped = std::fs::read(segment_of(other.path(), "uno")).unwrap();
-    assert_eq!(
-        swapped.len() as u64,
-        std::fs::metadata(&target).unwrap().len()
-    );
+    // Same bytes with the name swapped for one of equal width: the length cannot differ.
+    let original = std::fs::read(&target).unwrap();
+    let swapped = String::from_utf8(original.clone())
+        .unwrap()
+        .replace("aaaa", "bbbb")
+        .into_bytes();
+    assert_ne!(swapped, original);
+    assert_eq!(swapped.len(), original.len());
     std::fs::write(&target, swapped).unwrap();
     std::fs::File::options()
         .write(true)
