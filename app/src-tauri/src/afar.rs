@@ -1,4 +1,6 @@
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
+use std::sync::Arc;
+use std::time::Duration;
 
 pub const REDIRECTS: usize = 5;
 
@@ -63,11 +65,64 @@ pub fn reaches_outside(address: &reqwest::Url) -> bool {
     }
 }
 
+type Lookup = dyn Fn(&str) -> std::io::Result<Vec<IpAddr>> + Send + Sync;
+
+fn looked_up(name: &str) -> std::io::Result<Vec<IpAddr>> {
+    Ok((name, 0).to_socket_addrs()?.map(|one| one.ip()).collect())
+}
+
+/// Checking a name and then letting the connection look it up again leaves a gap a name can
+/// change its answer in. Here the one lookup is the one checked and the one connected to, on the
+/// first request and on every redirect alike.
+struct Pinned {
+    lookup: Arc<Lookup>,
+}
+
+fn pinned(all: Vec<IpAddr>) -> Result<Vec<SocketAddr>, std::io::Error> {
+    let refused = || std::io::Error::new(std::io::ErrorKind::PermissionDenied, "not outside");
+    if all.is_empty() || !all.iter().all(|one| public_address(*one)) {
+        return Err(refused());
+    }
+    Ok(all.into_iter().map(|one| SocketAddr::new(one, 0)).collect())
+}
+
+impl reqwest::dns::Resolve for Pinned {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let lookup = Arc::clone(&self.lookup);
+        let name = name.as_str().to_string();
+        Box::pin(async move {
+            let all = tokio::task::spawn_blocking(move || lookup(&name)).await??;
+            let addrs: reqwest::dns::Addrs = Box::new(pinned(all)?.into_iter());
+            Ok::<_, Box<dyn std::error::Error + Send + Sync>>(addrs)
+        })
+    }
+}
+
+/// An IP written in the address never reaches the resolver, so `reaches_outside` stays the guard
+/// for those, before asking and on each redirect. No proxy: one would look the name up itself,
+/// past the check, and a proxy on this network is refused by the resolver anyway.
+pub fn client(patience: Duration) -> reqwest::Result<reqwest::blocking::Client> {
+    client_looking_up(patience, Arc::new(looked_up))
+}
+
+fn client_looking_up(
+    patience: Duration,
+    lookup: Arc<Lookup>,
+) -> reqwest::Result<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder()
+        .timeout(patience)
+        .redirect(redirects())
+        .no_proxy()
+        .dns_resolver(Arc::new(Pinned { lookup }))
+        .user_agent(concat!("tisty/", env!("CARGO_PKG_VERSION")))
+        .build()
+}
+
 pub fn follows(hops: usize, to: &reqwest::Url) -> bool {
     hops < REDIRECTS && reaches_outside(to)
 }
 
-pub fn redirects() -> reqwest::redirect::Policy {
+fn redirects() -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(|attempt| {
         if follows(attempt.previous().len(), attempt.url()) {
             attempt.follow()

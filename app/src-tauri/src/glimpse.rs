@@ -111,12 +111,7 @@ pub fn fetch(at: &str) -> Option<Glimpse> {
     if !reachable(at) {
         return None;
     }
-    let client = reqwest::blocking::Client::builder()
-        .timeout(PATIENCE)
-        .redirect(afar::redirects())
-        .user_agent(concat!("tisty/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .ok()?;
+    let client = afar::client(PATIENCE).ok()?;
 
     let page = client.get(at).send().ok()?;
     if !page.status().is_success() {

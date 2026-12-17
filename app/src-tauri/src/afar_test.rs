@@ -63,3 +63,125 @@ fn a_public_address_wearing_another_one_is_still_outside() {
         assert!(reaches_outside(&address(outside)), "{outside}");
     }
 }
+
+fn ips(all: &[&str]) -> Vec<IpAddr> {
+    all.iter().map(|one| one.parse().unwrap()).collect()
+}
+
+#[test]
+fn a_name_answering_only_public_addresses_is_pinned_to_exactly_those() {
+    for public in ["1.1.1.1", "2606:4700::1111"] {
+        let asked = ips(&[public]);
+        let pinned = pinned(asked.clone()).unwrap();
+        assert_eq!(pinned.iter().map(|one| one.ip()).collect::<Vec<_>>(), asked);
+    }
+}
+
+#[test]
+fn a_name_answering_any_local_address_is_refused() {
+    for local in [
+        "127.0.0.1",
+        "10.0.0.1",
+        "192.168.1.1",
+        "169.254.169.254",
+        "::1",
+        "::ffff:127.0.0.1",
+        "::ffff:10.0.0.1",
+        "64:ff9b::a00:1",
+        "fe80::1",
+        "fc00::1",
+    ] {
+        assert!(pinned(ips(&[local])).is_err(), "{local}");
+    }
+}
+
+#[test]
+fn a_name_answering_a_public_and_a_local_address_is_refused() {
+    assert!(pinned(ips(&["1.1.1.1", "10.0.0.1"])).is_err());
+    assert!(pinned(ips(&["127.0.0.1", "1.1.1.1"])).is_err());
+}
+
+#[test]
+fn a_name_answering_nothing_is_refused() {
+    assert!(pinned(Vec::new()).is_err());
+}
+
+fn resolving(answer: &'static [&'static str]) -> Result<Vec<IpAddr>, String> {
+    let resolver = Pinned {
+        lookup: Arc::new(move |_| Ok(ips(answer))),
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let outcome = runtime.block_on(reqwest::dns::Resolve::resolve(
+        &resolver,
+        "rebind.test".parse().unwrap(),
+    ));
+    let outcome = outcome
+        .map(|addrs| addrs.map(|one| one.ip()).collect())
+        .map_err(|error| error.to_string());
+    drop(runtime);
+    outcome
+}
+
+#[test]
+fn the_resolver_hands_back_a_public_answer() {
+    assert_eq!(resolving(&["1.1.1.1"]).unwrap(), ips(&["1.1.1.1"]));
+}
+
+#[test]
+fn the_resolver_refuses_a_local_answer() {
+    assert!(resolving(&["127.0.0.1"]).is_err());
+}
+
+#[test]
+fn the_resolver_refuses_a_mixed_answer() {
+    assert!(resolving(&["1.1.1.1", "127.0.0.1"]).is_err());
+}
+
+fn nothing_connected(listener: &std::net::TcpListener) {
+    listener.set_nonblocking(true).unwrap();
+    let error = listener.accept().unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::WouldBlock);
+}
+
+#[test]
+fn a_name_that_turns_local_after_being_checked_is_never_connected_to() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let lookup: Arc<Lookup> = Arc::new(move |_| {
+        let before = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(ips(if before == 0 {
+            &["1.1.1.1"]
+        } else {
+            &["127.0.0.1"]
+        }))
+    });
+    let checked = lookup("rebind.test").unwrap();
+    assert!(checked.iter().all(|one| public_address(*one)));
+    let client = client_looking_up(Duration::from_secs(5), lookup).unwrap();
+    assert!(
+        client
+            .get(format!("http://rebind.test:{port}/"))
+            .send()
+            .is_err()
+    );
+    nothing_connected(&listener);
+}
+
+#[test]
+fn a_name_answering_a_public_and_a_local_address_is_never_connected_to() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let lookup: Arc<Lookup> = Arc::new(|_| Ok(ips(&["1.1.1.1", "127.0.0.1"])));
+    let client = client_looking_up(Duration::from_secs(5), lookup).unwrap();
+    assert!(
+        client
+            .get(format!("http://rebind.test:{port}/"))
+            .send()
+            .is_err()
+    );
+    nothing_connected(&listener);
+}

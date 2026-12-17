@@ -409,11 +409,7 @@ fn far_picture(src: &str) -> Answer<String> {
     if !reaches_outside(&address) {
         return Err(refused());
     }
-    let answer = reqwest::blocking::Client::builder()
-        .timeout(FAR_PATIENCE)
-        .redirect(crate::afar::redirects())
-        .user_agent(concat!("tisty/", env!("CARGO_PKG_VERSION")))
-        .build()
+    let answer = crate::afar::client(FAR_PATIENCE)
         .map_err(|_| refused())?
         .get(src)
         .send()
