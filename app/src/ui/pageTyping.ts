@@ -154,6 +154,8 @@ export const typingOn = (
       /\r?\n$/.test(text.slice(0, one.from - 1)) &&
       (one.from >= text.length || /[\r\n]/.test(text[one.from] ?? ""));
     if (kind === "insertParagraph" && one.from === one.to && blankLine && !fenced) {
+      const folded = elementOf(range.startContainer)?.closest(".page details[data-at]");
+      if (folded && begun.outOfFold(folded, one.from)) return;
       // Another Enter on a blank line keeps that line: a paragraph of its own holds it, but never inside a list, a quote or a table.
       if (elementOf(range.startContainer)?.closest(NESTED)) return;
       const end = text.includes("\r\n") ? "\r\n" : "\n";

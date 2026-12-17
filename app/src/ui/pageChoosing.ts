@@ -5,7 +5,7 @@ import type { Beside } from "./pageBeside";
 import type { Caret } from "./pageCaret";
 import type { Span } from "./pageEdits";
 import type { Laying } from "./pageLaying";
-import { movedTo, swappedItem, topsOf } from "./pageMoving";
+import { movedTo, shiftedItems, swappedItem, topsOf } from "./pageMoving";
 import { sectioned, WRITABLE } from "./pageNodes";
 import { placeOf } from "./pagePlaces";
 import { endIn } from "./pageSpots";
@@ -20,6 +20,20 @@ const HEADINGS = "h1, h2, h3, h4, h5, h6";
 const MARK = /^([ \t]*)(\d*)([-*+.)])(?=[ \t]|$)/;
 
 export type Choosing = ReturnType<typeof choosingOn>;
+
+const ITEM = "li[data-at]";
+
+const unitsOf = (all: readonly Element[]): Element[] =>
+  all.flatMap((top) => {
+    const items = top.matches("ul, ol") ? Array.from(top.querySelectorAll(`:scope > ${ITEM}`)) : [];
+    return items.length > 1 ? items : [top];
+  });
+
+const edged = (one: Element | undefined, way: -1 | 1) => {
+  if (!one?.matches(ITEM)) return true;
+  const beside = way < 0 ? one.previousElementSibling : one.nextElementSibling;
+  return !beside?.matches(ITEM);
+};
 
 // Escape chooses the list item or else the block the caret stands in, and Escape again or Shift with an arrow takes in more.
 // Ctrl+C, Ctrl+X and Ctrl+D copy, cut and duplicate them whole, and letting go with Escape leaves the caret where it stood.
@@ -50,6 +64,15 @@ export const choosingOn = (
   const tops = () => {
     const sheet = page.querySelector(".page");
     return sheet ? topsOf(sheet) : [];
+  };
+  const units = () => unitsOf(tops());
+  const topOf = (one: Element) => tops().indexOf(one.closest(".page > [data-at]") ?? one);
+  const within = (top: Element): [number, number] | null => {
+    const all = units();
+    const inside = all.flatMap((one, at) =>
+      top === one || top.contains(one) || one.contains(top) ? [at] : [],
+    );
+    return inside.length > 0 ? [inside[0], inside[inside.length - 1]] : null;
   };
   const ends = () => {
     if (!chosen) return null;
@@ -99,8 +122,13 @@ export const choosingOn = (
     if (item) return item.classList.add(CHOSEN);
     const both = ends();
     if (!both) return;
-    const all = tops();
-    for (let at = both[0]; at <= both[1]; at++) all[at]?.classList.add(CHOSEN);
+    const all = units();
+    const run = all.slice(both[0], both[1] + 1);
+    for (const one of run) {
+      const list = one.matches(ITEM) ? one.parentElement : null;
+      const whole = list && all.every((unit) => unit.parentElement !== list || run.includes(unit));
+      (whole ? list : one).classList.add(CHOSEN);
+    }
   };
 
   // An item's place runs over the blank lines after it, which belong to the list, and starts past its quote marks.
@@ -113,15 +141,31 @@ export const choosingOn = (
     return { from, to };
   };
 
+  const unitSpan = (one: Element | undefined): Span | null => {
+    if (!one) return null;
+    if (one.matches(ITEM)) return itemSpan(one);
+    const at = placeOf(one);
+    if (!at) return null;
+    const text = hands.text();
+    return { from: charsAt(text, at[0]), to: charsAt(text, at[1]) };
+  };
+
+  type Run = { first: Element; last: Element; whole: boolean; tops: readonly [number, number] };
+  const runOf = (both: readonly [number, number] | null): Run | null => {
+    const all = units();
+    const first = both && all[both[0]];
+    const last = both && all[both[1]];
+    if (!first || !last) return null;
+    const whole = edged(first, -1) && edged(last, 1);
+    return { first, last, whole, tops: [topOf(first), topOf(last)] };
+  };
+
   const span = (): Span | null => {
     if (item) return itemSpan(item);
-    const both = ends();
-    const all = tops();
-    const first = both && placeOf(all[both[0]]);
-    const last = both && placeOf(all[both[1]]);
-    if (!first || !last) return null;
-    const text = hands.text();
-    return { from: charsAt(text, first[0]), to: charsAt(text, last[1]) };
+    const run = runOf(ends());
+    const first = unitSpan(run?.first);
+    const last = unitSpan(run?.last);
+    return first && last ? { from: first.from, to: last.to } : null;
   };
 
   // The caret goes after the chosen words it can stand in, never into a table or a drawing.
@@ -134,7 +178,7 @@ export const choosingOn = (
       return;
     }
     const both = ends();
-    const all = tops();
+    const all = units();
     const head = chosen ? all[chosen.head] : null;
     const toward =
       both && head
@@ -142,7 +186,7 @@ export const choosingOn = (
           ? all.slice(both[0], both[1] + 1)
           : all.slice(both[0], both[1] + 1).reverse()
         : [];
-    const writable = toward.find((one) => one.matches(WRITABLE));
+    const writable = toward.find((one) => one.matches(WRITABLE) || one.matches(ITEM));
     chosen = null;
     shown();
     if (laid && writable) caret.laidAt(endIn(writable));
@@ -155,10 +199,12 @@ export const choosingOn = (
     const all = tops();
     const at = top ? all.indexOf(top) : -1;
     if (!top || at < 0 || fixed(all[at])) return;
+    const whole = within(top);
+    if (!whole) return;
     event.preventDefault();
-    const one = block?.closest("li[data-at]");
-    if (one && top.querySelectorAll("li[data-at]").length > 1) held(one);
-    else chosen = { anchor: at, head: at };
+    const one = block?.closest(ITEM);
+    if (one && top.querySelectorAll(ITEM).length > 1) held(one);
+    else chosen = { anchor: whole[0], head: whole[1] };
     // The caret stays where it stood, unseen: a page with no caret has Chromium lay one on its title at the next key, and WebKit offer no copy.
     const words = page.getSelection();
     if (words?.focusNode && !words.isCollapsed) words.collapse(words.focusNode, words.focusOffset);
@@ -177,10 +223,23 @@ export const choosingOn = (
 
   const widened = () => {
     const top = item?.closest(".page > [data-at]");
-    const at = top ? tops().indexOf(top) : -1;
+    const whole = top ? within(top) : null;
+    held(null);
+    if (whole) chosen = { anchor: whole[0], head: whole[1] };
+    shown();
+  };
+
+  const stretched = (one: Element) => {
+    const all = units();
+    const at = all.indexOf(one);
     held(null);
     if (at >= 0) chosen = { anchor: at, head: at };
-    shown();
+    else {
+      const around = all.findIndex((unit) => unit.contains(one));
+      if (around >= 0) chosen = { anchor: around, head: around };
+      shown();
+    }
+    return at >= 0;
   };
 
   const dropped = () => {
@@ -197,44 +256,63 @@ export const choosingOn = (
     }
     const both = ends();
     const one = span();
-    if (!both || !one) return;
+    const run = runOf(both);
+    if (!both || !one || !run) return;
     const all = tops();
-    const after = placeOf(all[both[1] + 1]);
+    const after = unitSpan(units()[both[1] + 1]);
     const text = hands.text();
     // A task's section left with nothing under its name and its hints keeps the caret in it, as a line begun there.
-    let above = both[0] - 1;
+    let above = run.tops[0] - 1;
     while (above >= 0 && hintOf(all[above]) !== null) above--;
     const name = all[above];
-    const next = all[both[1] + 1];
+    const next = all[run.tops[1] + 1];
     const named = (top: Element | undefined) => Boolean(top?.matches(HEADINGS));
-    const emptied = sectioned(page) && named(name) && (!next || named(next));
+    const emptied = run.whole && sectioned(page) && named(name) && (!next || named(next));
     let from = one.from;
     if (!after) while (text[from - 1] === "\n" && text[from - 2] === "\n") from--;
-    const to = after ? charsAt(text, after[0]) : text.length;
+    const to = after ? after.from : text.length;
+    const following = units()[both[1] + 1];
+    const parted =
+      after && !edged(run.first, -1) && following?.parentElement !== run.first.parentElement;
+    const insert = parted ? (text.includes("\r\n") ? "\r\n" : "\n") : "";
     chosen = null;
     shown();
     emptiedAt = emptied ? (placeOf(name)?.[0] ?? null) : null;
     emptiedFrom = text;
-    emptiedTaken = emptied ? all.slice(both[0], both[1] + 1) : [];
+    emptiedTaken = emptied ? all.slice(run.tops[0], run.tops[1] + 1) : [];
     emptiedTo = null;
-    laying.put({ from, to, insert: "" }, from);
+    laying.put({ from, to, insert }, from + insert.length);
   };
 
   const moved = (way: -1 | 1) => {
-    const both = ends();
-    const one = span();
-    if (!both || !one || !chosen) return;
-    const all = tops();
+    const run = runOf(ends());
+    if (!run || !chosen) return;
     const text = hands.text();
-    const past = way < 0 ? all[both[0] - 1] : all[both[1] + 2];
-    if (way < 0 && !past) return;
-    if (way > 0 && !all[both[1] + 1]) return;
+    const by = (step: number) => {
+      if (chosen) chosen = { anchor: chosen.anchor + way * step, head: chosen.head + way * step };
+    };
+    if (!run.whole) {
+      const same = run.first.parentElement === run.last.parentElement;
+      const next = same && shiftedItems(text, run.first, run.last, way);
+      if (!next) return;
+      beside.replaced(next);
+      return by(1);
+    }
+    const all = tops();
+    const [first, last] = run.tops;
+    const from = placeOf(all[first]);
+    const to = placeOf(all[last]);
+    if (!from || !to) return;
+    const passed = way < 0 ? all[first - 1] : all[last + 1];
+    if (!passed) return;
+    const past = way < 0 ? passed : all[last + 2];
     const at = placeOf(past);
     const target = at ? charsAt(text, at[0]) : text.length;
-    const next = movedTo(text, { ...one, last: both[1] }, target);
+    const one = { from: charsAt(text, from[0]), to: charsAt(text, to[1]), last };
+    const next = movedTo(text, one, target);
     if (!next) return;
     beside.replaced(next);
-    chosen = { anchor: chosen.anchor + way, head: chosen.head + way };
+    by(unitsOf([passed]).length);
   };
 
   // The marker a list's items open with at its own depth, as `-` or `.`.
@@ -280,11 +358,17 @@ export const choosingOn = (
     const one = span();
     if (!one) return;
     const text = hands.text();
-    const both = ends();
+    const run = item ? null : runOf(ends());
     const kept = unbroken(text.slice(one.from, one.to));
-    const said = item || !both ? kept : apart(kept, both);
+    const said = run?.whole ? apart(kept, run.tops) : kept;
     const end = one.from + kept.length;
-    const insert = `${item ? "\n" : "\n\n"}${said}`;
+    const listed =
+      item ||
+      (run &&
+        !run.whole &&
+        run.first.matches(ITEM) &&
+        run.first.parentElement === run.last.parentElement);
+    const insert = `${listed ? "\n" : "\n\n"}${said}`;
     const at = caret.caretSpan()?.from ?? one.from;
     laying.put({ from: end, to: end, insert }, at > end ? at + insert.length : at);
   };
@@ -323,10 +407,10 @@ export const choosingOn = (
       beside.replaced(swapped);
       return true;
     }
-    if (item && arrow) widened();
+    if (item && arrow && !stretched(item)) return true;
     if (!chosen && arrow) return true;
     if (chosen && arrow && event.shiftKey) {
-      const all = tops();
+      const all = units();
       const next = Math.max(0, Math.min(all.length - 1, chosen.head + arrow));
       if (!fixed(all[next])) chosen.head = next;
       shown();
@@ -338,10 +422,10 @@ export const choosingOn = (
   // A block left from where its words were written in its place stands chosen, as Escape leaves one.
   const pick = (block: Element) => {
     const top = block.closest(".page > [data-at]");
-    const at = top ? tops().indexOf(top) : -1;
-    if (at < 0) return;
+    const whole = top ? within(top) : null;
+    if (!whole) return;
     item = null;
-    chosen = { anchor: at, head: at };
+    chosen = { anchor: whole[0], head: whole[1] };
     page.getSelection()?.removeAllRanges();
     shown();
   };
@@ -349,7 +433,12 @@ export const choosingOn = (
   return {
     choose,
     pick,
-    only: () => item ?? (chosen && chosen.anchor === chosen.head ? tops()[chosen.anchor] : null),
+    only: () => {
+      if (item) return item;
+      const run = runOf(ends());
+      if (!run || run.first === run.last) return run?.first ?? null;
+      return run.whole && run.tops[0] === run.tops[1] ? tops()[run.tops[0]] : null;
+    },
     keyed,
     span,
     shown,

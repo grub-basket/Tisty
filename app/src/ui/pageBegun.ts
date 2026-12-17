@@ -1,7 +1,7 @@
 import { charsAt } from "tisty-editor/read";
 import { t } from "../locales";
 import type { Caret } from "./pageCaret";
-import { blankAt, hardBroken, pastFeeds, reachIn, type Span } from "./pageEdits";
+import { blankAt, hardBroken, lineEnd, pastFeeds, reachIn, type Span } from "./pageEdits";
 import { fieldAsked } from "./pageFields";
 import type { Laying } from "./pageLaying";
 import { closing, joinedAt, opening } from "./pageLists";
@@ -13,6 +13,8 @@ import { choiceKept, type Kept, type Writer } from "./pageWriter";
 
 // The blocks whose last words the caret can stand after, as a line it goes on writing.
 const WORDED_TOPS = "p, h1, h2, h3, h4, h5, h6, ul, ol, blockquote";
+
+const FOLD_SHUT = /^\s*:{3,}\s*$/;
 
 const lastText = (from: Node): Text | null => {
   const walk = from.ownerDocument?.createTreeWalker(from, NodeFilter.SHOW_TEXT);
@@ -238,8 +240,37 @@ export const begunOn = (writer: Writer, caret: Caret, laying: Laying) => {
     laidGhost(fold, true, at, "\n\n", closing(text, at));
   };
 
+  const outOfFold = (fold: Element, at: number) => {
+    const span = placeOf(fold);
+    if (!span) return false;
+    const text = hands.text();
+    const end = charsAt(text, span[1]);
+    const line = lineEnd(text, at);
+    if (line > end || !FOLD_SHUT.test(text.slice(line, end))) return false;
+    const shut = text.lastIndexOf("\n", text.indexOf(":", line)) + 1;
+    const words = pastFeeds(text, Math.min(line, shut), true);
+    const feed = text.includes("\r\n") ? "\r\n" : "\n";
+    const gap = `${feed}${feed}`;
+    if (text.slice(words, shut) === gap) {
+      begin(end, "", fold);
+      return true;
+    }
+    put({ from: words, to: shut, insert: gap }, words);
+    const now = hands.text();
+    const after = end + gap.length - (shut - words);
+    writer.kept = {
+      node: page.body,
+      offset: -1,
+      at: after,
+      lead: opening(now, after, ""),
+      tail: closing(now, after),
+    };
+    return true;
+  };
+
   return {
     waited,
+    outOfFold,
     dropBegun,
     firstKey,
     typed,

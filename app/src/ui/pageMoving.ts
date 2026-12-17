@@ -52,30 +52,53 @@ export const movedTo = (text: string, unit: Unit, target: number): Moved | null 
   return { text: next, caret: nearest(next, block, guess), was: unit.from, size: block.length };
 };
 
-// An item trades places with the one beside it, each place keeping its own mark and number.
-export const swappedItem = (body: string, item: Element, way: -1 | 1): Moved | null => {
-  const beside = way < 0 ? item.previousElementSibling : item.nextElementSibling;
+export const shiftedItems = (
+  body: string,
+  first: Element,
+  last: Element,
+  way: -1 | 1,
+): Moved | null => {
+  const run: Element[] = [];
+  for (let one: Element | null = first; one && !run.includes(last); one = one.nextElementSibling)
+    run.push(one);
+  if (!run.includes(last) || !run.every((one) => one.matches("li[data-at]"))) return null;
+  const beside = way < 0 ? first.previousElementSibling : last.nextElementSibling;
   if (!beside?.matches("li[data-at]")) return null;
-  const [upper, lower] = way < 0 ? [beside, item] : [item, beside];
-  const up = spanOf(upper);
-  const low = spanOf(lower);
-  if (!up || !low) return null;
-  const [a0, wideA, b0, wideB] = [up[0], up[1], low[0], low[1]].map((one) => charsAt(body, one));
-  // An item's place runs over the blank lines after it, which stay where they are when it moves.
-  const a1 = a0 + unbroken(body.slice(a0, wideA)).length;
-  const b1 = b0 + unbroken(body.slice(b0, wideB)).length;
-  const said = body.slice(a0, a1);
-  const other = body.slice(b0, b1);
-  const markA = LIST_MARK.exec(said)?.[1] ?? "";
-  const markB = LIST_MARK.exec(other)?.[1] ?? "";
-  const first = `${markA}${other.slice(markB.length)}`;
-  const second = `${markB}${said.slice(markA.length)}`;
-  const text = `${body.slice(0, a0)}${first}${body.slice(a1, b0)}${second}${body.slice(b1)}`;
-  const caret = way < 0 ? a0 + markA.length : a0 + first.length + (b0 - a1) + markB.length;
-  const moving = way < 0 ? other.slice(markB.length) : said.slice(markA.length);
-  const was = way < 0 ? b0 + markB.length : a0 + markA.length;
-  return { text, caret, was, size: moving.length };
+  const places = way < 0 ? [beside, ...run] : [...run, beside];
+  const cut = [];
+  for (const one of places) {
+    const span = spanOf(one);
+    if (!span) return null;
+    const from = charsAt(body, span[0]);
+    // An item's place runs over the blank lines after it, which stay where they are when it moves.
+    const to = from + unbroken(body.slice(from, charsAt(body, span[1]))).length;
+    const mark = LIST_MARK.exec(body.slice(from, to))?.[1] ?? "";
+    cut.push({ from, to, mark, words: body.slice(from + mark.length, to) });
+  }
+  const words = cut.map((one) => one.words);
+  const shifted =
+    way < 0 ? [...words.slice(1), words[0]] : [words[words.length - 1], ...words.slice(0, -1)];
+  const lead = way < 0 ? 0 : 1;
+  let text = "";
+  let end = 0;
+  let caret = 0;
+  cut.forEach((one, at) => {
+    text += body.slice(end, one.from) + one.mark;
+    if (at === lead) caret = text.length;
+    text += shifted[at];
+    end = one.to;
+  });
+  const moving = cut[1 - lead];
+  return {
+    text: text + body.slice(end),
+    caret,
+    was: moving.from + moving.mark.length,
+    size: moving.words.length,
+  };
 };
+
+export const swappedItem = (body: string, item: Element, way: -1 | 1): Moved | null =>
+  shiftedItems(body, item, item, way);
 
 const levelOf = (one: Element | undefined) => {
   const level = /^H([1-6])$/.exec(one?.tagName ?? "")?.[1];

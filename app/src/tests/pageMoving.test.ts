@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { acted, edgeRoll, gripped, movedTo, swappedItem, topsOf, unitOf } from "../ui/pageMoving";
+import {
+  acted,
+  edgeRoll,
+  gripped,
+  movedTo,
+  shiftedItems,
+  swappedItem,
+  topsOf,
+  unitOf,
+} from "../ui/pageMoving";
 
 const BODY = "Intro.\n\n## Uno\n\nTexto uno.\n\n## Dos\n\nTexto dos.\n\n1. primero\n2. segundo\n";
 const PAGE =
@@ -86,6 +95,46 @@ describe("a block moved on the page written in place", () => {
     expect(moved?.text.endsWith("1. segundo\n2. primero\n")).toBe(true);
     expect(moved?.text.slice(moved.caret, moved.caret + 7)).toBe("segundo");
     expect(swappedItem(BODY, second, 1)).toBeNull();
+  });
+});
+
+describe("a run of items shifted past the one beside it", () => {
+  const LIST = "- a\n- b\n- c\n- d\n";
+  const ITEMS =
+    '<ul data-at="0-15"><li data-at="0-3">a</li><li data-at="4-7">b</li><li data-at="8-11">c</li><li data-at="12-15">d</li></ul>';
+  const NUMBERED =
+    '<ol data-at="0-14"><li data-at="0-4">a</li><li data-at="5-9">b</li><li data-at="10-14">c</li></ol>';
+  const itemsOf = (html: string) => {
+    document.body.innerHTML = `<article class="page">${html}</article>`;
+    return Array.from(document.querySelectorAll("li"));
+  };
+
+  it("takes a run of two items up past the one above, and down past the one below", () => {
+    const items = itemsOf(ITEMS);
+    expect(shiftedItems(LIST, items[1], items[2], -1)?.text).toBe("- b\n- c\n- a\n- d\n");
+    expect(shiftedItems(LIST, items[1], items[2], 1)?.text).toBe("- a\n- d\n- b\n- c\n");
+  });
+
+  it("returns null at the list's edges", () => {
+    const items = itemsOf(ITEMS);
+    expect(shiftedItems(LIST, items[0], items[1], -1)).toBeNull();
+    expect(shiftedItems(LIST, items[2], items[3], 1)).toBeNull();
+  });
+
+  it("keeps each place's own number when the run moves", () => {
+    const items = itemsOf(NUMBERED);
+    const body = "1. a\n2. b\n3. c\n";
+    expect(shiftedItems(body, items[1], items[2], -1)?.text).toBe("1. b\n2. c\n3. a\n");
+    expect(shiftedItems(body, items[0], items[1], 1)?.text).toBe("1. c\n2. a\n3. b\n");
+  });
+
+  it("returns null when the last is not a sibling after the first", () => {
+    const items = itemsOf(ITEMS);
+    expect(shiftedItems(LIST, items[2], items[1], -1)).toBeNull();
+    const other = itemsOf(
+      '<ul data-at="0-7"><li data-at="0-3">a</li><li data-at="4-7">b</li></ul><ul data-at="8-15"><li data-at="8-11">c</li><li data-at="12-15">d</li></ul>',
+    );
+    expect(shiftedItems(LIST, other[1], other[2], 1)).toBeNull();
   });
 });
 

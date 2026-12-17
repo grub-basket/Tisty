@@ -176,10 +176,41 @@ export const keysOn = (
     return held?.rangeCount ? caretBox(held.getRangeAt(0).cloneRange()) : null;
   };
 
+  const foldOut = (event: KeyboardEvent, range: AbstractRange) => {
+    const fold = elementOf(range.startContainer)?.closest(".page details[data-at]");
+    if (!fold || fold.closest(".page > [data-at]") !== lastTop()) return false;
+    hands.settle?.();
+    const at = caret.caretSpan()?.from;
+    if (at === undefined) return false;
+    const text = hands.text();
+    const blank = !text.slice(text.lastIndexOf("\n", at - 1) + 1, lineEnd(text, at)).trim();
+    if (blank) {
+      if (!begun.outOfFold(fold, at)) return false;
+      event.preventDefault();
+      return true;
+    }
+    const before = shownBox();
+    const line = sourceLine();
+    afterMove(() => {
+      const now = caret.chosen();
+      const still =
+        now?.collapsed && elementOf(now.startContainer)?.closest(".page details[data-at]");
+      if (still !== fold || !fold.isConnected || sourceLine() !== line) return;
+      const after = shownBox();
+      if (before && after && after.top > before.top + 1) return;
+      const here = caret.caretSpan()?.from;
+      if (here === undefined) return;
+      if (!(fold as HTMLDetailsElement).open) return void leftUnder(fold);
+      begun.outOfFold(fold, here);
+    });
+    return true;
+  };
+
   // ↓ on the last line of the page's last block opens a line under it, once the browser found no line lower to go to.
-  const downOut = () => {
+  const downOut = (event: KeyboardEvent) => {
     const range = caret.chosen();
     if (!range?.collapsed) return;
+    if (foldOut(event, range)) return;
     const block = blockLeft(range.startContainer);
     if (!block || block !== lastTop() || !onLastLine(block)) return;
     const before = shownBox();
@@ -651,7 +682,7 @@ export const keysOn = (
     if (moveKey(event) && (event.key === "ArrowUp" || event.key === "ArrowDown"))
       return stepped(event);
     const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-    if (event.key === "ArrowDown" && plain && !event.defaultPrevented) return downOut();
+    if (event.key === "ArrowDown" && plain && !event.defaultPrevented) return downOut(event);
     const walked = caretWalk(event) === "letter" && !event.shiftKey;
     if (walked || sideArrow(event) || sideReach(event)) {
       if (event === blankStep) return;
