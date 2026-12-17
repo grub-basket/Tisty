@@ -74,7 +74,10 @@ describe("a tinted head", () => {
 
   it("draws what it holds in its own letters, and a name being written apart", () => {
     expect(sheet).toMatch(
-      /thead th:not\(blockquote\.callout \*, :has\(> \.table-input\)\) > \* \{\s*--tisty-ink: var\(--tisty-sheet\);\s*--tisty-accent: var\(--tisty-sheet\);/,
+      /thead th:not\(blockquote\.callout \*\) > \* \{\s*--tisty-ink: var\(--tisty-sheet\);\s*--tisty-accent: var\(--tisty-sheet\);/,
+    );
+    expect(sheet).toMatch(
+      /thead th:not\(blockquote\.callout \*\) > \.table-input \{\s*--tisty-ink: inherit;\s*--tisty-accent: inherit;/,
     );
     expect(sheet).toContain("background: color-mix(in srgb, var(--design-ink) 30%, transparent);");
     expect(sheet).toContain("background: color-mix(in srgb, var(--tisty-sheet) 35%, transparent);");

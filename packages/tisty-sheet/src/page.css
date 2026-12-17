@@ -260,7 +260,7 @@ li.task {
   border-color: var(--tisty-accent);
 }
 /* Only the item's own words: a line-through set on the item would reach the list under it. */
-li.task:has(> .check[data-done="true"]) > :not(ul, ol, .check, .to-part) {
+li.task > .check[data-done="true"] ~ :not(ul, ol, .check, .to-part) {
   color: var(--tisty-soft);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--tisty-soft) 60%, transparent);
@@ -1519,9 +1519,13 @@ html[data-designed]:not(.untitled)
   print-color-adjust: exact;
 }
 /* What a head holds is drawn over the accent, so it is drawn in the letters of the head, but a name being written is not. */
-[data-designed]:is(html, .page) thead th:not(blockquote.callout *, :has(> .table-input)) > * {
+[data-designed]:is(html, .page) thead th:not(blockquote.callout *) > * {
   --tisty-ink: var(--tisty-sheet);
   --tisty-accent: var(--tisty-sheet);
+}
+[data-designed]:is(html, .page) thead th:not(blockquote.callout *) > .table-input {
+  --tisty-ink: inherit;
+  --tisty-accent: inherit;
 }
 /* A pen lightens what is under it, and these letters need the opposite, so here it is a veil of ink with a line under it. */
 [data-designed]:is(html, .page) thead th:not(blockquote.callout *) mark {

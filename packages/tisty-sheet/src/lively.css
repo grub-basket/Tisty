@@ -97,25 +97,28 @@
     margin-top: 0.6em;
   }
   html.lively:not(.tall):not(.sheeted)
-    body:has(> .page-more-row)
-    .page:where(:not(.as-written))
+    body
+    > .page-more-row
+    ~ .page:where(:not(.as-written))
     > :is(:is(h1, h2, h3, p):first-child, .title) {
     padding-right: 44px;
   }
   html.lively:not(.tall):not(.sheeted)
-    body:has(> .page-more-row)
-    .page
+    body
+    > .page-more-row
+    ~ .page
     > :is(
       :first-child:not(.front, .title, h1, h2, h3, p),
       .front:first-child + :not(.title, h1, h2, h3, p)
     ),
   html.lively:not(.tall):not(.sheeted)
-    body:has(> .page-more-row)
-    .page.as-written
+    body
+    > .page-more-row
+    ~ .page.as-written
     > :is(:first-child:not(.front), .front:first-child + *) {
     margin-top: 40px;
   }
-  html.lively:not(.tall):not(.sheeted) body:has(> .page-more-row) .page.whole {
+  html.lively:not(.tall):not(.sheeted) body > .page-more-row ~ .page.whole {
     padding-top: calc(48px + 1.75em * 1.2);
   }
   html.lively:not(.tall):not(.sheeted) .page .cm-h1 {
@@ -184,8 +187,9 @@
     border-bottom: 1px solid var(--tisty-line, var(--tisty-hair));
   }
   html.lively.dated:not(.tall):not(.sheeted):not(.untitled)
-    body:has(> .page-more-row)
-    .page:where(:not(.as-written))
+    body
+    > .page-more-row
+    ~ .page:where(:not(.as-written))
     > :is(:is(h1, h2, h3, p):first-child, .title) {
     padding-right: 100px;
   }
