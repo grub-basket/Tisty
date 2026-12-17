@@ -196,9 +196,10 @@ To add rules to an agent, make another file that agent reads:
 - Copilot reads every one in `instructions/`;
 - Codex and Gemini read a single rules file.
 
-A rule whose level is `global` (`agent: global/rule/…`), from 1.49 or 1.50, stays there for you to read, copy or delete.
-But it's no longer written to any agent.
-Copy it into an agent's folder, which may also be inside Global.
+A rule whose level is `global` (`agent: global/rule/…`), from 1.49 or 1.50, waits on each computer until you press **Apply here**.
+Then it reaches those you have on that computer: Claude (`rules/`), Copilot (`instructions/`), Gemini (`shared-<name>.md`) and Antigravity, if `~/.gemini/config/` exists.
+If its name isn't only lowercase letters, digits and hyphens, such as `AGENTS.md`, it reaches none.
+In that case, copy it into an agent's folder, which may also be inside Global.
 
 > [!IMPORTANT]
 > Bring in each agent's main file. If `~/.codex/AGENTS.md` already exists and you never brought it, Tisty can't tell which part is yours, so it doesn't write over it. It asks **It exists on both sides**, and there **Bring it into Agents** brings it in with its own words. **Bring another file**, further down, tells how.

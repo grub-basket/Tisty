@@ -196,9 +196,10 @@ Para sumar reglas a un agente, haz otro archivo que ese agente lea:
 - Copilot lee cada uno de `instructions/`;
 - Codex y Gemini leen un solo archivo de reglas.
 
-Una regla con nivel `global` (`agent: global/rule/…`), de la 1.49 o la 1.50, se queda ahí para que la leas, la copies o la borres.
-Pero ya no se escribe en ningún agente.
-Cópiala a la carpeta de un agente, que también puede estar en Global.
+Una regla con nivel `global` (`agent: global/rule/…`), de la 1.49 o la 1.50, espera en cada equipo a que presiones **Aplicar aquí**.
+Entonces llega a los que tengas en ese equipo: Claude (`rules/`), Copilot (`instructions/`), Gemini (`shared-<nombre>.md`) y Antigravity, si existe `~/.gemini/config/`.
+Si su nombre no es solo minúsculas, números y guiones, como `AGENTS.md`, no llega a ninguno.
+En ese caso, cópiala a la carpeta de un agente, que también puede estar en Global.
 
 > [!IMPORTANT]
 > Trae el archivo principal de cada agente. Si `~/.codex/AGENTS.md` ya existe y nunca lo trajiste, Tisty no sabe qué parte es tuya, así que no lo pisa. Te pregunta **Existe en los dos lados**, y ahí **Traer a Agentes** lo trae con sus palabras. Lo cuenta **Traer otro archivo**, más abajo.
