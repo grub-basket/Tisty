@@ -3,9 +3,9 @@ use super::answers::choosing::{restored_store, went_back_on};
 use tisty_core::Paths;
 
 struct Desk {
-    _tmp: tempfile::TempDir,
     paths: Paths,
     shared: std::path::PathBuf,
+    _tmp: tempfile::TempDir,
 }
 
 fn desk() -> Desk {

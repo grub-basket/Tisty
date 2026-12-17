@@ -16,7 +16,6 @@ type Fingerprint = (
 
 struct Matrix {
     session: Session,
-    _tmp: tempfile::TempDir,
     plain: DocId,
     ideas: DocId,
     ideas_page: DocId,
@@ -27,6 +26,7 @@ struct Matrix {
     claude: FolderId,
     work: FolderId,
     stray: FolderId,
+    _tmp: tempfile::TempDir,
 }
 
 fn folder(

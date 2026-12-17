@@ -2,8 +2,8 @@ use super::{Session, erasing, reading_as};
 use tisty_core::{Op, Paths, Reading, TaskId};
 
 struct Desk {
-    _tmp: tempfile::TempDir,
     paths: Paths,
+    _tmp: tempfile::TempDir,
 }
 
 fn desk() -> Desk {

@@ -17,10 +17,12 @@ fn bring_chosen(
 }
 
 pub(crate) struct Room {
-    _tmp: tempfile::TempDir,
     pub(crate) home: std::path::PathBuf,
     pub(crate) homes: Homes,
     pub(crate) session: Session,
+    // Last, so it drops last: the session holds the store's files open, and Windows refuses to
+    // delete a folder with a file still open in it.
+    _tmp: tempfile::TempDir,
 }
 
 pub(crate) fn put(at: &Path, said: &str) {
@@ -44,10 +46,10 @@ pub(crate) fn room() -> Room {
     let session = Session::at(paths).unwrap();
     let homes = Homes::with(&home, &[]);
     Room {
-        _tmp: tmp,
         home,
         homes,
         session,
+        _tmp: tmp,
     }
 }
 

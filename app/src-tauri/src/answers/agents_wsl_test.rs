@@ -10,9 +10,9 @@ use tisty_core::agents::{self, Bundled, Ledger};
 const DISTRO_ID: &str = "{ABC-12}";
 
 struct Distro {
-    _tmp: tempfile::TempDir,
     root: PathBuf,
     homes: Homes,
+    _tmp: tempfile::TempDir,
 }
 
 fn distro() -> Distro {

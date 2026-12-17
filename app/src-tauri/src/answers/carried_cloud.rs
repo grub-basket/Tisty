@@ -31,9 +31,13 @@ pub(crate) fn carried_cloud(
     alone: &Arc<OneAtATime>,
 ) -> (CloudAt, Asked) {
     let (heard, asked) = std::sync::mpsc::channel();
-    let (theirs, alone) = (session.clone(), alone.clone());
+    let (theirs, alone) = (Arc::downgrade(session), alone.clone());
     let at = cloud_that(session, move || {
-        let free = theirs.try_lock().is_ok();
+        // Held weakly: the server thread outlives the test, and a session it kept would keep the
+        // store's files open past the folder that holds them.
+        let free = theirs
+            .upgrade()
+            .is_some_and(|session| session.try_lock().is_ok());
         let turn = alone.claim().is_some();
         let _ = heard.send((free, turn));
     });

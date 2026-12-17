@@ -11,10 +11,10 @@ const HERE: &str = "this-computer";
 const PLUGIN: &str = r#"{"plugins":{"tisty@rgdevment":[{"scope":"user"}]}}"#;
 
 struct Room {
-    _tmp: tempfile::TempDir,
     home: PathBuf,
     homes: Homes,
     session: Session,
+    _tmp: tempfile::TempDir,
 }
 
 fn put(at: &Path, said: &str) {

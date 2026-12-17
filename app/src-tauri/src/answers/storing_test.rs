@@ -549,11 +549,13 @@ fn a_folder_chosen_while_the_cloud_answered_is_asked_before_a_round_sets_out_to_
     let session = a_session(&room.path().join("one"));
     let shared = room.path().join("shared");
     holding_our_store(&session, &shared);
-    let (theirs, folder) = (session.clone(), shared.clone());
+    let (theirs, folder) = (std::sync::Arc::downgrade(&session), shared.clone());
     let at = cloud_that(&session, move || {
-        held(&theirs)
-            .keep(|config| config.sync = Some(Sync::folder(&folder)))
-            .unwrap();
+        if let Some(theirs) = theirs.upgrade() {
+            held(&theirs)
+                .keep(|config| config.sync = Some(Sync::folder(&folder)))
+                .unwrap();
+        }
     });
     restored(&session);
 
@@ -570,9 +572,11 @@ fn a_folder_chosen_while_the_cloud_answered_is_asked_before_a_round_sets_out_to_
 fn a_round_sets_out_with_the_carrier_that_answered_though_another_was_built_meanwhile() {
     let home = tempfile::tempdir().unwrap();
     let session = a_session(home.path());
-    let theirs = session.clone();
+    let theirs = std::sync::Arc::downgrade(&session);
     let at = cloud_that(&session, move || {
-        held(&theirs).reach.taken();
+        if let Some(theirs) = theirs.upgrade() {
+            held(&theirs).reach.taken();
+        }
     });
     restored(&session);
     let asked = held(&session).carrying().ok().unwrap();

@@ -5,7 +5,6 @@ use tisty_core::{Op, agents};
 use ulid::Ulid;
 
 struct Shelf {
-    _tmp: tempfile::TempDir,
     session: Session,
     plain: DocId,
     ideas: DocId,
@@ -15,6 +14,7 @@ struct Shelf {
     agents: FolderId,
     agents_doc: DocId,
     work: FolderId,
+    _tmp: tempfile::TempDir,
 }
 
 fn folder(session: &mut Session, name: &str, icon: Option<&str>) -> FolderId {

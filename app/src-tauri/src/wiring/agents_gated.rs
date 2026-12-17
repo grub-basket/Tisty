@@ -7,9 +7,9 @@ use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, Op, Said};
 pub(crate) const ME: &str = "dev_here";
 
 pub(crate) struct Gated {
-    _docs: tempfile::TempDir,
     pub(crate) gate: Gate,
     names: BTreeMap<String, String>,
+    _docs: tempfile::TempDir,
 }
 
 impl Gated {

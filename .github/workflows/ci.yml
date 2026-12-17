@@ -105,6 +105,11 @@ jobs:
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
       - if: matrix.part != 'clippy'
         run: cargo nextest run --workspace --no-tests=pass ${{ matrix.part && format('--partition count:{0}', matrix.part) || '' }}
+      # The Dev Drive maps TEMP to a folder of this job alone: a test that left a store in it dropped its folder with a file still open.
+      - name: No test left a store in the temp folder
+        if: matrix.part != 'clippy'
+        shell: bash
+        run: node scripts/leftover-stores.mjs "$TEMP"
       # features.toml keeps relay off in every shipped build; TISTY_FLAGS turns it on here so it does not rot while off.
       - name: The relay flag still builds
         if: matrix.part == 'clippy'
@@ -181,8 +186,14 @@ jobs:
           tool: nextest
       - if: needs.changes.outputs.rust == 'true'
         run: cargo clippy --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --exclude tisty-keystore --all-targets -- -D warnings
+      # The tests get a temp folder of their own, so what one leaves in it is told from what the runner keeps.
+      - if: needs.changes.outputs.rust == 'true'
+        run: mkdir -p "$RUNNER_TEMP/tests" && echo "TMPDIR=$RUNNER_TEMP/tests" >> "$GITHUB_ENV"
       - if: needs.changes.outputs.rust == 'true'
         run: cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --exclude tisty-keystore --no-tests=pass
+      - name: No test left a store in the temp folder
+        if: needs.changes.outputs.rust == 'true'
+        run: node scripts/leftover-stores.mjs "$TMPDIR"
       - if: needs.changes.outputs.rust == 'true'
         run: cargo test --doc --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --exclude tisty-keystore
       - name: The relay flag still passes its tests

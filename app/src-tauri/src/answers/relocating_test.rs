@@ -202,10 +202,12 @@ fn a_move_to_the_place_chosen_while_it_answered_is_no_move() {
     let home = tempfile::tempdir().unwrap();
     let session = a_session(home.path());
     let chosen = std::sync::Arc::new(Mutex::new(None));
-    let (theirs, there) = (session.clone(), chosen.clone());
+    let (theirs, there) = (std::sync::Arc::downgrade(&session), chosen.clone());
     let at = cloud_that(&session, move || {
         let at = there.lock().unwrap().clone();
-        syncing(&theirs, Sync::cloud(Option::unwrap(at)));
+        if let Some(theirs) = theirs.upgrade() {
+            syncing(&theirs, Sync::cloud(Option::unwrap(at)));
+        }
     });
     *chosen.lock().unwrap() = Some(at.clone());
     syncing(&session, Sync::alone());

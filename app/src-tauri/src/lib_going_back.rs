@@ -4,8 +4,8 @@ use crate::answers::papers::{compacted_last, one_step_back};
 use tisty_core::{Op, Paths};
 
 struct Desk {
-    _tmp: tempfile::TempDir,
     paths: Paths,
+    _tmp: tempfile::TempDir,
 }
 
 fn desk() -> Desk {

@@ -772,6 +772,18 @@ the_commit_check_holds() {
   fi
 }
 
+the_leftover_check_holds() {
+  if ! command -v node > /dev/null; then
+    went_well "node is not here, so the leftover-stores check was not looked at"
+    return
+  fi
+  if node --test scripts/leftover-stores.test.mjs > /dev/null; then
+    went_well "the leftover-stores check does what its tests say"
+  else
+    amiss "scripts/leftover-stores.mjs does not do what scripts/leftover-stores.test.mjs says"
+  fi
+}
+
 every_package_says_its_licence() {
   if ! command -v node > /dev/null; then
     went_well "node is not here, so the licences were not looked at"
@@ -960,6 +972,7 @@ only_when mentions the_mentions_check_holds
 only_when caches the_cache_sweep_holds
 only_when scope the_ci_scope_holds
 only_when tested the_tested_gate_holds
+when rust the_leftover_check_holds
 when other every_package_says_its_licence
 when other the_contracts_hold
 when other the_floating_promises_check_holds

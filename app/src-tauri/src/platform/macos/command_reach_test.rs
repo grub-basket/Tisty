@@ -2,10 +2,10 @@ use super::untie_at;
 use std::path::PathBuf;
 
 struct Laid {
-    _tmp: tempfile::TempDir,
     shelf: PathBuf,
     link: PathBuf,
     folder: PathBuf,
+    _tmp: tempfile::TempDir,
 }
 
 fn laid() -> Laid {

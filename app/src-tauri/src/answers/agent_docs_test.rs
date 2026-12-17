@@ -5,9 +5,9 @@ use crate::wiring::agents::gated::{gated, id_of};
 use tisty_core::agents::{Kind, doc_of, round};
 
 struct Room {
+    ledger: Ledger,
     data: tempfile::TempDir,
     home: tempfile::TempDir,
-    ledger: Ledger,
 }
 
 fn room() -> Room {

@@ -5,8 +5,8 @@ use tisty_core::model::DEEPEST;
 use ulid::Ulid;
 
 struct Shelf {
-    _tmp: tempfile::TempDir,
     session: Session,
+    _tmp: tempfile::TempDir,
 }
 
 fn shelf() -> Shelf {

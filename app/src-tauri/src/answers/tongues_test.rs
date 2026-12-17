@@ -4,8 +4,8 @@ use tisty_core::model::DocId;
 use tisty_core::{Op, Paths};
 
 struct Desk {
-    _tmp: tempfile::TempDir,
     session: Session,
+    _tmp: tempfile::TempDir,
 }
 
 fn desk() -> Desk {
