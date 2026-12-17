@@ -1161,6 +1161,58 @@ export const CASES = [
     now: "**",
   },
   {
+    name: "leftAfterASpaceTypedPastCodeStandsBeforeTheSpace",
+    doc: "# Marcas\n\ntarea\n\ntexto y W`codigo`\n",
+    run: async ({ clickAt, press, typed }) => {
+      await clickAt("texto");
+      await press("End");
+      await typed(" ");
+      await press("ArrowLeft");
+      await typed("X");
+    },
+    was: "",
+    now: "X ",
+  },
+  {
+    name: "leftAfterASpaceTypedAtALineEndStandsBeforeTheSpace",
+    doc: "# Marcas\n\ntarea\n\nabc\n",
+    run: async ({ clickAt, press, typed }) => {
+      await clickAt("abc");
+      await press("End");
+      await typed(" ");
+      await press("ArrowLeft");
+      await typed("X");
+    },
+    was: "",
+    now: "X ",
+  },
+  {
+    name: "lineBackBeforeASpaceTypedPastCodeTakesTheCode",
+    macOnly: NO_LINE_DELETE_ON_WINDOWS,
+    doc: "# Marcas\n\ntarea\n\ntexto y W`codigo`\n",
+    run: async ({ clickAt, press, typed }) => {
+      await clickAt("texto");
+      await press("End");
+      await typed(" ");
+      await press("ArrowLeft");
+      await press("Meta+Backspace");
+    },
+    want: "# Marcas\n\ntarea\n\n \n",
+  },
+  {
+    name: "lineBackAfterASpaceTypedPastCodeTakesTheSpace",
+    macOnly: NO_LINE_DELETE_ON_WINDOWS,
+    doc: "# Marcas\n\ntarea\n\ntexto y W`codigo`\n",
+    run: async ({ clickAt, press, typed }) => {
+      await clickAt("texto");
+      await press("End");
+      await typed(" ");
+      await press("Meta+Backspace");
+      await typed("Z");
+    },
+    want: "# Marcas\n\ntarea\n\nZ\n",
+  },
+  {
     name: "backBetweenTagAndFootnote",
     doc: "# Marcas\n\nTexto #tag[^1] fin.\n\n[^1]: Nota.\n",
     run: async ({ clickAt, press, frame }) => {

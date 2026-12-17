@@ -20,6 +20,7 @@ import type { Beside } from "./pageBeside";
 import type { Caret, Taken } from "./pageCaret";
 import type { Choosing } from "./pageChoosing";
 import { colonsKept } from "./pageColons";
+import { lineEnd } from "./pageEdits";
 import type { Formats } from "./pageFormats";
 import type { PageHistory } from "./pageHistory";
 import { holdsNoCaret } from "./pageInputEdges";
@@ -310,6 +311,7 @@ export const keysOn = (
 
   let keptBehind = false;
   let lastWay = 0;
+  let blankStep: Event | null = null;
 
   const outOfMark = (range: AbstractRange) => {
     const ahead = letterAhead(range.startContainer, range.startOffset);
@@ -409,6 +411,24 @@ export const keysOn = (
       if (range && sideOfBox() === "before")
         caretLaidOn(page, range.startContainer, range.startOffset + 1);
     });
+  };
+
+  // A blank at a line's end is not drawn, so a step over it moves the caret in the words and not on the page.
+  const blankStepped = (back: boolean) => {
+    const kept = writer.kept;
+    const held = caret.chosen();
+    if (!kept || kept.offset < 0 || kept.lead !== undefined || kept.chosenFrom !== undefined)
+      return false;
+    if (!held?.collapsed || held.startContainer !== kept.node || held.startOffset !== kept.offset)
+      return false;
+    const text = hands.text();
+    const next = back ? kept.at - 1 : kept.at + 1;
+    if (next < 0 || next > text.length) return false;
+    if (!/^[ \t]+$/.test(text.slice(Math.min(kept.at, next), lineEnd(text, kept.at)))) return false;
+    const spot = spotOf(page, text, next, writer.reckoned);
+    if (!spot || spot[0] !== kept.node || spot[1] !== kept.offset) return false;
+    writer.kept = { ...kept, at: next };
+    return true;
   };
 
   const writableBlocks = () =>
@@ -634,6 +654,7 @@ export const keysOn = (
     if (event.key === "ArrowDown" && plain && !event.defaultPrevented) return downOut();
     const walked = caretWalk(event) === "letter" && !event.shiftKey;
     if (walked || sideArrow(event) || sideReach(event)) {
+      if (event === blankStep) return;
       const arrow = event.key === "ArrowRight" ? "ArrowRight" : "ArrowLeft";
       const way: Way = walked ? (letterOf(event) === "f" ? "forward" : "backward") : arrow;
       const across = acrossBreak(way, event.shiftKey);
@@ -766,6 +787,14 @@ export const keysOn = (
     const key = "key" in event ? String(event.key) : null;
     const held = event as KeyboardEvent;
     if (key !== null && edgeOfBegun(held)) return;
+    const letterWalk = key !== null && !held.isComposing && caretWalk(held) === "letter";
+    const blankWay = sideArrow(held) || (letterWalk && !held.shiftKey);
+    const stepped =
+      blankWay && blankStepped(key === "ArrowLeft" || (letterWalk && letterOf(held) !== "f"));
+    if (stepped) {
+      blankStep = event;
+      held.preventDefault();
+    }
     const chosenAgain =
       key !== null && (HELD_ALONE.has(key) || (modKey(held) && letterOf(held) === "a"));
     if (!chosenAgain) ladder = null;
@@ -780,7 +809,7 @@ export const keysOn = (
     const across = key !== null && !walked && Boolean(held.ctrlKey || held.metaKey);
     if (key === null || /^(ArrowUp|ArrowDown|Page)/.test(key) || across || walked === "line")
       writer.leftFrom = caret.blockStart();
-    writer.kept = null;
+    if (!stepped) writer.kept = null;
     writer.pending = null;
     writer.carried = null;
     writer.typing = false;

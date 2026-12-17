@@ -296,7 +296,9 @@ export const deletingOn = (
     const behind = missed && targeted && backward(kind) ? pictureBeside(kind, reached.from) : null;
     if (behind) return { gone: behind };
     const blind = missed && (forward(kind) || !targeted);
-    const unshownKind = kind === "deleteContentForward" || kind === "deleteWordBackward";
+    const lineBack = kind.includes("Line") && backward(kind);
+    const unshownKind =
+      kind === "deleteContentForward" || kind === "deleteWordBackward" || lineBack;
     const unshown = !missed && targeted && !spread && unshownKind;
     const at = blind || unshown ? caret.caretSpan()?.from : undefined;
     const passed =
@@ -304,6 +306,9 @@ export const deletingOn = (
         ? ""
         : text.slice(...(backward(kind) ? [reached.to, at] : [at, reached.from]));
     const skipped = unshown && /^[ \t]+$/.test(passed);
+    // A soft line's reach is drawn, not written, so only the blanks past it are added.
+    if (skipped && lineBack && at !== undefined)
+      return { reach: { ...reached, to: at }, ended: null };
     const ahead = blind || skipped ? at : undefined;
     const own = ahead === undefined ? null : reachIn(text, ahead, kind);
     const inLine =
