@@ -38,6 +38,10 @@ To run only the scenarios, from `app/`:
 node --test --test-concurrency=1 --test-force-exit "e2e/battery/*.e2e.mjs"
 ```
 
-CI runs all of it on every change that touches the window, in the job "the
-desktop window works when driven like a person", and uploads `desktop-e2e` when
-it fails. `E2E_OUT` keeps the logs, screenshots and saved files of a run.
+`npm run e2e -- --shard 2/4` runs the second of four slices of the same files.
+
+CI runs all of it on every change that touches the window: one job builds the
+window and four drive it, a slice each, and "the desktop window works when
+driven like a person" is green only when the build and every slice are. A slice
+that fails uploads `desktop-e2e-<n>`. `E2E_OUT` keeps the logs, screenshots and
+saved files of a run.

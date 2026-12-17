@@ -150,7 +150,9 @@ else
   fail "ci.yml runs '${CRATES_STEP#Run }'"
 fi
 for block in window installer desktop; do
-  if sed -n "/^  $block:\$/,/^  [a-z-]*:\$/p" "$ci" | sed 1d | grep -qE '^      +(- )?if: .*needs\.'; then
+  # Read whole before grep -q: its early exit would SIGPIPE the writer and fail the pipeline under pipefail.
+  job_steps=$(sed -n "/^  $block:\$/,/^  [a-z-]*:\$/p" "$ci" | sed 1d)
+  if grep -qE '^      +(- )?if: .*needs\.' <<< "$job_steps"; then
     fail "ci.yml's $block job runs every step whenever it runs, so its success is its tests'"
   else
     pass "ci.yml's $block job runs every step whenever it runs, so its success is its tests'"
@@ -162,7 +164,8 @@ if [ "$in_ci" = "$(jq -c 'sort' <<< "$ENGINE_PARTS")" ]; then
 else
   fail "the engine parts are ci.yml's: $in_ci"
 fi
-if sed -n '/^  engines:$/,/^  engines-summed:$/p' "$ci" | grep -qF "name: ${ENGINE_PREFIX}\${{ matrix.part }}"; then
+engine_jobs=$(sed -n '/^  engines:$/,/^  engines-summed:$/p' "$ci")
+if grep -qF "name: ${ENGINE_PREFIX}\${{ matrix.part }}" <<< "$engine_jobs"; then
   pass "the engine jobs carry ci.yml's prefix"
 else
   fail "the engine jobs carry ci.yml's prefix"
