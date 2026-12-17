@@ -2,7 +2,9 @@ import {
   type AnswerOf,
   type ArgsOf,
   type Attached,
+  BRINGING,
   type Bridge,
+  type Bringing,
   type Drawn,
   type Folder,
   type List,
@@ -142,6 +144,15 @@ const FOLDERS: Folder[] = [
   { id: "f-tramites", name: "Trámites", color: "pink" },
 ];
 
+// A tiled picture in sand, so a drawn attachment shows without a file behind it.
+const SAMPLE =
+  "iVBORw0KGgoAAAANSUhEUgAAAUAAAADICAIAAAAWZq/8AAADtklEQVR42u3TUQkAIBBEQft/msAIJvDLDOaxxIKcDFhg3Httzf7knT2ePF7en7zNwLy8AjYwL6+ADczLK2AD8wrYwLy8AjYwL6+ADczLK2AHzStgA/PyCtjAvLwCNjCvgA3MyytgA/PyCtjAvLwCNjCvgA3MyytgA/PyCtjAvLwC5uUVsIF5eQVsYF5eARuYV8AG5uUVsIF5eQVsYF5eATtoXgEbmJdXwAbm5RWwgXl5BczLK2AD8/IK2MC8vAI2MK+ADczLK2AD8/IK2MC8vAJ20LwCNjAvr4ANzMsbCdhH8/LW9QqYl1fABublFbCBeXkFbGBeARuYl1fABublFbCBeXkF7KB5BWxgXl4BG5iXV8AG5hWwgXl5BWxgXl4BG5iXV8AG5hWwgXl5BWxgXl4BG5iXV8C8vAI2MC+vgA3MyytgA/MK2MC8vAI2MC+vgA3MyytgB80rYAPz8grYwLy8AjYwL6+AeXkFbGBeXgEbmJdXwAbmFbCBeXkFbGBeXgEbmJdXwA6aV8AG5uUVsIF5eTMB+2he3rpeAfPyCtjAvLwCNjAvr4ANzCtgA/PyCtjAvLwCNjAvr4AdNK+ADczLK2AD8/IK2MC8AjYwL6+ADczLK2AD8/IK2MC8AjYwL6+ADczLK2AD8/IKmJdXwAbm5RWwgXl5BWxgXgEbmJdXwAbm5RWwgXl5BeygeQVsYF5eARuYl1fABublFTAvr4ANzMsrYAPz8grYwLwCNjAvr4ANzMsrYAPz8grYQfMK2MC8vAI2MC9vJmAfzctb1ytgXl4BG5iXV8AG5uUVsIF5BWxgXl4BG5iXV8AG5uUVsIPmFbCBeXkFbGBeXgEbmFfABublFbCBeXkFbGBeXgEbmFfABublFbCBeXkFbGBeXgHz8grYwLy8AjYwL6+ADcwrYAPz8grYwLy8AjYwL6+AHTSvgA3MyytgA/PyCtjAvLwC5uUVsIF5eQVsYF5eARuYV8AG5uUVsIF5eQVsYF5eATtoXgEbmJdXwAbm5c0E7KN5eet6BczLK2AD8/IK2MC8vAI2MK+ADczLK2AD8/IK2MC8vAJ20LwCNjAvr4ANzMsrYAPzCtjAvLwCNjAvr4ANzMsrYAPzCtjAvLwCNjAvr4ANzMsrYF5eARuYl1fABublFbCBeQVsYF5eARuYl1fABublFbCD5hWwgXl5BWxgXl4BG5iXV8C8vAI2MC+vgA3MyytgA/MK2MC8vAI2MC+vgA3MyytgB80rYAPz8grYwLy8kXcBQkRw8dBcwWEAAAAASUVORK5CYII=";
+
+const told = (one: Bringing) => {
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent(BRINGING, { detail: one }));
+};
+
 const page = (title: string, ...blocks: string[]) => [`<h1>${title}</h1>`, ...blocks];
 
 const docsOf = (now: Date): Doc[] => {
@@ -161,6 +172,7 @@ const docsOf = (now: Date): Doc[] => {
       pieces: page(
         "Reforma del baño",
         "<p>Dos cotizaciones para cambiar la cerámica y la ducha. Hay que decidir antes del viernes para que el maestro alcance a empezar en enero.</p>",
+        '<p><img src="attachments/muro-de-la-ducha.jpg" alt="Muro de la ducha" loading="lazy"></p>',
         "<h2>Comparación</h2>",
         '<div class="table"><table><thead><tr><th>Opción</th><th>Incluye</th></tr></thead><tbody><tr><td>Cerámica Sur</td><td>Material y mano de obra</td></tr><tr><td>Maestro Pedro</td><td>Solo mano de obra</td></tr></tbody></table></div>',
         "<h2>Presupuesto</h2>",
@@ -302,13 +314,24 @@ export const simulate = (options: Options = {}): Simulation => {
     if (!holder || !held) return refused("cannotRead", reference);
     if (held.here) return shown(held);
     if (offline) return refused("cloudNotNow");
-    await later(null, pace * 4);
+    for (let step = 1; step <= 4; step += 1) {
+      await later(null, pace);
+      told({ reference, got: Math.round(((held.bytes ?? 0) * step) / 4), of: held.bytes });
+    }
     const kept = { ...held, here: true };
     docs.set(holder.id, {
       ...holder,
       attached: holder.attached.map((one) => (one.reference === reference ? kept : one)),
     });
     return shown(kept);
+  };
+
+  const picture = async ({ reference }: ArgsOf<"phone_picture">): Promise<ArrayBuffer> => {
+    const held = [...docs.values()]
+      .flatMap((one) => one.attached)
+      .find((one) => one.reference === reference);
+    if (!held?.here) return refused("heldAway", reference);
+    return Uint8Array.from(atob(SAMPLE), (one) => one.charCodeAt(0)).buffer;
   };
 
   const round = async () => {
@@ -346,6 +369,7 @@ export const simulate = (options: Options = {}): Simulation => {
       return { ...rest, place, attachments: attached.map(shown) };
     },
     phone_bring: bring,
+    phone_picture: picture,
     phone_open: () => null,
     phone_round: round,
     phone_scan: ({ said }) => {

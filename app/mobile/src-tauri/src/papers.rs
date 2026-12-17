@@ -1,5 +1,9 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
+use tauri::Emitter;
 use tisty_core::State;
 use tisty_core::attach;
 use tisty_session::finding::{self, Where};
@@ -10,6 +14,11 @@ use crate::tending::said;
 use crate::{Held, away, platform, reaching};
 
 const PIECE_ABOUT: usize = 64 * 1024;
+// Often enough for a bar that moves, seldom enough that watching never slows the download it watches.
+const LOOKED_EVERY: Duration = Duration::from_millis(250);
+// A picture drawn in a sheet is read whole into the window, so one past this stays a row to open instead.
+const PICTURED_UP_TO: u64 = 16 * 1024 * 1024;
+pub const BRINGING: &str = "phone-bringing";
 
 #[derive(serde::Serialize)]
 pub struct Folder {
@@ -38,6 +47,13 @@ pub struct Attached {
     pub name: String,
     pub bytes: Option<u64>,
     pub here: bool,
+}
+
+#[derive(Clone, serde::Serialize)]
+pub struct Bringing {
+    pub reference: String,
+    pub got: u64,
+    pub of: Option<u64>,
 }
 
 #[derive(serde::Serialize)]
@@ -120,6 +136,60 @@ pub(crate) fn drawn(ledger: &tisty_session::Ledger, id: &str) -> Result<Drawn, S
     })
 }
 
+// What has come so far: the carrier writes beside the file under this run's own name, and renames it whole at the end.
+fn come_so_far(target: &Path) -> u64 {
+    let (Some(shelf), Some(stem)) = (target.parent(), target.file_stem()) else {
+        return 0;
+    };
+    let ours = format!(
+        "{}.{}.",
+        stem.to_string_lossy(),
+        tisty_core::parting::ours()
+    );
+    std::fs::read_dir(shelf)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|one| {
+            let named = one.file_name();
+            let named = named.to_string_lossy();
+            named.starts_with(&ours) && named.ends_with(".part")
+        })
+        .filter_map(|one| one.metadata().ok())
+        .map(|one| one.len())
+        .max()
+        .unwrap_or(0)
+}
+
+// Watches the download on a side thread and says how far it got until the guard is dropped.
+struct Watching(Arc<AtomicBool>);
+
+impl Drop for Watching {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+fn watched(target: PathBuf, of: Option<u64>, told: impl Fn(u64) + Send + 'static) -> Watching {
+    let done = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&done);
+    std::thread::spawn(move || {
+        let mut last: Option<u64> = None;
+        while !seen.load(Ordering::Relaxed) {
+            let got = come_so_far(&target);
+            let got = of.map_or(got, |of| got.min(of));
+            // The part is renamed whole at the end, so what was seen never goes back to nothing.
+            let got = last.map_or(got, |last| got.max(last));
+            if last != Some(got) && !seen.load(Ordering::Relaxed) {
+                told(got);
+                last = Some(got);
+            }
+            std::thread::sleep(LOOKED_EVERY);
+        }
+    });
+    Watching(done)
+}
+
 impl Phone {
     pub fn papers(&self) -> Result<Papers, String> {
         self.with(|ledger| {
@@ -184,23 +254,58 @@ impl Phone {
     }
 
     // Alone as a round is, yet without the store's lock: a tick on the phone never waits on the network.
-    pub fn bring(&self, reference: &str) -> Result<Attached, String> {
+    pub fn bring(
+        &self,
+        reference: &str,
+        label: Option<&str>,
+        told: impl Fn(Bringing) + Send + 'static,
+    ) -> Result<Attached, String> {
         if !attach::names_an_attachment(reference) {
             return Err(said(Refusal::about("cannotRead", reference.to_string())));
         }
         let _alone = self.alone();
         platform::reach_ready()?;
         let (at, named) = self.looking(reference)?;
-        finding::handed_over_with(&named.reference, &at, &vouches).map_err(said)?;
+        let watching = attach::resolve(&named.reference, &at.data)
+            .ok()
+            .map(|target| {
+                let (reference, of) = (named.reference.clone(), named.bytes);
+                watched(target, of, move |got| {
+                    told(Bringing {
+                        reference: reference.clone(),
+                        got,
+                        of,
+                    })
+                })
+            });
+        let brought = finding::handed_over_with(&named.reference, &at, &vouches);
+        drop(watching);
+        brought.map_err(said)?;
         tisty_core::lately::used(&at.reached, &named.reference);
         self.with(|ledger| {
             Ok(attached(
                 ledger.state(),
                 ledger.paths().data(),
                 &named.reference,
-                Some(&named.name),
+                label.or(Some(&named.name)),
             ))
         })
+    }
+
+    // Only a picture already on the phone is read, and only from its own shelf: drawing one never reaches the network.
+    pub fn picture(&self, reference: &str) -> Result<Vec<u8>, String> {
+        let found = self.with(|ledger| {
+            let key = attach::canonical(reference)
+                .filter(|key| attach::pictured(key))
+                .ok_or_else(|| said(Refusal::about("cannotRead", reference.to_string())))?;
+            finding::where_it_lies(&key, ledger.paths().data(), None)
+                .ok_or_else(|| said(Refusal::about("heldAway", key)))
+        })?;
+        let weighs = std::fs::metadata(&found).map_err(|e| e.to_string())?.len();
+        if weighs > PICTURED_UP_TO {
+            return Err(said(Refusal::about("cannotRead", reference.to_string())));
+        }
+        std::fs::read(&found).map_err(|e| e.to_string())
     }
 
     pub fn open(&self, reference: &str) -> Result<(), String> {
@@ -225,8 +330,28 @@ pub async fn phone_doc(phone: Held<'_>, id: String) -> Result<Drawn, String> {
 }
 
 #[tauri::command]
-pub async fn phone_bring(phone: Held<'_>, reference: String) -> Result<Attached, String> {
-    away(&phone, move |phone| phone.bring(&reference)).await
+pub async fn phone_bring(
+    app: tauri::AppHandle,
+    phone: Held<'_>,
+    reference: String,
+    label: Option<String>,
+) -> Result<Attached, String> {
+    away(&phone, move |phone| {
+        phone.bring(&reference, label.as_deref(), move |bringing| {
+            let _ = app.emit(BRINGING, bringing);
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn phone_picture(
+    phone: Held<'_>,
+    reference: String,
+) -> Result<tauri::ipc::Response, String> {
+    away(&phone, move |phone| phone.picture(&reference))
+        .await
+        .map(tauri::ipc::Response::new)
 }
 
 #[tauri::command]

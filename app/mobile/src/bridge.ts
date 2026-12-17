@@ -40,6 +40,12 @@ export interface Attached {
   readonly here: boolean;
 }
 
+export interface Bringing {
+  readonly reference: string;
+  readonly got: number;
+  readonly of?: number | null;
+}
+
 export interface Drawn {
   readonly id: string;
   readonly title: string;
@@ -88,7 +94,8 @@ export interface Commands {
   phone_step: Command<{ id: string; step: string; done: boolean }, Task>;
   phone_papers: Command<Bare, Papers>;
   phone_doc: Command<{ id: string }, Drawn>;
-  phone_bring: Command<{ reference: string }, Attached>;
+  phone_bring: Command<{ reference: string; label?: string }, Attached>;
+  phone_picture: Command<{ reference: string }, ArrayBuffer>;
   phone_open: Command<{ reference: string }, null>;
   phone_round: Command<Bare, Settled>;
   phone_scan: Command<{ said: string }, Scanned>;
@@ -149,6 +156,31 @@ export const call = async <N extends Name>(name: N, args: ArgsOf<N>): Promise<An
 
 export const use = (one: Bridge): void => {
   chosen = Promise.resolve(one);
+};
+
+export const BRINGING = "phone-bringing";
+
+// The shell says how far a download got as it goes; away from it, the simulation says so on the window.
+export const hearBringing = (told: (one: Bringing) => void): (() => void) => {
+  let gone = false;
+  let drop: (() => void) | null = null;
+  if (inShell()) {
+    void import("@tauri-apps/api/event")
+      .then(({ listen }) => listen<Bringing>(BRINGING, (event) => told(event.payload)))
+      .then((unlisten) => {
+        if (gone) unlisten();
+        else drop = unlisten;
+      })
+      .catch(() => undefined);
+  } else if (typeof window !== "undefined") {
+    const heard = (event: Event) => told((event as CustomEvent<Bringing>).detail);
+    window.addEventListener(BRINGING, heard);
+    drop = () => window.removeEventListener(BRINGING, heard);
+  }
+  return () => {
+    gone = true;
+    drop?.();
+  };
 };
 
 export const version = async (): Promise<string> => {

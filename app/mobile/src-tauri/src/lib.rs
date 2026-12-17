@@ -175,6 +175,7 @@ pub fn run() {
             papers::phone_papers,
             papers::phone_doc,
             papers::phone_bring,
+            papers::phone_picture,
             papers::phone_open,
             reminders_book,
             reminders_standing,

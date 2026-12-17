@@ -219,3 +219,78 @@ fn a_document_the_log_does_not_name_is_no_such_doc() {
 
     assert!(refused.starts_with("noSuchDoc"), "{refused}");
 }
+
+#[test]
+fn nothing_has_come_when_no_part_lies_beside_the_attachment() {
+    let room = tempfile::tempdir().unwrap();
+    let target = room.path().join("photo-abc.jpg");
+
+    assert_eq!(come_so_far(&target), 0);
+}
+
+#[test]
+fn what_has_come_is_the_size_of_this_runs_part_beside_the_attachment() {
+    let room = tempfile::tempdir().unwrap();
+    let target = room.path().join("photo-abc.jpg");
+    std::fs::write(tisty_core::parting::beside(&target, 3), vec![0u8; 1234]).unwrap();
+
+    assert_eq!(come_so_far(&target), 1234);
+}
+
+#[test]
+fn parts_of_other_files_or_other_runs_do_not_count() {
+    let room = tempfile::tempdir().unwrap();
+    let target = room.path().join("photo-abc.jpg");
+    let other = room.path().join("plan-def.pdf");
+    std::fs::write(tisty_core::parting::beside(&other, 1), vec![0u8; 500]).unwrap();
+    std::fs::write(
+        room.path().join("photo-abc.OTHERRUN.1.part"),
+        vec![0u8; 700],
+    )
+    .unwrap();
+    std::fs::write(&target, vec![0u8; 900]).unwrap();
+
+    assert_eq!(come_so_far(&target), 0);
+}
+
+#[test]
+fn a_target_without_a_shelf_or_a_stem_has_nothing_come() {
+    assert_eq!(come_so_far(Path::new("")), 0);
+}
+
+#[test]
+fn watching_tells_how_far_it_got_with_growing_values_and_stops_after_the_guard_drops() {
+    use std::sync::Mutex;
+    let room = tempfile::tempdir().unwrap();
+    let target = room.path().join("photo-abc.jpg");
+    let part = tisty_core::parting::beside(&target, 1);
+    let told = Arc::new(Mutex::new(Vec::<u64>::new()));
+    let heard = Arc::clone(&told);
+    let wait_for = |count: usize| {
+        for _ in 0..100 {
+            if told.lock().unwrap().len() >= count {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("watching never said {count} values");
+    };
+
+    let watching = watched(target, Some(1000), move |got| {
+        heard.lock().unwrap().push(got)
+    });
+    wait_for(1);
+    std::fs::write(&part, vec![0u8; 400]).unwrap();
+    wait_for(2);
+    std::fs::write(&part, vec![0u8; 5000]).unwrap();
+    wait_for(3);
+    drop(watching);
+    std::thread::sleep(LOOKED_EVERY * 2);
+    let at_rest = told.lock().unwrap().len();
+    std::fs::write(&part, vec![0u8; 10]).unwrap();
+    std::thread::sleep(LOOKED_EVERY * 3);
+
+    let said = told.lock().unwrap().clone();
+    assert_eq!(said, vec![0, 400, 1000]);
+    assert_eq!(said.len(), at_rest);
+}

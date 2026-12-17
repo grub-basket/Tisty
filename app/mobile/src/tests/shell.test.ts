@@ -19,6 +19,7 @@ const KNOWN = {
   phone_papers: true,
   phone_doc: true,
   phone_bring: true,
+  phone_picture: true,
   phone_open: true,
   phone_round: true,
   phone_scan: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCAN, SCAN_ASK } from "../bridge";
+import { BRINGING, SCAN, SCAN_ASK } from "../bridge";
 import { simulate } from "../simulated";
 
 describe("the simulated phone", () => {
@@ -45,6 +45,33 @@ describe("the simulated phone", () => {
     expect(kept.here).toBe(true);
     const doc = await sim.bridge("phone_doc", { id: "d1" });
     expect(doc.attachments.find((one) => one.reference === reference)?.here).toBe(true);
+  });
+
+  it("says how far a bring got four times, ending at the whole size", async () => {
+    const sim = simulate({ pace: 0 });
+    const reference = "attachments/muro-de-la-ducha.jpg";
+    const heard: { got: number; of?: number | null }[] = [];
+    const listen = (event: Event) => heard.push((event as CustomEvent).detail);
+    window.addEventListener(BRINGING, listen);
+    await sim.bridge("phone_bring", { reference });
+    window.removeEventListener(BRINGING, listen);
+
+    expect(heard.map((one) => one.got)).toEqual([600_000, 1_200_000, 1_800_000, 2_400_000]);
+    expect(heard.every((one) => one.of === 2_400_000)).toBe(true);
+  });
+
+  it("gives the bytes of a picture that is here and refuses one that is away", async () => {
+    const sim = simulate({ pace: 0 });
+    const reference = "attachments/muro-de-la-ducha.jpg";
+    await expect(sim.bridge("phone_picture", { reference })).rejects.toMatchObject({
+      code: "heldAway",
+    });
+
+    await sim.bridge("phone_bring", { reference });
+    const bytes = await sim.bridge("phone_picture", { reference });
+
+    expect(bytes.byteLength).toBeGreaterThan(0);
+    expect(new Uint8Array(bytes)[0]).toBe(0x89);
   });
 
   it("does not bring an attachment without a network", async () => {
