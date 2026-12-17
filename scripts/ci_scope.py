@@ -268,6 +268,13 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         # Unknown new crate: escalate conservatively.
         return False
 
+    # The phone's shell builds only for Android; its APK job and the crates on Android follow it.
+    if path.startswith("app/mobile/"):
+        if path == "app/mobile/src-tauri/Cargo.toml":
+            _mark(scope, "deps_rust", "notices")
+        _mark(scope, "rust", "rust_fmt")
+        return True
+
     if path.startswith("app/src-tauri/"):
         if path == "app/src-tauri/Cargo.toml":
             _mark(scope, "deps_rust", "notices")

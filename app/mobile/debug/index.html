@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tisty</title>
+    <style>
+      body { font: 15px system-ui, sans-serif; margin: 16px; }
+      input, button { display: block; width: 100%; margin: 6px 0; padding: 10px; font: inherit; box-sizing: border-box; }
+      pre { white-space: pre-wrap; word-break: break-word; background: #f2f2f2; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <input id="address" placeholder="https://dav.example.org/remote.php/dav/files/me/" autocapitalize="off" />
+    <input id="user" placeholder="user" autocapitalize="off" />
+    <input id="password" type="password" placeholder="password" />
+    <button data-run="connect">connect</button>
+    <button data-run="round">round</button>
+    <button data-run="trust">trust every machine</button>
+    <button data-run="standing">standing</button>
+    <button data-run="tasks">tasks</button>
+    <button data-run="docs">documents</button>
+    <input id="doc" placeholder="document id" autocapitalize="off" />
+    <button data-run="read">read</button>
+    <pre id="out"></pre>
+    <script src="debug.js"></script>
+  </body>
+</html>

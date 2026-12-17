@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "The debug screen of the phone's shell",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

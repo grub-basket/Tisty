@@ -1,0 +1,48 @@
+[package]
+name = "tisty-mobile"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Only the JNI handshake that lets the TLS verifier ask Android which certificates to trust is unsafe.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+too_many_lines = "deny"
+
+[lib]
+name = "tisty_mobile_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { workspace = true }
+
+# A shell of its own rather than the window's: no tray, no updater, no sidecar and none of
+# the window's 392 commands, so `tauri` is named here without the workspace's desktop features.
+[dependencies]
+tauri = { version = "2", features = [] }
+tisty-carrier.workspace = true
+tisty-core.workspace = true
+tisty-platform.workspace = true
+tisty-session.workspace = true
+tisty-share-proto.workspace = true
+tisty-webdav.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+log.workspace = true
+base64.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+jni = "0.22"
+ndk-context = "0.1"
+rustls-platform-verifier = "0.7"
+
+[dev-dependencies]
+tempfile.workspace = true
+ulid.workspace = true

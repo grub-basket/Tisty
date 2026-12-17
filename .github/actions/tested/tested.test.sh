@@ -46,8 +46,11 @@ jq -c --arg n "the page in WebKit and Chromium / paper" 'select(.name != $n)' "$
 jq -c --arg n "the page in WebKit and Chromium / paper" 'select(.name == $n) | .name += " 1/2"' "$work/green.jsonl" >> "$work/paper.jsonl"
 if vouched "$work/paper.jsonl" "$SUMMED_JOB"; then fail "one slice of two does not vouch"; else pass "one slice of two does not vouch"; fi
 
-jq -c --arg n "$CRATES_JOB" --arg s "$CRATES_STEP" 'if .name == $n then .steps |= map(if .name == $s then .conclusion = "skipped" else . end) else . end' "$work/green.jsonl" > "$work/news.jsonl"
+jq -c --arg n "$CRATES_JOB" --arg s "$CRATES_STEP" --arg b "$CRATES_STEP_BEFORE" 'if .name == $n then .steps |= map(if .name == $s or .name == $b then .conclusion = "skipped" else . end) else . end' "$work/green.jsonl" > "$work/news.jsonl"
 if vouched "$work/news.jsonl" "$CRATES_JOB"; then fail "the crates job without the workspace's tests does not vouch"; else pass "the crates job without the workspace's tests does not vouch"; fi
+
+jq -c --arg n "$CRATES_JOB" --arg s "$CRATES_STEP" --arg b "$CRATES_STEP_BEFORE" 'if .name == $n then .steps |= map(if .name == $b then .name = $s else . end) else . end' "$work/green.jsonl" > "$work/renamed.jsonl"
+if vouched "$work/renamed.jsonl" "$CRATES_JOB"; then pass "the crates step named as it runs now vouches"; else fail "the crates step named as it runs now vouches"; fi
 
 jq -c --arg n "$INSTALLER_JOB" 'if .name == $n then .conclusion = "skipped" else . end' "$work/green.jsonl" > "$work/skipped.jsonl"
 if vouched "$work/skipped.jsonl" "$INSTALLER_JOB"; then fail "a skipped job does not vouch"; else pass "a skipped job does not vouch"; fi

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "app/src-tauri"]
+members = ["crates/*", "app/src-tauri", "app/mobile/src-tauri"]
 exclude = ["crates/tisty-share-server", "crates/tisty-share-worker", "crates/tisty-share-wasm", "contracts/dist/rust"]
 
 [workspace.package]
