@@ -116,12 +116,28 @@ describe("the key for a line's kind on a Mac", () => {
     on(MAC);
     expect(await asked({ key: "¡", code: "Digit1", ctrlKey: true, altKey: true })).toBeNull();
   });
+
+  it("reads Cmd+Shift+7 as numbers on a layout where Shift+7 writes /", async () => {
+    on(MAC);
+    expect(await asked({ key: "/", code: "Digit7", metaKey: true, shiftKey: true })).toBe(
+      "numbers",
+    );
+    expect(await asked({ key: "&", code: "Digit7", metaKey: true, shiftKey: true })).toBe(
+      "numbers",
+    );
+  });
+
+  it("leaves Cmd+/ and Cmd+Shift+/ of a layout with its own / key to the blocks menu", async () => {
+    on(MAC);
+    expect(await asked({ key: "/", code: "Slash", metaKey: true })).toBeNull();
+    expect(await asked({ key: "?", code: "Slash", metaKey: true, shiftKey: true })).toBeNull();
+  });
 });
 
 const BODY = "Uno\n";
 const PLACED = '<p data-at="0-3"><span data-src="0-3">Uno</span></p>';
 
-const written = async () => {
+const written = async (blocks: () => void = () => {}) => {
   const { writtenOn } = await import("../ui/pageWriting");
   document.body.innerHTML = `<article class="page">${PLACED}</article>`;
   let text = BODY;
@@ -136,7 +152,7 @@ const written = async () => {
     dressed: () => {},
     translator: { fromHtml: async () => "", fromText: async () => null },
     ask: () => {},
-    blocks: () => {},
+    blocks,
     acts: () => {},
   });
   return () => text;
@@ -167,6 +183,34 @@ describe("a line's kind asked on the page", () => {
     text = await written();
     pressed({ key: "&", code: "Digit7", ctrlKey: true, shiftKey: true });
     expect(text()).toBe("1. Uno\n");
+  });
+
+  it("numbers with Cmd+Shift+7 on a Mac where the key writes /, and opens no blocks menu", async () => {
+    on(MAC);
+    const blocks = vi.fn();
+    const text = await written(blocks);
+    const event = pressed({ key: "/", code: "Digit7", metaKey: true, shiftKey: true });
+    expect(event.defaultPrevented).toBe(true);
+    expect(text()).toBe("1. Uno\n");
+    expect(blocks).not.toHaveBeenCalled();
+  });
+
+  it("opens the blocks menu with Cmd+/ on a Mac whose layout has its own / key", async () => {
+    on(MAC);
+    const blocks = vi.fn();
+    const text = await written(blocks);
+    expect(pressed({ key: "/", code: "Slash", metaKey: true }).defaultPrevented).toBe(true);
+    expect(blocks).toHaveBeenCalledTimes(1);
+    expect(text()).toBe(BODY);
+  });
+
+  it("keeps Ctrl+Shift+7 of a Spanish layout on Windows for the blocks menu", async () => {
+    on(WINDOWS);
+    const blocks = vi.fn();
+    const text = await written(blocks);
+    pressed({ key: "/", code: "Digit7", ctrlKey: true, shiftKey: true });
+    expect(blocks).toHaveBeenCalledTimes(1);
+    expect(text()).toBe(BODY);
   });
 
   it("leaves a title alone on a page that is untitled", async () => {

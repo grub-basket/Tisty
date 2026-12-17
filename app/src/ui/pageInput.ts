@@ -58,6 +58,38 @@ export const WORDED = new Set([
 
 const BLOCK_UNWRITTEN = `.page > [contenteditable="false"], ${WHOLE}`;
 
+const LETTERS =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : null;
+
+const textual = (node: Node | null): node is Text => node?.nodeType === Node.TEXT_NODE;
+
+const inward = (page: Document, aimed: StaticRange) => {
+  let { startContainer, startOffset, endContainer, endOffset } = aimed;
+  const walk = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
+  if (textual(startContainer) && startOffset === startContainer.length) {
+    walk.currentNode = startContainer;
+    const next = walk.nextNode();
+    if (next) [startContainer, startOffset] = [next, 0];
+  }
+  if (textual(endContainer) && endOffset === 0) {
+    walk.currentNode = endContainer;
+    const before = walk.previousNode();
+    if (textual(before)) [endContainer, endOffset] = [before, before.length];
+  }
+  return new StaticRange({ startContainer, startOffset, endContainer, endOffset });
+};
+
+const swapped = (page: Document, aimed: StaticRange | undefined) => {
+  if (!aimed || !LETTERS) return null;
+  const range = page.createRange();
+  range.setStart(aimed.startContainer, aimed.startOffset);
+  range.setEnd(aimed.endContainer, aimed.endOffset);
+  const pair = Array.from(LETTERS.segment(range.toString()), (one) => one.segment);
+  return pair.length === 2 ? { pair: `${pair[1]}${pair[0]}`, aimed: inward(page, aimed) } : null;
+};
+
 type Aim = {
   readonly picked: AbstractRange | null;
   readonly target: AbstractRange | undefined;
@@ -321,6 +353,10 @@ export const inputOn = (
     const named = (dropping && landedAt(page)) || aimed;
     if (event.inputType === "deleteByDrag") return dragHeld(aimed);
     if (dropping && dragged) return dragLanded(named);
+    if (event.inputType === "insertTranspose") {
+      const turned = swapped(page, aimed);
+      return turned ? keyTaken("insertText", turned.aimed, turned.pair, null) : undefined;
+    }
     keyTaken(lineKind(event.inputType), named, event.data, event.dataTransfer);
   };
 

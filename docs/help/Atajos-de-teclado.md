@@ -44,7 +44,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `/` | Insertar algo dentro de un documento |
 | `Shift` + `Enter` (escribiendo un documento) | Saltar de línea sin empezar un párrafo |
 | ↓ (en la última línea de un bloque de código, una cita o un aviso al final del documento, o en la última fila de una tabla) | Salir a una línea nueva debajo |
-| `Ctrl`/`⌘` + `/` (escribiendo un documento) | Abrir el menú de bloques donde está el cursor |
+| `Ctrl`/`⌘` + `/` (escribiendo un documento) | Abrir el menú de bloques donde está el cursor. En un Mac con un teclado donde `/` es `Shift` + `7`, como el español, el latinoamericano o el alemán, ábrelo con `/` al empezar una línea o tras un espacio |
 | `Alt` + ↑ ↓ (escribiendo un documento; `Ctrl` + `Alt` en un Mac) | Subir o bajar el bloque o el elemento donde está el cursor. En una tarea, no sale de su sección |
 | `Esc` · `Shift` + ↑ ↓ (escribiendo un documento) | `Esc` elige el bloque entero. En una lista elige el elemento, y con otro `Esc` la lista entera · `Shift` + ↑ ↓ suma los de al lado |
 | `Ctrl`/`⌘` + `B` · `I` · `U` (escribiendo un documento) | Negrita · cursiva · subrayado |
@@ -52,7 +52,7 @@ Si otro programa ya usa el atajo de captura, Tisty toma otro y te dice cuál en 
 | `Ctrl`/`⌘` + `Shift` + `H` (escribiendo un documento) | Pintar con el último rotulador que usaste. La primera vez, el amarillo |
 | `Alt` + `F10` (con palabras elegidas, o en una celda abierta) | Ir a la barra de formato. ← → la recorren, `Enter` aplica y `Esc` vuelve a las palabras |
 | `Ctrl` + `Alt` + `1` · `2` · `3` (escribiendo un documento; `⌘` + `Option` en un Mac) | Título · subtítulo · título pequeño |
-| `Ctrl`/`⌘` + `Shift` + `7` · `8` (escribiendo un documento) | Lista numerada · lista con viñetas |
+| `Ctrl`/`⌘` + `Shift` + `7` · `8` (escribiendo un documento) | Lista numerada · lista con viñetas. En Mac, `⌘` + `Shift` + `7` numera con cualquier teclado. En Windows, con un teclado donde `/` es `Shift` + `7`, `Ctrl` + `Shift` + `7` es `Ctrl` + `/` y abre el menú de bloques |
 | `Ctrl`/`⌘` + `K` (escribiendo un documento) | Poner un enlace, o cambiar la dirección de uno ya escrito |
 | `Ctrl`/`⌘` + clic en un enlace (escribiendo un documento) | Abrir el enlace. Un clic solo pone el cursor en sus palabras |
 | `Ctrl`/`⌘` + `Z` · `Ctrl`/`⌘` + `Shift` + `Z` o `Ctrl`/`⌘` + `Y` (escribiendo un documento) | Deshacer · rehacer |

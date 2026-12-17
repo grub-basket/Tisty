@@ -11,6 +11,7 @@ export const WRITING = [
 ].join("\n");
 
 const LINE_WALKS_ONLY_ON_A_MAC = "Control+A and Control+E walk to a line's edges only on a Mac";
+const TRANSPOSE_ONLY_ON_A_MAC = "Control+T swaps the letters beside the caret only on a Mac";
 const COMMAND_WALKS_ONLY_ON_A_MAC = "Cmd with a side arrow walks to a line's edge only on a Mac";
 const PAGE_REACH_ONLY_ON_A_MAC = "Cmd, Shift and Down choose to the page's end only on a Mac";
 
@@ -2082,6 +2083,54 @@ export const CASES = [
     },
     was: "Saltos\n\nuno #etiqueta\\\n",
     now: "YSaltos\n\nuno #etiqueta\\\nX",
+  },
+  {
+    name: "controlTSwapsTheLastTwoLettersAtALineEnd",
+    macOnly: TRANSPOSE_ONLY_ON_A_MAC,
+    doc: "# T\n\nprueba ab\n\nFin.\n",
+    run: async ({ clickAt, press, typed }) => {
+      await clickAt("prueba ab");
+      await press("Control+t");
+      await typed("Z");
+    },
+    want: "# T\n\nprueba baZ\n\nFin.\n",
+    shows: /^T\nprueba baZ\nFin\.$/,
+  },
+  {
+    name: "controlTSwapsTheLettersAroundTheCaret",
+    macOnly: TRANSPOSE_ONLY_ON_A_MAC,
+    doc: "# T\n\nprueba abc\n\nFin.\n",
+    run: async ({ clickAt, press, typed, frame }) => {
+      await clickAt("prueba abc");
+      await caretInWords(frame, "prueba abc", 8);
+      await press("Control+t");
+      await typed("Z");
+    },
+    want: "# T\n\nprueba baZc\n\nFin.\n",
+  },
+  {
+    name: "controlTSwapsTheLettersInBold",
+    macOnly: TRANSPOSE_ONLY_ON_A_MAC,
+    doc: "# T\n\nprueba **abc** fin\n\nFin.\n",
+    run: async ({ clickAt, press, typed, frame }) => {
+      await clickAt("abc");
+      await caretInWords(frame, "abc", 1);
+      await press("Control+t");
+      await typed("Z");
+    },
+    want: "# T\n\nprueba **baZc** fin\n\nFin.\n",
+  },
+  {
+    name: "controlTSwapsTheLettersAcrossABoldEdge",
+    macOnly: TRANSPOSE_ONLY_ON_A_MAC,
+    doc: "# T\n\nprueba a**b** fin\n\nFin.\n",
+    run: async ({ clickAt, press, typed, frame }) => {
+      await clickAt("prueba a");
+      await caretInWords(frame, "prueba a", 8);
+      await press("Control+t");
+      await typed("Z");
+    },
+    want: /^# T\n\nprueba (baZ|\*\*b\*\*aZ) fin\n\nFin\.\n$/,
   },
   {
     name: "rightAfterATagGoesIntoAnEmptyStepWithSubSteps",

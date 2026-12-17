@@ -44,7 +44,7 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `/` | Insert something inside a document |
 | `Shift` + `Enter` (writing a document) | Break the line without starting a paragraph |
 | ↓ (on the last line of a code block, a quote or a callout at the end of the document, or in a table's last row) | Leave it for a new line under it |
-| `Ctrl`/`⌘` + `/` (writing a document) | Open the blocks menu where the caret is |
+| `Ctrl`/`⌘` + `/` (writing a document) | Open the blocks menu where the caret is. On a Mac with a keyboard where `/` is `Shift` + `7`, as the Spanish, Latin American or German ones, open it with `/` at the start of a line or after a space |
 | `Alt` + ↑ ↓ (writing a document; `Ctrl` + `Alt` on a Mac) | Move the block or the item the caret is in up or down. On a task, it stays within its section |
 | `Esc` · `Shift` + ↑ ↓ (writing a document) | `Esc` chooses the whole block. In a list it chooses the item, and with another `Esc` the whole list · `Shift` + ↑ ↓ takes in the ones beside it |
 | `Ctrl`/`⌘` + `B` · `I` · `U` (writing a document) | Bold · italic · underline |
@@ -52,7 +52,7 @@ If another program already holds the capture shortcut, Tisty takes another one a
 | `Ctrl`/`⌘` + `Shift` + `H` (writing a document) | Highlight with the last pen you used. The first time, yellow |
 | `Alt` + `F10` (with words chosen, or in an open cell) | Go to the formatting bar. ← → walk it, `Enter` applies and `Esc` goes back to the words |
 | `Ctrl` + `Alt` + `1` · `2` · `3` (writing a document; `⌘` + `Option` on a Mac) | Heading · subheading · small heading |
-| `Ctrl`/`⌘` + `Shift` + `7` · `8` (writing a document) | Numbered list · bulleted list |
+| `Ctrl`/`⌘` + `Shift` + `7` · `8` (writing a document) | Numbered list · bulleted list. On a Mac, `⌘` + `Shift` + `7` numbers with any keyboard. On Windows, with a keyboard where `/` is `Shift` + `7`, `Ctrl` + `Shift` + `7` is `Ctrl` + `/` and opens the blocks menu |
 | `Ctrl`/`⌘` + `K` (writing a document) | Put a link, or change the address of one already written |
 | `Ctrl`/`⌘` + click on a link (writing a document) | Open the link. A plain click only puts the caret in its words |
 | `Ctrl`/`⌘` + `Z` · `Ctrl`/`⌘` + `Shift` + `Z` or `Ctrl`/`⌘` + `Y` (writing a document) | Undo · redo |

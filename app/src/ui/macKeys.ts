@@ -43,8 +43,9 @@ export const lineKindAsked = (event: Kinded): string | null => {
       TITLES[event.key] ?? (platform.keys.command === "⌘" && digit ? TITLES[digit] : null) ?? null
     );
   }
-  // On Spanish and German layouts `/` is Shift+7, and Ctrl with `/` is the blocks menu's own key.
-  if (!event.shiftKey || event.altKey || event.key === "/") return null;
+  // On Spanish and German layouts `/` is Shift+7: Ctrl+/ opens the blocks menu, Cmd+Shift+7 numbers.
+  if (!event.shiftKey || event.altKey) return null;
+  if (event.key === "/" && platform.keys.command !== "⌘") return null;
   return LISTS[event.code] ?? null;
 };
 
