@@ -5,7 +5,7 @@ import { behindOn } from "./pageBehind";
 import type { Caret, Standing } from "./pageCaret";
 import { deletingOn } from "./pageDeleting";
 import { type Carried, carriedOver, heldWords, landedAt } from "./pageDragging";
-import type { Span } from "./pageEdits";
+import { pastFeeds, type Span } from "./pageEdits";
 import type { Formats } from "./pageFormats";
 import type { PageHistory } from "./pageHistory";
 import {
@@ -13,11 +13,13 @@ import {
   besideWhole,
   breakAt,
   cutAtEdge,
+  formulaAlone,
   inOneCodeBlock,
   joined,
   leftOver,
   nothingToTake,
   pastWhole,
+  wholeEdgeAt,
 } from "./pageInputEdges";
 import { puttingOn } from "./pageLaidOver";
 import type { Laying } from "./pageLaying";
@@ -168,6 +170,7 @@ export const inputOn = (
     data: string | null,
     carried: DataTransfer | null,
     above = false,
+    trimmed = false,
   ) => {
     const worded = WORDED.has(kind);
     const parting = kind === "insertParagraph" || kind === "insertLineBreak";
@@ -177,7 +180,10 @@ export const inputOn = (
     if (span && above) {
       const at = charsAt(text, span[0]);
       begun.beginAbove(at, "", closing(text, at), block);
-    } else if (span) begun.begin(charsAt(text, span[1]), "", block);
+    } else if (span) {
+      const end = charsAt(text, span[1]);
+      begun.begin(trimmed ? pastFeeds(text, end, true) : end, "", block);
+    }
     const line = span && writer.kept?.lead !== undefined ? writer.kept : null;
     if (!line) {
       noPlace(kind);
@@ -269,6 +275,22 @@ export const inputOn = (
     const reached = reachedOf(kind, standing, aim, held);
     if (!range || !reached) return noPlace(kind);
     const text = hands.text();
+    const parting = kind === "insertParagraph" || kind === "insertLineBreak";
+    const edgeAsked = WORDED.has(kind) || parting || kind.startsWith("delete");
+    const edge =
+      edgeAsked &&
+      !begunNow &&
+      !spread &&
+      !shaping &&
+      !standing.lagging &&
+      writer.laidFrom === null &&
+      reached.from === reached.to &&
+      !inCode(range.startContainer)
+        ? wholeEdgeAt(page, text, reached.from, writer.reckoned)
+        : null;
+    const shut = edge && (WORDED.has(kind) || !formulaAlone(edge.block)) ? edge : null;
+    if (shut && kind.startsWith("delete")) return;
+    if (shut) return void besideTaken(kind, shut.block, data, carried, shut.above, true);
     const targeted = aim.target !== undefined;
     const reaching = deleting.keyReach(kind, text, reached, targeted, spread, standing.range);
     if ("gone" in reaching) return deleting.tookBeside(kind, reaching.gone);

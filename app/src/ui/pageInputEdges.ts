@@ -1,3 +1,4 @@
+import { byteFrom, type Reckoned, unitFrom } from "../placing";
 import type { Span } from "./pageEdits";
 import { foldReached } from "./pageFolds";
 import { closingOnly, wordsFrom } from "./pageMarks";
@@ -9,13 +10,15 @@ import {
   inCode,
   PIECES,
   shownWords,
+  WHOLE,
   WRITABLE,
   wholeBehind,
   withoutDressing,
   wordsEndAt,
   wordsStartAt,
 } from "./pageNodes";
-import { endIn, indexOf, ownsWords, startIn, startOf } from "./pageSpots";
+import { placeOf } from "./pagePlaces";
+import { endIn, indexOf, ownsWords, startIn, startOf, topsAt } from "./pageSpots";
 import { keptUnlaid, type Writer } from "./pageWriter";
 
 // Blocks a key never joins to its neighbour: their marks hold what they are, and the browser's own reach skips them whole.
@@ -273,4 +276,44 @@ export const leftOver = (writer: Writer, picked: AbstractRange | null) => {
     picked.endContainer === left.to[0] &&
     picked.endOffset === left.to[1]
   );
+};
+
+const FENCED_CODE = "figure.code[data-at]";
+
+const FENCE_OPENS = /^[ \t>]*(?:`{3,}|~{3,}|\$\$)/;
+const FENCE_SHUTS = /\n[ \t>]*(?:`{3,}|~{3,}|\$\$)[ \t]*$/;
+
+export const formulaAlone = (one: Element) =>
+  one.matches(WRITABLE) &&
+  !one.matches(FENCED_CODE) &&
+  drawnWhole(one) &&
+  one.querySelector("math[display='block']") !== null;
+
+const shutWhole = (one: Element) =>
+  one.matches(WHOLE) || one.matches(FENCED_CODE) || formulaAlone(one);
+
+export const wholeEdgeAt = (
+  page: Document,
+  text: string,
+  at: number,
+  known: Reckoned | null,
+): { block: Element; above: boolean } | null => {
+  const sheet = page.querySelector(".page");
+  if (!sheet) return null;
+  for (const top of topsAt(sheet, byteFrom(known, text, at))) {
+    for (const one of [top, ...top.querySelectorAll(`${WHOLE}, ${FENCED_CODE}`)]) {
+      const span = shutWhole(one) ? placeOf(one) : null;
+      if (!span) continue;
+      const start = unitFrom(known, text, span[0]);
+      const past = unitFrom(known, text, span[1]);
+      let end = past;
+      while (end > start && /[\r\n]/.test(text[end - 1] ?? "")) end--;
+      const said = text.slice(start, end);
+      if (!formulaAlone(one) && FENCE_OPENS.test(said) && !FENCE_SHUTS.test(said)) continue;
+      const blank = text[at] === undefined || /[\r\n]/.test(text[at] ?? "");
+      if (at === end || (at > end && at <= past && blank)) return { block: one, above: false };
+      if (at === start) return { block: one, above: true };
+    }
+  }
+  return null;
 };

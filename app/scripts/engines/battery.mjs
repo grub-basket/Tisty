@@ -928,7 +928,7 @@ const views = [
     },
     want: "# Titulo\n\nUltimoZ parrafo\n",
   },
-  afterViewAtTheEnd("t19_03KeyAfterAViewEndedInAFormulaStaysWithIt", "$$\nx^2\n$$", "$$\nx^2\n$$W"),
+  afterViewAtTheEnd("t19_03KeyAfterAViewEndedInAFormulaOpensALine", "$$\nx^2\n$$", "$$\nx^2\n$$\n\nW"),
   afterViewAtTheEnd(
     "t19_03KeyAfterAViewEndedInATableOpensALine",
     "| a | b |\n| --- | --- |\n| 1 | 2 |",

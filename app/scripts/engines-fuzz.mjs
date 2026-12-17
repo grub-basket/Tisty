@@ -11,6 +11,8 @@ const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 const REPLAYS = [
   { seed: 7, start: "mixed", steps: [["click", 0.5, 0.5], ["mark", "#ab "], ["beside", 0], ["press", "Backspace"]] },
   { seed: 11, start: "quotes and code", steps: [["click", 0.512, 0.53], ["type", " "]] },
+  { seed: 17, start: "blocks at the edges", steps: [["click", 0.5, 0.5], ["press", "Meta+End"], ["press", "ArrowDown"], ["type", "s"]] },
+  { seed: 18, start: "blocks at the edges", steps: [["click", 0.5, 0.5], ["press", "Meta+Home"], ["press", "ArrowUp"], ["type", "s"]] },
 ];
 const STEPS = 80;
 const SHRINK_MS = 240_000;
@@ -43,7 +45,8 @@ const named = (name) => {
   return found;
 };
 
-const startOf = (walk) => named(walk.start ?? asked.start ?? STARTS[walk.seed % STARTS.length].name);
+const WALKED = STARTS.filter((one) => !one.replayedOnly);
+const startOf = (walk) => named(walk.start ?? asked.start ?? WALKED[walk.seed % WALKED.length].name);
 const entryOf = (start) => start.entry ?? "page.ts";
 
 const walkOf = (seed) => {

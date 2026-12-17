@@ -3,7 +3,7 @@ import { letterOf, modKey, moveKey } from "./macKeys";
 import type { Begun } from "./pageBegun";
 import type { Beside } from "./pageBeside";
 import type { Caret } from "./pageCaret";
-import type { Span } from "./pageEdits";
+import { pastFeeds, type Span } from "./pageEdits";
 import type { Laying } from "./pageLaying";
 import { movedTo, shiftedItems, swappedItem, topsOf } from "./pageMoving";
 import { sectioned, WRITABLE } from "./pageNodes";
@@ -53,6 +53,7 @@ export const choosingOn = (
   let emptiedTaken: readonly Element[] = [];
   let emptiedTo: string | null = null;
   let chosen: { anchor: number; head: number } | null = null;
+  let caretless = false;
   let item: Element | null = null;
   // Where the chosen item starts, so the item drawn anew in its place is chosen again.
   let itemAt: number | null = null;
@@ -169,7 +170,7 @@ export const choosingOn = (
   };
 
   // The caret goes after the chosen words it can stand in, never into a table or a drawing.
-  const letGo = (laid = true) => {
+  const letGo = (laid = true, writing = false) => {
     if (item) {
       const was = item;
       held(null);
@@ -187,9 +188,16 @@ export const choosingOn = (
           : all.slice(both[0], both[1] + 1).reverse()
         : [];
     const writable = toward.find((one) => one.matches(WRITABLE) || one.matches(ITEM));
+    const last = both ? all[both[1]] : undefined;
+    const under = writing && caretless && !writable ? placeOf(last) : null;
+    caretless = false;
     chosen = null;
     shown();
     if (laid && writable) caret.laidAt(endIn(writable));
+    else if (laid && under && last) {
+      const text = hands.text();
+      begun.begin(pastFeeds(text, charsAt(text, under[1]), true), "", last);
+    }
   };
   const fixed = (one: Element | undefined) => Boolean(one?.matches(HEADINGS)) && sectioned(page);
 
@@ -202,6 +210,7 @@ export const choosingOn = (
     const whole = within(top);
     if (!whole) return;
     event.preventDefault();
+    caretless = false;
     const one = block?.closest(ITEM);
     if (one && top.querySelectorAll(ITEM).length > 1) held(one);
     else chosen = { anchor: whole[0], head: whole[1] };
@@ -276,6 +285,7 @@ export const choosingOn = (
       after && !edged(run.first, -1) && following?.parentElement !== run.first.parentElement;
     const insert = parted ? (text.includes("\r\n") ? "\r\n" : "\n") : "";
     chosen = null;
+    caretless = false;
     shown();
     emptiedAt = emptied ? (placeOf(name)?.[0] ?? null) : null;
     emptiedFrom = text;
@@ -391,7 +401,8 @@ export const choosingOn = (
       event.key === "Backspace" ||
       event.key === "Delete";
     if (!acted) {
-      letGo();
+      const bare = !event.ctrlKey && !event.metaKey && !event.altKey;
+      letGo(true, bare && [...event.key].length === 1);
       return false;
     }
     event.preventDefault();
@@ -426,6 +437,7 @@ export const choosingOn = (
     if (!whole) return;
     item = null;
     chosen = { anchor: whole[0], head: whole[1] };
+    caretless = true;
     page.getSelection()?.removeAllRanges();
     shown();
   };

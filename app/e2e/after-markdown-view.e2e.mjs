@@ -7,9 +7,8 @@ const run = driving("after-markdown-view");
 const TITLE = "Vuelta de la vista";
 const FIRST = "Primer parrafo escrito";
 const LAST = "Ultimo parrafo";
-// `$$` is a formula inside its paragraph, so a key after it stays in that paragraph, as it does in the Markdown view.
 const ENDED = [
-  { name: "formula", block: "$$\nx^2 + y^2\n$$", last: "$$", inside: true },
+  { name: "formula", block: "$$\nx^2 + y^2\n$$", last: "$$" },
   { name: "tabla", block: "| a | b |\n| --- | --- |\n| 1 | 2 |", last: "| 1 | 2 |" },
   { name: "valla", block: "```js\nlet uno = 1;\n```", last: "```" },
 ];
@@ -86,7 +85,7 @@ describe("keys typed right after leaving the Markdown view", { concurrency: fals
   });
 
   // A block drawn whole ends the pasted words: the key opens a line after it, never glued to its last line.
-  for (const [at, { name, block, last, inside }] of ENDED.entries()) {
+  for (const [at, { name, block, last }] of ENDED.entries()) {
     it(`writes after ${name} that ends the words pasted in the Markdown view`, async () => {
       const marker = `Bloque ${name}`;
       await anew(at === 0 ? LAST : `Bloque ${ENDED[at - 1].name}`);
@@ -100,7 +99,7 @@ describe("keys typed right after leaving the Markdown view", { concurrency: fals
       // The marker was saved with the paste, so the save the key brings is waited for, not just a still file.
       const saved = await savedMarkdown(run.home, marker, { held: (text) => text.includes("W") });
       const all = lines(saved.text);
-      const closed = inside ? all.includes(`${last}W`) : all.slice(all.lastIndexOf(last) + 1).some((line) => line.includes("W"));
+      const closed = all.slice(all.lastIndexOf(last) + 1).some((line) => line.includes("W"));
       assert.ok(closed, `the key did not land right after ${name}:\n${saved.text}`);
       assert.ok(!all.some((line) => /# W$/.test(line)), `the key came with a title's "# ":\n${saved.text}`);
     });

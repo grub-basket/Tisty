@@ -186,6 +186,11 @@ export const STARTS = [
     ),
   },
   {
+    name: "blocks at the edges",
+    replayedOnly: true,
+    doc: lines("```math", "a^2 + b^2 = c^2", "```", "", "Entre los bloques.", "", "| a | b |", "|---|---|", "| 1 | 2 |"),
+  },
+  {
     name: "task",
     doc: TASK,
     entry: "sheet.tsx",

@@ -125,18 +125,27 @@ const caretSpan = (was) => {
   return Number.isInteger(from) && Number.isInteger(to) ? [charsOf(was.text, from), charsOf(was.text, to)] : null;
 };
 
+const apartIn = (text, at, said) => {
+  const rest = text.slice(at + said.trimEnd().length);
+  const shut = said.startsWith("|") ? /^(?:\r?\n(?:\r?\n|$)|$)/ : /^(?:\r?\n|$)/;
+  return (at === 0 || text[at - 1] === "\n") && shut.test(rest);
+};
+
 // A deleting key beside a block may take it whole, as Delete at the end of the paragraph above a table does.
 const blockChanged = (was, now, step) => {
   const span = caretSpan(was);
-  if (was.spread || !span || reaching(step)) return null;
+  if (was.spread || !span || reaching(step) || now.text === was.text) return null;
   const change = changeOf(was.text, now.text);
   let from = 0;
   for (const block of blocksOf(was.text)) {
-    if (span[0] <= block.to && span[1] >= block.from) continue;
+    if (span[0] < block.to && span[1] > block.from) continue;
     if (deletes(step) && change.was.includes(block.said.trimEnd())) continue;
     const at = now.text.indexOf(block.said, from);
     if (at < 0) {
       return `a block the caret was not in changed: ${JSON.stringify(block.said.slice(0, 60))} (took ${JSON.stringify(change.was)} and wrote ${JSON.stringify(change.now)})`;
+    }
+    if (apartIn(was.text, block.from, block.said) && !apartIn(now.text, at, block.said)) {
+      return `a block the caret was not in was joined by words: ${JSON.stringify(now.text.slice(Math.max(0, at - 8), at + block.said.length + 8))}`;
     }
     from = at + block.said.length;
   }

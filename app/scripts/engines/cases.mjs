@@ -318,6 +318,101 @@ const diagramAt = async (page, frame, across) => {
   });
 };
 
+const SHUT_BLOCKS = {
+  Formula: "```math\na^2 + b^2 = c^2\n```",
+  Code: "```js\nconst a = 1;\n```",
+  Diagram: "```mermaid\nflowchart LR\n  A --> B\n```",
+  Widget: "```widget\n<b>42</b>\n```",
+  Table: "| a | b |\n|---|---|\n| 1 | 2 |",
+  DisplayFormula: "$$x^2+y^2=z^2$$",
+};
+
+const ghostClicked = async ({ page, frame }) => {
+  await drawnFirst(frame);
+  const spot = await frame.evaluate(() => {
+    const box = document.querySelector(".page [data-ghost]")?.getBoundingClientRect();
+    if (!box) throw new Error("no line begun on the page");
+    return { x: box.left + 8, y: box.top + box.height / 2 };
+  });
+  const sheet = await (await frame.frameElement()).boundingBox();
+  await page.mouse.click(sheet.x + spot.x, sheet.y + spot.y);
+  await page.waitForTimeout(150);
+};
+
+const LINE_LOST_BY = {
+  Down: (hands) => hands.press("ArrowDown"),
+  Right: (hands) => hands.press("ArrowRight"),
+  ClickOnIt: ghostClicked,
+};
+
+
+const inPlaceOpened = async ({ page, frame }, asked) => {
+  await drawnFirst(frame);
+  const spot = await frame.evaluate((one) => {
+    const box = document.querySelector(one)?.getBoundingClientRect();
+    if (!box) throw new Error(`no ${one} on the page`);
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  }, asked);
+  const sheet = await (await frame.frameElement()).boundingBox();
+  await page.mouse.click(sheet.x + spot.x, sheet.y + spot.y);
+  await frame.waitForSelector(".in-place textarea");
+};
+
+const IN_PLACE = { Formula: ["div.math[data-at]", SHUT_BLOCKS.Formula], Diagram: ["figure.diagram[data-at]", SHUT_BLOCKS.Diagram] };
+
+const shutInPlace = Object.entries(IN_PLACE).flatMap(([shape, [asked, block]]) => [
+  {
+    name: `${shape.toLowerCase()}LeftWithEscapeThenDownTypesBelowItAtTheEnd`,
+    doc: `# Repro\n\nAntes.\n\n${block}\n`,
+    run: async (hands) => {
+      await hands.clickAt("Antes");
+      await inPlaceOpened(hands, asked);
+      await hands.press("Escape");
+      await hands.press("ArrowDown");
+      await hands.typed("Sigue texto");
+    },
+    want: `# Repro\n\nAntes.\n\n${block}\n\nSigue texto\n`,
+  },
+  {
+    name: `${shape.toLowerCase()}LeftWithEscapeTypesBelowItBeforeTheNextParagraph`,
+    doc: `# Repro\n\nAntes.\n\n${block}\n\nDespués.\n`,
+    run: async (hands) => {
+      await hands.clickAt("Antes");
+      await inPlaceOpened(hands, asked);
+      await hands.press("Escape");
+      await hands.typed("Sigue texto");
+    },
+    want: `# Repro\n\nAntes.\n\n${block}\n\nSigue texto\n\nDespués.\n`,
+  },
+]);
+
+const shutEdges = Object.entries(SHUT_BLOCKS).flatMap(([shape, block]) => [
+  ...Object.entries(LINE_LOST_BY).flatMap(([gesture, lost]) => shape === "DisplayFormula" && gesture === "ClickOnIt" ? [] : [{
+    name: `lineBegunUnderA${shape}AtTheEndKeepsItsFenceAfter${gesture}`,
+    doc: `# Bloque\n\nAntes.\n\n${block}\n`,
+    run: async (hands) => {
+      await hands.clickAt("Antes");
+      await hands.command("End");
+      if (shape === "Code") await hands.press("ArrowDown", 2);
+      await lost(hands);
+      await hands.typed("Sigue");
+    },
+    want: `# Bloque\n\nAntes.\n\n${block}\n\nSigue\n`,
+  }]),
+  ...(shape === "Code" ? [] : [{
+    name: `lineBegunOverA${shape}OpeningThePageKeepsItsFenceAfterUp`,
+    doc: `${block}\n\nDespués.\n`,
+    run: async ({ clickAt, command, press, typed }) => {
+      await clickAt("Después");
+      await command("Home");
+      if (shape === "Code") await command("Home");
+      await press("ArrowUp");
+      await typed("Sigue");
+    },
+    want: `Sigue\n\n${block}\n\nDespués.\n`,
+  }]),
+]);
+
 export const CASES = [
   {
     name: "newPageTitleTyped",
@@ -3383,6 +3478,73 @@ export const CASES = [
     },
     want: /^# Repro\n\n:::details Resumen\n\ndentro\n\n:::\n\nFuera\n?$/,
   },
+  {
+    name: "escapeDownUnderAFormulaTypesBelowIt",
+    doc: "# Repro\n\nAntes.\n\n```math\na^2 + b^2 = c^2\n```\n",
+    run: async ({ clickAt, command, typed, press }) => {
+      await clickAt("Antes");
+      await command("End");
+      await press("ArrowDown");
+      await press("Escape");
+      await press("ArrowDown");
+      await typed("Sigue texto");
+    },
+    want: "# Repro\n\nAntes.\n\n```math\na^2 + b^2 = c^2\n```\n\nSigue texto\n",
+  },
+  {
+    name: "typedDisplayFormulaThenSlashOpensItsOwnLine",
+    doc: "# Repro\n\nAntes.\n",
+    run: async ({ clickAt, command, typed, press }) => {
+      await clickAt("Antes");
+      await command("End");
+      await press("Enter");
+      await typed("$$x^2+y^2=z^2$$");
+      await typed("/tabla");
+      await press("Escape");
+    },
+    want: "# Repro\n\nAntes.\n\n$$x^2+y^2=z^2$$\n\ntabla\n",
+  },
+  ...shutInPlace,
+  ...["Formula", "Table"].flatMap((shape) => {
+    const block = SHUT_BLOCKS[shape];
+    const doc = `# Bloque\n\nAntes.\n\n${block}\n`;
+    const want = `# Bloque\n\nAntes.\n\n${block}\n\nSigue\n`;
+    return [
+      {
+        name: `lineBegunUnderA${shape}KeepsItsFenceWithKeysAheadOfThePage`,
+        doc,
+        run: async ({ clickAt, command, busyTyped }) => {
+          await clickAt("Antes");
+          await command("End");
+          await busyTyped(["ArrowDown"], "Sigue");
+        },
+        want,
+      },
+      {
+        name: `lineBegunUnderA${shape}KeepsItsFenceWithASlowCore`,
+        doc,
+        run: async ({ clickAt, command, press, typed, coreSlowed }) => {
+          await clickAt("Antes");
+          await command("End");
+          await coreSlowed(SLOW_CORE_MS, async () => {
+            await press("ArrowDown");
+            await typed("Sigue");
+          });
+        },
+        want,
+      },
+    ];
+  }),
+  {
+    name: "letterAtTheStartOfALineRightUnderAFormulaWritesInThatLine",
+    doc: "# Fórmula\n\n$$\nx^2\n$$\nTexto\n",
+    run: async ({ clickAt, typed }) => {
+      await clickAt("Texto", true);
+      await typed("Z");
+    },
+    want: "# Fórmula\n\n$$\nx^2\n$$\nZTexto\n",
+  },
+  ...shutEdges,
 ];
 
 const shownChosen = async (frame, words) => {

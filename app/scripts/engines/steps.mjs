@@ -69,7 +69,7 @@ const KINDS = [
   [1, one(() => ["press", "Meta+Backspace"])],
   [10, one((random) => ["press", pick(random, ARROWS)])],
   [4, one((random) => ["press", pick(random, WORD_ARROWS)])],
-  [2, one((random) => ["press", pick(random, ["Home", "End"])])],
+  [2, one((random) => ["press", pick(random, ["Home", "End", "Meta+Home", "Meta+End"])])],
   [
     4,
     one((random) => {
@@ -199,6 +199,8 @@ const OFF_MAC = {
   "Meta+Shift+z": ["Control+y"],
   "Meta+ArrowLeft": ["Home"],
   "Meta+ArrowRight": ["End"],
+  "Meta+Home": ["Control+Home"],
+  "Meta+End": ["Control+End"],
   "Alt+ArrowLeft": ["Control+ArrowLeft"],
   "Alt+ArrowRight": ["Control+ArrowRight"],
   "Alt+Shift+ArrowLeft": ["Control+Shift+ArrowLeft"],
