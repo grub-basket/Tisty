@@ -201,6 +201,12 @@ class ClassifyTest(unittest.TestCase):
         self.assertFalse(scope["rust"])
         self.assertFalse(scope["window"])
 
+    def test_android_workflow_only_sets_workflows(self) -> None:
+        scope, unclassified = ci_scope.classify([".github/workflows/android.yml"], "pull_request")
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["workflows"])
+        self.assertFalse(scope["rust"])
+
     def test_ci_workflow_escalates_all(self) -> None:
         scope, unclassified = ci_scope.classify([".github/workflows/ci.yml"], "pull_request")
         self.assertEqual(unclassified, [])

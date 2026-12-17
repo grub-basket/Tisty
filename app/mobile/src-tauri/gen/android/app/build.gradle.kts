@@ -14,16 +14,32 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// The release workflow hands the upload key through these; without all four the release stays unsigned.
+val uploadKey: Map<String, String>? = listOf(
+    "TISTY_UPLOAD_KEYSTORE", "TISTY_UPLOAD_STORE_PASSWORD", "TISTY_UPLOAD_KEY_ALIAS", "TISTY_UPLOAD_KEY_PASSWORD"
+).associateWith { System.getenv(it).orEmpty() }.takeIf { key -> key.values.all { it.isNotEmpty() } }
+
 android {
     compileSdk = 37
+    signingConfigs {
+        uploadKey?.let { key ->
+            create("upload") {
+                storeFile = file(key.getValue("TISTY_UPLOAD_KEYSTORE"))
+                storePassword = key.getValue("TISTY_UPLOAD_STORE_PASSWORD")
+                keyAlias = key.getValue("TISTY_UPLOAD_KEY_ALIAS")
+                keyPassword = key.getValue("TISTY_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
     namespace = "dev.rgdevment.tisty"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "dev.rgdevment.tisty"
         minSdk = 28
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        // The release workflow names both outright: the CLI's tauri.properties came out at 1 and 1.0.
+        versionCode = (System.getenv("TISTY_VERSION_CODE") ?: tauriProperties.getProperty("tauri.android.versionCode", "1")).toInt()
+        versionName = System.getenv("TISTY_VERSION_NAME") ?: tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     buildTypes {
         getByName("debug") {
@@ -39,6 +55,7 @@ android {
             }
         }
         getByName("release") {
+            uploadKey?.let { signingConfig = signingConfigs.getByName("upload") }
             ndk {
                 abiFilters += listOf("arm64-v8a")
             }

@@ -993,6 +993,19 @@ jobs:
           if-no-files-found: ignore
 
   # The only job that holds the updater key: it builds nothing and runs nobody else's scripts.
+  # The phone's APK and AAB ride on the same version and stay artifacts: Play takes them by hand until its upload lands.
+  android:
+    name: tisty-android
+    needs: [version]
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets:
+      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
   sign-updater:
     name: Signed for the updater
     needs: [version, tested, bundle-windows, bundle-macos]

@@ -1,0 +1,198 @@
+name: Android
+
+# Its own workflow so the phone's release can be built by hand or in a pull request without the desktop's hour of bundles.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to stamp, as the release resolved it.
+        required: true
+        type: string
+    # The caller passes them by name: an environment secret it does not pass reads empty here, with no error.
+    secrets:
+      ANDROID_KEYSTORE_B64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to stamp. Empty: the latest v* tag this commit descends from. Publishes nothing."
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - ".github/workflows/android.yml"
+      - "scripts/android-version.mjs"
+      - "scripts/android-version.test.mjs"
+      - "app/mobile/src-tauri/gen/android/**"
+      - "app/mobile/src-tauri/Cargo.toml"
+      - "app/mobile/src-tauri/tauri*.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}-${{ inputs.version }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  release:
+    name: build / android arm64 release
+    runs-on: ubuntu-24.04
+    # Only a tag sees the release environment, where the upload key lives.
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || '' }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: The versionCode grows with every version
+        run: node --test scripts/android-version.test.mjs
+
+      - name: Resolve the version and its code
+        id: version
+        env:
+          ASKED_FOR: ${{ inputs.version }}
+        run: |
+          version="$ASKED_FOR"
+          if [ -z "$version" ]; then
+            tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*') \
+              || { echo "::error::no v* tag behind this commit to take the version from"; exit 1; }
+            version="${tag#v}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          node scripts/android-version.mjs "$version"
+
+      - uses: ./.github/actions/prepare
+        with:
+          version: ${{ steps.version.outputs.version }}
+          targets: aarch64-linux-android
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - run: npm ci
+
+      - name: The upload key, when the release environment holds one
+        id: key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=()
+          [ -n "$KEYSTORE_B64" ] || missing+=(ANDROID_KEYSTORE_B64)
+          [ -n "$STORE_PASSWORD" ] || missing+=(ANDROID_KEYSTORE_PASSWORD)
+          [ -n "$KEY_ALIAS" ] || missing+=(ANDROID_KEY_ALIAS)
+          [ -n "$KEY_PASSWORD" ] || missing+=(ANDROID_KEY_PASSWORD)
+          if [ "${#missing[@]}" -eq 4 ]; then
+            echo "::warning::no upload key in this run (${missing[*]}): the APK and the AAB come out unsigned, and Play takes neither"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::the upload key is half set: ${missing[*]} missing"
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$keystore" \
+            || { echo "::error::ANDROID_KEYSTORE_B64 is not base64"; exit 1; }
+          if ! keytool -list -keystore "$keystore" -storepass:env STORE_PASSWORD -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+            echo "::error::the keystore does not open with ANDROID_KEYSTORE_PASSWORD or holds no ANDROID_KEY_ALIAS"
+            exit 1
+          fi
+          echo "TISTY_UPLOAD_KEYSTORE=$keystore" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: An APK and an AAB for arm64 from the phone's shell
+        working-directory: app/mobile
+        env:
+          TISTY_VERSION_CODE: ${{ steps.version.outputs.code }}
+          TISTY_VERSION_NAME: ${{ steps.version.outputs.version }}
+          TISTY_UPLOAD_STORE_PASSWORD: ${{ steps.key.outputs.signed == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          TISTY_UPLOAD_KEY_ALIAS: ${{ steps.key.outputs.signed == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
+          TISTY_UPLOAD_KEY_PASSWORD: ${{ steps.key.outputs.signed == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          export NDK_HOME="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          [ -d "$NDK_HOME" ] || { echo "::error::no NDK on the runner"; exit 1; }
+          # Named outright: from app/ the CLI would find the window's crate first.
+          export TAURI_APP_PATH="$PWD/src-tauri" TAURI_FRONTEND_PATH="$PWD"
+          npx --yes @tauri-apps/cli@2.13.0 android build --apk --aab --target aarch64 --ci
+
+      - name: The build carries this version, arm64 alone and no debug command
+        id: check
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CODE: ${{ steps.version.outputs.code }}
+          SIGNED: ${{ steps.key.outputs.signed }}
+        run: |
+          outputs=app/mobile/src-tauri/gen/android/app/build/outputs
+          mapfile -t apks < <(find "$outputs/apk" -name '*release*.apk')
+          mapfile -t aabs < <(find "$outputs/bundle" -name '*release*.aab')
+          [ "${#apks[@]}" -eq 1 ] || { echo "::error::expected one release APK, found ${#apks[@]}: ${apks[*]}"; exit 1; }
+          [ "${#aabs[@]}" -eq 1 ] || { echo "::error::expected one release AAB, found ${#aabs[@]}: ${aabs[*]}"; exit 1; }
+          apk="${apks[0]}" aab="${aabs[0]}"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+
+          badging=$("$tools/aapt2" dump badging "$apk")
+          badging="${badging%%$'\n'*}"
+          echo "$badging"
+          grep -q "versionCode='$CODE'" <<< "$badging" || { echo "::error::the APK's versionCode is not $CODE"; exit 1; }
+          grep -q "versionName='$VERSION'" <<< "$badging" || { echo "::error::the APK's versionName is not $VERSION"; exit 1; }
+
+          apk_abis=$(unzip -Z1 "$apk" 'lib/*' | cut -d/ -f2 | sort -u | paste -sd,)
+          aab_abis=$(unzip -Z1 "$aab" 'base/lib/*' | cut -d/ -f3 | sort -u | paste -sd,)
+          [ "$apk_abis" = "arm64-v8a" ] || { echo "::error::the APK carries «$apk_abis», not arm64-v8a alone"; exit 1; }
+          [ "$aab_abis" = "arm64-v8a" ] || { echo "::error::the AAB carries «$aab_abis», not arm64-v8a alone"; exit 1; }
+
+          lib="$RUNNER_TEMP/libtisty_mobile_lib.so"
+          unzip -p "$apk" lib/arm64-v8a/libtisty_mobile_lib.so > "$lib"
+          [ -s "$lib" ] || { echo "::error::the APK has no libtisty_mobile_lib.so"; exit 1; }
+          if grep -aq phone_trust "$lib"; then
+            echo "::error::the release library still registers phone_trust, which trusts any key"
+            exit 1
+          fi
+
+          if [ "$SIGNED" = "true" ]; then
+            certs=$("$tools/apksigner" verify --print-certs "$apk") || { echo "::error::the APK's signature does not verify"; exit 1; }
+            grep -m1 'SHA-256 digest' <<< "$certs"
+            verified=$(jarsigner -verify "$aab") || true
+            grep -q '^jar verified' <<< "$verified" || { echo "::error::the AAB's signature does not verify"; exit 1; }
+            state="signed with the upload key"
+          else
+            state="unsigned: the release environment holds no upload key"
+          fi
+          {
+            echo "### Tisty $VERSION for Android"
+            echo "versionCode $CODE, arm64-v8a, $state."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "aab=$aab" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tisty-android-arm64-${{ steps.version.outputs.version }}${{ steps.key.outputs.signed != 'true' && '-unsigned' || '' }}
+          path: |
+            ${{ steps.check.outputs.apk }}
+            ${{ steps.check.outputs.aab }}
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 90 || 14 }}
+          if-no-files-found: error
+
+      - name: The keystore leaves the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
