@@ -445,3 +445,68 @@ fn a_mark_taken_away_is_gone_and_taking_it_twice_is_the_same_as_once() {
 
     assert_eq!(sealed.marked().unwrap(), None);
 }
+
+/// Hands the sealed bytes over in pieces and, each time one lands, whether a temporary holds just what came so far.
+struct Watched {
+    inner: Fake,
+    seen: std::sync::Mutex<Vec<bool>>,
+}
+
+impl Remote for Watched {
+    fn limits(&self) -> crate::Limits {
+        self.inner.limits()
+    }
+
+    fn list(&self, under: &str) -> Result<Vec<Seen>, Hitch> {
+        self.inner.list(under)
+    }
+
+    fn fetch(&self, name: &str, from: u64, into: &mut dyn Write) -> Result<Seen, Hitch> {
+        let mut all = Vec::new();
+        let got = self.inner.fetch(name, from, &mut all)?;
+        let mut so_far = 0u64;
+        for piece in all.chunks(all.len() / 4 + 1) {
+            into.write_all(piece).map_err(broke)?;
+            into.flush().map_err(broke)?;
+            so_far += piece.len() as u64;
+            // Other tests hold temporaries of their own, so look for one that holds exactly this much.
+            let held = crate::temp::held_now().contains(&so_far);
+            self.seen.lock().unwrap().push(held);
+        }
+        Ok(got)
+    }
+
+    fn put(&self, name: &str, from: &std::path::Path, expect: Expect) -> Result<Seen, Hitch> {
+        self.inner.put(name, from, expect)
+    }
+
+    fn delete(&self, name: &str, expect: Option<&str>) -> Result<(), Hitch> {
+        self.inner.delete(name, expect)
+    }
+
+    fn hash_of(&self, local: &std::path::Path) -> std::io::Result<String> {
+        self.inner.hash_of(local)
+    }
+}
+
+#[test]
+fn a_sealed_download_shows_its_progress_in_the_temporary_file_before_anything_reaches_the_destination()
+ {
+    let sealed = Sealed::new(
+        Watched {
+            inner: Fake::drive(),
+            seen: std::sync::Mutex::new(Vec::new()),
+        },
+        key(7),
+        "store_one",
+    );
+    let body = vec![9u8; 400_000];
+    put(&sealed, "docs/big.bin", &body);
+
+    let got = fetched(&sealed, "docs/big.bin").unwrap();
+
+    assert_eq!(got, body);
+    let seen = sealed.inner.seen.lock().unwrap().clone();
+    assert!(seen.len() >= 4, "{seen:?}");
+    assert!(seen.iter().all(|held| *held), "{seen:?}");
+}

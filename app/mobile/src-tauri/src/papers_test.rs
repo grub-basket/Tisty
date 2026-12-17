@@ -225,7 +225,7 @@ fn nothing_has_come_when_no_part_lies_beside_the_attachment() {
     let room = tempfile::tempdir().unwrap();
     let target = room.path().join("photo-abc.jpg");
 
-    assert_eq!(come_so_far(&target), 0);
+    assert_eq!(beside_it(&target), 0);
 }
 
 #[test]
@@ -234,7 +234,7 @@ fn what_has_come_is_the_size_of_this_runs_part_beside_the_attachment() {
     let target = room.path().join("photo-abc.jpg");
     std::fs::write(tisty_core::parting::beside(&target, 3), vec![0u8; 1234]).unwrap();
 
-    assert_eq!(come_so_far(&target), 1234);
+    assert_eq!(beside_it(&target), 1234);
 }
 
 #[test]
@@ -250,12 +250,12 @@ fn parts_of_other_files_or_other_runs_do_not_count() {
     .unwrap();
     std::fs::write(&target, vec![0u8; 900]).unwrap();
 
-    assert_eq!(come_so_far(&target), 0);
+    assert_eq!(beside_it(&target), 0);
 }
 
 #[test]
 fn a_target_without_a_shelf_or_a_stem_has_nothing_come() {
-    assert_eq!(come_so_far(Path::new("")), 0);
+    assert_eq!(beside_it(Path::new("")), 0);
 }
 
 #[test]

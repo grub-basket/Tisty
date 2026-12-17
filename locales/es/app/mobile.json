@@ -62,6 +62,7 @@
   "mobileJoinGone": "El código ya no vale. Pide uno nuevo en el escritorio.",
   "mobileAttachSavedPlain": "Guardado",
   "mobileAttachTapPlain": "Toca para descargar",
+  "mobilePictureTooBig": "Esta imagen pasa de {{name}}, así que no se muestra aquí. Toca para abrirla.",
   "mobileCameraDenied": "Sin permiso para la cámara no se puede leer el código. Actívalo en los ajustes de Android.",
   "mobilePasswordTitle": "Escribe la contraseña de tu WebDAV",
   "mobilePasswordBody": "La contraseña queda guardada y sellada en este teléfono, y solo se envía a {{name}}.",

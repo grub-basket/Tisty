@@ -137,7 +137,13 @@ pub(crate) fn drawn(ledger: &tisty_session::Ledger, id: &str) -> Result<Drawn, S
 }
 
 // What has come so far: the carrier writes beside the file under this run's own name, and renames it whole at the end.
+// From a sealed cloud the bytes land first in a temporary file and reach the part only once opened, so both count;
+// a round never runs beside a bring, so no other download fills one meanwhile.
 fn come_so_far(target: &Path) -> u64 {
+    beside_it(target).max(tisty_carrier::largest_in_flight())
+}
+
+fn beside_it(target: &Path) -> u64 {
     let (Some(shelf), Some(stem)) = (target.parent(), target.file_stem()) else {
         return 0;
     };

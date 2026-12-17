@@ -24,6 +24,13 @@ export type Fetching =
 
 const IDLE: Fetching = { at: "idle" };
 
+// The same bound as `PICTURED_UP_TO` in papers.rs: a picture past it is never read into the sheet.
+export const PICTURED_UP_TO = 16 * 1024 * 1024;
+// Said in round megabytes, which the bound above passes.
+const PICTURED_SAID = 16_000_000;
+
+const tooBig = (one: Attached): boolean => one.bytes != null && one.bytes > PICTURED_UP_TO;
+
 const share = (fetching: Fetching): number | null =>
   fetching.at === "loading" && fetching.of ? Math.min(1, fetching.got / fetching.of) : null;
 
@@ -69,6 +76,7 @@ const placePictures = (
   attachments: readonly Attached[],
   live: () => boolean,
   onBring: (one: Attached) => void,
+  onOpen: (one: Attached) => void,
 ): (() => void)[] => {
   const dropped: (() => void)[] = [];
   for (const img of page.querySelectorAll<HTMLImageElement>(".page img[src]")) {
@@ -95,6 +103,22 @@ const placePictures = (
       status.className = "status";
       ask.append(name, bar, status);
       ask.addEventListener("click", () => onBring(one));
+      img.after(ask);
+      continue;
+    }
+    if (tooBig(one)) {
+      img.hidden = true;
+      const ask = page.createElement("button");
+      ask.type = "button";
+      ask.className = "picture-bring";
+      ask.dataset.open = one.reference;
+      const name = page.createElement("span");
+      name.textContent = img.alt.trim() || one.name;
+      const status = page.createElement("span");
+      status.className = "status";
+      status.textContent = t("mobilePictureTooBig", weighed(locale(), PICTURED_SAID));
+      ask.append(name, status);
+      ask.addEventListener("click", () => onOpen(one));
       img.after(ask);
       continue;
     }
@@ -140,16 +164,20 @@ export const Sheet = ({
   doc,
   fetching = {},
   onBring = () => undefined,
+  onOpen = () => undefined,
 }: {
   doc: Drawn;
   fetching?: Readonly<Record<string, Fetching>>;
   onBring?: (one: Attached) => void;
+  onOpen?: (one: Attached) => void;
 }) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(0);
   const [shade, setShade] = useState(isDark);
   const bring = useRef(onBring);
   bring.current = onBring;
+  const opening = useRef(onOpen);
+  opening.current = onOpen;
   const seen = useRef(fetching);
   seen.current = fetching;
   useEffect(() => {
@@ -186,6 +214,7 @@ export const Sheet = ({
           doc.attachments,
           () => live,
           (one) => bring.current(one),
+          (one) => opening.current(one),
         );
         showFetching(page, doc.attachments, seen.current);
       },
@@ -220,6 +249,14 @@ const kindOf = (name: string): string => {
   return cut > 0 ? name.slice(cut + 1, cut + 5).toUpperCase() : "";
 };
 
+const useOpening = () => {
+  const phone = usePhone();
+  return (one: Attached) =>
+    void call("phone_open", { reference: one.reference }).catch((thrown) =>
+      phone.tell({ text: plainly(refusalOf(thrown)) }),
+    );
+};
+
 export const AttachmentRow = ({
   one,
   fetching = IDLE,
@@ -229,25 +266,23 @@ export const AttachmentRow = ({
   fetching?: Fetching;
   onBring: (one: Attached) => void;
 }) => {
-  const phone = usePhone();
+  const open = useOpening();
   const loading = fetching.at === "loading";
   const part = share(fetching);
 
-  const act = async () => {
+  const act = () => {
     if (loading) return;
     if (one.here) {
-      await call("phone_open", { reference: one.reference }).catch((thrown) =>
-        phone.tell({ text: plainly(refusalOf(thrown)) }),
-      );
+      open(one);
       return;
     }
     onBring(one);
   };
 
   return (
-    <button type="button" className="attachment" aria-busy={loading} onClick={() => void act()}>
+    <button type="button" className="attachment" aria-busy={loading} onClick={act}>
       <span className="kind" aria-hidden="true">
-        {kindOf(one.name)}
+        {kindOf(one.reference)}
       </span>
       <span className="attachment-text">
         <span className="ellipsis" style={{ fontSize: 15 }}>
@@ -331,6 +366,7 @@ export const Reading = ({ nav, id }: { nav: Nav; id: string }) => {
         },
     );
   const { fetching, bring } = useBringing(here);
+  const open = useOpening();
 
   return (
     <>
@@ -349,7 +385,7 @@ export const Reading = ({ nav, id }: { nav: Nav; id: string }) => {
               {[doc.place, editedSaid(doc.edited, now)].filter(Boolean).join(" · ")}
             </p>
           )}
-          <Sheet doc={doc} fetching={fetching} onBring={bring} />
+          <Sheet doc={doc} fetching={fetching} onBring={bring} onOpen={open} />
           {doc.attachments.length > 0 && (
             <section className="section" style={{ gap: 8 }}>
               <h2 className="section-name">{t("attachTitle")}</h2>

@@ -335,4 +335,88 @@ describe("Reading while an attachment comes", () => {
       URL.createObjectURL = original;
     }
   });
+  describe("a picture past the bound", () => {
+    const BIG = 20 * 1024 * 1024;
+
+    const bridged = (bytes: number) => {
+      const sim = simulate({ pace: 0 });
+      const calls: { name: string; args: unknown }[] = [];
+      const bridge = (async (name, args) => {
+        calls.push({ name, args });
+        const answer = await sim.bridge(name, args);
+        if (name === "phone_doc") {
+          const doc = answer as Drawn;
+          return {
+            ...doc,
+            attachments: doc.attachments.map((one) =>
+              one.reference === WALL ? { ...one, bytes } : one,
+            ),
+          };
+        }
+        if (name === "phone_bring") return { ...(answer as Attached), bytes };
+        return answer;
+      }) as Bridge;
+      return { sim, bridge, calls };
+    };
+
+    const boxIn = async (frame: HTMLIFrameElement, attr: "open" | "bring") =>
+      waitFor(() => {
+        const one = frame.contentDocument?.querySelector<HTMLButtonElement>(
+          `button.picture-bring[data-${attr}]`,
+        );
+        if (!one) throw new Error("no button");
+        return one;
+      });
+
+    it("shows a too-big box for a picture that is here, without reading it, and opens it on a tap", async () => {
+      const held = bridged(BIG);
+      await held.sim.bridge("phone_bring", { reference: WALL });
+      use(held.bridge);
+      const { view } = await open();
+      const frame = await frameOf(view);
+
+      const box = await boxIn(frame, "open");
+      expect(box.dataset.open).toBe(WALL);
+      expect(box.textContent).toContain("Muro de la ducha");
+      expect(box.textContent).toMatch(/16/);
+      expect(frame.contentDocument?.querySelector("img")?.hidden).toBe(true);
+      expect(held.calls.some((one) => one.name === "phone_picture")).toBe(false);
+
+      act(() => box.click());
+
+      await waitFor(() =>
+        expect(held.calls.filter((one) => one.name === "phone_open")).toEqual([
+          { name: "phone_open", args: { reference: WALL } },
+        ]),
+      );
+    });
+
+    it("swaps the bring button for the too-big box once the picture has come", async () => {
+      const held = bridged(BIG);
+      use(held.bridge);
+      const { view } = await open();
+      const frame = await frameOf(view);
+
+      const ask = await boxIn(frame, "bring");
+      act(() => ask.click());
+
+      const box = await boxIn(frame, "open");
+      expect(box.dataset.open).toBe(WALL);
+      expect(box.textContent).toMatch(/16/);
+      expect(held.calls.some((one) => one.name === "phone_picture")).toBe(false);
+    });
+
+    it("keeps drawing a picture of up to 16 MiB with phone_picture", async () => {
+      const held = bridged(16 * 1024 * 1024);
+      await held.sim.bridge("phone_bring", { reference: WALL });
+      use(held.bridge);
+      const { view } = await open();
+      const frame = await frameOf(view);
+
+      await waitFor(() =>
+        expect(held.calls.some((one) => one.name === "phone_picture")).toBe(true),
+      );
+      expect(frame.contentDocument?.querySelector("button.picture-bring")).toBeNull();
+    });
+  });
 });
