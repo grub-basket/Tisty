@@ -3,6 +3,7 @@ use std::path::Path;
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::awaited::Awaited;
+use crate::quiet;
 use crate::{
     Holding, Moved, PAPERS, Reached, STORE, Stage, Trouble, Undecided, copy_onto, docs_lock, io,
     joined, plainly, pointed_away, straight, write,
@@ -117,6 +118,7 @@ pub(crate) fn carry_papers_leaning_on(
     let mut asked_for = Vec::new();
     let mut awaited = Awaited::read(data);
     let now = tisty_core::lately::now();
+    let mut quiet = quiet::looked(data, dest, alive, &said, printed.filter(|_| !again));
 
     let whole = alive.len();
     let outcome = (|| -> Result<(), Trouble> {
@@ -126,6 +128,9 @@ pub(crate) fn carry_papers_leaning_on(
                 done: done_so_far,
                 whole,
             });
+            if quiet.still(id) {
+                continue;
+            }
             let (Ok(mine), Ok(theirs)) = (
                 tisty_core::docs::resolve(&here, id),
                 tisty_core::docs::resolve(&there, id),
@@ -213,15 +218,13 @@ pub(crate) fn carry_papers_leaning_on(
                         std::fs::create_dir_all(&there).map_err(io)?;
                         copy_onto(&mine, &theirs)?;
                     }
-                    if let Some(print) = ours.or(yours) {
-                        let kept = tisty_core::docs::carried_at(data, id)
-                            .and_then(|at| prints.of(&at).ok().flatten());
-                        let steady = said.of(id) == Some(print.as_str())
-                            && kept.as_deref() == Some(print.as_str());
-                        if !steady {
-                            settled_body(data, id, &mine, &theirs);
-                        }
+                    let steady = ours.or(yours).is_none_or(|print| {
+                        let steady = stood(data, id, &mine, &theirs, &print, &said, &mut prints);
                         said.keep(id, &print);
+                        steady
+                    });
+                    if steady {
+                        quiet.stood(id);
                     }
                 }
                 Move::Send
@@ -335,6 +338,7 @@ pub(crate) fn carry_papers_leaning_on(
         });
         Ok(())
     })();
+    quiet.keep(data);
     tisty_core::holes::ask_for(asked_for);
     awaited.arrived(&done.arrived);
     if taking && outcome.is_ok() {
@@ -351,6 +355,24 @@ pub(crate) fn carry_papers_leaning_on(
     }
     outcome?;
     Ok(done)
+}
+
+// A body both sides hold alike, kept as the base the next join leans on, leaves nothing to write.
+fn stood(
+    data: &Path,
+    id: &str,
+    mine: &Path,
+    theirs: &Path,
+    print: &str,
+    said: &tisty_core::docs::Carried,
+    prints: &mut tisty_core::docs::Prints,
+) -> bool {
+    let kept = tisty_core::docs::carried_at(data, id).and_then(|at| prints.of(&at).ok().flatten());
+    let steady = said.of(id) == Some(print) && kept.as_deref() == Some(print);
+    if !steady {
+        settled_body(data, id, mine, theirs);
+    }
+    steady
 }
 
 pub fn unclaimed(dest: &Path) -> Holding {
@@ -591,7 +613,7 @@ pub(crate) fn held_back_prints(
     if waiting.is_empty() {
         return held;
     }
-    let Ok(ledger) = tisty_core::store::ledger(store) else {
+    let Ok(ledger) = crate::ledgered::ledger(store) else {
         return held;
     };
     for named in waiting {

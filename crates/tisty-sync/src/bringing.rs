@@ -32,7 +32,7 @@ fn claimed(
 ) -> Result<Option<String>, ()> {
     let told = match knew {
         Some(told) => told,
-        None => match tisty_core::store::ledger(store) {
+        None => match crate::ledgered::ledger(store) {
             Ok(told) => knew.insert(told),
             Err(e) => {
                 witness::warn(
@@ -49,7 +49,7 @@ fn claimed(
 
 fn removed(store: &Path, named: &str, knew: &mut Option<tisty_core::store::Ledger>) -> bool {
     if knew.is_none() {
-        *knew = tisty_core::store::ledger(store).ok();
+        *knew = crate::ledgered::ledger(store).ok();
     }
     knew.as_ref()
         .is_some_and(|told| told.was_removed(&tisty_core::DeviceId(named.to_string())))
@@ -528,7 +528,7 @@ pub(crate) fn bring(
         }
         if named.eq_ignore_ascii_case(device) {
             if !alike.settled(named, &entry.path(), &mine, Toward::Home)
-                && ours_went_missing(&mine, &entry.path())
+                && ours_went_missing(&mine, &entry.path(), alike.of(named, &entry.path(), &mine))
             {
                 let Some(theirs) = staging(alike, named, &entry.path(), &mine, &aside) else {
                     continue;
@@ -554,7 +554,7 @@ pub(crate) fn bring(
                     {
                         moved.disowned.push(named.to_string());
                     }
-                    Some(_held) if ours_went_missing(&mine, &theirs) => {
+                    Some(_held) if ours_went_missing(&mine, &theirs, &Default::default()) => {
                         witness::warn(
                             channel::SYNC,
                             "this machine's own history was shorter here than in the shared folder, so it was taken back",

@@ -3,8 +3,10 @@ mod awaited;
 mod bringing;
 mod guarding;
 mod held;
+mod ledgered;
 mod papers;
 mod place;
+mod quiet;
 mod segments;
 mod shape;
 pub use tisty_core::turned;
@@ -412,7 +414,8 @@ pub fn carry_through(
         }
         let there = dest.join(STORE).join(device);
         plainly(&there)?;
-        if ours_went_missing(&store.join(device), &there) {
+        let mine = store.join(device);
+        if ours_went_missing(&mine, &there, alike.of(device, &there, &mine)) {
             witness::warn(
                 channel::SYNC,
                 "the folder holds more of this machine's history than this machine does, so it was not written over",
@@ -882,7 +885,7 @@ pub fn stitch(
     }
 
     let who = tisty_core::event::DeviceId(device.to_string());
-    let told = tisty_core::store::ledger(&store).map_err(|e| Trouble::Unreadable(e.to_string()))?;
+    let told = ledgered::ledger(&store).map_err(|e| Trouble::Unreadable(e.to_string()))?;
     if !told.may_write(&who) {
         return Err(Trouble::NotAllowed(device.to_string()));
     }

@@ -267,18 +267,17 @@ fn same_lines(from: &Path, to: &Path) -> bool {
 }
 
 pub(crate) fn same(from: &Path, to: &Path) -> bool {
-    use std::io::Read;
-
     let (Ok(a), Ok(b)) = (std::fs::metadata(from), std::fs::metadata(to)) else {
         return false;
     };
-    if a.len() != b.len() {
-        return false;
-    }
-    if a.len() == 0 {
-        return true;
-    }
-    let (Ok(here), Ok(there)) = (std::fs::File::open(from), std::fs::File::open(to)) else {
+    a.len() == b.len() && (a.len() == 0 || begins(to, from))
+}
+
+/// Every byte of `part` opens `whole`.
+fn begins(whole: &Path, part: &Path) -> bool {
+    use std::io::Read;
+
+    let (Ok(here), Ok(there)) = (std::fs::File::open(whole), std::fs::File::open(part)) else {
         return false;
     };
     tisty_core::counting::opened();
@@ -288,12 +287,12 @@ pub(crate) fn same(from: &Path, to: &Path) -> bool {
     let mut one = [0u8; 16 * 1024];
     let mut two = [0u8; 16 * 1024];
     loop {
-        let read = match here.read(&mut one) {
+        let read = match there.read(&mut two) {
             Ok(0) => return true,
             Ok(read) => read,
             Err(_) => return false,
         };
-        if there.read_exact(&mut two[..read]).is_err() || one[..read] != two[..read] {
+        if here.read_exact(&mut one[..read]).is_err() || one[..read] != two[..read] {
             return false;
         }
     }
@@ -501,7 +500,11 @@ fn beside_there_with_placeholders(dir: &Path) -> Option<Kinds> {
     Some(found)
 }
 
-pub(crate) fn ours_went_missing(mine: &Path, theirs: &Path) -> bool {
+pub(crate) fn ours_went_missing(mine: &Path, theirs: &Path, known: &Named) -> bool {
+    // A folder holding only lines of ours cannot hold more of them, so neither side is counted.
+    if each_opens_ours(mine, theirs, known) {
+        return false;
+    }
     let held = match tisty_core::store::distinct_in(mine) {
         Ok(held) => held,
         Err(tisty_core::Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => 0,
@@ -514,6 +517,25 @@ pub(crate) fn ours_went_missing(mine: &Path, theirs: &Path) -> bool {
         return false;
     };
     coming > held && (held == 0 || matches!(one_grew_from_the_other(mine, theirs), Grew::Yes))
+}
+
+fn each_opens_ours(mine: &Path, theirs: &Path, known: &Named) -> bool {
+    let Ok(segments) = tisty_core::store::segments_in(theirs) else {
+        return false;
+    };
+    segments.iter().all(|at| {
+        at.file_name().is_some_and(|named| {
+            let closed = named.to_str().is_some_and(tisty_core::store::is_closed);
+            (closed && known.contains(named)) || opens(&mine.join(named), at)
+        })
+    })
+}
+
+fn opens(whole: &Path, part: &Path) -> bool {
+    let (Ok(long), Ok(short)) = (std::fs::metadata(whole), std::fs::metadata(part)) else {
+        return false;
+    };
+    long.is_file() && short.is_file() && short.len() <= long.len() && begins(whole, part)
 }
 
 fn unmeasured(at: &Path, e: &tisty_core::Error) -> bool {

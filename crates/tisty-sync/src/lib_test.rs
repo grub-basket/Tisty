@@ -5476,7 +5476,7 @@ fn a_history_of_ours_that_is_not_a_directory_is_not_one_that_went_missing() {
     std::fs::write(&mine, "not a history\n").unwrap();
 
     assert!(
-        !ours_went_missing(&mine, &folder.join("dev_c")),
+        !ours_went_missing(&mine, &folder.join("dev_c"), &Default::default()),
         "a history we cannot read is not a history we lost"
     );
 }
@@ -5495,7 +5495,11 @@ fn the_same_history_on_both_sides_is_nothing_to_take_back() {
     .unwrap();
 
     assert!(
-        !ours_went_missing(&store.join("dev_c"), &folder.join("dev_c")),
+        !ours_went_missing(
+            &store.join("dev_c"),
+            &folder.join("dev_c"),
+            &Default::default()
+        ),
         "the same count on both sides is nothing to take back"
     );
 }

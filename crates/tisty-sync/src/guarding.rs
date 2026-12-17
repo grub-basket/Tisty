@@ -98,7 +98,7 @@ fn nobody_newer(dest: &Path, device: &str) -> Result<Looked, Newer> {
 
 pub(crate) fn allowed_to_write(store: &Path, device: &str) -> Result<(), Trouble> {
     let who = tisty_core::event::DeviceId(device.to_string());
-    let told = tisty_core::store::ledger(store).map_err(|e| Trouble::Unreadable(e.to_string()))?;
+    let told = crate::ledgered::ledger(store).map_err(|e| Trouble::Unreadable(e.to_string()))?;
     match told.may_write(&who) {
         true => Ok(()),
         false => Err(Trouble::NotAllowed(device.to_string())),

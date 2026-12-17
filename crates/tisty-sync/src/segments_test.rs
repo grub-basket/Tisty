@@ -133,3 +133,138 @@ fn a_leftover_live_segment_does_not_stop_one_history_from_growing_into_the_other
         "a leftover was counted as part of the history"
     );
 }
+
+fn sown(store: &Path, device: &str, many: usize) {
+    let whose = tisty_core::event::DeviceId(device.into());
+    let paths = tisty_core::Paths::new(store.to_path_buf(), store.join("config"));
+    let mut held = tisty_core::Store::open(store, whose.clone())
+        .unwrap()
+        .signing_with(tisty_core::signing::mine(&paths, &whose));
+    for n in 0..many {
+        held.append(tisty_core::Op::TaskAdd {
+            id: ulid::Ulid::generate(),
+            d: tisty_core::event::TaskAdd::new(format!("t{n}"), "a0"),
+        })
+        .unwrap();
+    }
+}
+
+fn counted_before(mine: &Path, theirs: &Path) -> bool {
+    let held = match tisty_core::store::distinct_in(mine) {
+        Ok(held) => held,
+        Err(tisty_core::Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => 0,
+        Err(_) => return false,
+    };
+    if tisty_core::store::check_device(theirs).is_err() {
+        return false;
+    }
+    let Ok(coming) = tisty_core::store::distinct_in(theirs) else {
+        return false;
+    };
+    coming > held && (held == 0 || matches!(one_grew_from_the_other(mine, theirs), Grew::Yes))
+}
+
+fn answers(mine: &Path, theirs: &Path) -> bool {
+    let now = ours_went_missing(mine, theirs, &Named::default());
+    assert_eq!(now, counted_before(mine, theirs), "the answer changed");
+    now
+}
+
+fn grown(room: &Path, mine: usize, theirs: usize) -> (std::path::PathBuf, std::path::PathBuf) {
+    let (a, b) = (room.join("a"), room.join("b"));
+    sown(&a, "dev_c", mine);
+    std::fs::create_dir_all(b.join("dev_c")).unwrap();
+    std::fs::copy(
+        a.join("dev_c").join("active.tisty"),
+        b.join("dev_c").join("active.tisty"),
+    )
+    .unwrap();
+    sown(&b, "dev_c", theirs - mine);
+    (a.join("dev_c"), b.join("dev_c"))
+}
+
+#[test]
+fn a_folder_segment_identical_to_ours_is_nothing_gone_missing() {
+    let room = tempfile::tempdir().unwrap();
+    let (mine, theirs) = grown(room.path(), 3, 3);
+
+    assert!(!answers(&mine, &theirs));
+}
+
+#[test]
+fn a_live_segment_in_the_folder_that_is_a_prefix_of_ours_is_nothing_gone_missing() {
+    let room = tempfile::tempdir().unwrap();
+    let (theirs, mine) = grown(room.path(), 3, 5);
+
+    assert!(!answers(&mine, &theirs));
+}
+
+#[test]
+fn a_folder_segment_with_more_events_than_ours_is_still_history_gone_missing() {
+    let room = tempfile::tempdir().unwrap();
+    let (mine, theirs) = grown(room.path(), 3, 5);
+
+    assert!(answers(&mine, &theirs));
+}
+
+#[test]
+fn a_segment_only_the_folder_has_is_counted_as_before() {
+    let room = tempfile::tempdir().unwrap();
+    let (mine, theirs) = grown(room.path(), 3, 3);
+    std::fs::copy(mine.join("active.tisty"), theirs.join("000001.tisty")).unwrap();
+
+    assert!(!each_opens_ours(&mine, &theirs, &Named::default()));
+    answers(&mine, &theirs);
+}
+
+#[test]
+fn a_folder_segment_holding_more_in_a_closed_file_is_counted_as_before() {
+    let room = tempfile::tempdir().unwrap();
+    let (mine, theirs) = grown(room.path(), 3, 3);
+    let (more, _) = grown(&room.path().join("more"), 6, 6);
+    std::fs::remove_file(theirs.join("active.tisty")).unwrap();
+    std::fs::copy(more.join("active.tisty"), theirs.join("000001.tisty")).unwrap();
+
+    assert!(!each_opens_ours(&mine, &theirs, &Named::default()));
+    answers(&mine, &theirs);
+}
+
+#[test]
+fn a_segment_of_the_same_length_but_other_bytes_is_counted_as_before() {
+    let room = tempfile::tempdir().unwrap();
+    let (mine, theirs) = grown(room.path(), 3, 3);
+    let said = std::fs::read_to_string(theirs.join("active.tisty")).unwrap();
+    std::fs::write(theirs.join("active.tisty"), said.replace("t1", "t9")).unwrap();
+
+    assert!(!each_opens_ours(&mine, &theirs, &Named::default()));
+    answers(&mine, &theirs);
+}
+
+#[test]
+fn a_history_of_ours_that_is_missing_is_counted_as_before() {
+    let room = tempfile::tempdir().unwrap();
+    let (_, theirs) = grown(room.path(), 2, 2);
+    let mine = room.path().join("nothing").join("dev_c");
+
+    assert!(answers(&mine, &theirs));
+}
+
+#[test]
+fn a_closed_segment_already_known_alike_is_trusted_without_being_read() {
+    let room = tempfile::tempdir().unwrap();
+    let (mine, theirs) = grown(room.path(), 3, 3);
+    let (more, _) = grown(&room.path().join("more"), 6, 6);
+    for dir in [&mine, &theirs] {
+        std::fs::remove_file(dir.join("active.tisty")).unwrap();
+    }
+    std::fs::copy(more.join("active.tisty"), theirs.join("000001.tisty")).unwrap();
+    let said = std::fs::read_to_string(more.join("active.tisty")).unwrap();
+    std::fs::write(mine.join("000001.tisty"), said.replace("t1", "t9")).unwrap();
+    let known: Named = [std::ffi::OsString::from("000001.tisty")]
+        .into_iter()
+        .collect();
+
+    assert!(!ours_went_missing(&mine, &theirs, &known));
+    assert!(!each_opens_ours(&mine, &theirs, &Named::default()));
+    answers(&mine, &theirs);
+}

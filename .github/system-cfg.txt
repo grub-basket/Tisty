@@ -58,3 +58,4 @@
 1 crates/tisty-core/tests/guarding.rs
 12 crates/tisty-sync/src/lib_test.rs
 2 crates/tisty-sync/src/papers_test.rs
+3 crates/tisty-sync/src/quiet_test.rs
