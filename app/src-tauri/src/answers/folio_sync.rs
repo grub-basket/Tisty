@@ -77,7 +77,7 @@ impl Here {
         Self {
             paths: session.paths.clone(),
             also: session.dest(),
-            state: session.state.clone(),
+            state: (*session.state).clone(),
             device: session.config.device_id.clone(),
         }
     }

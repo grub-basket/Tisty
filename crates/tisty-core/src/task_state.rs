@@ -41,16 +41,67 @@ pub fn said(body: &str) -> Option<&str> {
 const BLOCKED: [&str; 3] = ["bloqueada:", "bloqueado:", "blocked:"];
 
 pub fn first_line(paths: &crate::Paths, state: &crate::State, task: &Task) -> Option<String> {
-    task.stated_at?;
+    let stated = task.stated_at?;
     let owner = crate::task_docs::owner(state, task.id);
     let kept = crate::task_docs::of(state, owner)?;
-    let body = crate::docs::read(&paths.docs(), &kept.file).ok()?;
-    let first = said(&body)?.lines().map(str::trim).find(|one| {
+    let root = paths.docs();
+    let at = crate::docs::resolve(&root, &kept.file).ok()?;
+    let told = std::fs::metadata(&at).ok()?;
+    let stamp = Stamp {
+        stated,
+        len: told.len(),
+        modified: told.modified().ok(),
+    };
+    if let Some(line) = remembered(&at, &stamp) {
+        return line;
+    }
+    let body = crate::docs::read(&root, &kept.file).ok()?;
+    let line = first_of(&body);
+    remember(at, stamp, line.clone());
+    line
+}
+
+fn first_of(body: &str) -> Option<String> {
+    let first = said(body)?.lines().map(str::trim).find(|one| {
         !one.is_empty()
             && heading_words(one).is_none()
             && crate::assistant_notes::signed(one).is_empty()
     })?;
     Some(crate::view::clipped(first))
+}
+
+/// A snapshot asks for every shown page's state, so a page read once is not read again until it moves.
+#[derive(Clone, PartialEq, Eq)]
+struct Stamp {
+    stated: Timestamp,
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+}
+
+type Read = std::collections::HashMap<std::path::PathBuf, (Stamp, Option<String>)>;
+
+const READ_AT_MOST: usize = 4_096;
+
+fn read() -> std::sync::MutexGuard<'static, Read> {
+    static READ: std::sync::OnceLock<std::sync::Mutex<Read>> = std::sync::OnceLock::new();
+    READ.get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn remembered(at: &std::path::Path, stamp: &Stamp) -> Option<Option<String>> {
+    read()
+        .get(at)
+        .filter(|(was, _)| was == stamp)
+        .map(|(_, line)| line.clone())
+}
+
+fn remember(at: std::path::PathBuf, stamp: Stamp, line: Option<String>) {
+    let mut read = read();
+    if read.len() >= READ_AT_MOST {
+        read.clear();
+    }
+    read.insert(at, (stamp, line));
 }
 
 fn heading_words(line: &str) -> Option<&str> {

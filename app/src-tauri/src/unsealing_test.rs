@@ -39,7 +39,7 @@ fn sealed_here() -> Here {
         })
         .unwrap();
     let signer = tisty_core::signing::mine(&session.paths, &device).unwrap();
-    session.state.keys.insert(
+    std::sync::Arc::make_mut(&mut session.state).keys.insert(
         device,
         tisty_core::signing::shown_of(&signer.verifying_key()),
     );

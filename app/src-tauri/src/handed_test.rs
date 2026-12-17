@@ -156,8 +156,10 @@ fn here_of(
 pub(crate) fn knows(giver: &Mutex<Session>, asker: &Here) {
     let key = tisty_core::signing::mine(&asker.paths, &asker.device).unwrap();
     let mut giver = held(giver);
-    giver.state.devices.insert(asker.device.clone());
-    giver.state.keys.insert(
+    std::sync::Arc::make_mut(&mut giver.state)
+        .devices
+        .insert(asker.device.clone());
+    std::sync::Arc::make_mut(&mut giver.state).keys.insert(
         asker.device.clone(),
         tisty_core::signing::shown_of(&key.verifying_key()),
     );
@@ -252,7 +254,9 @@ fn only_a_seated_machine_asking_with_its_own_key_is_answered_on_its_own() {
     let two = two();
     sealed_with(&two, &key(7));
     let knocking = Knocking::default();
-    held(&two.asker).state.devices.clear();
+    std::sync::Arc::make_mut(&mut held(&two.asker).state)
+        .devices
+        .clear();
     assert!(!asking(&two.asker, &knocking, &two.asking).unwrap());
     assert!(
         tisty_carrier::knock::knocks(&*two.plain, &two.asking.home)
@@ -416,7 +420,7 @@ fn a_machine_whose_log_is_behind_takes_the_key_from_one_its_person_certified() {
     let seed = tisty_share_proto::seed::Seed::from_bytes(&[7; 32]);
     crate::identity::begun(&mut held(&two.giver), &seed).unwrap();
     let persons = held(&two.giver).state.persons.clone();
-    held(&two.asker).state.persons = persons;
+    std::sync::Arc::make_mut(&mut held(&two.asker).state).persons = persons;
     let knocking = Knocking::default();
     asking(&two.asker, &knocking, &two.asking).unwrap();
 

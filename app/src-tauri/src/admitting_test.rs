@@ -3,7 +3,9 @@ use crate::handed::tests::{Shut, Two, key, knows, sealed_with, syncing_with_oned
 use tisty_share_proto::handing::{OneUse, SigningKey, handed};
 
 fn knocking_of(two: &Two) -> Knocking {
-    held(&two.asker).state.devices.clear();
+    std::sync::Arc::make_mut(&mut held(&two.asker).state)
+        .devices
+        .clear();
     sealed_with(two, &key(7));
     let knocking = Knocking::default();
     ask(&two.asker, &knocking, &two.asking, None).unwrap();
@@ -340,7 +342,9 @@ fn an_ask_past_its_hour_that_a_computer_took_is_not_made_again() {
 
 fn asked_of(hitch: fn() -> tisty_carrier::Hitch) -> Refusal {
     let mut two = two();
-    held(&two.asker).state.devices.clear();
+    std::sync::Arc::make_mut(&mut held(&two.asker).state)
+        .devices
+        .clear();
     syncing_with_onedrive(&two.asker);
     two.asking.plain = std::sync::Arc::new(Shut(hitch));
     let refused = ask(&two.asker, &Knocking::default(), &two.asking, None).expect_err("shut");
@@ -377,7 +381,9 @@ fn a_refusal_that_already_names_who_or_has_no_cloud_to_name_stays_as_it_was() {
 fn inviting(two: &Two) -> Knocking {
     sealed_with(two, &key(7));
     syncing_with_onedrive(&two.giver);
-    held(&two.asker).state.devices.clear();
+    std::sync::Arc::make_mut(&mut held(&two.asker).state)
+        .devices
+        .clear();
     let knocking = Knocking::default();
     invite(&two.giver, &knocking, &two.giving, Some(key(7))).unwrap();
     knocking

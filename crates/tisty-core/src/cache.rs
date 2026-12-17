@@ -928,20 +928,29 @@ pub fn fingerprint(store_root: &Path) -> String {
     };
 
     for device in devices.filter_map(|e| e.ok()) {
-        let Ok(files) = std::fs::read_dir(device.path()) else {
-            continue;
-        };
-        for file in files.filter_map(|e| e.ok()) {
-            let path = file.path();
-            if path.extension().is_some_and(|e| e == "tisty")
-                && let Ok(meta) = file.metadata()
-            {
-                parts.push(format!("{}:{}", path.display(), meta.len()));
-            }
-        }
+        parts.extend(folder_print(&device.path()));
     }
     parts.sort();
     parts.join("|")
+}
+
+/// One device's share of the fingerprint, sorted as the whole one sorts it.
+pub fn folder_print(folder: &Path) -> Vec<String> {
+    let Ok(files) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut parts: Vec<String> = files
+        .filter_map(|e| e.ok())
+        .filter_map(|file| {
+            let path = file.path();
+            let meta = file.metadata().ok()?;
+            path.extension()
+                .is_some_and(|e| e == "tisty")
+                .then(|| format!("{}:{}", path.display(), meta.len()))
+        })
+        .collect();
+    parts.sort();
+    parts
 }
 
 pub fn audit(store_root: &Path, cache_dir: &Path) -> Result<Audit> {

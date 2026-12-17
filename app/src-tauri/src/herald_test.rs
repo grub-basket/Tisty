@@ -143,6 +143,248 @@ fn a_write_beside_the_windows_own_is_still_news_after_its_nudge() {
     );
 }
 
+fn task(session: &mut crate::Session, title: &str) {
+    let began = session.writes();
+    unasked(session, title);
+    session.answered(began);
+}
+
+fn unasked(session: &mut crate::Session, title: &str) {
+    session
+        .commit(tisty_core::Op::TaskAdd {
+            id: ulid::Ulid::generate(),
+            d: tisty_core::event::TaskAdd::new(title, "a0"),
+        })
+        .unwrap();
+}
+
+fn beside_the_session(
+    tmp: &tempfile::TempDir,
+    alone: bool,
+) -> (tisty_core::Paths, crate::Session, Watching) {
+    let paths = tisty_core::Paths::new(tmp.path().join("data"), tmp.path().join("config"));
+    wrote(&paths, "what was already here");
+    let session = crate::Session::at(paths.clone()).unwrap();
+    let mut watching = Watching {
+        own: session.own.clone(),
+        alone,
+        ..Default::default()
+    };
+    let now = jiff::Timestamp::now();
+    let (_, _, first) = watching.owed(&paths, now, now);
+    assert!(!first, "the first look is the starting point");
+    (paths, session, watching)
+}
+
+fn stirred(watching: &mut Watching, paths: &tisty_core::Paths) -> bool {
+    let now = jiff::Timestamp::now();
+    watching.owed(paths, now, now).2
+}
+
+#[test]
+fn an_own_commit_alone_does_not_stir_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    task(&mut session, "what the window filed");
+
+    assert!(!stirred(&mut watching, &paths));
+    assert!(!stirred(&mut watching, &paths));
+}
+
+#[test]
+fn several_own_commits_in_a_row_do_not_stir_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    task(&mut session, "one");
+    task(&mut session, "two");
+    let began = session.writes();
+    session
+        .commit_all(vec![
+            tisty_core::Op::TaskAdd {
+                id: ulid::Ulid::generate(),
+                d: tisty_core::event::TaskAdd::new("three", "a1"),
+            },
+            tisty_core::Op::TaskAdd {
+                id: ulid::Ulid::generate(),
+                d: tisty_core::event::TaskAdd::new("four", "a2"),
+            },
+        ])
+        .unwrap();
+    session.answered(began);
+
+    assert!(!stirred(&mut watching, &paths));
+}
+
+#[test]
+fn a_write_no_window_asked_for_still_stirs_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    unasked(&mut session, "settled in the background");
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn an_answer_that_wrote_nothing_takes_no_earlier_write_for_its_own() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    unasked(&mut session, "settled in the background");
+    let began = session.writes();
+    session.answered(began);
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn a_foreign_write_after_an_own_commit_stirs_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    task(&mut session, "what the window filed");
+    assert!(!stirred(&mut watching, &paths));
+    wrote(&paths, "what the agent filed after");
+
+    assert!(stirred(&mut watching, &paths));
+    assert!(!stirred(&mut watching, &paths), "told once");
+}
+
+#[test]
+fn a_foreign_write_between_two_own_commits_stirs_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    task(&mut session, "first of mine");
+    wrote(&paths, "what the agent filed between");
+    task(&mut session, "second of mine");
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn an_own_commit_stirs_the_window_when_a_document_window_is_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, false);
+
+    task(&mut session, "what the window filed");
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn an_own_commit_that_found_another_writers_lines_stirs_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+    let device = session.config.device_id.clone();
+    let mut theirs = tisty_core::Store::open(paths.store(), device).unwrap();
+    theirs
+        .append(tisty_core::Op::TaskAdd {
+            id: ulid::Ulid::generate(),
+            d: tisty_core::event::TaskAdd::new("another hand", "a9"),
+        })
+        .unwrap();
+
+    task(&mut session, "mine, over theirs");
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn an_own_document_write_does_not_stir_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, session, mut watching) = beside_the_session(&tmp, true);
+    let root = paths.docs();
+    tisty_core::docs::write(&root, "dev0-0001", "# Minuta\n").unwrap();
+    assert!(
+        stirred(&mut watching, &paths),
+        "a document nobody told of is news"
+    );
+
+    tisty_core::docs::write(&root, "dev0-0001", "# Minuta\n\nmas lineas de texto\n").unwrap();
+    let told = tisty_core::docs::told_of(&root, "dev0-0001").unwrap();
+    session.own.wrote_paper("dev0-0001", told);
+
+    assert!(!stirred(&mut watching, &paths));
+}
+
+#[test]
+fn a_foreign_document_write_stirs_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, session, mut watching) = beside_the_session(&tmp, true);
+    let root = paths.docs();
+    tisty_core::docs::write(&root, "dev0-0001", "# Minuta\n").unwrap();
+    session.own.wrote_paper(
+        "dev0-0001",
+        tisty_core::docs::told_of(&root, "dev0-0001").unwrap(),
+    );
+    assert!(!stirred(&mut watching, &paths));
+
+    tisty_core::docs::write(
+        &root,
+        "dev0-0001",
+        "# Minuta\n\nlo que escribio un agente\n",
+    )
+    .unwrap();
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn a_foreign_document_write_beside_an_own_one_stirs_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, session, mut watching) = beside_the_session(&tmp, true);
+    let root = paths.docs();
+    tisty_core::docs::write(&root, "dev0-0001", "# Uno\n").unwrap();
+    tisty_core::docs::write(&root, "dev0-0002", "# Dos\n").unwrap();
+    stirred(&mut watching, &paths);
+
+    tisty_core::docs::write(&root, "dev0-0001", "# Uno\n\nmio, de la ventana\n").unwrap();
+    session.own.wrote_paper(
+        "dev0-0001",
+        tisty_core::docs::told_of(&root, "dev0-0001").unwrap(),
+    );
+    tisty_core::docs::write(&root, "dev0-0002", "# Dos\n\nde un agente\n").unwrap();
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn an_own_document_write_stirs_the_window_when_a_document_window_is_open() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, session, mut watching) = beside_the_session(&tmp, false);
+    let root = paths.docs();
+    tisty_core::docs::write(&root, "dev0-0001", "# Minuta\n").unwrap();
+    stirred(&mut watching, &paths);
+
+    tisty_core::docs::write(&root, "dev0-0001", "# Minuta\n\nmas lineas de texto\n").unwrap();
+    session.own.wrote_paper(
+        "dev0-0001",
+        tisty_core::docs::told_of(&root, "dev0-0001").unwrap(),
+    );
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn a_removed_document_stirs_the_window_even_if_it_was_once_written_by_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, session, mut watching) = beside_the_session(&tmp, true);
+    let root = paths.docs();
+    tisty_core::docs::write(&root, "dev0-0001", "# Minuta\n").unwrap();
+    session.own.wrote_paper(
+        "dev0-0001",
+        tisty_core::docs::told_of(&root, "dev0-0001").unwrap(),
+    );
+    stirred(&mut watching, &paths);
+
+    std::fs::remove_file(tisty_core::docs::resolve(&root, "dev0-0001").unwrap()).unwrap();
+
+    assert!(stirred(&mut watching, &paths));
+}
+
 #[test]
 fn the_first_document_that_grows_after_the_window_opens_is_news() {
     let tmp = tempfile::tempdir().unwrap();
@@ -559,4 +801,41 @@ fn far_is_not_held_back_by_the_here_floor() {
     lay(&paths, "dev-a", 8);
     lay(&paths, "dev-b", 8);
     assert_eq!(watching.relayed(&paths), ["far"]);
+}
+
+#[test]
+fn a_write_no_window_asked_for_before_an_answered_one_still_stirs_the_window() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    unasked(&mut session, "settled in the background");
+    task(&mut session, "what the window filed");
+
+    assert!(stirred(&mut watching, &paths));
+}
+
+#[test]
+fn an_answered_task_write_has_only_the_documents_read_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    task(&mut session, "what the window filed");
+
+    assert!(!stirred(&mut watching, &paths));
+    assert!(watching.glanced, "its documents may have moved with it");
+    assert!(!stirred(&mut watching, &paths));
+    assert!(!watching.glanced, "nothing moved since");
+}
+
+#[test]
+fn a_write_answered_whole_wakes_the_window_for_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (paths, mut session, mut watching) = beside_the_session(&tmp, true);
+
+    let began = session.writes();
+    unasked(&mut session, "told of a page the window saved");
+    session.answered_fully(began);
+
+    assert!(!stirred(&mut watching, &paths));
+    assert!(!watching.glanced);
 }

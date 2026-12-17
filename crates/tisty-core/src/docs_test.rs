@@ -4275,3 +4275,30 @@ fn width_forms_fold_for_documents_but_circled_digits_and_voiced_kana_stay_apart(
         assert_eq!(cjk_ids(&room, asked), ids, "{asked}");
     }
 }
+
+#[test]
+fn what_is_told_of_one_document_is_what_the_whole_listing_tells_of_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    super::write(tmp.path(), "dev0-0001", "# Uno\n").unwrap();
+    super::write(tmp.path(), "dev0-0002", "# Dos\n\nmas texto\n").unwrap();
+
+    let all = super::told_bodies(tmp.path());
+
+    assert_eq!(all.len(), 2);
+    for (id, told) in &all {
+        assert_eq!(super::told_of(tmp.path(), id).as_ref(), Some(told));
+    }
+    super::write(tmp.path(), "dev0-0001", "# Uno\n\ncambio\n").unwrap();
+    assert_eq!(
+        super::told_of(tmp.path(), "dev0-0001"),
+        super::told_bodies(tmp.path()).remove("dev0-0001")
+    );
+}
+
+#[test]
+fn a_document_that_is_not_there_tells_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    super::write(tmp.path(), "dev0-0001", "# Uno\n").unwrap();
+
+    assert_eq!(super::told_of(tmp.path(), "dev0-9999"), None);
+}

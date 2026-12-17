@@ -318,7 +318,7 @@ fn printed(
         let session = held(&session);
         (
             session.paths.clone(),
-            session.state.clone(),
+            (*session.state).clone(),
             session.dest(),
             session.config.device_id.clone(),
         )

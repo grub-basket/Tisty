@@ -7,6 +7,7 @@ mod asked;
 mod awaiting;
 mod booking;
 mod bringing;
+mod clocking;
 mod command;
 mod desktop;
 mod diagramming;
@@ -710,6 +711,7 @@ pub(crate) fn opened(
     };
     let watched = session.paths.clone();
     let nudge = session.nudge.clone();
+    let own = session.own.clone();
     let moved = session.brain_moved.clone();
     let quiet = session.config.muted().to_vec();
     let urgent = session.config.urgent == Some(true);
@@ -729,7 +731,7 @@ pub(crate) fn opened(
         urgent,
         nudge.clone(),
     ));
-    herald::watch(app.clone(), watched, nudge, moved);
+    herald::watch(app.clone(), watched, nudge, moved, own);
     hearing::listen(app.clone());
     leaving::keep_telling(app.clone());
     answers::papers::tags_once(app.clone());

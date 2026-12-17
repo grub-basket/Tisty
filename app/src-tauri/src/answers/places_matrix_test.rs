@@ -104,8 +104,16 @@ fn matrix() -> Matrix {
         None,
         "---\nagent: claude/rule/CLAUDE.md\n---\n# Claude\n",
     );
-    session.state.docs.get_mut(&ideas).unwrap().brainstorm = true;
-    session.state.docs.get_mut(&diary).unwrap().diary = true;
+    std::sync::Arc::make_mut(&mut session.state)
+        .docs
+        .get_mut(&ideas)
+        .unwrap()
+        .brainstorm = true;
+    std::sync::Arc::make_mut(&mut session.state)
+        .docs
+        .get_mut(&diary)
+        .unwrap()
+        .diary = true;
     Matrix {
         session,
         _tmp: tmp,
@@ -528,7 +536,11 @@ fn doc_away_the_live_ideas_sheet() {
 fn doc_the_unmarked_unremembered_live_ideas_sheet_stays() {
     let mut m = matrix();
     let live = sheet(&mut m.session);
-    m.session.state.docs.get_mut(&live).unwrap().brainstorm = false;
+    std::sync::Arc::make_mut(&mut m.session.state)
+        .docs
+        .get_mut(&live)
+        .unwrap()
+        .brainstorm = false;
     m.session.brainstorm = None;
     m.refused(|s| s.drop_doc(&live.to_string()), "ideasStay");
     m.refused(|s| may_go(s, live), "ideasStay");

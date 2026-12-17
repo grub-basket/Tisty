@@ -45,7 +45,8 @@ impl Turns {
         if let Some(was) = self.0.get_mut(file)
             && was.hand == turn.hand
         {
-            was.landed = Some(turn.n);
+            // With the session let go while a page is written, an older save can end after a newer one.
+            was.landed = Some(was.landed.map_or(turn.n, |landed| landed.max(turn.n)));
         }
     }
 
@@ -74,19 +75,37 @@ pub(crate) fn in_turn<T>(
     write: impl FnOnce(&mut Session) -> Answer<T>,
     wrote: impl FnOnce(&T) -> bool,
 ) -> Answer<T> {
+    begun(session, file, turn.as_ref())?;
+    let out = write(session);
+    ended(session, file, turn.as_ref(), out, wrote)
+}
+
+pub(crate) fn begun(session: &mut Session, file: &str, turn: Option<&Turn>) -> Answer<()> {
+    match turn {
+        Some(turn) => session.turns.presented(file, turn),
+        None => Ok(()),
+    }
+}
+
+pub(crate) fn ended<T>(
+    session: &mut Session,
+    file: &str,
+    turn: Option<&Turn>,
+    out: Answer<T>,
+    wrote: impl FnOnce(&T) -> bool,
+) -> Answer<T> {
     let Some(turn) = turn else {
-        return write(session);
+        return out;
     };
-    session.turns.presented(file, &turn)?;
-    match write(session) {
+    match out {
         Ok(done) => {
             if wrote(&done) {
-                session.turns.landed(file, &turn);
+                session.turns.landed(file, turn);
             }
             Ok(done)
         }
         Err(refused) if refused.code == "documentMoved" => {
-            Err(refused.with_landed(session.turns.last_landed(file, &turn)))
+            Err(refused.with_landed(session.turns.last_landed(file, turn)))
         }
         Err(refused) => Err(refused),
     }

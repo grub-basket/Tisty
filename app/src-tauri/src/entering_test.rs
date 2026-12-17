@@ -63,7 +63,9 @@ fn the_other_computers_heard_from_come_latest_first_and_never_this_one() {
             })
             .unwrap();
         if at > 0 {
-            session.state.heard.insert(device, at);
+            std::sync::Arc::make_mut(&mut session.state)
+                .heard
+                .insert(device, at);
         }
     }
 

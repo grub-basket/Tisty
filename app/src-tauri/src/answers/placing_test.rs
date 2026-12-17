@@ -78,8 +78,16 @@ fn shelf() -> Shelf {
     let diary = written(&mut session, None, None, DIARY);
     let diary_page = doc(&mut session, None, Some(diary));
     let agents_doc = doc(&mut session, Some(agents), None);
-    session.state.docs.get_mut(&ideas).unwrap().brainstorm = true;
-    session.state.docs.get_mut(&diary).unwrap().diary = true;
+    std::sync::Arc::make_mut(&mut session.state)
+        .docs
+        .get_mut(&ideas)
+        .unwrap()
+        .brainstorm = true;
+    std::sync::Arc::make_mut(&mut session.state)
+        .docs
+        .get_mut(&diary)
+        .unwrap()
+        .diary = true;
     Shelf {
         _tmp: tmp,
         session,
@@ -220,7 +228,11 @@ fn neither_ideas_nor_the_diary_is_copied() {
 fn a_plain_folder_does_not_move_into_agents_and_one_of_its_own_moves_only_inside() {
     let mut shelf = shelf();
     let claude = folder(&mut shelf.session, "Claude", None);
-    shelf.session.state.folders.get_mut(&claude).unwrap().parent = Some(shelf.agents);
+    std::sync::Arc::make_mut(&mut shelf.session.state)
+        .folders
+        .get_mut(&claude)
+        .unwrap()
+        .parent = Some(shelf.agents);
     let shelve = |what, into| code(may_shelve(&shelf.session, what, into));
 
     assert_eq!(

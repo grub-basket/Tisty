@@ -425,6 +425,105 @@ fn a_task_never_stated_or_without_a_page_is_not_held_up() {
     assert!(!held_up(&paths, &state, &other));
 }
 
+fn page_of(paths: &Paths, task: &Task) -> std::path::PathBuf {
+    crate::docs::resolve(&paths.docs(), &crate::task_docs::file_at(task.id, 1)).unwrap()
+}
+
+#[test]
+fn a_page_whose_state_changed_on_disk_is_read_again() {
+    let (_room, paths, state, task) = kept(&page_saying("Avanza: uno."), false);
+    assert_eq!(
+        first_line(&paths, &state, &task).as_deref(),
+        Some("Avanza: uno.")
+    );
+
+    let file = crate::task_docs::file_at(task.id, 1);
+    crate::docs::write(
+        &paths.docs(),
+        &file,
+        &page_saying("Bloqueada: esperando la llave del banco."),
+    )
+    .unwrap();
+
+    assert_eq!(
+        first_line(&paths, &state, &task).as_deref(),
+        Some("Bloqueada: esperando la llave del banco.")
+    );
+    assert!(held_up(&paths, &state, &task));
+}
+
+#[test]
+fn a_page_read_twice_without_moving_answers_the_same() {
+    let (_room, paths, state, task) = kept(&page_saying("Avanza: uno."), false);
+
+    let first = first_line(&paths, &state, &task);
+    let second = first_line(&paths, &state, &task);
+
+    assert_eq!(first, second);
+    assert_eq!(first.as_deref(), Some("Avanza: uno."));
+}
+
+#[test]
+fn a_state_told_again_reads_the_page_again_even_if_the_page_is_the_same() {
+    let (_room, paths, state, mut task) = kept(&page_saying("Avanza: uno."), false);
+    assert_eq!(
+        first_line(&paths, &state, &task).as_deref(),
+        Some("Avanza: uno.")
+    );
+
+    std::fs::remove_file(page_of(&paths, &task)).unwrap();
+    assert_eq!(
+        first_line(&paths, &state, &task),
+        None,
+        "a page that went away says nothing"
+    );
+
+    let file = crate::task_docs::file_at(task.id, 1);
+    crate::docs::write(&paths.docs(), &file, &page_saying("Avanza: uno.")).unwrap();
+    task.stated_at = Some(at(99));
+    assert_eq!(
+        first_line(&paths, &state, &task).as_deref(),
+        Some("Avanza: uno.")
+    );
+}
+
+#[test]
+fn a_changed_stated_at_is_not_answered_from_what_was_read_before() {
+    let (_room, paths, state, mut task) = kept(&page_saying("Avanza: uno."), false);
+    assert_eq!(
+        first_line(&paths, &state, &task).as_deref(),
+        Some("Avanza: uno.")
+    );
+    let at_first = page_of(&paths, &task);
+    let before = std::fs::metadata(&at_first).unwrap();
+
+    task.stated_at = Some(at(500));
+    std::fs::write(
+        &at_first,
+        page_saying("Avanza: uno.").replace("Avanza: uno.", "Avanza: dos."),
+    )
+    .unwrap();
+    let after = std::fs::metadata(&at_first).unwrap();
+    assert_eq!(
+        before.len(),
+        after.len(),
+        "same length, so only the stamp tells"
+    );
+
+    assert_eq!(
+        first_line(&paths, &state, &task).as_deref(),
+        Some("Avanza: dos.")
+    );
+}
+
+#[test]
+fn a_missing_page_gives_no_line() {
+    let (_room, paths, state, task) = kept(&page_saying("Avanza: uno."), false);
+    std::fs::remove_file(page_of(&paths, &task)).unwrap();
+
+    assert_eq!(first_line(&paths, &state, &task), None);
+}
+
 #[test]
 fn a_state_opening_with_its_own_heading_leaves_one_state_heading() {
     let page = stated(PAGE, "### Estado\n**Hecho:** x", "es");

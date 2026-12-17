@@ -993,3 +993,133 @@ lo nuevo
     .unwrap();
     assert_eq!(said.code, "writesBehind");
 }
+
+fn a_turn(hand: &str, n: u64) -> Option<crate::answers::turns::Turn> {
+    Some(crate::answers::turns::Turn {
+        hand: hand.to_string(),
+        n,
+    })
+}
+
+#[test]
+fn a_save_on_one_document_does_not_wait_on_another_thread_that_holds_the_session_for_the_lock() {
+    let (_tmp, mut session) = session();
+    let page = filed(&mut session, "# Page\n\nstart\n");
+    let other = filed(&mut session, "# Other\n\nstart\n");
+    let root = session.paths.docs();
+    let session = Mutex::new(session);
+    let rounds = 8;
+
+    let start = Instant::now();
+    let (theirs, mine) = std::thread::scope(|scope| {
+        let theirs = scope.spawn(|| {
+            let begun = Instant::now();
+            for _ in 0..rounds {
+                let now = held(&session);
+                let alone = tisty_core::docs::hold(&root).unwrap();
+                std::thread::sleep(Duration::from_millis(15));
+                drop(alone);
+                drop(now);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            begun.elapsed()
+        });
+        let mine = scope.spawn(|| {
+            let mut codes = Vec::new();
+            let begun = Instant::now();
+            for n in 0..rounds {
+                let body = format!("# Page\n\nedit {n}\n");
+                codes.push(saving(&session, &page, &body).err().map(|e| e.code));
+            }
+            (codes, begun.elapsed())
+        });
+        (theirs.join().unwrap(), mine.join().unwrap())
+    });
+
+    assert!(
+        mine.0.iter().all(Option::is_none),
+        "a save was refused: {:?}",
+        mine.0
+    );
+    assert!(
+        theirs < Duration::from_millis(2_000),
+        "the thread holding the session took {theirs:?}"
+    );
+    assert!(
+        mine.1 < Duration::from_millis(2_000),
+        "the saves took {:?}",
+        mine.1
+    );
+    assert!(start.elapsed() < Duration::from_millis(2_000));
+    assert_eq!(
+        on_the_disk(&held(&session), &page),
+        format!("# Page\n\nedit {}\n", rounds - 1)
+    );
+    assert_eq!(on_the_disk(&held(&session), &other), "# Other\n\nstart\n");
+}
+
+#[test]
+fn a_save_with_an_old_turn_is_told_it_is_late_and_writes_nothing() {
+    let (_tmp, mut session) = session();
+    let page = filed(&mut session, "# Page\n\nstart\n");
+    let root = session.paths.docs();
+    let session = Mutex::new(session);
+
+    let first = saved(
+        &session,
+        page.clone(),
+        "# Page\n\nsecond turn\n".into(),
+        None,
+        None,
+        a_turn("hand", 2),
+    );
+    let late = saved(
+        &session,
+        page.clone(),
+        "# Page\n\nfirst turn\n".into(),
+        None,
+        None,
+        a_turn("hand", 1),
+    );
+    let from_another_hand = saved(
+        &session,
+        page.clone(),
+        "# Page\n\nanother hand\n".into(),
+        None,
+        None,
+        a_turn("other", 9),
+    );
+
+    assert!(first.is_ok());
+    assert_eq!(late.err().map(|e| e.code), Some("saveLate"));
+    assert_eq!(from_another_hand.err().map(|e| e.code), Some("saveLate"));
+    assert_eq!(
+        tisty_core::docs::read(&root, &page).unwrap(),
+        "# Page\n\nsecond turn\n"
+    );
+}
+
+#[test]
+fn a_save_whose_since_is_stale_is_told_the_document_moved_and_keeps_the_disk() {
+    let (_tmp, mut session) = session();
+    let page = filed(&mut session, "# Page\n\nstart\n");
+    let root = session.paths.docs();
+    let opened_on = tisty_core::docs::print_of_text("# Page\n\nstart\n");
+    tisty_core::docs::write(&root, &page, "# Page\n\nan agent came by\n").unwrap();
+    let session = Mutex::new(session);
+
+    let moved = saved(
+        &session,
+        page.clone(),
+        "# Page\n\nmine\n".into(),
+        None,
+        Some(opened_on),
+        a_turn("hand", 1),
+    );
+
+    assert_eq!(moved.err().map(|e| e.code), Some("documentMoved"));
+    assert_eq!(
+        tisty_core::docs::read(&root, &page).unwrap(),
+        "# Page\n\nan agent came by\n"
+    );
+}

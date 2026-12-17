@@ -1,9 +1,10 @@
-use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::sync::Mutex;
 use std::time::Instant;
 
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Reading, State};
 
+pub(crate) use super::laying::{held_alone, saved, written_by_hand, written_open};
 use crate::{
     Answer, Refusal, Session, Task, blamed, caught, doc_out, elsewhere, folder_open, held, placed,
     reading_as, said, signing, stop, weighed,
@@ -1130,9 +1131,9 @@ pub fn doc_backable(session: tauri::State<'_, Mutex<Session>>, id: String) -> An
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Kept {
-    id: String,
-    title: String,
-    print: String,
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) print: String,
 }
 
 #[tauri::command(async)]
@@ -1147,112 +1148,6 @@ pub fn doc_write(
     caught("doc_write", || {
         saved(&session, id, body, anyway, since, turn)
     })?
-}
-
-pub(crate) fn saved(
-    session: &Mutex<Session>,
-    id: String,
-    body: String,
-    anyway: Option<bool>,
-    since: Option<String>,
-    turn: Option<super::turns::Turn>,
-) -> Answer<Kept> {
-    let (mut now, alone) = held_alone(session)?;
-    let file = id.clone();
-    super::turns::in_turn(
-        &mut now,
-        &file,
-        turn,
-        |session| {
-            writable(&session.state, &id)?;
-            written_open(session, alone, id, body, anyway, since)
-        },
-        |_| true,
-    )
-}
-
-// The lock is waited for with the session free, and the session is never waited for with the lock in hand.
-pub(crate) fn held_alone(
-    session: &Mutex<Session>,
-) -> Answer<(MutexGuard<'_, Session>, tisty_core::docs::Alone)> {
-    let root = held(session).paths.docs();
-    let until = Instant::now() + tisty_core::docs::LOCK_WAIT;
-    loop {
-        let alone = tisty_core::docs::hold_by(&root, until)
-            .ok_or_else(|| unwritten(tisty_core::Error::AlreadyRunning))?;
-        match session.try_lock() {
-            Ok(now) => return Ok((now, alone)),
-            Err(TryLockError::Poisoned(now)) => return Ok((now.into_inner(), alone)),
-            Err(TryLockError::WouldBlock) => drop(alone),
-        }
-        let now = held(session);
-        if let Some(alone) = tisty_core::docs::hold_by(&root, Instant::now()) {
-            return Ok((now, alone));
-        }
-    }
-}
-
-pub(crate) fn written_by_hand(
-    session: &mut Session,
-    id: String,
-    body: String,
-    anyway: Option<bool>,
-    since: Option<String>,
-) -> Answer<Kept> {
-    let alone = tisty_core::docs::hold(&session.paths.docs())
-        .ok_or_else(|| unwritten(tisty_core::Error::AlreadyRunning))?;
-    writable(&session.state, &id)?;
-    written_open(session, alone, id, body, anyway, since)
-}
-
-/// Written past a lock or an archive: only for a line Tisty itself takes out of a document.
-pub(crate) fn written_open(
-    session: &mut Session,
-    alone: tisty_core::docs::Alone,
-    id: String,
-    body: String,
-    anyway: Option<bool>,
-    since: Option<String>,
-) -> Answer<Kept> {
-    super::agents_homes::read_here(session, &id)?;
-    // Written anyway, the words came from what the page was opened on, not from what the disk holds now.
-    let built_on = since.clone();
-    let since = since.filter(|_| !anyway.unwrap_or(false));
-    if since.is_none() && !anyway.unwrap_or(false) && session.moved(&id) {
-        return Err(Refusal::about("documentMoved", id));
-    }
-    let root = session.paths.docs();
-    let title = tisty_core::docs::titled(&body);
-    let was = tisty_core::docs::read(&root, &id).ok();
-    if let Some(was) = &was
-        && tisty_core::docs::unchanged(was, &body)
-    {
-        let print = tisty_core::docs::print_of_text(was);
-        return Ok(Kept { id, title, print });
-    }
-    let replaced = match anyway.unwrap_or(false) {
-        true => built_on,
-        false => was.as_deref().map(tisty_core::docs::print_of_text),
-    };
-    let print = tisty_core::docs::print_of_text(&body);
-    let by = session.writer();
-    let wrote = match &since {
-        Some(seen) => tisty_core::docs::write_over(&alone, &by, &id, &body, seen),
-        None => tisty_core::docs::write_by(&alone, &by, &id, &body).map(|()| true),
-    };
-    if !wrote.map_err(unwritten)? {
-        return Err(Refusal::about("documentMoved", id));
-    }
-    session.mind_body(&id, &tisty_core::docs::settled(&body));
-    session.corpus.forget(&id);
-    let book = book_of(session, &id, &title);
-    let renaming = renaming(alone, &book);
-    let hand = signing(&session.state);
-    session.retell_over(&id, &body, hand, replaced.as_deref());
-    if let Some(alone) = renaming {
-        named_anew(session, &alone, book, &id, &title);
-    }
-    Ok(Kept { id, title, print })
 }
 
 // Asked before the page's new heading is told, while the state still knows its old one.

@@ -54,6 +54,7 @@ pub struct Store {
     closing: Option<u32>,
     newest: u32,
     crossed: bool,
+    left: Option<(String, String)>,
 }
 
 impl Store {
@@ -102,6 +103,7 @@ impl Store {
             closing: tail.closing,
             newest: tail.newest,
             crossed: false,
+            left: None,
             seen,
             overtaken: false,
             root,
@@ -383,11 +385,23 @@ impl Store {
     /// pasted list of two hundred does not pay the wait two hundred times over.
     fn write_all(&mut self, events: &[Event]) -> Result<()> {
         let mut written = 0;
+        self.left = None;
+        let before = (!self.overtaken).then(|| crate::cache::folder_print(&self.dir).join("|"));
         let outcome = self.write_lots(events, &mut written);
         if outcome.is_ok() {
             self.seen = active_mark(&self.dir.join(ACTIVE));
+            self.left =
+                before.map(|before| (before, crate::cache::folder_print(&self.dir).join("|")));
         }
         outcome
+    }
+
+    /// This store's own folder just before and just after its last write, both read with the
+    /// lock held; none when another writer had added to that folder first.
+    pub fn left(&self) -> Option<(&Path, &str, &str)> {
+        self.left
+            .as_ref()
+            .map(|(before, after)| (self.dir.as_path(), before.as_str(), after.as_str()))
     }
 
     fn write_lots(&mut self, events: &[Event], written: &mut usize) -> Result<()> {

@@ -436,7 +436,11 @@ fn standing(
             let _ = session.retell(one, &body, None);
         }
     }
-    (session.paths.clone(), session.state.clone(), session.dest())
+    (
+        session.paths.clone(),
+        (*session.state).clone(),
+        session.dest(),
+    )
 }
 
 #[tauri::command(async)]

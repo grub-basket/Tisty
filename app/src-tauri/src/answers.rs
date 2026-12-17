@@ -50,6 +50,7 @@ pub mod hooks_original;
 pub mod joining;
 pub mod knocking;
 pub mod layers;
+pub mod laying;
 pub mod machines;
 pub mod merging;
 pub mod mothers;

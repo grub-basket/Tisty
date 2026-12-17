@@ -632,8 +632,12 @@ fn a_thrown_document_waits_while_another_machine_has_not_been_heard_past_the_dea
         .unwrap();
     session.drop_doc(&id.to_string()).unwrap();
     let other = tisty_core::DeviceId("dev_other".into());
-    session.state.devices.insert(other.clone());
-    session.state.heard.insert(other, 0);
+    std::sync::Arc::make_mut(&mut session.state)
+        .devices
+        .insert(other.clone());
+    std::sync::Arc::make_mut(&mut session.state)
+        .heard
+        .insert(other, 0);
 
     session.purge_due(later(31));
 
@@ -653,8 +657,12 @@ fn a_thrown_document_goes_once_every_other_machine_has_been_heard_past_the_deadl
     let id = named(&session, &file);
     session.drop_doc(&id.to_string()).unwrap();
     let other = tisty_core::DeviceId("dev_other".into());
-    session.state.devices.insert(other.clone());
-    session.state.heard.insert(other, later(32).as_second());
+    std::sync::Arc::make_mut(&mut session.state)
+        .devices
+        .insert(other.clone());
+    std::sync::Arc::make_mut(&mut session.state)
+        .heard
+        .insert(other, later(32).as_second());
 
     session.purge_due(later(31));
 
@@ -669,7 +677,11 @@ fn a_document_cannot_be_restored_past_its_thirty_days() {
     let file = a_page_under(&mut session, None);
     let id = named(&session, &file);
     session.drop_doc(&id.to_string()).unwrap();
-    session.state.trash.get_mut(&id).unwrap().at = later(-40);
+    std::sync::Arc::make_mut(&mut session.state)
+        .trash
+        .get_mut(&id)
+        .unwrap()
+        .at = later(-40);
 
     let refused = session.restore_doc(&id.to_string());
 

@@ -462,3 +462,24 @@ fn a_reloaded_window_saves_only_once_it_has_opened_the_document_with_its_new_han
 
     assert_eq!(on_disk(&session, &id), words);
 }
+
+#[test]
+fn an_older_save_ending_after_a_newer_one_never_takes_its_landing_back() {
+    let mut turns = super::Turns::default();
+    let (older, newer) = (
+        super::Turn {
+            hand: "page".into(),
+            n: 5,
+        },
+        super::Turn {
+            hand: "page".into(),
+            n: 6,
+        },
+    );
+    turns.presented("dev0-0001", &older).unwrap();
+    turns.presented("dev0-0001", &newer).unwrap();
+    turns.landed("dev0-0001", &newer);
+    turns.landed("dev0-0001", &older);
+
+    assert_eq!(turns.last_landed("dev0-0001", &newer), Some(6));
+}

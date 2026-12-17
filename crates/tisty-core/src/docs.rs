@@ -409,15 +409,23 @@ pub fn told_bodies(root: &Path) -> std::collections::BTreeMap<String, String> {
         .filter(|one| one.file_type().map(|kind| kind.is_file()).unwrap_or(false))
         .filter_map(|one| {
             let id = named(&one.path())?;
-            let told = one.metadata().ok()?;
-            let when = told
-                .modified()
-                .ok()?
-                .duration_since(std::time::UNIX_EPOCH)
-                .ok()?;
-            Some((id, format!("{}:{}", told.len(), when.as_nanos())))
+            Some((id, told_as(&one.metadata().ok()?)?))
         })
         .collect()
+}
+
+/// One document's share of `print`, as `told_bodies` reads it.
+pub fn told_of(root: &Path, id: &str) -> Option<String> {
+    told_as(&std::fs::metadata(resolve(root, id).ok()?).ok()?)
+}
+
+fn told_as(told: &std::fs::Metadata) -> Option<String> {
+    let when = told
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    Some(format!("{}:{}", told.len(), when.as_nanos()))
 }
 
 pub const IMPORTS: [&str; 3] = ["md", "markdown", "txt"];

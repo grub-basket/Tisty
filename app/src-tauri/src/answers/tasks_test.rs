@@ -359,3 +359,68 @@ fn a_closed_task_takes_no_more_references() {
 
     assert_eq!(refused.code, "taskClosed");
 }
+
+fn titled(session: &mut Session, title: &str) {
+    session
+        .commit(Op::TaskAdd {
+            id: ulid::Ulid::generate(),
+            d: tisty_core::event::TaskAdd::new(title, "a0"),
+        })
+        .unwrap();
+}
+
+#[test]
+fn a_state_taken_before_a_commit_does_not_see_it_and_the_session_does() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    titled(&mut session, "before");
+    let taken = session.state.clone();
+    let before = taken.tasks.len();
+
+    titled(&mut session, "after");
+
+    assert_eq!(taken.tasks.len(), before);
+    assert_eq!(session.state.tasks.len(), before + 1);
+    assert!(!taken.tasks.values().any(|one| one.title == "after"));
+    assert!(session.state.tasks.values().any(|one| one.title == "after"));
+}
+
+#[test]
+fn a_state_taken_before_a_batch_does_not_see_it_either() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    let taken = session.state.clone();
+
+    session
+        .commit_all(
+            ["one", "two"]
+                .into_iter()
+                .map(|title| Op::TaskAdd {
+                    id: ulid::Ulid::generate(),
+                    d: tisty_core::event::TaskAdd::new(title, "a0"),
+                })
+                .collect(),
+        )
+        .unwrap();
+
+    assert_eq!(taken.tasks.len(), 0);
+    assert_eq!(session.state.tasks.len(), 2);
+}
+
+#[test]
+fn a_photograph_after_a_commit_shows_the_new_task() {
+    let room = tempfile::tempdir().unwrap();
+    let mut session = opened(room.path());
+    titled(&mut session, "before");
+    let session = Mutex::new(session);
+    let mut clock = crate::clocking::Clock::start("snapshot");
+    let (first, _) = photographed(&session, &mut clock, None).unwrap();
+    assert!(first.tasks.iter().any(|one| one.title == "before"));
+    assert!(!first.tasks.iter().any(|one| one.title == "after"));
+
+    titled(&mut held(&session), "after");
+    let (second, _) = photographed(&session, &mut clock, None).unwrap();
+
+    assert!(second.tasks.iter().any(|one| one.title == "after"));
+    assert!(first.tasks.iter().all(|one| one.title != "after"));
+}

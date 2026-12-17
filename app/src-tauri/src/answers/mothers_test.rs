@@ -133,7 +133,11 @@ fn a_document_without_a_title_is_named_by_its_file_when_it_holds_a_task() {
     let (_tmp, mut session) = session();
     let plan = task(&mut session, "Plan", None);
     let held = doc(&mut session, "d-0001", Some(plan), None);
-    session.state.docs.get_mut(&held).unwrap().title = None;
+    std::sync::Arc::make_mut(&mut session.state)
+        .docs
+        .get_mut(&held)
+        .unwrap()
+        .title = None;
     let asking = doc(&mut session, "d-0002", None, None);
 
     let all = offered(&session.state, &session.state.docs[&asking]);
@@ -464,7 +468,7 @@ fn the_line_an_agent_wrote_after_the_closing_waits_until_the_person_confirms_it(
     let (_tmp, mut session) = session();
     let at = |ms: i64| jiff::Timestamp::from_millisecond(1_800_000_000_000 + ms).unwrap();
     let agent = DeviceId("dev_agent".into());
-    session.state.apply(&Event::new(
+    std::sync::Arc::make_mut(&mut session.state).apply(&Event::new(
         agent.clone(),
         at(0),
         Op::DeviceJoin {
@@ -477,7 +481,7 @@ fn the_line_an_agent_wrote_after_the_closing_waits_until_the_person_confirms_it(
     close(&mut session, plan);
     let id = Ulid::generate();
     let text = format!("---\nwith_task: {plan}\n---\n# Plan notes\n\nWords.\n");
-    session.state.apply(&Event::new(
+    std::sync::Arc::make_mut(&mut session.state).apply(&Event::new(
         agent,
         jiff::Timestamp::now() + std::time::Duration::from_secs(60),
         Op::DocAdd {

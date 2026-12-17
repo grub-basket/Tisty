@@ -4,6 +4,7 @@ use tisty_core::event::TaskPatch;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Op, Tag, Task};
 
+use crate::clocking::Clock;
 use crate::{
     Answer, Asking, Change, DoorDue, Filter, Refusal, Scope, Session, Snapshot, View, ahead,
     asking, dated_field, erasing, finding, held, herald, knocking, language, offering, recalled,
@@ -292,8 +293,9 @@ pub async fn snapshot(
     session: tauri::State<'_, Mutex<Session>>,
     view: Option<View>,
 ) -> Answer<Snapshot> {
+    let mut clock = Clock::start("snapshot");
     let (stale, paths) = {
-        let session = held(&session);
+        let session = clock.held(&session);
         (session.stale(), session.paths.clone())
     };
     if stale {
@@ -305,26 +307,54 @@ pub async fn snapshot(
         )
         .await?;
     }
-    let mut session = held(&session);
-    session.reload()?;
-    let spoken = Config::load(&session.paths.config_file())
-        .ok()
-        .flatten()
-        .and_then(|c| c.locale);
-    if spoken != session.locale {
-        session.locale = spoken.clone();
+    let (photo, spoken) = photographed(&session, &mut clock, view)?;
+    if let Some(spoken) = spoken {
         language(&app, &spoken);
     }
-
-    tisty_session::photo::taken(
-        &session.state,
-        &session.paths,
-        &session.config,
-        session.locale.clone(),
-        view,
-        today(),
-    )
+    Ok(photo)
 }
+
+/// The snapshot, and the language the settings now speak when it changed since the last one.
+pub(crate) fn photographed(
+    session: &Mutex<Session>,
+    clock: &mut Clock,
+    view: Option<View>,
+) -> Answer<(Snapshot, Option<Option<String>>)> {
+    // One at a time: a snapshot read before a write must never answer after one read since.
+    let _turn = clock.waiting(|| {
+        PHOTOGRAPHING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    });
+    let (state, paths, config, locale) = {
+        let mut session = clock.held(session);
+        session.reload()?;
+        (
+            session.state.clone(),
+            session.paths.clone(),
+            session.config.clone(),
+            session.locale.clone(),
+        )
+    };
+    // A file caught mid-write by another hand keeps the language the window already speaks.
+    let spoken = match Config::load(&paths.config_file()) {
+        Ok(config) => config.and_then(|c| c.locale),
+        Err(_) => locale.clone(),
+    };
+    let changed = match spoken == locale {
+        true => None,
+        false => {
+            let mut session = clock.held(session);
+            let changed = session.locale != spoken;
+            session.locale = spoken.clone();
+            changed.then(|| spoken.clone())
+        }
+    };
+    let photo = tisty_session::photo::taken(&state, &paths, &config, spoken, view, today())?;
+    Ok((photo, changed))
+}
+
+static PHOTOGRAPHING: Mutex<()> = Mutex::new(());
 
 #[derive(serde::Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -399,8 +429,11 @@ pub fn capture(
 ) -> Answer<Task> {
     let task = {
         let mut session = held(&session);
+        let began = session.writes();
         let spoken = session.locale.clone().unwrap_or(locale);
-        filed(&mut session, &text, &spoken, view, edits, born, carried)?
+        let task = filed(&mut session, &text, &spoken, view, edits, born, carried)?;
+        session.answered(began);
+        task
     };
     let _ = herald::told(
         &app,
@@ -522,8 +555,19 @@ pub fn patch(
     change: Change,
     locale: String,
 ) -> Answer<Task> {
+    patched(&session, &mut Clock::start("patch"), id, change, locale)
+}
+
+pub(crate) fn patched(
+    session: &Mutex<Session>,
+    clock: &mut Clock,
+    id: String,
+    change: Change,
+    locale: String,
+) -> Answer<Task> {
     let id: tisty_core::TaskId = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    let mut session = held(&session);
+    let mut session = clock.held(session);
+    let began = session.writes();
     let spoken = session.locale.clone().unwrap_or(locale);
     let now = jiff::ZonedDateTime::now();
     let task = session
@@ -620,12 +664,14 @@ pub fn patch(
     if !ops.is_empty() {
         session.commit_all(ops)?;
     }
-    session
+    let task = session
         .state
         .tasks
         .get(&id)
         .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+        .ok_or_else(|| Refusal::of("notATaskId"))?;
+    session.answered(began);
+    Ok(task)
 }
 
 #[tauri::command]
@@ -636,31 +682,37 @@ pub fn discard(
 ) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let mut session = held(&session);
+    let began = session.writes();
     super::mothers::kept_back(&mut session, id, staying)?;
     session.commit(Op::TaskDrop { id })?;
-    session
+    let task = session
         .state
         .tasks
         .get(&id)
         .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+        .ok_or_else(|| Refusal::of("notATaskId"))?;
+    session.answered(began);
+    Ok(task)
 }
 
 #[tauri::command]
 pub fn fold(session: tauri::State<'_, Mutex<Session>>, id: String, away: bool) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let mut session = held(&session);
+    let began = session.writes();
     session.commit(if away {
         Op::TaskHide { id }
     } else {
         Op::TaskShow { id }
     })?;
-    session
+    let task = session
         .state
         .tasks
         .get(&id)
         .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+        .ok_or_else(|| Refusal::of("notATaskId"))?;
+    session.answered(began);
+    Ok(task)
 }
 
 #[tauri::command]
@@ -672,6 +724,7 @@ pub fn steps_said(
 ) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let mut session = held(&session);
+    let began = session.writes();
     let said: Vec<tisty_core::model::StepId> = session
         .state
         .tasks
@@ -697,12 +750,14 @@ pub fn steps_said(
     if !answered.is_empty() {
         session.commit_all(answered)?;
     }
-    session
+    let task = session
         .state
         .tasks
         .get(&id)
         .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+        .ok_or_else(|| Refusal::of("notATaskId"))?;
+    session.answered(began);
+    Ok(task)
 }
 
 /// The person takes an agent's important mark off a note, a step or a record; one gone already is left so.
@@ -715,6 +770,7 @@ pub fn unmark(
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let target: ulid::Ulid = target.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let mut session = held(&session);
+    let began = session.writes();
     let marked = session
         .state
         .tasks
@@ -728,12 +784,14 @@ pub fn unmark(
             d: tisty_core::event::Mark::new(target, false),
         })?;
     }
-    session
+    let task = session
         .state
         .tasks
         .get(&id)
         .cloned()
-        .ok_or_else(|| Refusal::of("notATaskId"))
+        .ok_or_else(|| Refusal::of("notATaskId"))?;
+    session.answered(began);
+    Ok(task)
 }
 
 #[tauri::command]
@@ -969,7 +1027,11 @@ pub fn erase(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<()
 #[tauri::command]
 pub fn reopen(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Task> {
     let id = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
-    tisty_session::tasks::reopen(&mut *held(&session), id)
+    let mut session = held(&session);
+    let began = session.writes();
+    let task = tisty_session::tasks::reopen(&mut *session, id)?;
+    session.answered(began);
+    Ok(task)
 }
 
 #[derive(serde::Serialize)]

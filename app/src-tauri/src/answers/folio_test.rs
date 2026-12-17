@@ -1679,8 +1679,7 @@ fn shelved(
         })
         .unwrap();
     if let Some(key) = shared {
-        session
-            .state
+        std::sync::Arc::make_mut(&mut session.state)
             .sharing
             .insert("plan.md".to_owned(), remembered(key, None));
     }
