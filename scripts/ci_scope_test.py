@@ -110,6 +110,20 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["rust_fmt"])
         self.assertFalse(scope["window"])
 
+    def test_phone_reminders_run_rust_and_their_manifest_the_notices(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            [
+                "app/mobile/reminders/Cargo.toml",
+                "app/mobile/reminders/android/src/main/java/dev/rgdevment/tisty/reminders/Alarms.kt",
+            ],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["rust"])
+        self.assertTrue(scope["deps_rust"])
+        self.assertTrue(scope["notices"])
+        self.assertFalse(scope["window"])
+
     def test_phone_window_runs_the_window_without_rust(self) -> None:
         scope, unclassified = ci_scope.classify(
             [

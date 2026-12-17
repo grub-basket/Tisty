@@ -52,6 +52,9 @@ if vouched "$work/news.jsonl" "$CRATES_JOB"; then fail "the crates job without t
 jq -c --arg n "$CRATES_JOB" --arg s "$CRATES_STEP" --arg b "$CRATES_STEP_BEFORE" 'if .name == $n then .steps |= map(if .name == $b then .name = $s else . end) else . end' "$work/green.jsonl" > "$work/renamed.jsonl"
 if vouched "$work/renamed.jsonl" "$CRATES_JOB"; then pass "the crates step named as it runs now vouches"; else fail "the crates step named as it runs now vouches"; fi
 
+jq -c --arg n "$CRATES_JOB" --arg m "$CRATES_STEP_MOBILE" --arg b "$CRATES_STEP_BEFORE" 'if .name == $n then .steps |= map(if .name == $b then .name = $m else . end) else . end' "$work/green.jsonl" > "$work/mobile.jsonl"
+if vouched "$work/mobile.jsonl" "$CRATES_JOB"; then pass "the crates step named as before the reminders vouches"; else fail "the crates step named as before the reminders vouches"; fi
+
 jq -c --arg n "$INSTALLER_JOB" 'if .name == $n then .conclusion = "skipped" else . end' "$work/green.jsonl" > "$work/skipped.jsonl"
 if vouched "$work/skipped.jsonl" "$INSTALLER_JOB"; then fail "a skipped job does not vouch"; else pass "a skipped job does not vouch"; fi
 

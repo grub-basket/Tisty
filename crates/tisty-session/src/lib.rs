@@ -1,6 +1,7 @@
 //! What the window and the phone do alike with the store, without a window of their own.
 //! Whoever holds it hands in the paths, the secrets and the time; nothing here looks for them.
 
+pub mod booking;
 pub mod finding;
 pub mod knock;
 pub mod ledger;

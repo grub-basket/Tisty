@@ -1,8 +1,11 @@
 mod holding;
 mod platform;
 pub mod reaching;
+mod reminders;
 
 use std::sync::Arc;
+
+use tauri::Manager;
 
 use holding::{Doc, Phone, Standing};
 use tisty_session::round::Settled;
@@ -39,8 +42,59 @@ async fn phone_connect(
 }
 
 #[tauri::command]
-async fn phone_round(phone: Held<'_>) -> Result<Settled, String> {
-    away(&phone, Phone::round).await
+async fn phone_round(app: tauri::AppHandle, phone: Held<'_>) -> Result<Settled, String> {
+    away(&phone, move |phone| {
+        let settled = phone.round();
+        booked(&app, phone);
+        settled
+    })
+    .await
+}
+
+fn booked(app: &tauri::AppHandle, phone: &Phone) {
+    match reminders::book(app, phone) {
+        Ok(held) => log::info!("reminders booked: {held}"),
+        Err(e) => log::warn!("the reminders were not booked: {e}"),
+    }
+}
+
+#[tauri::command]
+async fn reminders_book(app: tauri::AppHandle, phone: Held<'_>) -> Result<usize, String> {
+    away(&phone, move |phone| reminders::book(&app, phone)).await
+}
+
+#[tauri::command]
+async fn reminders_standing(
+    app: tauri::AppHandle,
+    phone: Held<'_>,
+) -> Result<tisty_reminders::Standing, String> {
+    away(&phone, move |_| reminders::standing(&app)).await
+}
+
+#[tauri::command]
+async fn reminders_ask(
+    app: tauri::AppHandle,
+    phone: Held<'_>,
+) -> Result<tisty_reminders::Standing, String> {
+    away(&phone, move |phone| {
+        let standing = reminders::ask(&app)?;
+        booked(&app, phone);
+        Ok(standing)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn reminders_ask_exact(app: tauri::AppHandle, phone: Held<'_>) -> Result<(), String> {
+    away(&phone, move |_| reminders::ask_exact(&app)).await
+}
+
+#[tauri::command]
+async fn reminders_opened(
+    app: tauri::AppHandle,
+    phone: Held<'_>,
+) -> Result<Option<String>, String> {
+    away(&phone, move |_| reminders::opened(&app)).await
 }
 
 // Trusts whatever key the log names, so a release build never carries it.
@@ -70,7 +124,17 @@ pub fn run() {
     platform::started();
     let built = tauri::Builder::default()
         .plugin(platform::plugin())
+        .plugin(tisty_reminders::init())
         .manage(Arc::new(Phone::new()))
+        .setup(|app| {
+            reminders::managed(app.handle());
+            let app = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let phone = app.state::<Arc<Phone>>();
+                booked(&app, &phone);
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             phone_standing,
             phone_connect,
@@ -80,6 +144,11 @@ pub fn run() {
             phone_tasks,
             phone_docs,
             phone_read,
+            reminders_book,
+            reminders_standing,
+            reminders_ask,
+            reminders_ask_exact,
+            reminders_opened,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = built {

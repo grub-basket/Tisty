@@ -1,0 +1,5 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Lets the page hear a ring tapped while Tisty is open."
+permissions = ["allow-register-listener", "allow-remove-listener"]

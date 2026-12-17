@@ -174,11 +174,11 @@ jobs:
         with:
           tool: nextest
       - if: needs.changes.outputs.rust == 'true'
-        run: cargo clippy --workspace --exclude tisty-gui --exclude tisty-mobile --all-targets -- -D warnings
+        run: cargo clippy --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --all-targets -- -D warnings
       - if: needs.changes.outputs.rust == 'true'
-        run: cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --no-tests=pass
+        run: cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --no-tests=pass
       - if: needs.changes.outputs.rust == 'true'
-        run: cargo test --doc --workspace --exclude tisty-gui --exclude tisty-mobile
+        run: cargo test --doc --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders
       - name: The relay flag still passes its tests
         if: needs.changes.outputs.rust == 'true'
         env:
@@ -223,7 +223,7 @@ jobs:
             echo "AR_aarch64_linux_android=$bin/llvm-ar"
             echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android24-clang"
           } >> "$GITHUB_ENV"
-      - run: cargo check --workspace --exclude tisty-gui --exclude tisty-mobile --target aarch64-linux-android
+      - run: cargo check --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --target aarch64-linux-android
 
   # The phone's shell built as Tauri builds it, Kotlin and Gradle included, for arm64 alone.
   apk-on-android:

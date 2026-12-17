@@ -575,8 +575,11 @@ fn planned<R: tauri::Runtime>(
     }
     let voices = speaking.voices();
     Some(match voices.shown {
-        true => crate::booking::rings(
-            tisty_core::herald::coming(state, now, &jiff::tz::TimeZone::system(), booking.most()),
+        true => crate::booking::ahead(
+            state,
+            now,
+            &jiff::tz::TimeZone::system(),
+            booking.most(),
             &speaking.words.due,
             voices.heard,
             booking.marks_urgent(voices.urgent),

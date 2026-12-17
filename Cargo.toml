@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "app/src-tauri", "app/mobile/src-tauri"]
+members = ["crates/*", "app/src-tauri", "app/mobile/src-tauri", "app/mobile/reminders"]
 exclude = ["crates/tisty-share-server", "crates/tisty-share-worker", "crates/tisty-share-wasm", "contracts/dist/rust"]
 
 [workspace.package]
@@ -29,6 +29,7 @@ tisty-platform = { path = "crates/tisty-platform" }
 tisty-share-proto = { path = "crates/tisty-share-proto", default-features = false }
 tisty-sharing = { path = "crates/tisty-sharing" }
 tisty-session = { path = "crates/tisty-session" }
+tisty-reminders = { path = "app/mobile/reminders" }
 tisty-sync = { path = "crates/tisty-sync" }
 # `macos-private-api` pairs with `macOSPrivateApi` in tauri.conf.json, and the
 # build script refuses to run without both: the quick window asks to be

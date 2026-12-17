@@ -5846,6 +5846,7 @@ dependencies = [
  "tisty-carrier",
  "tisty-core",
  "tisty-platform",
+ "tisty-reminders",
  "tisty-session",
  "tisty-share-proto",
  "tisty-webdav",
@@ -5895,12 +5896,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tisty-reminders"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
 name = "tisty-session"
 version = "0.1.0"
 dependencies = [
  "jiff 1.1.0",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tisty-carrier",
  "tisty-core",

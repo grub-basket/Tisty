@@ -28,6 +28,7 @@ tauri = { version = "2", features = [] }
 tisty-carrier.workspace = true
 tisty-core.workspace = true
 tisty-platform.workspace = true
+tisty-reminders.workspace = true
 tisty-session.workspace = true
 tisty-share-proto.workspace = true
 tisty-webdav.workspace = true

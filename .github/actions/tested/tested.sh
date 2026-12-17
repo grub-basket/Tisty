@@ -3,7 +3,9 @@ set -euo pipefail
 
 CRATES_JOB="test / ubuntu-24.04 crates"
 # crates-on-linux also runs for news.json or the locales alone, with the workspace's tests skipped.
-CRATES_STEP="Run cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --no-tests=pass"
+CRATES_STEP="Run cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --exclude tisty-reminders --no-tests=pass"
+# The same step on runs from before the phone's reminders joined the workspace.
+CRATES_STEP_MOBILE="Run cargo nextest run --workspace --exclude tisty-gui --exclude tisty-mobile --no-tests=pass"
 # The same step on runs from before the phone's shell joined the workspace, which an older ancestor still vouches with.
 CRATES_STEP_BEFORE="Run cargo nextest run --workspace --exclude tisty-gui --no-tests=pass"
 INSTALLER_JOB="the installer installs, the program works and it uninstalls"
@@ -104,6 +106,7 @@ head_vouches() {
   case "$job_name" in
     "$CRATES_JOB")
       if ! step_ran_and_passed "$jobs" "$job_name" "$CRATES_STEP" \
+        && ! step_ran_and_passed "$jobs" "$job_name" "$CRATES_STEP_MOBILE" \
         && ! step_ran_and_passed "$jobs" "$job_name" "$CRATES_STEP_BEFORE"; then
         echo "it ran there without the workspace's tests"
         return 1

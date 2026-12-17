@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "The debug screen of the phone's shell",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "tisty-reminders:default"]
 }

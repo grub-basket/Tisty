@@ -92,7 +92,10 @@ impl Phone {
         Ok(held)
     }
 
-    fn with<T>(&self, then: impl FnOnce(&mut Ledger) -> Result<T, String>) -> Result<T, String> {
+    pub(crate) fn with<T>(
+        &self,
+        then: impl FnOnce(&mut Ledger) -> Result<T, String>,
+    ) -> Result<T, String> {
         let mut held = self.ledger()?;
         match held.as_mut() {
             Some(ledger) => then(ledger),

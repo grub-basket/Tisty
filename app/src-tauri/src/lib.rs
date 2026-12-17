@@ -573,7 +573,7 @@ fn settling(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let here = std::env::current_dir().ok();
     let mut wanted = viewing::wanted(&argv, here.as_deref());
     app.state::<viewing::Views>().started(&mut wanted);
-    app.manage(booking::Booking::here(app.handle()));
+    app.manage(booking::here(app.handle()));
     let docs = viewing::docs_asked(app.handle(), &argv);
     if tisty_core::paths::home_moves() {
         moving::begin(app.handle().clone(), docs);

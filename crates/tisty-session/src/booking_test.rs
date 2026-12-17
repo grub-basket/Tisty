@@ -410,3 +410,157 @@ fn a_system_that_cannot_show_notices_says_so() {
     assert!(!booking(&book).shows());
     assert_eq!(book.asked(), 1);
 }
+
+#[test]
+fn the_key_stays_what_the_window_booked_before_it_moved_here() {
+    let pan = ring("comprar pan", "2026-08-12T13:00:00Z");
+
+    assert_eq!(
+        pan.key(),
+        "tisty-705d287db69235008aed867e-01KA7B3VJ9RZ0Q8M5N2X4Y6W1T"
+    );
+}
+
+fn zone(name: &str) -> jiff::tz::TimeZone {
+    jiff::tz::TimeZone::get(name).unwrap()
+}
+
+fn floating(when: &str) -> tisty_core::DateSpec {
+    tisty_core::DateSpec::floating(when.parse().unwrap(), "America/Santiago")
+}
+
+fn event(op: tisty_core::Op) -> tisty_core::Event {
+    tisty_core::Event::new(
+        tisty_core::DeviceId("a".into()),
+        jiff::Timestamp::UNIX_EPOCH,
+        op,
+    )
+}
+
+fn holding_task(
+    reminders: Vec<tisty_core::DateSpec>,
+    repeat: Option<tisty_core::model::Repeat>,
+) -> (tisty_core::State, ulid::Ulid) {
+    let mut state = tisty_core::State::default();
+    let id = ulid::Ulid::generate();
+    let mut add =
+        tisty_core::event::TaskAdd::new("tomar la pastilla".to_string(), "a0".to_string());
+    add.reminders = reminders;
+    add.repeat = repeat;
+    state.apply(&event(tisty_core::Op::TaskAdd { id, d: add }));
+    (state, id)
+}
+
+fn every_day() -> Option<tisty_core::model::Repeat> {
+    Some(tisty_core::model::Repeat::done(
+        tisty_core::model::Cadence {
+            every: 1,
+            unit: tisty_core::model::Unit::Day,
+        },
+    ))
+}
+
+fn from_morning(state: &tisty_core::State, most: usize) -> Vec<Ring> {
+    ahead(
+        state,
+        moment("2026-08-12T08:00:00Z"),
+        &zone("America/Santiago"),
+        most,
+        "Reminder",
+        true,
+        false,
+    )
+}
+
+#[test]
+fn a_reminder_later_today_becomes_one_ring_with_what_the_caller_asked_for() {
+    let (state, id) = holding_task(vec![floating("2026-08-12T10:00:00")], None);
+
+    let rings = ahead(
+        &state,
+        moment("2026-08-12T08:00:00Z"),
+        &zone("America/Santiago"),
+        64,
+        "Reminder",
+        true,
+        true,
+    );
+
+    assert_eq!(
+        rings,
+        vec![Ring {
+            task: id.to_string(),
+            at: moment("2026-08-12T14:00:00Z"),
+            heading: "Reminder".to_string(),
+            title: "tomar la pastilla".to_string(),
+            heard: true,
+            urgent: true,
+        }]
+    );
+}
+
+#[test]
+fn a_reminder_already_past_is_not_ahead() {
+    let (state, _) = holding_task(vec![floating("2026-08-12T03:00:00")], None);
+
+    assert!(from_morning(&state, 64).is_empty());
+}
+
+#[test]
+fn a_done_task_has_nothing_ahead() {
+    let (mut state, id) = holding_task(vec![floating("2026-08-12T10:00:00")], None);
+    state.apply(&event(tisty_core::Op::TaskDone { id, filled: false }));
+
+    assert!(from_morning(&state, 64).is_empty());
+}
+
+#[test]
+fn a_repeating_task_rings_again_soonest_first() {
+    let (state, _) = holding_task(vec![floating("2026-08-12T10:00:00")], every_day());
+
+    let at: Vec<jiff::Timestamp> = from_morning(&state, 3).iter().map(|one| one.at).collect();
+
+    assert_eq!(
+        at,
+        vec![
+            moment("2026-08-12T14:00:00Z"),
+            moment("2026-08-13T14:00:00Z"),
+            moment("2026-08-14T14:00:00Z"),
+        ]
+    );
+}
+
+#[test]
+fn no_more_rings_than_asked_for_are_returned() {
+    let (state, _) = holding_task(vec![floating("2026-08-12T10:00:00")], every_day());
+
+    assert_eq!(from_morning(&state, 2).len(), 2);
+}
+
+#[test]
+fn a_floating_reminder_is_read_in_the_zone_handed_in() {
+    let (state, _) = holding_task(vec![floating("2026-08-12T10:00:00")], None);
+    let now = moment("2026-08-12T00:00:00Z");
+
+    let santiago = ahead(
+        &state,
+        now,
+        &zone("America/Santiago"),
+        64,
+        "Reminder",
+        true,
+        false,
+    );
+    let tokyo = ahead(
+        &state,
+        now,
+        &zone("Asia/Tokyo"),
+        64,
+        "Reminder",
+        true,
+        false,
+    );
+
+    assert_eq!(santiago[0].at, moment("2026-08-12T14:00:00Z"));
+    assert_eq!(tokyo[0].at, moment("2026-08-12T01:00:00Z"));
+}
