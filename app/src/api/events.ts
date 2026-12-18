@@ -66,6 +66,7 @@ export interface Told {
   rung: null;
   brain: null;
   relayed: string;
+  saved: string[];
   sealing: SealTold | null;
   showdoc: string;
   showtask: null;

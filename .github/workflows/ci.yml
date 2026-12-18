@@ -110,11 +110,11 @@ jobs:
         if: matrix.part != 'clippy'
         shell: bash
         run: node scripts/leftover-stores.mjs "$TEMP"
-      # features.toml keeps relay and phone off in every shipped build; TISTY_FLAGS turns them on here so they do not rot while off.
-      - name: The relay and phone flags still build
+      # features.toml keeps relay, phone and plugins off in every shipped build; TISTY_FLAGS turns them on here so they do not rot while off.
+      - name: The relay, phone and plugins flags still build
         if: matrix.part == 'clippy'
         env:
-          TISTY_FLAGS: relay,phone
+          TISTY_FLAGS: relay,phone,plugins
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
       - name: The core and the window still build without the official plugins
         if: matrix.part == 'clippy'
@@ -152,14 +152,14 @@ jobs:
       - name: The contracts hold in Rust too
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
       - run: cargo nextest run --workspace --no-tests=pass
-      - name: The relay and phone flags still build
+      - name: The relay, phone and plugins flags still build
         env:
-          TISTY_FLAGS: relay,phone
+          TISTY_FLAGS: relay,phone,plugins
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
-      - name: The relay and phone flags still pass their GUI tests
+      - name: The relay, phone and plugins flags still pass their GUI tests
         env:
-          TISTY_FLAGS: relay,phone
-        run: cargo nextest run -p tisty-gui -E 'test(/relay/) | test(/phone/)'
+          TISTY_FLAGS: relay,phone,plugins
+        run: cargo nextest run -p tisty-gui -E 'test(/relay/) | test(/phone/) | test(/plugin_events/)'
 
   # The crates take a Linux branch of their own; news.json and locales run targeted checks here without GTK or macOS/Windows.
   crates-on-linux:

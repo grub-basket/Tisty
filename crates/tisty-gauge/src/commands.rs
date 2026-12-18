@@ -240,6 +240,7 @@ pub fn commit_parts(sown: &Sown, rounds: usize, tag: &str) -> tisty_core::Result
     let mut prints = Vec::new();
     let mut appends = Vec::new();
     let mut advances = Vec::new();
+    let mut heard = Vec::new();
     let mut store = Store::open(&store_root, sown.machine.clone())?;
     let mut state = tisty_core::cache::project(&store_root, sown.paths.cache())?;
     let mut cache = tisty_core::cache::Cache::open(sown.paths.cache())?;
@@ -257,7 +258,7 @@ pub fn commit_parts(sown: &Sown, rounds: usize, tag: &str) -> tisty_core::Result
         });
         done?;
         fsyncs.push(one);
-        let (one, _) = timed(|| tisty_core::cache::fingerprint(&store_root));
+        let (one, before) = timed(|| tisty_core::cache::fingerprint(&store_root));
         prints.push(one);
         let id = sown.person_open[round % sown.person_open.len()];
         let op = Op::TaskLog {
@@ -275,6 +276,9 @@ pub fn commit_parts(sown: &Sown, rounds: usize, tag: &str) -> tisty_core::Result
             tisty_core::cache::advance(cache.as_mut(), &state, &events, &store_root, false)
         });
         advances.push(one);
+        let after = tisty_core::cache::fingerprint(&store_root);
+        let (one, _) = timed(|| tisty_core::event::written_between(&before, &after));
+        heard.push(one);
     }
     let _ = std::fs::remove_file(floor);
     Ok(vec![
@@ -282,6 +286,7 @@ pub fn commit_parts(sown: &Sown, rounds: usize, tag: &str) -> tisty_core::Result
         Measured::of_times(format!("write: fingerprint of the store {tag}"), &prints),
         Measured::of_times(format!("write: lock, line and fsync {tag}"), &appends),
         Measured::of_times(format!("write: SQLite cache {tag}"), &advances),
+        Measured::of_times(format!("write: the kinds a plugin hears {tag}"), &heard),
     ])
 }
 

@@ -41,7 +41,7 @@ export interface Wiring {
 }
 
 export interface Bridge {
-  call(method: string, args?: unknown): Promise<unknown>;
+  call(method: string, args?: unknown, withinMs?: number): Promise<unknown>;
   stop(): void;
   readonly stopped: boolean;
 }
@@ -211,7 +211,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     get stopped() {
       return stopped;
     },
-    call(method, args) {
+    call(method, args, withinMs = timeoutMs) {
       if (stopped) return Promise.reject(new BridgeRefusal("stopped"));
       if (waiting.size >= mostPending) return Promise.reject(new BridgeRefusal("busy"));
       let body: string;
@@ -226,7 +226,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
         const timer = setTimeout(() => {
           waiting.delete(id);
           refuse(new BridgeRefusal("timeout"));
-        }, timeoutMs);
+        }, withinMs);
         waiting.set(id, { done, refuse, timer });
         send({ kind: "call", id, method, args: body });
       });

@@ -368,7 +368,11 @@ pub fn watch(
             }
             let bell = stirring::rung(&paths);
             let nudged = nudge.taken();
-            if bell == heard && round.elapsed() < EVERY {
+            #[cfg(tisty_flag = "plugins")]
+            let plugins_hear = crate::plugin_events::wanted(&app);
+            #[cfg(not(tisty_flag = "plugins"))]
+            let plugins_hear = false;
+            if bell == heard && round.elapsed() < EVERY && !(nudged && plugins_hear) {
                 if nudged {
                     rebooked(&app, &mut watching, &paths);
                 }
@@ -382,6 +386,8 @@ pub fn watch(
             let now = jiff::Timestamp::now();
             let mut kept: Option<jiff::Timestamp> = None;
             watching.alone = only_the_main_window_writes(&app);
+            #[cfg(tisty_flag = "plugins")]
+            let before = plugins_hear.then(|| (watching.print.clone(), watching.papers.clone()));
 
             let Some((owed, read, stirred)) = survived(
                 || watching.owed(&paths, since, now),
@@ -391,6 +397,10 @@ pub fn watch(
             ) else {
                 continue;
             };
+            #[cfg(tisty_flag = "plugins")]
+            if let Some((print, papers)) = before {
+                tell_plugins(&app, &watching, &print, &papers);
+            }
             if read && watching.known {
                 survived(
                     || booked(&app, &watching.state, now),
@@ -437,6 +447,23 @@ fn rebooked(app: &tauri::AppHandle, watching: &mut Watching, paths: &tisty_core:
         "the watch could not book the reminders it read",
         &[],
     );
+}
+
+#[cfg(tisty_flag = "plugins")]
+fn tell_plugins(app: &tauri::AppHandle, watching: &Watching, print: &str, papers: &str) {
+    // The first look reads the store as it stands, which no one just saved.
+    if print.is_empty() {
+        return;
+    }
+    let mut written = if print == watching.print {
+        std::collections::BTreeSet::new()
+    } else {
+        tisty_core::event::written_between(print, &watching.print)
+    };
+    if !papers.is_empty() && papers != watching.papers {
+        written.insert(tisty_core::event::Layer::Docs);
+    }
+    crate::plugin_events::tell(app, &written);
 }
 
 // A document window writes without telling the main one, which then hears of it only from the watch.

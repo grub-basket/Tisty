@@ -44,6 +44,9 @@ pub(crate) enum ToWindow {
     Parting,
     Rung,
     Brain,
+    // Said only behind the plugins flag, so unused while it is off.
+    #[allow(dead_code)]
+    Saved(Vec<&'static str>),
     #[allow(dead_code)]
     Relayed(&'static str),
     Sealing(Option<Told>),
@@ -83,6 +86,7 @@ impl ToWindow {
             Self::Parting => "parting",
             Self::Rung => "rung",
             Self::Brain => "brain",
+            Self::Saved(_) => "saved",
             Self::Relayed(_) => "relayed",
             Self::Sealing(_) => "sealing",
             Self::ShowDoc(_) => "showdoc",

@@ -1,9 +1,11 @@
 mod draft;
+mod layer;
 mod op;
 mod words;
 
 pub use crate::guarded::Guarding;
 pub use draft::{Draft, DraftFile, DraftHook, DraftId, DraftMade};
+pub use layer::{Layer, written_between};
 pub use op::{
     ALIAS_AT_MOST, Body, DeviceKind, DocAdd, Edited, Filed, Flag, FolderAdd, Gist, Held, Idea,
     KNOWN_OPS, ListAdd, LogAdd, LogEdit, Look, Mark, NAME_AT_MOST, Name, Op, PageChange, Paged,

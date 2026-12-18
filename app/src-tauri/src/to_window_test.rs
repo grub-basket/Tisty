@@ -64,6 +64,13 @@ fn a_word_with_a_text_is_sent_as_that_text() {
 }
 
 #[test]
+fn a_save_is_sent_as_the_kinds_it_wrote_and_nothing_of_what_it_wrote() {
+    let word = ToWindow::Saved(vec!["tasks", "docs"]);
+    assert_eq!(word.name(), "saved");
+    assert_eq!(payload(&word), json!(["tasks", "docs"]));
+}
+
+#[test]
 fn the_door_is_sent_as_an_object_of_door_and_again() {
     let word = ToWindow::Door {
         door: "main".into(),
@@ -150,6 +157,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
         },
         ToWindow::Ending(0),
         ToWindow::Relayed(""),
+        ToWindow::Saved(Vec::new()),
         ToWindow::Sealing(None),
         ToWindow::ShowDoc(String::new()),
         ToWindow::Sow(None),
@@ -166,7 +174,7 @@ fn the_names_here_are_the_keys_of_told_in_the_window() {
     let mut there = told_keys_in_the_window();
     there.sort();
     assert_eq!(here, there);
-    assert_eq!(here.len(), 33);
+    assert_eq!(here.len(), 34);
 }
 
 fn sources(dir: &Path, found: &mut Vec<std::path::PathBuf>) {

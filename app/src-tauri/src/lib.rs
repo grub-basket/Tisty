@@ -33,6 +33,8 @@ mod news;
 mod pdf;
 mod pieces;
 mod platform;
+#[cfg(tisty_flag = "plugins")]
+mod plugin_events;
 mod plugin_frame;
 mod queued;
 mod quick_keys;
@@ -962,6 +964,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         answers::agents::agent_turn,
         answers::agents::agent_asks,
         answers::agents::agent_hooks,
+        #[cfg(tisty_flag = "plugins")]
+        plugin_events::plugins_hear,
         #[cfg(tisty_flag = "relay")]
         answers::relaying_record::relay_kept,
         #[cfg(tisty_flag = "relay")]
@@ -1374,8 +1378,18 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
     ]
 }
 
+#[cfg(tisty_flag = "plugins")]
+fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    building.manage(plugin_events::Hearing::default())
+}
+
+#[cfg(not(tisty_flag = "plugins"))]
+fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    building
+}
+
 pub fn run() {
-    plugin_frame::served(plugged())
+    hearing(plugin_frame::served(plugged()))
         .setup(settled)
         .on_window_event(window_event)
         .manage(OneAtATime::default())

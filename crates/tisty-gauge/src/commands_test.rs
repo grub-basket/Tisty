@@ -122,6 +122,7 @@ fn the_parts_of_a_commit_are_reported() {
             "write: fingerprint of the store t",
             "write: lock, line and fsync t",
             "write: SQLite cache t",
+            "write: the kinds a plugin hears t",
         ]
     );
     all_finite(&out);

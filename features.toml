@@ -18,3 +18,7 @@ brainsty_plugin = true
 # Agents: Settings › Agents, the AGENTS folder's state in the sidebar, rules, skills, hooks and what an agent proposes.
 # On because it ships as an official plugin; today it turns off the AGENTS folder's keeper and drop dialogs, and the rest follows with the extension points.
 agents_plugin = true
+
+# Community plugins: their events after a save, and later Settings › Plugins and installing one.
+# Off because installing a plugin is not offered yet, as SECURITY.md says; its isolation is verified on Windows only.
+plugins = false
