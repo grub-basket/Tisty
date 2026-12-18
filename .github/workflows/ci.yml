@@ -384,6 +384,10 @@ jobs:
           components: rustfmt
       - run: cargo fmt --all --check
       - run: rustfmt --check --edition 2021 fuzz/fuzz_targets/*.rs
+      - name: The count of core modules named outside a layer does what its tests say
+        run: node --test app/scripts/core-layers.test.mjs
+      - name: The window, the MCP, the session and the phone reach the core through its layers
+        run: node app/scripts/core-layers.mjs
 
   window:
     name: frontend

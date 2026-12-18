@@ -9,6 +9,8 @@ use super::asked::text;
 use super::jsonrpc::told;
 use super::mistaken::{named_document, no_document_called};
 use super::{Refused, hitch, opened};
+use tisty_core::api::documents::diary;
+use tisty_core::api::documents::docs;
 
 pub(super) const A_GIST_IN_A_LINE: usize = 120;
 
@@ -27,18 +29,18 @@ pub(super) fn sum_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 .into(),
         ));
     }
-    if summary.chars().count() > tisty_core::docs::SUMMARY_AT_MOST {
+    if summary.chars().count() > docs::SUMMARY_AT_MOST {
         return Err(Refused::Tool(format!(
             "a summary past {} characters is not a summary. Say what the document is for and \
              what a reader would come to it for.",
-            tisty_core::docs::SUMMARY_AT_MOST
+            docs::SUMMARY_AT_MOST
         )));
     }
-    if notes.chars().count() > tisty_core::docs::NOTES_AT_MOST {
+    if notes.chars().count() > docs::NOTES_AT_MOST {
         return Err(Refused::Tool(format!(
             "`notes` runs past {} characters. What does not fit belongs in the document itself, \
              where the person can see it.",
-            tisty_core::docs::NOTES_AT_MOST
+            docs::NOTES_AT_MOST
         )));
     }
 
@@ -56,7 +58,7 @@ pub(super) fn sum_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         )));
     }
     let held = tisty_core::cache::Cache::open(paths.cache()).ok().flatten();
-    let Some(card) = tisty_core::docs::card_of(&paths.docs(), held.as_ref(), &which) else {
+    let Some(card) = docs::card_of(&paths.docs(), held.as_ref(), &which) else {
         return Err(Refused::Tool(format!(
             "{which:?} is named in the log but its text is not on this machine yet."
         )));
@@ -135,11 +137,11 @@ pub(super) fn gist_of(
     print: &str,
 ) -> Option<Value> {
     // A note an earlier build let an agent keep on the diary stays in the log, but no reader gets it.
-    if tisty_core::diary::holds(&paths.docs(), state, kept) {
+    if diary::holds(&paths.docs(), state, kept) {
         return None;
     }
     let held = match state.agent_notes.get(&kept.id) {
-        Some(note) => tisty_core::docs::Gist {
+        Some(note) => docs::Gist {
             print: note.print.clone(),
             summary: note.summary.clone(),
             notes: note.notes.clone(),

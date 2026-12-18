@@ -1,7 +1,7 @@
 use std::path::Path;
 use tisty_platform::{Current, Facts};
 
-pub(crate) use tisty_core::local_git::{common, root_of};
+pub(crate) use tisty_core::api::mcp::local_git::{common, root_of};
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Places {

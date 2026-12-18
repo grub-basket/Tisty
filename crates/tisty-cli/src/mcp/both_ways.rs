@@ -8,6 +8,8 @@ use tisty_markdown::named::{Named, spots};
 use tisty_markdown::refs::{DOC, TASK, doc_aimed, labelled, link_spots};
 
 use super::referencing::Known;
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::task_docs;
 
 const SAID_SHOWN: usize = 3;
 const LISTED: usize = 10;
@@ -154,7 +156,7 @@ impl<'a> Seen<'a> {
     }
 
     fn section(&self, kept: &Kept, after: &str) -> Option<String> {
-        let body = tisty_core::docs::read(&self.paths.docs(), &kept.file).ok()?;
+        let body = docs::read(&self.paths.docs(), &kept.file).ok()?;
         section_in(&body, after)
     }
 
@@ -219,7 +221,7 @@ impl<'a> Seen<'a> {
                 }
             }
             Node::Doc(file) => {
-                if let Ok(body) = tisty_core::docs::read(&self.paths.docs(), file) {
+                if let Ok(body) = docs::read(&self.paths.docs(), file) {
                     self.read_in(&body, Piece::Body, node, &mut found);
                 }
             }
@@ -249,7 +251,7 @@ impl<'a> Seen<'a> {
             .values()
             .filter(|kept| kept.task_of == Some(task.id));
         for page in pages {
-            if let Ok(body) = tisty_core::docs::read(&self.paths.docs(), &page.file) {
+            if let Ok(body) = docs::read(&self.paths.docs(), &page.file) {
                 said.push((body, Piece::Journal));
             }
         }
@@ -353,7 +355,7 @@ fn section_in(body: &str, after: &str) -> Option<String> {
                 .next()
                 .is_none_or(|next| !next.is_alphanumeric())
     };
-    let mut fitting: Vec<String> = tisty_core::docs::headings(body)
+    let mut fitting: Vec<String> = docs::headings(body)
         .into_iter()
         .map(|(_, _, title)| title.trim().to_string())
         .filter(|title| !title.is_empty() && fits(title))
@@ -402,7 +404,7 @@ fn task_of(state: &State, said: &str) -> Option<TaskId> {
     let said = said.trim();
     said.parse::<TaskId>()
         .ok()
-        .or_else(|| tisty_core::task_docs::task_of_file(said))
+        .or_else(|| task_docs::task_of_file(said))
         .filter(|id| state.tasks.contains_key(id))
 }
 
@@ -444,7 +446,7 @@ fn aimed(state: &State, target: &str) -> Option<Node> {
         return named.parse::<TaskId>().ok().map(Node::Task);
     }
     let (file, _) = doc_aimed(target)?;
-    if let Some(task) = tisty_core::task_docs::task_of_file(file) {
+    if let Some(task) = task_docs::task_of_file(file) {
         return Some(Node::Task(task));
     }
     let kept = state

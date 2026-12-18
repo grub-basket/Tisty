@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tisty_core::Pen;
 
-use tisty_core::beside::{Carried, written_as_code};
+use tisty_core::api::documents::beside::{Carried, written_as_code};
 use tisty_core::{Op, Paths, State, Store};
 use ulid::Ulid;
 
@@ -16,6 +16,16 @@ use super::super::{
     wrapped, written_name, written_title, wrote,
 };
 use super::in_tables::{Celled, a_table_s_cells, in_a_table};
+use tisty_core::api::documents::address;
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::beside;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::history;
+use tisty_core::api::documents::places;
+use tisty_core::api::links::refs;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::assistant_notes;
+use tisty_core::api::tasks::task_docs;
 
 // What the answer carries is what a reading back would bring, so it says so and saves the call.
 const READ_BACK_NOT_NEEDED: &str = " Its title, place and print are here: no need to read it back.";
@@ -82,7 +92,7 @@ pub(super) fn written_doc(
         ));
     }
 
-    let moved = tisty_core::docs::tags_on_their_line(&body);
+    let moved = docs::tags_on_their_line(&body);
     let tags_moved = match moved.is_some() {
         true => {
             " Its tags went to their own line under the title, so they tag it without naming it."
@@ -100,7 +110,7 @@ pub(super) fn written_doc(
         super::compacting::subject_free(&state, args, &body)?;
     }
     let by = super::super::writing(paths);
-    let made = tisty_core::docs::create_by(&paths.docs(), &by, store.device(), &body).map_err(|e| match e {
+    let made = docs::create_by(&paths.docs(), &by, store.device(), &body).map_err(|e| match e {
         tisty_core::Error::DocumentTooBig { limit, .. } => Refused::Tool(format!(
             "that body is past the {limit} bytes Tisty can open. Send a shorter document, or split it into pages."
         )),
@@ -142,8 +152,8 @@ pub(super) fn written_doc(
     if let Err(e) = added
         && !wrote(&mut store, id)
     {
-        let _ = tisty_core::docs::remove(&paths.docs(), &made.id);
-        tisty_core::history::forget(paths.data(), &made.id);
+        let _ = docs::remove(&paths.docs(), &made.id);
+        history::forget(paths.data(), &made.id);
         return Err(hitch(e));
     }
 
@@ -152,13 +162,13 @@ pub(super) fn written_doc(
         .and_then(|up| state.docs.get(&up))
         .map(|up| up.file.clone())
     {
-        let said = tisty_core::docs::name_at_end(
+        let said = docs::name_at_end(
             &paths.docs(),
             &crate::mcp::writing(paths),
             &up,
             &[made.id.as_str()],
         );
-        if let Ok(tisty_core::docs::Naming::Wrote { whole, .. }) = &said {
+        if let Ok(docs::Naming::Wrote { whole, .. }) = &said {
             // The page and its card are already written; refusing now would have a retry write
             // both a second time, and where they sit settles by itself on the next write or open.
             if let Ok(events) = store.read_all() {
@@ -167,7 +177,7 @@ pub(super) fn written_doc(
         }
         named_there = said.ok();
     }
-    let named_there = named_there.unwrap_or(tisty_core::docs::Naming::Nothing);
+    let named_there = named_there.unwrap_or(docs::Naming::Nothing);
 
     let where_at = folder.map(|at| trail(&state, at));
     let under = page_of.and_then(|up| named_doc(&state, up));
@@ -176,9 +186,7 @@ pub(super) fn written_doc(
         format!(
             "{}{tags_moved}{READ_BACK_NOT_NEEDED}",
             match (&held_by, &where_at) {
-                (Some(named), _)
-                    if matches!(named_there, tisty_core::docs::Naming::Wrote { .. }) =>
-                {
+                (Some(named), _) if matches!(named_there, docs::Naming::Wrote { .. }) => {
                     format!(
                         "Wrote the document {:?}, a page of {named}, and named it at the end of that \
                      document. Where a page is named is where it sits. [{}]",
@@ -191,9 +199,9 @@ pub(super) fn written_doc(
                     made.title,
                     made.id,
                     match named_there {
-                        tisty_core::docs::Naming::Fenced =>
+                        docs::Naming::Fenced =>
                             "that document ends inside a fence, and a line in code is not a way in",
-                        tisty_core::docs::Naming::WouldRename =>
+                        docs::Naming::WouldRename =>
                             "that document says nothing a title could come from yet, so the line \
                          would have become its title",
                         _ => "that document could not be read back",
@@ -224,16 +232,16 @@ pub(super) fn written_doc(
                 (None, Some(named)) => format!("the document {:?}, in the folder {named}", made.title),
                 (None, None) => format!("the document {:?}, outside any folder", made.title),
             },
-            "link_for_the_person": tisty_core::address::linked(
+            "link_for_the_person": address::linked(
                 &made.title,
-                &tisty_core::address::of_placed(&state, folder, page_of, Some(&made.title), &made.id),
+                &address::of_placed(&state, folder, page_of, Some(&made.title), &made.id),
             ),
             "doc": made.id,
             "title": made.title,
             "folder": where_at,
             "page_of": under,
-            "print": tisty_core::docs::read(&paths.docs(), &made.id)
-                .map(|one| tisty_core::attach::printed(one.as_bytes()))
+            "print": docs::read(&paths.docs(), &made.id)
+                .map(|one| attach::printed(one.as_bytes()))
                 .unwrap_or_default(),
         }),
     ))
@@ -251,9 +259,9 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
     let version = text(args, "version");
     if version.is_none()
         && a_task_s
-        && let Some(slot) = tisty_core::docs::read_notes_before(paths.data(), &which)
-        && let Ok(now) = tisty_core::docs::read(&paths.docs(), &which)
-        && let Some(body) = tisty_core::assistant_notes::swapped(&now, &slot.after, &slot.before)
+        && let Some(slot) = docs::read_notes_before(paths.data(), &which)
+        && let Ok(now) = docs::read(&paths.docs(), &which)
+        && let Some(body) = assistant_notes::swapped(&now, &slot.after, &slot.before)
         && !super::versions::undoes_a_going_back(paths, &which, &now)
             .is_some_and(|back| super::compacting::only_the_notes(&now, &back.body).is_ok())
     {
@@ -279,8 +287,8 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
     };
     let (was, left) = match &past {
         Some(one) => (one.body.clone(), None),
-        None => match tisty_core::history::back(paths.data(), &which) {
-            Some(tisty_core::history::Before { body, left }) => (body, left),
+        None => match history::back(paths.data(), &which) {
+            Some(history::Before { body, left }) => (body, left),
             None => {
                 return Err(Refused::Tool(format!(
                     "nothing is kept beside {named} to go back to. Only a write that replaced a \
@@ -290,11 +298,11 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
             }
         },
     };
-    let now = tisty_core::docs::read(&paths.docs(), &which).map_err(hitch)?;
+    let now = docs::read(&paths.docs(), &which).map_err(hitch)?;
     // Going back keeps the task the document goes with today.
     let was = match a_task_s {
         true => was,
-        false => tisty_core::task_docs::with_task_kept(&now, &was),
+        false => task_docs::with_task_kept(&now, &was),
     };
     let toggling =
         past.is_none() && super::versions::undoes_a_going_back(paths, &which, &now).is_some();
@@ -317,7 +325,7 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
             }
         })?;
     }
-    if tisty_core::docs::unchanged(&now, &was) {
+    if docs::unchanged(&now, &was) {
         return Err(Refused::Tool(match &past {
             Some(one) => format!(
                 "{named} already says what version {} says, so there is nothing to go back to.",
@@ -333,7 +341,7 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
     }
     // Adding to the end keeps nothing, and neither does the window's own save. Either one leaves
     // the kept body further back than one step, and putting it back would take their writing too.
-    let print = tisty_core::attach::printed(now.as_bytes());
+    let print = attach::printed(now.as_bytes());
     let more = past.is_none() && left.as_deref() != Some(print.as_str());
     let asked = args
         .get("even_if_more")
@@ -359,7 +367,7 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
         &was,
     )?;
     if let Some(one) = &past {
-        let whole = tisty_core::docs::read(&paths.docs(), &which).unwrap_or_default();
+        let whole = docs::read(&paths.docs(), &which).unwrap_or_default();
         if now == whole {
             return Err(Refused::Tool(format!(
                 "{named} already says what version {} says, with the lines naming its pages, so \
@@ -417,7 +425,7 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
         one.row.told_into(&mut back_to);
         said["structuredContent"]["went_back_to"] = Value::Object(back_to);
     }
-    let whole = tisty_core::docs::read(&paths.docs(), &which).unwrap_or_default();
+    let whole = docs::read(&paths.docs(), &which).unwrap_or_default();
     let undone = super::versions::writes_oldest_first(&state, &store, kept.id)
         .into_iter()
         .rev()
@@ -466,7 +474,7 @@ fn went_back_said(said: &mut Value, opening: &str) {
 
 // Going back over an undone compaction brings it back to wait for the person, unless they kept it.
 fn compaction_put_back(store: &Store, id: tisty_core::model::DocId, body: &str) -> Option<Op> {
-    let print = tisty_core::attach::printed(body.as_bytes());
+    let print = attach::printed(body.as_bytes());
     let mut last = None;
     let mut written_since = false;
     let mut kept = false;
@@ -499,14 +507,14 @@ fn compaction_put_back(store: &Store, id: tisty_core::model::DocId, body: &str) 
 fn notes_put_back(
     paths: &Paths,
     which: &str,
-    slot: &tisty_core::docs::NotesBefore,
+    slot: &docs::NotesBefore,
     now: &str,
     body: &str,
 ) -> Result<Value, Refused> {
     let (state, mut store) = opened(paths)?;
     let task = super::super::page_task(&state, which)
         .map_or_else(|| format!("[{which}]"), |one| format!("{:?}", one.title));
-    let print = tisty_core::attach::printed(now.as_bytes());
+    let print = attach::printed(now.as_bytes());
     let said = over_again(
         paths,
         &json!({ "print": print }),
@@ -515,12 +523,12 @@ fn notes_put_back(
         which,
         body,
     )?;
-    let back = tisty_core::docs::NotesBefore {
+    let back = docs::NotesBefore {
         before: slot.after.clone(),
         after: slot.before.clone(),
         undone: !slot.undone,
     };
-    tisty_core::docs::keep_notes_before(paths.data(), which, &back).map_err(hitch)?;
+    docs::keep_notes_before(paths.data(), which, &back).map_err(hitch)?;
     super::super::task_notes::left_as_assistants(paths, which, now, body);
     let mut kept = said["structuredContent"].clone();
     kept["notes_put_back"] = json!(true);
@@ -594,7 +602,7 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
              window, not you. Ask them to unlock it if it truly has to change."
         )));
     }
-    let before = tisty_core::docs::read(&paths.docs(), &which).unwrap_or_default();
+    let before = docs::read(&paths.docs(), &which).unwrap_or_default();
     if super::super::ideas::is_sheet(&before) {
         return super::super::ideas::jotted_on(paths, &state, &mut store, kept, &said, args);
     }
@@ -611,28 +619,24 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
     let under = text(args, "under");
     let mut why = None;
     let whole = match &under {
-        None => tisty_core::docs::append(&paths.docs(), &crate::mcp::writing(paths), &which, &body),
-        Some(under) => {
-            tisty_core::docs::amend(&paths.docs(), &crate::mcp::writing(paths), &which, |was| {
-                match under_a_heading(was, under, &body) {
-                    Ok(whole) if tisty_core::docs::speaks(was).is_ok() => {
-                        match tisty_core::docs::speaks(&whole) {
-                            Ok(()) => Some(whole),
-                            Err(unsaid) => {
-                                why = Some(not_spoken(unsaid, &whole));
-                                None
-                            }
-                        }
-                    }
-                    Ok(whole) => Some(whole),
-                    Err(said) => {
-                        why = Some(said);
+        None => docs::append(&paths.docs(), &crate::mcp::writing(paths), &which, &body),
+        Some(under) => docs::amend(&paths.docs(), &crate::mcp::writing(paths), &which, |was| {
+            match under_a_heading(was, under, &body) {
+                Ok(whole) if docs::speaks(was).is_ok() => match docs::speaks(&whole) {
+                    Ok(()) => Some(whole),
+                    Err(unsaid) => {
+                        why = Some(not_spoken(unsaid, &whole));
                         None
                     }
+                },
+                Ok(whole) => Some(whole),
+                Err(said) => {
+                    why = Some(said);
+                    None
                 }
-            })
-            .map(|made| made.unwrap_or_default())
-        }
+            }
+        })
+        .map(|made| made.unwrap_or_default()),
     }
     .map_err(|e| match e {
         tisty_core::Error::DocumentTooBig { limit, .. } => Refused::Tool(format!(
@@ -675,7 +679,7 @@ pub(in crate::mcp) fn append_doc(paths: &Paths, args: &Value) -> Result<Value, R
                     "chars": whole.chars().count(),
                     "lines": whole.lines().count(),
                     "grew": grew(&before, &whole),
-                    "print": tisty_core::attach::printed(whole.as_bytes()),
+                    "print": attach::printed(whole.as_bytes()),
                 });
                 if let Some(one) = &filed {
                     kept["idea_filed"] = json!(one.off);
@@ -724,7 +728,7 @@ pub(super) fn over_again(
     };
     let print = super::widened_print(paths, which, &print);
 
-    let named = tisty_core::refs::papers(body);
+    let named = refs::papers(body);
     // A compaction leaves out on purpose the pages it marked; only unmarked ones keep a line.
     let compacting = super::compacting::compacting(args);
     let loose: Vec<&tisty_core::model::Kept> = state
@@ -733,7 +737,7 @@ pub(super) fn over_again(
         .filter(|one| !named.contains(&one.file))
         .filter(|one| !(compacting && one.flagged.is_some()))
         .collect();
-    let walled_off = tisty_core::docs::ends_fenced(body);
+    let walled_off = docs::ends_fenced(body);
     let adrift: Vec<String> = match walled_off {
         true => loose.iter().map(|one| one.file.clone()).collect(),
         false => Vec::new(),
@@ -748,10 +752,10 @@ pub(super) fn over_again(
             let cards = loose
                 .iter()
                 .map(|one| {
-                    let title = tisty_core::docs::read(&paths.docs(), &one.file)
-                        .map(|body| tisty_core::docs::titled(&body))
+                    let title = docs::read(&paths.docs(), &one.file)
+                        .map(|body| docs::titled(&body))
                         .unwrap_or_default();
-                    tisty_core::refs::card(&one.file, &title)
+                    refs::card(&one.file, &title)
                 })
                 .collect::<Vec<_>>()
                 .join(
@@ -768,11 +772,11 @@ pub(super) fn over_again(
         }
     };
     let kept_back: Vec<String> = loose.iter().map(|one| one.file.clone()).collect();
-    let was = tisty_core::docs::read(&paths.docs(), which).unwrap_or_default();
+    let was = docs::read(&paths.docs(), which).unwrap_or_default();
     super::super::ideas::keeps_every_idea(state, which, &was, body)?;
     super::super::diary::body_kept(&was, body)?;
 
-    let made = tisty_core::docs::rewrite(
+    let made = docs::rewrite(
         &paths.docs(),
         &crate::mcp::writing(paths),
         which,
@@ -781,8 +785,8 @@ pub(super) fn over_again(
     )
     .map_err(hitch)?;
     match made {
-        tisty_core::docs::Rewrite::Moved => Err(Refused::Tool({
-            let now = tisty_core::docs::read(&paths.docs(), which).unwrap_or_default();
+        docs::Rewrite::Moved => Err(Refused::Tool({
+            let now = docs::read(&paths.docs(), which).unwrap_or_default();
             let shown = match now.chars().count() > WHOLE_UP_TO {
                 true => format!(
                     "what is in it now:
@@ -800,10 +804,10 @@ pub(super) fn over_again(
                 "{called} does not read as it did when you took that print — the person, or another agent, wrote in it since. Nothing was changed, and nothing of theirs was lost. Here is {shown}
 
 print: {}",
-                tisty_core::attach::printed(now.as_bytes())
+                attach::printed(now.as_bytes())
             )
         })),
-        tisty_core::docs::Rewrite::Made { whole, .. } => {
+        docs::Rewrite::Made { whole, .. } => {
             let settled = retold(state, store, which, &whole).is_ok();
             let anew = super::named_anew(paths, state, store, which, &whole);
             let twice = named_twice(state, which, &whole);
@@ -837,7 +841,7 @@ print: {}",
                 "title": written_title(state, which, &whole),
                 "chars": whole.chars().count(),
                 "lines": whole.lines().count(),
-                "print": tisty_core::attach::printed(whole.as_bytes()),
+                "print": attach::printed(whole.as_bytes()),
                 "pages_kept_back": kept_back,
                 }),
             ))
@@ -861,10 +865,10 @@ fn keeps_enough(
     let Some(kept) = super::super::mistaken::named_document(state, which) else {
         return Ok(());
     };
-    let Ok(was) = tisty_core::docs::read(&paths.docs(), &kept.file) else {
+    let Ok(was) = docs::read(&paths.docs(), &kept.file) else {
         return Ok(());
     };
-    let now = tisty_core::attach::printed(was.as_bytes());
+    let now = attach::printed(was.as_bytes());
     if !text(args, "print").is_some_and(|said| super::same_print(&said, &now)) {
         return Ok(());
     }
@@ -889,7 +893,7 @@ fn keeps_enough(
 }
 
 fn warned(paths: &Paths, body: &str) -> Option<String> {
-    let told = tisty_core::agent::secrets_in(body.as_bytes());
+    let told = agent::secrets_in(body.as_bytes());
     if told.is_empty() {
         return None;
     }
@@ -936,11 +940,11 @@ fn warned_into(before: &str, body: &str, notice: &str) -> Option<String> {
         return None;
     }
     let made = put_in(body, at, notice);
-    let made = match tisty_core::docs::titled(&made) == tisty_core::docs::titled(body) {
+    let made = match docs::titled(&made) == docs::titled(body) {
         true => made,
         false => put_in(body, body.len(), notice),
     };
-    tisty_core::docs::speaks(&made).is_ok().then_some(made)
+    docs::speaks(&made).is_ok().then_some(made)
 }
 
 /// Every reason a new document is turned away, worked out before anything is written or copied:
@@ -973,7 +977,7 @@ pub(super) fn where_it_lands(
                      belongs to."
                 )));
             }
-            let places = tisty_core::places::Places::read(&paths.docs(), state);
+            let places = places::Places::read(&paths.docs(), state);
             if let Err(ruled) = places.of_doc(state, up).takes_pages() {
                 return Err(super::super::placed::refused(state, &said, ruled));
             }
@@ -998,8 +1002,8 @@ pub(super) fn where_it_lands(
 
 /// Added under a heading means at the end of what that heading holds, not just below its line.
 fn under_a_heading(was: &str, under: &str, body: &str) -> Result<String, String> {
-    let all = tisty_core::docs::headings(was);
-    let hit = tisty_core::docs::sections_titled(was, under);
+    let all = docs::headings(was);
+    let hit = docs::sections_titled(was, under);
 
     let at = match hit.as_slice() {
         [one] => *one,
@@ -1028,11 +1032,10 @@ fn under_a_heading(was: &str, under: &str, body: &str) -> Result<String, String>
         }
     };
 
-    let (_, to) =
-        tisty_core::docs::section_lines(was, at).ok_or("that heading went missing".to_string())?;
+    let (_, to) = docs::section_lines(was, at).ok_or("that heading went missing".to_string())?;
     let last = was.lines().count().max(1);
-    let held = tisty_core::docs::lines_between(was, 1, to);
-    let rest = tisty_core::docs::lines_between(was, to + 1, last);
+    let held = docs::lines_between(was, 1, to);
+    let rest = docs::lines_between(was, to + 1, last);
     if !holds_together(was, &held, &rest) {
         return Err(
             "that heading could not be cut out cleanly, so nothing was added. Read the document \
@@ -1164,7 +1167,7 @@ pub(super) fn in_its_place(
                 .into(),
         ));
     };
-    let body = tisty_core::docs::read(&paths.docs(), which).map_err(hitch)?;
+    let body = docs::read(&paths.docs(), which).map_err(hitch)?;
     let print = super::widened_print(paths, which, &print);
     let last = body.lines().count().max(1);
     let section = sectioned::asked(&body, args)?;
@@ -1176,7 +1179,7 @@ pub(super) fn in_its_place(
     }
 
     let (from, to) = match &section {
-        Some(section) => tisty_core::docs::section_lines(&body, section.at)
+        Some(section) => docs::section_lines(&body, section.at)
             .ok_or_else(|| Refused::Tool(format!("{named} has no section {}.", section.at)))?,
         None => {
             let from = args
@@ -1245,8 +1248,8 @@ pub(super) fn in_its_place(
         false => from,
     };
     let (head, rest) = (
-        tisty_core::docs::lines_between(&body, 1, from - 1),
-        tisty_core::docs::lines_between(&body, to + 1, last),
+        docs::lines_between(&body, 1, from - 1),
+        docs::lines_between(&body, to + 1, last),
     );
     if !holds_together(&body, &head, &rest) {
         return Err(Refused::Tool(format!(
@@ -1271,7 +1274,7 @@ pub(super) fn in_its_place(
     super::super::ideas::keeps_every_idea(state, which, &body, &whole)?;
     super::super::diary::body_kept(&body, &whole)?;
 
-    match tisty_core::docs::rewrite(
+    match docs::rewrite(
         &paths.docs(),
         &crate::mcp::writing(paths),
         which,
@@ -1280,12 +1283,12 @@ pub(super) fn in_its_place(
     )
     .map_err(hitch)?
     {
-        tisty_core::docs::Rewrite::Moved => Err(Refused::Tool(format!(
+        docs::Rewrite::Moved => Err(Refused::Tool(format!(
             "{named} does not read as it did when you took that print, so line {from} is no \
              longer where you left it and nothing was changed. Ask `workspace_read` (`view: \
              \"card\"`) for its card, where the passage sits now."
         ))),
-        tisty_core::docs::Rewrite::Made { whole, .. } => {
+        docs::Rewrite::Made { whole, .. } => {
             let loose = left_loose(state, which, &body, &whole);
             let twice = named_twice(state, which, &whole);
             let settled = retold(state, store, which, &whole).is_ok();
@@ -1299,7 +1302,7 @@ pub(super) fn in_its_place(
                 "lines": whole.lines().count(),
                 "grew": grew(&body, &whole),
                 "loose": loose,
-                "print": tisty_core::attach::printed(whole.as_bytes()),
+                "print": attach::printed(whole.as_bytes()),
             });
             if let Some(section) = place.shown() {
                 kept["section"] = section;
@@ -1326,18 +1329,18 @@ pub(super) fn beside_the_file(
     body: &str,
 ) -> (String, Carried) {
     let mut reach = |at: &std::path::Path| {
-        tisty_core::agent::may_reach(at, paths)
+        agent::may_reach(at, paths)
             .map_err(|_| "it is not somewhere an assistant may take files from".to_string())
     };
-    tisty_core::beside::brought(
+    beside::brought(
         paths,
         from,
         body,
-        &mut tisty_core::beside::Way {
+        &mut beside::Way {
             reach: &mut reach,
             outside: ", or bring the file in on its own afterwards with `file_transfer` (`action: \"attach\"`)",
             notes: true,
-            came: tisty_core::attach::Via::Imported,
+            came: attach::Via::Imported,
         },
     )
 }
@@ -1383,7 +1386,7 @@ fn holds_together(body: &str, head: &str, tail: &str) -> bool {
 
 /// The outline as a person would read it aloud, not as JSON.
 fn said_outline(body: &str) -> String {
-    tisty_core::docs::outlined(body)
+    docs::outlined(body)
         .iter()
         .map(|one| {
             format!(
@@ -1401,20 +1404,18 @@ fn said_outline(body: &str) -> String {
 
 /// A fragment that speaks can still open or close a fence and leave the rest of the page unsaid.
 pub(super) fn still_speaks(before: &str, after: &str) -> Result<(), Refused> {
-    if tisty_core::docs::speaks(before).is_ok() {
-        tisty_core::docs::speaks(after)
-            .map_err(|unsaid| Refused::Tool(not_spoken(unsaid, after)))?;
+    if docs::speaks(before).is_ok() {
+        docs::speaks(after).map_err(|unsaid| Refused::Tool(not_spoken(unsaid, after)))?;
     }
-    if tisty_core::docs::widgets_hold(before).is_ok() {
-        tisty_core::docs::widgets_hold(after)
-            .map_err(|wrong| Refused::Tool(not_a_widget(&wrong)))?;
+    if docs::widgets_hold(before).is_ok() {
+        docs::widgets_hold(after).map_err(|wrong| Refused::Tool(not_a_widget(&wrong)))?;
     }
     Ok(())
 }
 
 pub(in crate::mcp) fn keeps(body: &str) -> Result<(), Refused> {
-    tisty_core::docs::speaks(body).map_err(|unsaid| Refused::Tool(not_spoken(unsaid, body)))?;
-    tisty_core::docs::widgets_hold(body).map_err(|wrong| Refused::Tool(not_a_widget(&wrong)))
+    docs::speaks(body).map_err(|unsaid| Refused::Tool(not_spoken(unsaid, body)))?;
+    docs::widgets_hold(body).map_err(|wrong| Refused::Tool(not_a_widget(&wrong)))
 }
 
 pub(super) fn not_a_widget(wrong: &str) -> String {
@@ -1426,7 +1427,7 @@ pub(super) fn not_a_widget(wrong: &str) -> String {
 // An icon Tisty does not draw is named, with the names nearest to it, before the language is told.
 fn unknown_icons_said(body: &str) -> String {
     use tisty_core::model::icon;
-    tisty_core::docs::unknown_icons(body)
+    docs::unknown_icons(body)
         .iter()
         .map(
             |name| match icon::near(name, icon::NEAR_AT_MOST).as_slice() {

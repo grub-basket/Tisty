@@ -38,8 +38,8 @@ pub(in crate::mcp) fn docs(paths: &Paths, args: &Value) -> Result<Value, Refused
         kept.iter().skip(past).take(most).copied().collect();
     let held = tisty_core::cache::Cache::open(paths.cache()).ok().flatten();
     // Listing them is the one moment that already knows which files are really there.
-    tisty_core::docs::forget_stray_cards(&paths.docs(), held.as_ref());
-    let cards = tisty_core::docs::cards_of(
+    tisty_core::api::documents::docs::forget_stray_cards(&paths.docs(), held.as_ref());
+    let cards = tisty_core::api::documents::docs::cards_of(
         &paths.docs(),
         held.as_ref(),
         &shown_of

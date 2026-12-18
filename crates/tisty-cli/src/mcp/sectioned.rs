@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use super::Refused;
+use tisty_core::api::documents::docs;
 
 const LISTED_AT_MOST: usize = 40;
 
@@ -15,7 +16,7 @@ pub(super) fn asked(body: &str, args: &Value) -> Result<Option<Section>, Refused
     let Some(sent) = args.get("section") else {
         return Ok(None);
     };
-    let all = tisty_core::docs::headings(body);
+    let all = docs::headings(body);
     let numbered = |at: usize| match all.get(at) {
         Some((_, _, title)) => Ok(Some(Section {
             at,
@@ -35,7 +36,7 @@ pub(super) fn asked(body: &str, args: &Value) -> Result<Option<Section>, Refused
             "`section` takes a heading's `at` from the document's card, or its title.".into(),
         ));
     };
-    match tisty_core::docs::sections_titled(body, said).as_slice() {
+    match docs::sections_titled(body, said).as_slice() {
         [at] => Ok(Some(Section {
             at: *at,
             title: all[*at].2.clone(),
@@ -97,7 +98,7 @@ pub(super) fn taken_out(body: &str, from: usize, to: usize, new: &str) -> Vec<St
 }
 
 fn titles<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<String> {
-    let mut fence = tisty_core::docs::fencing();
+    let mut fence = docs::fencing();
     lines
         .filter(|line| !fence(line))
         .filter_map(|line| {

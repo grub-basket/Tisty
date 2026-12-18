@@ -5,6 +5,7 @@ use tisty_core::Paths;
 use tisty_core::store::Tended;
 
 use super::{CAUSE, Refused};
+use tisty_core::api::syncing::moving;
 
 const DAMAGED: &str = "Part of the person's history in Tisty is damaged: a line in the middle \
      of it no longer reads, as a failing disk or a hand outside Tisty leaves it. Nothing was \
@@ -94,7 +95,7 @@ pub(super) fn hitch(e: tisty_core::Error) -> Refused {
         tisty_core::Error::AlreadyRunning | tisty_core::Error::TornTail { .. } => BUSY.into(),
         tisty_core::Error::MalformedEvent { .. } => DAMAGED.into(),
         tisty_core::Error::UnsupportedVersion { version, .. }
-            if version == tisty_core::moving::FENCE_VERSION =>
+            if version == moving::FENCE_VERSION =>
         {
             "Tisty moved the person's data to a new place while this server was running, and \
              what is left here is the copy from before. Nothing was read or written: restart \

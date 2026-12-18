@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use tisty_core::Paths;
 use tisty_core::Pen;
 
-use tisty_core::capture::{Draft, Rejected};
+use tisty_core::api::tasks::capture::{Draft, Rejected};
 use tisty_core::event::{Body, LogAdd, Op, StepAdd, StepRef, TaskPatch};
 use tisty_core::model::{StepStage, Tag, Task, TaskId};
 use tisty_core::{State, Store};
@@ -20,6 +20,11 @@ use super::{
 };
 
 pub(super) use super::step_named::{step_noted, steps_named};
+use tisty_core::api::tasks::capture;
+use tisty_core::api::tasks::mother;
+use tisty_core::api::tasks::stages;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::api::tasks::up_next;
 
 /// Eight tasks in one call instead of eight calls: what the door costs an agent is mostly the
 /// conversation it has to send again each time, not the writing.
@@ -527,15 +532,15 @@ pub(super) fn whose(args: &Value) -> Result<Option<bool>, Refused> {
     }
 }
 
-fn filing(state: &State, args: &Value) -> Result<Option<tisty_core::capture::Filing>, Refused> {
+fn filing(state: &State, args: &Value) -> Result<Option<capture::Filing>, Refused> {
     let Some(name) = text(args, "list") else {
         return Ok(None);
     };
     if !super::new_lists::asked(args)? || super::new_lists::exists(state, &name) {
-        return Ok(Some(tisty_core::capture::Filing::Named(name)));
+        return Ok(Some(capture::Filing::Named(name)));
     }
     super::new_lists::not_alike(state, &name)?;
-    Ok(Some(tisty_core::capture::Filing::Marked(name)))
+    Ok(Some(capture::Filing::Marked(name)))
 }
 
 // A part with no list of its own goes in its mother's, as the app files one; a put-away list takes nothing new.
@@ -585,15 +590,14 @@ pub(super) fn drafted(
         deadline: owed,
         priority: ranked(args)?,
         filing: match filing(state, args)? {
-            None => mothers_list(state, part_of).map(tisty_core::capture::Filing::Kept),
+            None => mothers_list(state, part_of).map(capture::Filing::Kept),
             said => said,
         },
         tags,
         repeat,
         source: text(args, "source"),
     };
-    let plan =
-        tisty_core::capture::plan(state, draft).map_err(|e| with_the_names(refused(e), state))?;
+    let plan = capture::plan(state, draft).map_err(|e| with_the_names(refused(e), state))?;
     let id = plan.task;
     let mut ops = plan.ops;
     if let Some(body) = text(args, "description") {
@@ -734,7 +738,7 @@ pub(super) fn describe(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         return Err(moved(task));
     }
     let page = super::worded::worded(paths, &mut store, id, |was, _| {
-        Some(tisty_core::task_docs::described(was, &body))
+        Some(task_docs::described(was, &body))
     });
     let (said_was, was) = super::filed_said::replaced(had.as_deref());
     Ok(told(
@@ -784,7 +788,7 @@ pub(super) fn plan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         return Err(moved(task));
     }
     let _ = super::worded::worded(paths, &mut store, id, |was, now| {
-        Some(tisty_core::stages::ticked(now, was))
+        Some(stages::ticked(now, was))
     });
     Ok(told(
         format!("Planned {} step(s) on {:?}.", steps.len(), task.title),
@@ -833,7 +837,7 @@ pub(super) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             return Err(moved(task));
         }
         let _ = super::worded::worded(paths, &mut store, id, |was, now| {
-            Some(tisty_core::stages::ticked(now, was))
+            Some(stages::ticked(now, was))
         });
     }
     let left = task
@@ -851,8 +855,7 @@ pub(super) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         step.dropped = None;
     }
     let up_next = up_next_named(&state, &ticked);
-    let raised_again =
-        tisty_core::up_next::up_next_step(&state, &ticked).is_some_and(|step| !step.open());
+    let raised_again = up_next::up_next_step(&state, &ticked).is_some_and(|step| !step.open());
     let mut said = match fresh.len() {
         0 => format!("Nothing new ticked on {:?}: ", task.title),
         n => format!("Ticked {n} step(s) on {:?}. ", task.title),
@@ -953,7 +956,7 @@ pub(super) fn untick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             return Err(moved(task));
         }
         let _ = super::worded::worded(paths, &mut store, id, |was, now| {
-            Some(tisty_core::stages::ticked(now, was))
+            Some(stages::ticked(now, was))
         });
     }
     let left = task.steps.iter().filter(|step| ahead(step)).count() + fresh.len();
@@ -1000,7 +1003,7 @@ pub(super) fn note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
 
     let important = args.get("important").and_then(Value::as_bool) == Some(true);
     let was_todo = step.is_some_and(|one| task.stage_of(one) == StepStage::Todo);
-    let first = tisty_core::mother::first_line_of(&body);
+    let first = mother::first_line_of(&body);
     let zone = jiff::tz::TimeZone::system();
     let noted = Ulid::generate();
     let mut ops = vec![Op::TaskLog {
@@ -1053,7 +1056,7 @@ pub(super) fn note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         None => said,
     };
     // A heading of a few words in bold opens many a note: only a short label suggests the mark.
-    let label = tisty_core::mother::label_of(&first)
+    let label = mother::label_of(&first)
         .filter(|label| label.split_whitespace().count() <= SUGGESTED_LABEL_WORDS);
     let said = match (important, label) {
         (true, _) => format!(
@@ -1248,9 +1251,9 @@ fn vouch(mut store: Store, id: TaskId, task: &Task, wanted: &[String]) -> Result
 
 /// What comes next by its words: a step's text, or the title of the part up next on a mother.
 pub(super) fn up_next_named(state: &State, task: &Task) -> Option<String> {
-    match tisty_core::up_next::up_next(state, task)?.what {
+    match up_next::up_next(state, task)?.what {
         // A ticked step comes up again only for the alert on it, which is what is left to do.
-        tisty_core::up_next::Ahead::Step(id) => task.step(id).map(|step| match step.open() {
+        up_next::Ahead::Step(id) => task.step(id).map(|step| match step.open() {
             true => step.text.clone(),
             false => format!(
                 "{} (ticked; its {} comes first)",
@@ -1258,13 +1261,13 @@ pub(super) fn up_next_named(state: &State, task: &Task) -> Option<String> {
                 alert_word(state, task)
             ),
         }),
-        tisty_core::up_next::Ahead::Part(id) => state.tasks.get(&id).map(|part| part.title.clone()),
+        up_next::Ahead::Part(id) => state.tasks.get(&id).map(|part| part.title.clone()),
     }
 }
 
 fn alert_word(state: &State, task: &Task) -> &'static str {
-    match tisty_core::up_next::up_next(state, task).map(|one| one.why) {
-        Some(tisty_core::up_next::Why::OpenIssue) => "open issue",
+    match up_next::up_next(state, task).map(|one| one.why) {
+        Some(up_next::Why::OpenIssue) => "open issue",
         _ => "failed PR",
     }
 }
@@ -1272,12 +1275,12 @@ fn alert_word(state: &State, task: &Task) -> &'static str {
 /// The part up next on a mother, said with its own step. With steps of the mother's own still
 /// unticked, a part only waiting to be said done never comes up ahead of them.
 fn part_up_next(state: &State, task: &Task) -> Option<String> {
-    let ahead = tisty_core::up_next::up_next(state, task)?;
-    let tisty_core::up_next::Ahead::Part(id) = ahead.what else {
+    let ahead = up_next::up_next(state, task)?;
+    let up_next::Ahead::Part(id) = ahead.what else {
         return None;
     };
     let part = state.tasks.get(&id)?;
-    Some(match tisty_core::up_next::up_next_step(state, part) {
+    Some(match up_next::up_next_step(state, part) {
         Some(step) => format!("the part {:?}, its step {:?}", part.title, step.text),
         None => format!("the part {:?}", part.title),
     })

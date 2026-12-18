@@ -10,6 +10,11 @@ use tisty_markdown::refs::{DOC, TASK, addressed, aimed_at, labelled, link_spots,
 use super::both_ways::Back;
 use super::catalogue::Effect;
 use super::jsonrpc::{with_ask, with_said};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::diary;
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::api::tasks::task_state;
 
 const LINKED_SHOWN: usize = 10;
 const MAYBE_SHOWN: usize = 5;
@@ -239,14 +244,13 @@ fn addresses<'a>(
 
 fn unshown_pictures(text: &str, kept: &BTreeSet<&str>, unshown: &mut Vec<String>) {
     for (target, label) in pictures(text) {
-        let Some(leaf) = tisty_core::attach::leaf_of(&target) else {
+        let Some(leaf) = attach::leaf_of(&target) else {
             continue;
         };
         let new = text
             .lines()
             .any(|line| line.contains(&target) && !kept.contains(line.trim()));
-        let unsaid =
-            tisty_core::attach::pictured(leaf) && tisty_core::attach::shows(&label, leaf).is_none();
+        let unsaid = attach::pictured(leaf) && attach::shows(&label, leaf).is_none();
         if new && unsaid && !unshown.iter().any(|one| one == leaf) {
             unshown.push(leaf.to_string());
         }
@@ -491,7 +495,7 @@ const JOURNAL: [&str; 2] = ["task_note", "task_resolve"];
 fn room_for(tool: &str) -> Option<usize> {
     match tool {
         _ if JOURNAL.contains(&tool) => Some(super::task_notes::NOTE_AT_MOST),
-        "task_edit_steps" => Some(tisty_core::task_state::STATE_AT_MOST),
+        "task_edit_steps" => Some(task_state::STATE_AT_MOST),
         _ => None,
     }
 }
@@ -554,16 +558,14 @@ fn put_back(value: &mut Value, field: &str, link: &mut impl FnMut(&str) -> Strin
 // The whole projection catches a stale cache up from the log's tail, and leaves it fresh for the write.
 pub(super) fn seen(paths: &Paths) -> Option<State> {
     let mut state = tisty_core::cache::project(&paths.store(), paths.cache()).ok()?;
-    tisty_core::diary::out_of_sight(&paths.docs(), &mut state);
+    diary::out_of_sight(&paths.docs(), &mut state);
     state.hung_out_of_sight();
     Some(state)
 }
 
 fn named_task(said: &str) -> Option<TaskId> {
     let said = said.trim();
-    said.parse()
-        .ok()
-        .or_else(|| tisty_core::task_docs::task_of_file(said))
+    said.parse().ok().or_else(|| task_docs::task_of_file(said))
 }
 
 fn own_of(state: &State, args: &Value) -> Option<String> {
@@ -593,14 +595,14 @@ fn current(paths: &Paths, state: &State, args: &Value) -> Vec<String> {
         .and_then(named_task)
         .and_then(|id| state.tasks.get(&id));
     let page = match task {
-        Some(task) => tisty_core::task_docs::of(state, task.id).map(|kept| kept.file.clone()),
+        Some(task) => task_docs::of(state, task.id).map(|kept| kept.file.clone()),
         None => args
             .get("doc")
             .and_then(Value::as_str)
             .map(|one| one.trim().to_string()),
     };
     let mut said: Vec<String> = page
-        .and_then(|file| tisty_core::docs::read(&paths.docs(), &file).ok())
+        .and_then(|file| docs::read(&paths.docs(), &file).ok())
         .into_iter()
         .collect();
     if let Some(task) = task {

@@ -2,6 +2,7 @@ use tisty_core::Op;
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::Desk;
+use tisty_core::api::syncing::vouched;
 
 pub fn settled(desk: &mut impl Desk, told: Vec<Op>) {
     if told.is_empty() {
@@ -37,10 +38,8 @@ pub fn take_a_seat(desk: &mut impl Desk) -> tisty_core::Result<()> {
         .as_ref()
         .map(tisty_core::signing::shown);
     if let Some(shown) = &shown {
-        tisty_core::vouched::confirm(desk.paths().data(), &who, shown);
-        if tisty_core::vouched::confirmed(desk.paths().data(), &who)
-            .is_some_and(|stood| &stood.key != shown)
-        {
+        vouched::confirm(desk.paths().data(), &who, shown);
+        if vouched::confirmed(desk.paths().data(), &who).is_some_and(|stood| &stood.key != shown) {
             witness::warn(
                 channel::STORE,
                 "this machine signs with a key other than the one it answered for, so the others will turn its history away",
@@ -50,7 +49,7 @@ pub fn take_a_seat(desk: &mut impl Desk) -> tisty_core::Result<()> {
     }
     let starting = shown.is_some() && !desk.state().keys.contains_key(&who);
     if starting {
-        tisty_core::vouched::confirm_each(desk.paths().data(), &desk.state().keys);
+        vouched::confirm_each(desk.paths().data(), &desk.state().keys);
     }
     if desk.state().devices.contains(&who) {
         if let Some(shown) = shown.filter(|_| starting) {

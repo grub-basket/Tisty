@@ -1,8 +1,12 @@
+use tisty_core::api::tasks::standing::{Standing, standing};
 use tisty_core::model::Reading;
-use tisty_core::standing::{Standing, standing};
 use tisty_core::{State, Task};
 
-use tisty_core::view::{Filter, Scope, Window};
+use tisty_core::api::tasks::pace;
+use tisty_core::api::tasks::series;
+use tisty_core::api::tasks::task_state;
+use tisty_core::api::tasks::view;
+use tisty_core::api::tasks::view::{Filter, Scope, Window};
 
 pub const AHEAD: i64 = 7;
 
@@ -302,7 +306,7 @@ pub fn held_up<'a>(
         .filter(|task| {
             asked.contains(&task.id) || task.part_of.is_some_and(|whole| asked.contains(&whole))
         })
-        .filter(|task| tisty_core::task_state::held_up(paths, state, task))
+        .filter(|task| task_state::held_up(paths, state, task))
         .map(|task| (task.id.to_string(), true))
         .collect()
 }
@@ -312,13 +316,13 @@ pub fn paces<'a>(
     wholes: &std::collections::BTreeMap<String, crate::Whole>,
     today: jiff::civil::Date,
     shown: impl IntoIterator<Item = &'a Task>,
-) -> std::collections::BTreeMap<String, tisty_core::pace::Paced> {
+) -> std::collections::BTreeMap<String, pace::Paced> {
     shown
         .into_iter()
         .filter_map(|task| {
             let id = task.id.to_string();
             let whole = wholes.get(&id)?;
-            let paced = tisty_core::pace::pace(task, whole.open, whole.closed, today)?;
+            let paced = pace::pace(task, whole.open, whole.closed, today)?;
             Some((id, paced))
         })
         .collect()
@@ -358,7 +362,7 @@ pub fn tally(state: &State, today: jiff::civil::Date) -> std::collections::BTree
                 }
                 if SLICED.contains(key) {
                     // Keyed only under the tasks that hold parts, the projects the window offers.
-                    for whole in tisty_core::view::projects(task).filter(|w| wholes.contains(w)) {
+                    for whole in view::projects(task).filter(|w| wholes.contains(w)) {
                         *counts.entry(format!("{key}^{whole}")).or_default() += 1;
                     }
                 }
@@ -381,7 +385,7 @@ pub fn tally(state: &State, today: jiff::civil::Date) -> std::collections::BTree
         }
     }
 
-    counts.insert("routines".to_string(), tisty_core::series::how_many(state));
+    counts.insert("routines".to_string(), series::how_many(state));
     counts.insert("tags".to_string(), state.tags().len());
     counts.insert("quadrants".to_string(), quadrants);
     counts.insert("tray".to_string(), tray);
@@ -479,7 +483,7 @@ pub fn coming(state: &State, from: jiff::civil::Date) -> Vec<Coming> {
 pub struct Habit {
     pub task: crate::row::Row,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub series: Option<tisty_core::series::Series>,
+    pub series: Option<series::Series>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on: Option<jiff::civil::Date>,
 }
@@ -521,7 +525,7 @@ pub fn recurring(state: &State, from: jiff::civil::Date) -> Vec<Habit> {
 
             (!turns.is_empty()).then(|| Habit {
                 task: crate::row::Row::of(task),
-                series: tisty_core::series::series(state, task.id).map(|mut told| {
+                series: series::series(state, task.id).map(|mut told| {
                     told.turns.drain(..told.turns.len().saturating_sub(BEADS));
                     told
                 }),

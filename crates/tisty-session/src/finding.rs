@@ -1,4 +1,7 @@
 use crate::{Answer, Refusal};
+use tisty_core::api::documents::attach;
+use tisty_core::api::syncing::holes;
+use tisty_core::api::syncing::lately;
 
 /// Whether a file in a shared folder is the one its name and the log vouch for; `None` when it cannot tell.
 pub type Vouches<'a> = &'a dyn Fn(&std::path::Path, &str, Option<&str>) -> Option<bool>;
@@ -73,7 +76,7 @@ pub fn where_it_lies(
     shared: Option<&std::path::Path>,
 ) -> Option<std::path::PathBuf> {
     for root in [Some(data), shared].into_iter().flatten() {
-        let Ok(at) = tisty_core::attach::resolve(reference, root) else {
+        let Ok(at) = attach::resolve(reference, root) else {
             continue;
         };
         if at.is_file() && (root == data || under_root(&at, root)) {
@@ -132,19 +135,19 @@ pub fn found_in_with(
     vouches: Vouches,
 ) -> Sought {
     for root in [Some(data), shared].into_iter().flatten() {
-        let Ok(at) = tisty_core::attach::resolve(reference, root) else {
+        let Ok(at) = attach::resolve(reference, root) else {
             continue;
         };
         let ours = root == data;
         if !at.is_file() {
-            let left = tisty_core::holes::left_in_place(&at);
-            if !matches!(left, tisty_core::holes::Left::Sidecar(_)) {
+            let left = holes::left_in_place(&at);
+            if !matches!(left, holes::Left::Sidecar(_)) {
                 continue;
             }
-            if !tisty_core::holes::can_ask(&left) {
+            if !holes::can_ask(&left) {
                 return Sought::Away;
             }
-            if !tisty_core::holes::waited_for(&at, COMES_WITHIN) {
+            if !holes::waited_for(&at, COMES_WITHIN) {
                 return Sought::Coming;
             }
         }
@@ -157,7 +160,7 @@ pub fn found_in_with(
                 Some(true) => {}
                 Some(false) => return Sought::Torn,
                 None => {
-                    return match tisty_core::holes::a_hole(&at) {
+                    return match holes::a_hole(&at) {
                         true => Sought::Held,
                         false => Sought::Torn,
                     };
@@ -181,15 +184,14 @@ impl Where {
         cloud: Option<(tisty_carrier::Shared, tisty_carrier::Here)>,
         reference: &str,
     ) -> Self {
-        let key = tisty_core::attach::canonical(reference)
-            .unwrap_or_else(|| plain(reference).to_string());
+        let key = attach::canonical(reference).unwrap_or_else(|| plain(reference).to_string());
         let kept = state.kept.get(&key);
         Self {
             data: paths.data().to_path_buf(),
             avowed: kept.map(|(sha256, _)| sha256.clone()),
             weight: cloud.as_ref().and(kept).map(|(_, bytes)| *bytes),
             shared,
-            reached: paths.data().join(tisty_core::lately::USED),
+            reached: paths.data().join(lately::USED),
             cloud,
         }
     }

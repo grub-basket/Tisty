@@ -13,6 +13,7 @@ use tisty_share_proto::invite::Invite;
 use crate::consenting::{self, OTHER_ACCOUNT};
 use crate::holding::{Phone, Unsaved};
 use crate::reaching;
+use tisty_core::api::syncing::vouched;
 
 // The computer spends its invite on the first good ask, so an answer later than this will not come.
 const WAITED_AT_MOST: Duration = Duration::from_secs(10 * 60);
@@ -321,7 +322,7 @@ fn trusted_giver(paths: &tisty_core::Paths, invite: &Invite) {
     };
     let by = tisty_core::DeviceId(invite.by.clone());
     let shown = tisty_core::signing::shown_of(&giver);
-    if !tisty_core::vouched::confirm(paths.data(), &by, &shown) {
+    if !vouched::confirm(paths.data(), &by, &shown) {
         witness::warn(
             channel::CLOUD,
             "the computer that let this phone in signs with a key other than the one already trusted for it",

@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
+use tisty_core::api::mcp::local_git;
+use tisty_core::api::tasks::record_link;
 
 const CREATING: [&str; 6] = [
     "Write",
@@ -298,9 +300,9 @@ impl Call {
         };
         let field = |key: &str| record.get(key).and_then(Value::as_str).map(str::trim);
         field("url")
-            .and_then(tisty_core::record_link::repo_of)
-            .or_else(|| field("repo").and_then(tisty_core::record_link::repo_named))
-            .filter(|repo| tisty_core::local_git::is_repo(repo))
+            .and_then(record_link::repo_of)
+            .or_else(|| field("repo").and_then(record_link::repo_named))
+            .filter(|repo| local_git::is_repo(repo))
     }
 
     pub fn imported(&self) -> Option<&str> {

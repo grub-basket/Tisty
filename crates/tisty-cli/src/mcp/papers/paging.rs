@@ -14,6 +14,7 @@ use super::super::mistaken::no_document_called;
 use super::super::{
     Held, Refused, Spot, doc_named, hitch, holder, named_all, named_doc, opened, up_named,
 };
+use tisty_core::api::documents::places;
 
 pub(in crate::mcp) fn page_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     if args.get("order").is_some_and(|one| !one.is_null()) {
@@ -105,7 +106,7 @@ pub(in crate::mcp) fn page_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
                      belongs to."
                 )));
             }
-            let places = tisty_core::places::Places::read(&paths.docs(), &state);
+            let places = places::Places::read(&paths.docs(), &state);
             if let Err(ruled) = places.of_doc(&state, up).takes_pages() {
                 return Err(super::super::placed::refused(&state, &said, ruled));
             }

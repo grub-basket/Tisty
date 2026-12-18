@@ -2,6 +2,7 @@ use serde_json::Value;
 
 use super::catalogue::{SECTIONED_PAST, size, weight};
 use super::jsonrpc::said_alone;
+use tisty_core::api::documents::docs;
 
 fn page_of(lang: &str, topic: &str) -> Option<&'static tisty_help::Page> {
     let slug = if topic == "index" { "" } else { topic };
@@ -47,18 +48,18 @@ struct Served {
 impl Served {
     fn of(page: &'static tisty_help::Page, lang: &str) -> Self {
         let whole = format!("# {}\n{}", page.title(), page.readable(lang));
-        let outline: Vec<_> = tisty_core::docs::outlined(&whole)
+        let outline: Vec<_> = docs::outlined(&whole)
             .into_iter()
             .filter(|one| one.level == 2)
             .collect();
         let opening = match outline.first() {
-            Some(first) => tisty_core::docs::lines_between(&whole, 1, first.line - 1),
+            Some(first) => docs::lines_between(&whole, 1, first.line - 1),
             None => whole.clone(),
         };
         let sections = outline
             .into_iter()
             .map(|one| {
-                let body = tisty_core::docs::lines_between(&whole, one.line, one.to);
+                let body = docs::lines_between(&whole, one.line, one.to);
                 let slug = tisty_help::slugify(&one.title);
                 (slug, one.title, body.trim_end().to_string())
             })

@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 use tisty_core::{Paths, State, TaskId};
 
 use super::read_as::note;
+use tisty_core::api::tasks::task_docs;
 
 const DONE: [&str; 3] = ["completed", "complete", "finished"];
 const NOT_DOING: [&str; 5] = ["cancelled", "canceled", "wont_do", "won't_do", "won't do"];
@@ -263,7 +264,7 @@ fn one_doc_titled(paths: &Paths, state: &State, reading: bool, key: &str, said: 
         return;
     }
     if let Some(kept) = super::mistaken::the_one_doc_titled(state, text, reading)
-        && !tisty_core::task_docs::behind(state).contains_key(text)
+        && !task_docs::behind(state).contains_key(text)
     {
         *said = json!(kept.file);
         note(format!("`{key}: {text:?}` as the one document titled so"));

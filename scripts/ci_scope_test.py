@@ -195,6 +195,16 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["window"])
         self.assertFalse(scope["rust"])
 
+    def test_the_count_of_core_layers_runs_with_the_rust_format_alone(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            ["app/scripts/core-layers.mjs", "app/scripts/core-layers.test.mjs"],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["rust_fmt"])
+        self.assertFalse(scope["rust"])
+        self.assertFalse(scope["window"])
+
     def test_the_flags_file_runs_rust_and_the_window(self) -> None:
         scope, unclassified = ci_scope.classify(["features.toml"], "pull_request")
         self.assertEqual(unclassified, [])

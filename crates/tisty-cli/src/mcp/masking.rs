@@ -2,7 +2,11 @@ use serde_json::Value;
 use tisty_core::model::TaskId;
 use tisty_core::{Paths, State};
 
-pub(super) use tisty_core::out_of_sight::{OUT_OF_SIGHT, in_sight, masked, unmasked};
+use tisty_core::api::documents::docs;
+pub(super) use tisty_core::api::documents::out_of_sight::{
+    OUT_OF_SIGHT, in_sight, masked, unmasked,
+};
+use tisty_core::api::tasks::task_docs;
 
 const TASK: &str = tisty_markdown::refs::TASK;
 
@@ -106,12 +110,12 @@ fn rewritten(paths: &Paths, state: &State, name: &str, args: &Value) -> Option<S
         let which = said("doc")?;
         let file = match which.parse::<TaskId>() {
             Ok(task) => {
-                let owner = tisty_core::task_docs::owner(state, task);
-                tisty_core::task_docs::of(state, owner)?.file.clone()
+                let owner = task_docs::owner(state, task);
+                task_docs::of(state, owner)?.file.clone()
             }
             Err(_) => which.to_string(),
         };
-        return tisty_core::docs::read(&paths.docs(), &file).ok();
+        return docs::read(&paths.docs(), &file).ok();
     }
     let task = state.tasks.get(&said("task")?.parse::<TaskId>().ok()?)?;
     let one_of = |all: Vec<(String, &str)>, key: &str| match said(key)

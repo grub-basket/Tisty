@@ -11,6 +11,7 @@ use tisty_session::{Desk, Ledger, Refusal, phone};
 use crate::consenting::Consenting;
 use crate::joining::Pending;
 use crate::reaching;
+use tisty_core::api::syncing::vouched;
 
 pub struct Phone {
     held: Mutex<Option<Ledger>>,
@@ -273,7 +274,7 @@ impl Phone {
     #[cfg(debug_assertions)]
     pub fn trust_every_machine(&self) -> Result<usize, String> {
         self.with(|ledger| {
-            Ok(tisty_core::vouched::confirm_each(
+            Ok(vouched::confirm_each(
                 ledger.paths().data(),
                 &ledger.state().keys,
             ))

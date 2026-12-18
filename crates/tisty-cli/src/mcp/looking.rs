@@ -2,8 +2,8 @@ use serde_json::{Value, json};
 use tisty_core::Paths;
 
 use tisty_core::State;
+use tisty_core::api::tasks::standing::Standing;
 use tisty_core::model::{Priority, Step, Tag, Task, TaskId};
-use tisty_core::standing::Standing;
 
 use super::asked::{strings, text};
 use super::dropped::{self, decided_not_to_do};
@@ -20,6 +20,11 @@ use super::task_reading::{Label, Page, widened, window};
 use super::task_state::Stated;
 use super::unpathing::unpathed_body;
 use super::{Refused, hitch, named, opened, trail, when};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::stages;
+use tisty_core::api::tasks::task_docs;
 
 const TASK_ONLY: [&str; 4] = ["fields", "notes", "ref", "full"];
 const WAITING: &str = "waiting on the person";
@@ -182,16 +187,16 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
             named_task(&state, task)
         )));
     }
-    let owner = tisty_core::task_docs::owner(&state, task.id);
+    let owner = task_docs::owner(&state, task.id);
     let (page, page_print) = wants("document")
         .then(|| {
-            let kept = tisty_core::task_docs::of(&state, owner)?;
-            let body = tisty_core::docs::read(&paths.docs(), &kept.file).ok()?;
-            let print = tisty_core::attach::printed(body.as_bytes());
+            let kept = task_docs::of(&state, owner)?;
+            let body = docs::read(&paths.docs(), &kept.file).ok()?;
+            let print = attach::printed(body.as_bytes());
             // The page comes back as it is stored, so it can be written back as it came.
-            let (body, boxed) = tisty_core::stages::ticked_boxes(task, &body);
+            let (body, boxed) = stages::ticked_boxes(task, &body);
             let yours = task.is_open();
-            let digest = tisty_core::docs::read_notes_before(paths.data(), &kept.file)
+            let digest = docs::read_notes_before(paths.data(), &kept.file)
                 .filter(|slot| !slot.undone)
                 .map(|slot| slot.after);
             Some((
@@ -206,8 +211,7 @@ fn read_task(paths: &Paths, args: &Value, said: String) -> Result<Value, Refused
     let description = task.description.as_deref().filter(|one| {
         named("description")
             || (wants("description")
-                && !shown_page
-                    .is_some_and(|page| tisty_core::task_docs::holds_description(&page.body, one)))
+                && !shown_page.is_some_and(|page| task_docs::holds_description(&page.body, one)))
     });
     let steps_apart = task
         .steps
@@ -372,12 +376,12 @@ fn answered(
 
 fn answer_print(plainly: &str, whole: &Value, unseen: &str) -> String {
     let shown = format!("{plainly}\n{whole}\n{unseen}");
-    tisty_core::attach::printed(shown.as_bytes())[..PRINT_HELD].to_string()
+    attach::printed(shown.as_bytes())[..PRINT_HELD].to_string()
 }
 
 // An index cuts steps and never shows a step's page, yet either moving must move the print.
 fn unseen(state: &State, task: &Task) -> String {
-    let owner = tisty_core::task_docs::owner(state, task.id);
+    let owner = task_docs::owner(state, task.id);
     let parts: Vec<&Task> = state.parts_of(task.id).collect();
     let mut pages: Vec<&tisty_core::model::Kept> = state
         .docs
@@ -1068,7 +1072,7 @@ pub(super) fn brief(task: &Task, state: &State, today: jiff::civil::Date) -> Val
             task.created_via
                 .as_deref()
                 .filter(|_| by_agent)
-                .map(tisty_core::agent::client_named)
+                .map(agent::client_named)
         ),
     );
     put(
@@ -1111,7 +1115,7 @@ pub(super) fn brief(task: &Task, state: &State, today: jiff::civil::Date) -> Val
 
 /// A closed task's dates no longer press, so it is never handed a standing that would read as urgent.
 pub(super) fn standing_of(task: &Task, today: jiff::civil::Date) -> Option<Standing> {
-    let how = tisty_core::standing::standing(task, today);
+    let how = tisty_core::api::tasks::standing::standing(task, today);
     (task.is_open() && how != Standing::Undated).then_some(how)
 }
 

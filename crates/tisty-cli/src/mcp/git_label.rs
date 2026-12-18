@@ -5,11 +5,11 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use tisty_core::Paths;
-use tisty_core::local_git::{
+use tisty_core::api::mcp::local_git::{
     CommitAt, Said, Standing, commit_at, found, learned, origin, root_of, standing,
 };
+use tisty_core::api::tasks::record_link;
 use tisty_core::model::{Record, RecordKind, TaskId};
-use tisty_core::record_link;
 
 static WARNED: Mutex<BTreeSet<TaskId>> = Mutex::new(BTreeSet::new());
 static HELD_COMMITS: Mutex<BTreeSet<(TaskId, String)>> = Mutex::new(BTreeSet::new());

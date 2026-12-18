@@ -1,8 +1,9 @@
 use serde_json::{Map, Value, json};
-use tisty_core::docs::{Heading, Marked};
+use tisty_core::api::documents::docs::{Heading, Marked};
 
 use super::super::jsonrpc::mirrored;
 use super::super::{Refused, WHOLE_UP_TO};
+use tisty_core::api::documents::docs;
 
 const NOT_WITH: [&str; 4] = ["from", "to", "chars", "cursor"];
 
@@ -59,24 +60,22 @@ pub(super) fn answered(
     mut kept: Map<String, Value>,
     task_page: bool,
 ) -> Result<Value, Refused> {
-    let outline = tisty_core::docs::outlined(body);
+    let outline = docs::outlined(body);
     let (from, to) = match super::super::sectioned::asked(body, args)? {
-        Some(section) => {
-            tisty_core::docs::section_lines(body, section.at).unwrap_or((1, usize::MAX))
-        }
+        Some(section) => docs::section_lines(body, section.at).unwrap_or((1, usize::MAX)),
         None => (1, usize::MAX),
     };
     let inside = |one: &Marked| (from..=to).contains(&one.line);
     let (found, labels): (Vec<Marked>, Vec<Marked>) = match task_page {
         true => {
-            let page = tisty_core::docs::page_marks(body);
+            let page = docs::page_marks(body);
             (
                 page.marks.into_iter().filter(inside).collect(),
                 page.labels.into_iter().filter(inside).collect(),
             )
         }
         false => (
-            tisty_core::docs::highlighted(body)
+            docs::highlighted(body)
                 .into_iter()
                 .map(|one| Marked {
                     line: one.line,

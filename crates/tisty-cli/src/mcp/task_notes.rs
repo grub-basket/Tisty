@@ -5,6 +5,11 @@ use tisty_core::{Paths, State, Store};
 
 use super::jsonrpc::{speaking_through, told};
 use super::{Refused, hitch};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::assistant_notes;
+use tisty_core::api::tasks::task_docs;
 
 // The door turns a task's file away before any tool runs, so its page is named here by the task's id.
 pub(super) fn task_named(state: &State, which: &str) -> Option<TaskId> {
@@ -16,7 +21,7 @@ pub(super) fn task_named(state: &State, which: &str) -> Option<TaskId> {
 
 pub(super) fn assistant() -> String {
     speaking_through()
-        .map(|client| tisty_core::agent::client_named(&client))
+        .map(|client| agent::client_named(&client))
         .unwrap_or_else(|| "assistant".to_string())
 }
 
@@ -40,17 +45,16 @@ pub(super) fn noted_on_page(
             super::saying::ask_to_reopen(task)
         )));
     }
-    let owner = tisty_core::task_docs::owner(state, id);
-    if tisty_core::task_docs::of(state, owner).is_some_and(|kept| state.shut(kept.id)) {
+    let owner = task_docs::owner(state, id);
+    if task_docs::of(state, owner).is_some_and(|kept| state.shut(kept.id)) {
         return Err(Refused::Tool(format!(
             "{title:?}'s page is locked. The person shut it so nothing writes in it."
         )));
     }
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let lang = tisty_core::i18n::lang_of(&tisty_core::model::spoken(config.locale.as_deref()));
-    let note =
-        tisty_core::assistant_notes::signed_by(&assistant(), &jiff::ZonedDateTime::now(), body);
-    let page = tisty_core::task_docs::of(state, owner).map(|kept| kept.file.clone());
+    let note = assistant_notes::signed_by(&assistant(), &jiff::ZonedDateTime::now(), body);
+    let page = task_docs::of(state, owner).map(|kept| kept.file.clone());
     let folded = match replace {
         true => folding(
             paths,
@@ -66,7 +70,7 @@ pub(super) fn noted_on_page(
         false => None,
     };
     if let (Some(was), Some(file)) = (&folded, &page) {
-        tisty_core::docs::keep_notes_before(paths.data(), file, &was.slot).map_err(hitch)?;
+        docs::keep_notes_before(paths.data(), file, &was.slot).map_err(hitch)?;
     }
     let elsewhere = match under {
         Some(_) => {
@@ -76,14 +80,14 @@ pub(super) fn noted_on_page(
     };
     let known = page
         .as_deref()
-        .and_then(|file| tisty_core::docs::read_notes_left(paths.data(), file));
+        .and_then(|file| docs::read_notes_left(paths.data(), file));
     let mut left = None;
-    let written = tisty_core::task_docs::noted_beside(paths, store, id, |was, _| {
+    let written = task_docs::noted_beside(paths, store, id, |was, _| {
         let now = match replace {
-            true => tisty_core::assistant_notes::rewritten(was, &note, lang),
-            false => tisty_core::assistant_notes::noted(was, &note, lang),
+            true => assistant_notes::rewritten(was, &note, lang),
+            false => assistant_notes::noted(was, &note, lang),
         };
-        left = tisty_core::assistant_notes::left_by_assistants(was, &now, known.as_deref());
+        left = assistant_notes::left_by_assistants(was, &now, known.as_deref());
         Some(now)
     });
     if written.is_ok() {
@@ -91,13 +95,13 @@ pub(super) fn noted_on_page(
         let mut kept = json!({ "task": id.to_string(), "title": title, "replaced": replace });
         let page = page.or_else(|| {
             let (now, _) = super::opened(paths).ok()?;
-            tisty_core::task_docs::of(&now, owner).map(|kept| kept.file.clone())
+            task_docs::of(&now, owner).map(|kept| kept.file.clone())
         });
         if let Some(file) = &page
-            && let Ok(now) = tisty_core::docs::read(&paths.docs(), file)
+            && let Ok(now) = docs::read(&paths.docs(), file)
         {
             kept["doc"] = json!(file);
-            kept["print"] = json!(tisty_core::attach::printed(now.as_bytes()));
+            kept["print"] = json!(attach::printed(now.as_bytes()));
         }
         let said = match &folded {
             Some(was) => {
@@ -160,7 +164,7 @@ pub(super) const DIGEST_AT_MOST: usize = 6_000;
 const THEIRS_SHOWN: usize = 5;
 
 struct Folded {
-    slot: tisty_core::docs::NotesBefore,
+    slot: docs::NotesBefore,
     by: Vec<String>,
 }
 
@@ -195,17 +199,17 @@ fn folding(paths: &Paths, asked: Digest) -> Result<Option<Folded>, Refused> {
     let Some(file) = page else {
         return Ok(None);
     };
-    let Ok(body) = tisty_core::docs::read(&paths.docs(), file) else {
+    let Ok(body) = docs::read(&paths.docs(), file) else {
         return Ok(None);
     };
-    let Some(words) = tisty_core::assistant_notes::section(&body) else {
+    let Some(words) = assistant_notes::section(&body) else {
         return Ok(None);
     };
     if !words.trim().is_empty() {
         read_first(file, &body, words, (title, print, note.chars().count()))?;
     }
-    let left = tisty_core::docs::read_notes_left(paths.data(), file);
-    let theirs: Vec<String> = tisty_core::assistant_notes::foreign(words, left.as_deref())
+    let left = docs::read_notes_left(paths.data(), file);
+    let theirs: Vec<String> = assistant_notes::foreign(words, left.as_deref())
         .into_iter()
         .filter(|line| !digest.contains(line.as_str()))
         .collect();
@@ -218,16 +222,16 @@ fn folding(paths: &Paths, asked: Digest) -> Result<Option<Folded>, Refused> {
             quoted(&theirs)
         )));
     }
-    let after = tisty_core::assistant_notes::rewritten(&body, note, lang);
+    let after = assistant_notes::rewritten(&body, note, lang);
     Ok(Some(Folded {
-        slot: tisty_core::docs::NotesBefore {
+        slot: docs::NotesBefore {
             before: words.to_string(),
-            after: tisty_core::assistant_notes::section(&after)
+            after: assistant_notes::section(&after)
                 .unwrap_or_default()
                 .to_string(),
             undone: false,
         },
-        by: tisty_core::assistant_notes::signed(words),
+        by: assistant_notes::signed(words),
     }))
 }
 
@@ -238,7 +242,7 @@ fn read_first(
     words: &str,
     (title, print, after): (&str, Option<&str>, usize),
 ) -> Result<(), Refused> {
-    let now = tisty_core::attach::printed(body.as_bytes());
+    let now = attach::printed(body.as_bytes());
     let sent_stale = print.is_some_and(|one| !super::papers::same_print(one, &now));
     let read = super::held_prints::read_of(file, &now);
     if !sent_stale && matches!(read, super::held_prints::Read::Whole(_)) {
@@ -260,7 +264,7 @@ fn read_first(
             .to_string(),
         _ => "this conversation has not read the page whole".to_string(),
     };
-    let entries = tisty_core::assistant_notes::signed(words);
+    let entries = assistant_notes::signed(words);
     let mut by = std::collections::BTreeMap::<&str, usize>::new();
     entries
         .iter()
@@ -319,7 +323,7 @@ fn quoted(lines: &[String]) -> String {
 fn notes_left(paths: &Paths, owner: TaskId, page: Option<&str>, words: Option<&str>) {
     let file = page.map(str::to_string).or_else(|| {
         let (state, _) = super::opened(paths).ok()?;
-        tisty_core::task_docs::of(&state, owner).map(|kept| kept.file.clone())
+        task_docs::of(&state, owner).map(|kept| kept.file.clone())
     });
     if let (Some(file), Some(words)) = (file, words) {
         kept_left(paths, &file, words);
@@ -327,15 +331,14 @@ fn notes_left(paths: &Paths, owner: TaskId, page: Option<&str>, words: Option<&s
 }
 
 pub(super) fn left_as_assistants(paths: &Paths, file: &str, was: &str, now: &str) {
-    let known = tisty_core::docs::read_notes_left(paths.data(), file);
-    if let Some(words) = tisty_core::assistant_notes::left_by_assistants(was, now, known.as_deref())
-    {
+    let known = docs::read_notes_left(paths.data(), file);
+    if let Some(words) = assistant_notes::left_by_assistants(was, now, known.as_deref()) {
         kept_left(paths, file, &words);
     }
 }
 
 fn kept_left(paths: &Paths, file: &str, words: &str) {
-    if let Err(e) = tisty_core::docs::keep_notes_left(paths.data(), file, words) {
+    if let Err(e) = docs::keep_notes_left(paths.data(), file, words) {
         tisty_core::witness::warn(
             tisty_core::witness::channel::DOOR,
             "the notes an assistant left could not be kept aside",
@@ -369,8 +372,8 @@ pub(super) fn too_long_a_note(
     if length <= NOTE_AT_MOST {
         return None;
     }
-    let owner = tisty_core::task_docs::owner(state, task.id);
-    let locked = tisty_core::task_docs::of(state, owner).is_some_and(|page| state.shut(page.id));
+    let owner = task_docs::owner(state, task.id);
+    let locked = task_docs::of(state, owner).is_some_and(|page| state.shut(page.id));
     let elsewhere = match !locked {
         true => "on the task's page with `doc_edit` (`mode: \"append\"`) and the task's id",
         false => "in a document of its own with `doc_create`",

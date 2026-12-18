@@ -6,6 +6,7 @@ use tisty_core::model::Tag;
 
 use super::INBOX_TAG;
 use super::chores::Drafted;
+use tisty_core::api::tasks::standing;
 
 /// Each part as the answer lists it, and the line naming those whose deadline has already gone.
 pub(super) fn parts_told(parts: &[Drafted]) -> (Vec<Value>, String) {
@@ -42,10 +43,7 @@ pub(super) fn deadline_gone(draft: &Drafted) -> Option<String> {
             _ => None,
         })
         .map(tisty_core::DateSpec::date)
-        .filter(|due| {
-            tisty_core::standing::standing_on(None, Some(*due), today)
-                == tisty_core::standing::Standing::Overdue
-        })
+        .filter(|due| standing::standing_on(None, Some(*due), today) == standing::Standing::Overdue)
         .map(|due| due.to_string())
 }
 

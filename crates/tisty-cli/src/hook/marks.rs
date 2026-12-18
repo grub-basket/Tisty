@@ -1,5 +1,6 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use tisty_core::api::documents::attach;
 
 const FOLDER: &str = "turns";
 const NAME_AT_MOST: usize = 64;
@@ -265,7 +266,7 @@ impl Session {
 
 /// A key cut to a file name would let two long ones meet; its print never does.
 pub fn printed(key: &str) -> String {
-    tisty_core::attach::printed(key.as_bytes())[..32].to_string()
+    attach::printed(key.as_bytes())[..32].to_string()
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

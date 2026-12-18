@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
+use tisty_core::api::tasks::up_next::{Ahead, InLine};
 use tisty_core::model::{LogEntry, Record, RecordKind, RecordStage, Step, StepStage, Task};
-use tisty_core::up_next::{Ahead, InLine};
 use tisty_core::{Paths, State, Store};
 
 use super::layer_refs::{Held, Refs};
@@ -12,6 +12,13 @@ use super::task_reading::{
 use super::task_state::Stated;
 use super::task_trail::{Kept, Trail};
 use super::{Refused, hitch, when};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::mother;
+use tisty_core::api::tasks::record_link;
+use tisty_core::api::tasks::step_pages;
+use tisty_core::api::tasks::story;
+use tisty_core::api::tasks::task_docs;
 
 #[path = "layered_corrections.rs"]
 mod corrections;
@@ -72,7 +79,7 @@ pub(super) struct Reading<'a> {
     pub(super) asked: &'a [String],
     /// The log and the task's own trail, read once and only when a read needs them.
     pub(super) log: std::cell::OnceCell<Option<Vec<tisty_core::Event>>>,
-    pub(super) story: std::cell::OnceCell<Option<tisty_core::story::Story>>,
+    pub(super) story: std::cell::OnceCell<Option<story::Story>>,
 }
 
 pub(super) fn step_stage(stage: StepStage) -> &'static str {
@@ -294,9 +301,9 @@ impl Reading<'_> {
     }
 
     fn page_body(&self) -> Option<(String, String)> {
-        let owner = tisty_core::task_docs::owner(self.state, self.task.id);
-        let kept = tisty_core::task_docs::of(self.state, owner)?;
-        let body = tisty_core::docs::read(&self.paths.docs(), &kept.file).ok()?;
+        let owner = task_docs::owner(self.state, self.task.id);
+        let kept = task_docs::of(self.state, owner)?;
+        let body = docs::read(&self.paths.docs(), &kept.file).ok()?;
         Some((kept.file.clone(), body))
     }
 
@@ -469,13 +476,9 @@ impl Reading<'_> {
             .records
             .iter()
             .filter(|one| one.kind == RecordKind::Pr)
-            .filter_map(|one| {
-                one.url
-                    .as_deref()
-                    .and_then(tisty_core::record_link::pull_number)
-            })
+            .filter_map(|one| one.url.as_deref().and_then(record_link::pull_number))
             .collect();
-        let unrecorded: Vec<u64> = tisty_core::record_link::pulls_named(&step.text)
+        let unrecorded: Vec<u64> = record_link::pulls_named(&step.text)
             .into_iter()
             .filter(|number| !held.contains(number))
             .collect();
@@ -587,7 +590,7 @@ impl Reading<'_> {
         widened: Option<Asked>,
         ahead: Option<InLine>,
         page: Option<&(String, String)>,
-        lines: &[tisty_core::mother::PartLine],
+        lines: &[mother::PartLine],
     ) -> (Told, Told) {
         let mut top = Told::new();
         let mut bottom = Told::new();
@@ -615,10 +618,10 @@ impl Reading<'_> {
             self.ready_to_say_done(lines, ahead, &mut top);
         }
 
-        let turned = tisty_core::mother::state_of(self.state, self.task);
+        let turned = mother::state_of(self.state, self.task);
         let stated = (self.wants("state") || self.wants("journal"))
             .then(|| Stated::of(self.paths, self.state, self.task, None).in_layers(turned))
-            .filter(|_| turned != tisty_core::mother::StateOf::Hidden);
+            .filter(|_| turned != mother::StateOf::Hidden);
         // Asked for all of them, the notes are the whole journal's, those on its steps too.
         let every = matches!(widened, Some(Asked::All { .. }));
         let task_notes = match every {
@@ -667,8 +670,7 @@ impl Reading<'_> {
                     );
                 }
             }
-            if let Some(ready) = page.and_then(|(_, body)| tisty_core::task_docs::ready_when(body))
-            {
+            if let Some(ready) = page.and_then(|(_, body)| task_docs::ready_when(body)) {
                 let (shown, cut) = match self.named("description") {
                     true => (ready, false),
                     false => clipped(&ready, DONE_WHEN_SHOWN_UP_TO),
@@ -744,7 +746,7 @@ impl Reading<'_> {
     fn document(
         &self,
         page: Option<&(String, String)>,
-        weighed: Option<&tisty_core::docs::PageMarks>,
+        weighed: Option<&docs::PageMarks>,
         shown: Shown,
         told: &mut Told,
     ) {
@@ -753,7 +755,7 @@ impl Reading<'_> {
         };
         let mut document = json!({
             "file": file,
-            "print": tisty_core::attach::printed(body.as_bytes()),
+            "print": attach::printed(body.as_bytes()),
         });
         // Named, the page comes whole while a document would, and as stored, as a `doc` read
         // brings it: a body here counts as the page read whole, which a digest then writes over.
@@ -779,7 +781,7 @@ impl Reading<'_> {
                 told.whole.insert("document".into(), document);
                 return;
             }
-            let outline = tisty_core::docs::outlined(body);
+            let outline = docs::outlined(body);
             told.text.push_str(&format!(
                 "\n\nIts page {file:?} holds {chars} characters, past the {} a read brings whole, \
                  so here are its sections: `workspace_read` with that `doc` and a `section` or \
@@ -797,7 +799,7 @@ impl Reading<'_> {
             told.text
                 .push_str(&keys::page_weighed(file, body, weighed, &mut document));
         }
-        let digest = tisty_core::docs::read_notes_before(self.paths.data(), file)
+        let digest = docs::read_notes_before(self.paths.data(), file)
             .filter(|slot| !slot.undone)
             .map(|slot| slot.after);
         let mut notes = Notes::of(
@@ -835,7 +837,8 @@ impl Reading<'_> {
                 let part = self.state.tasks.get(&id)?;
                 let mut kept = json!({ "part": id.to_string(), "text": part.title, "why": why });
                 let mut said = format!("part {id} {:?}", part.title);
-                if let Some(step) = tisty_core::up_next::up_next_step(self.state, part) {
+                if let Some(step) = tisty_core::api::tasks::up_next::up_next_step(self.state, part)
+                {
                     let at = Refs::of(part).of_id(step.id);
                     said.push_str(&format!(" → step {at} {:?}", step.text));
                     kept["step"] = json!({ "ref": at, "text": step.text });
@@ -855,7 +858,8 @@ impl Reading<'_> {
             return;
         };
         // The alert names its record, read where it is held: «open issue #N», or its `ref`.
-        if let Some((holder, record)) = tisty_core::up_next::raised_by(self.state, self.task, ahead)
+        if let Some((holder, record)) =
+            tisty_core::api::tasks::up_next::raised_by(self.state, self.task, ahead)
         {
             let at = match holder.id == self.task.id {
                 true => refs.of_id(record.id),
@@ -864,7 +868,7 @@ impl Reading<'_> {
             let number = record
                 .url
                 .as_deref()
-                .and_then(tisty_core::record_link::read)
+                .and_then(record_link::read)
                 .and_then(|link| link.number);
             let (title, _) = clipped(record.title.trim(), RAISED_TITLE_SHOWN_UP_TO);
             why.push_str(&match number {
@@ -877,7 +881,7 @@ impl Reading<'_> {
             kept["raised_by"] = json!({ "ref": at, "title": record.title, "number": number });
         }
         let after = match ahead.why {
-            tisty_core::up_next::Why::SayDone => {
+            tisty_core::api::tasks::up_next::Why::SayDone => {
                 ": every step of it is ticked and nothing is left on it; add a round still planned \
                  as steps, or, once the whole task is done, say it done with `task_resolve`"
             }
@@ -891,7 +895,8 @@ impl Reading<'_> {
 
     // Only when what moved last is not what is up next, so the two never read as one answer.
     fn last_worked(&self, refs: &Refs, told: &mut Told) {
-        let Some((one, at)) = tisty_core::up_next::last_worked(self.state, self.task) else {
+        let Some((one, at)) = tisty_core::api::tasks::up_next::last_worked(self.state, self.task)
+        else {
             return;
         };
         let Some((said, mut kept)) = self.ahead_named(refs, one.what, one.why.said()) else {
@@ -906,7 +911,7 @@ impl Reading<'_> {
 
     /// The index narrowed until it fits `at_most`.
     fn index(&self, refs: &Refs, widened: Option<Asked>, first: Shown, at_most: usize) -> Told {
-        let ahead = tisty_core::up_next::up_next(self.state, self.task);
+        let ahead = tisty_core::api::tasks::up_next::up_next(self.state, self.task);
         let page = self.page_body();
         let part_keys = match self.wants("important") {
             true => self.parts_key_notes(),
@@ -915,8 +920,8 @@ impl Reading<'_> {
         let weighed = page
             .as_ref()
             .filter(|_| self.wants("document"))
-            .map(|(_, body)| tisty_core::docs::page_marks(body));
-        let lines = tisty_core::mother::part_lines(self.state, self.task.id);
+            .map(|(_, body)| docs::page_marks(body));
+        let lines = mother::part_lines(self.state, self.task.id);
         let (top, bottom) = self.head(refs, widened, ahead, page.as_ref(), &lines);
         let named_part = ahead.and_then(|one| match one.what {
             Ahead::Part(id) => Some(id),
@@ -988,8 +993,7 @@ impl Reading<'_> {
         let held = self.state.step_page(self.task.id, step.id);
         if held.is_none()
             && self.task.is_open()
-            && let Some(file) =
-                tisty_core::step_pages::step_page_named(self.state, self.task.id, step.id)
+            && let Some(file) = step_pages::step_page_named(self.state, self.task.id, step.id)
         {
             told.text.push_str(&format!(
                 "\n\nIt has no page yet: `doc_edit` (`mode: \"append\"`) with `doc` {file:?} makes it."
@@ -997,9 +1001,9 @@ impl Reading<'_> {
             kept["page"] = json!({ "file": file, "made": false });
         }
         if let Some(page) = held
-            && let Ok(body) = tisty_core::docs::read(&self.paths.docs(), &page.file)
+            && let Ok(body) = docs::read(&self.paths.docs(), &page.file)
         {
-            let print = tisty_core::attach::printed(body.as_bytes());
+            let print = attach::printed(body.as_bytes());
             match body.chars().count() > STEP_PAGE_WHOLE_UP_TO {
                 false => {
                     kept["page"] = json!({ "file": page.file, "body": body, "print": print });
@@ -1007,7 +1011,7 @@ impl Reading<'_> {
                         .push_str(&format!("\n\nIts page:\n{}", body.trim_end()));
                 }
                 true => {
-                    let outline = tisty_core::docs::outlined(&body);
+                    let outline = docs::outlined(&body);
                     told.text.push_str(&format!(
                         "\n\nIts page holds {} characters, so here are its sections rather than \
                          the whole of it: `workspace_read` with `doc` {:?} and a `section` brings one.\n{}",
@@ -1233,7 +1237,7 @@ pub(super) fn read(
 }
 
 fn part_holding<'a>(reading: &Reading<'a>, said: &str) -> Option<&'a Task> {
-    tisty_core::mother::parts_of(reading.state, reading.task.id)
+    mother::parts_of(reading.state, reading.task.id)
         .into_iter()
         .find(|part| {
             Refs::of(part).find(part, said).is_some()

@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tisty_core::Pen;
+use tisty_core::api::tasks::task_state::{STATE_AT_MOST, Since};
 use tisty_core::model::{LogEntry, LogId, StepCount, Task, TaskId};
-use tisty_core::task_state::{STATE_AT_MOST, Since};
 use tisty_core::{Op, Paths, State};
 
 use super::asked::{strings, text};
@@ -10,6 +10,12 @@ use super::jsonrpc::told;
 use super::task_notes::assistant;
 use super::task_reading::{Page, Window, clipped};
 use super::{Refused, hitch, opened, when};
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::assistant_notes;
+use tisty_core::api::tasks::mother;
+use tisty_core::api::tasks::paged;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::api::tasks::task_state;
 
 const CLOSING_SHOWN_UP_TO: usize = 1_000;
 const LEFT_SETTLES_MS: u64 = 150;
@@ -80,7 +86,7 @@ pub(super) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
 }
 
 fn heading(lang: &str) -> &'static str {
-    tisty_core::i18n::t(lang, tisty_core::task_state::HEADING)
+    tisty_core::i18n::t(lang, task_state::HEADING)
 }
 
 fn stated_too(mut answer: Value, said: &str) -> Value {
@@ -121,8 +127,8 @@ fn writable(
              where it is."
         )));
     }
-    let owner = tisty_core::task_docs::owner(state, task.id);
-    let page = tisty_core::task_docs::of(state, owner);
+    let owner = task_docs::owner(state, task.id);
+    let page = task_docs::of(state, owner);
     if page.is_some_and(|kept| state.shut(kept.id)) {
         return Err(Refused::Tool(format!(
             "{title:?}'s page is locked. The person shut it so nothing writes in it; nothing was \
@@ -130,7 +136,7 @@ fn writable(
         )));
     }
     let body = page.and_then(|kept| {
-        let body = tisty_core::docs::read(&paths.docs(), &kept.file).ok()?;
+        let body = docs::read(&paths.docs(), &kept.file).ok()?;
         Some((kept.file.clone(), body))
     });
     if let Some((file, body)) = &body {
@@ -152,10 +158,10 @@ fn writable(
     }
     let named = body
         .as_ref()
-        .and_then(|(_, body)| tisty_core::task_state::heading_in(body));
+        .and_then(|(_, body)| task_state::heading_in(body));
     let file = body.map(|(file, _)| file);
     if let Some(lang) =
-        named.and_then(|one| tisty_core::i18n::lang_saying(tisty_core::task_state::HEADING, one))
+        named.and_then(|one| tisty_core::i18n::lang_saying(task_state::HEADING, one))
     {
         return Ok((lang, file));
     }
@@ -172,14 +178,14 @@ fn written(
     page: Option<String>,
 ) -> Result<&'static str, String> {
     let (_, mut store) = opened(paths).map_err(|_| "the store could not be opened".to_string())?;
-    let signed = tisty_core::assistant_notes::signed_by(
+    let signed = assistant_notes::signed_by(
         &assistant(),
         &jiff::ZonedDateTime::now(),
-        tisty_core::task_state::untitled(words),
+        task_state::untitled(words),
     );
     let mut sides = None;
     let mut written_over = false;
-    tisty_core::task_docs::noted_beside(paths, &mut store, id, |was, _| {
+    task_docs::noted_beside(paths, &mut store, id, |was, _| {
         // Someone may have written in the state since it was judged, so it is judged again.
         let over = page
             .as_deref()
@@ -188,7 +194,7 @@ fn written(
             written_over = true;
             return None;
         }
-        let now = tisty_core::task_state::stated(was, &signed, lang);
+        let now = task_state::stated(was, &signed, lang);
         // Kept under the page's lock, so another session never reads this state without it.
         if let Some(file) = &page {
             left_as_assistant(paths, file, was, &now);
@@ -207,12 +213,10 @@ fn written(
     let Some((before, after)) = sides else {
         return Err("the task has no page to write on".into());
     };
-    let named = tisty_core::task_state::heading_in(&after).unwrap_or(heading(lang));
-    let mut ops: Vec<Op> = tisty_core::paged::paged(id, &before, &after)
+    let named = task_state::heading_in(&after).unwrap_or(heading(lang));
+    let mut ops: Vec<Op> = paged::paged(id, &before, &after)
         .into_iter()
-        .filter(
-            |op| matches!(op, Op::TaskPaged { d, .. } if tisty_core::task_state::named(&d.section)),
-        )
+        .filter(|op| matches!(op, Op::TaskPaged { d, .. } if task_state::named(&d.section)))
         .collect();
     // The same words again still say the state stands as of now, so the trail hears it every time.
     if ops.is_empty() {
@@ -227,8 +231,8 @@ fn written(
     store.write_batch(ops).map_err(|e| e.to_string())?;
     let made = page.is_none().then(|| {
         let (held, _) = opened(paths).ok()?;
-        let owner = tisty_core::task_docs::owner(&held, id);
-        tisty_core::task_docs::of(&held, owner).map(|kept| kept.file.clone())
+        let owner = task_docs::owner(&held, id);
+        task_docs::of(&held, owner).map(|kept| kept.file.clone())
     });
     if let Some(file) = made.flatten() {
         left_as_assistant(paths, &file, &before, &after);
@@ -242,36 +246,33 @@ fn settled_left_out(paths: &Paths, file: &str, body: &str, words: &str) -> Vec<S
         return Vec::new();
     }
     std::thread::sleep(std::time::Duration::from_millis(LEFT_SETTLES_MS));
-    let body = tisty_core::docs::read(&paths.docs(), file).unwrap_or_else(|_| body.to_string());
+    let body = docs::read(&paths.docs(), file).unwrap_or_else(|_| body.to_string());
     left_out(paths, file, &body, words)
 }
 
 fn left_out(paths: &Paths, file: &str, page: &str, words: &str) -> Vec<String> {
-    let Some(was) = tisty_core::task_state::section(page) else {
+    let Some(was) = task_state::section(page) else {
         return Vec::new();
     };
-    let left = tisty_core::docs::read_state_left(paths.data(), file);
-    tisty_core::assistant_notes::foreign(was, left.as_deref())
+    let left = docs::read_state_left(paths.data(), file);
+    assistant_notes::foreign(was, left.as_deref())
         .into_iter()
         .filter(|line| !words.lines().any(|one| one.trim() == line))
         .collect()
 }
 
 pub(super) fn left_as_assistant(paths: &Paths, file: &str, was: &str, now: &str) {
-    let Some(words) = tisty_core::task_state::section(now) else {
+    let Some(words) = task_state::section(now) else {
         return;
     };
-    let known = tisty_core::docs::read_state_left(paths.data(), file);
-    let left = tisty_core::assistant_notes::kept_by_assistants(
-        tisty_core::task_state::section(was),
-        words,
-        known.as_deref(),
-    );
+    let known = docs::read_state_left(paths.data(), file);
+    let left =
+        assistant_notes::kept_by_assistants(task_state::section(was), words, known.as_deref());
     kept_left(paths, file, &left);
 }
 
 fn kept_left(paths: &Paths, file: &str, words: &str) {
-    if let Err(e) = tisty_core::docs::keep_state_left(paths.data(), file, words) {
+    if let Err(e) = docs::keep_state_left(paths.data(), file, words) {
         tisty_core::witness::warn(
             tisty_core::witness::channel::DOOR,
             "the state an assistant left could not be kept aside",
@@ -351,21 +352,21 @@ impl<'a> Stated<'a> {
     pub(super) fn of(paths: &Paths, state: &State, task: &'a Task, page: Option<&Page>) -> Self {
         let shown_whole = page.and_then(Page::whole).is_some();
         let read_apart = || {
-            let owner = tisty_core::task_docs::owner(state, task.id);
-            let kept = tisty_core::task_docs::of(state, owner)?;
-            tisty_core::docs::read(&paths.docs(), &kept.file).ok()
+            let owner = task_docs::owner(state, task.id);
+            let kept = task_docs::of(state, owner)?;
+            docs::read(&paths.docs(), &kept.file).ok()
         };
         let body = match page {
             Some(page) => Some(std::borrow::Cow::Borrowed(page.body.as_str())),
             None => read_apart().map(std::borrow::Cow::Owned),
         };
         let written = body.as_deref().and_then(|body| {
-            let said = tisty_core::task_state::said(body)?;
+            let said = task_state::said(body)?;
             Some(Written {
                 body: (!shown_whole).then(|| clipped(said, STATE_SHOWN_UP_TO)),
-                heading: tisty_core::task_state::heading_in(body)?,
+                heading: task_state::heading_in(body)?,
                 at: task.stated_at,
-                since: tisty_core::task_state::since(state, task),
+                since: task_state::since(state, task),
                 earlier: false,
             })
         });
@@ -388,8 +389,8 @@ impl<'a> Stated<'a> {
 
     /// A turn holds its routine's state as its own only once it wrote it; a closed mother says how
     /// it closed in what it finished, so here it tells only a state that was written.
-    pub(super) fn in_layers(mut self, of: tisty_core::mother::StateOf) -> Self {
-        if let (tisty_core::mother::StateOf::Earlier(at), Some(one)) = (of, &mut self.written) {
+    pub(super) fn in_layers(mut self, of: mother::StateOf) -> Self {
+        if let (mother::StateOf::Earlier(at), Some(one)) = (of, &mut self.written) {
             one.at = at;
             one.since = None;
             one.earlier = true;

@@ -3,6 +3,8 @@ use tisty_core::model::{DocId, Kept};
 use tisty_core::{Paths, State};
 
 use super::{Refused, TOOLS_STAY_FRESH, admitted, doc_titled, outline_of, read_doc, trail};
+use tisty_core::api::documents::address;
+use tisty_core::api::documents::docs;
 
 const SCHEME: &str = "tisty:doc/";
 const LISTED_AT_ONCE: usize = 50;
@@ -34,7 +36,7 @@ pub(super) fn listed(paths: &Paths, params: &Value) -> Result<Value, (i32, Strin
     let shown: Vec<&Kept> = kept.iter().take(LISTED_AT_ONCE).copied().collect();
     let held = tisty_core::cache::Cache::open(paths.cache()).ok().flatten();
     let files: Vec<String> = shown.iter().map(|one| one.file.clone()).collect();
-    let cards = tisty_core::docs::cards_of(&paths.docs(), held.as_ref(), &files);
+    let cards = docs::cards_of(&paths.docs(), held.as_ref(), &files);
     let resources = shown
         .iter()
         .map(|one| {
@@ -140,7 +142,7 @@ fn addressed(uri: &str) -> Result<Address, (i32, String)> {
             format!("nothing here is at {uri:?}: a document is at {SCHEME} and its id."),
         )
     };
-    let rest = match tisty_core::address::doc_asked(uri) {
+    let rest = match address::doc_asked(uri) {
         Some(id) => id,
         None => uri.strip_prefix(SCHEME).ok_or_else(nowhere)?,
     };

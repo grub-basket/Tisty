@@ -1,7 +1,7 @@
 use serde_json::{Map, Value, json};
 use tisty_core::State;
+use tisty_core::api::tasks::view::Scope;
 use tisty_core::model::Task;
-use tisty_core::view::Scope;
 
 use super::super::looking::{counted_tags, standing_of};
 use super::super::pressing::{pressed, tallied};

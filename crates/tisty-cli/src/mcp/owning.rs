@@ -9,6 +9,7 @@ use super::asked::text;
 use super::chores::seen_task;
 use super::jsonrpc::told;
 use super::{Refused, hitch, moved, opened, when};
+use tisty_core::api::mcp::agent;
 
 // Before the door's day every computer would let these go, so nothing is written.
 pub(super) fn door_open(doing: &str) -> Result<(), Refused> {
@@ -225,10 +226,9 @@ pub(super) fn own_word(word: &tisty_core::model::Resolved, me: &tisty_core::Devi
 // Who gave a word that is not this agent's: the same device through another client, or another agent.
 fn word_giver(word: &tisty_core::model::Resolved, me: &tisty_core::DeviceId) -> String {
     match &word.via {
-        Some(via) if &word.by == me => format!(
-            "{}, not through this connection",
-            tisty_core::agent::client_named(via)
-        ),
+        Some(via) if &word.by == me => {
+            format!("{}, not through this connection", agent::client_named(via))
+        }
         _ => "another agent".to_string(),
     }
 }

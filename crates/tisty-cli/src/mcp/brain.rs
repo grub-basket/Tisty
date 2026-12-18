@@ -2,12 +2,14 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde_json::Value;
-use tisty_core::links::{Brain, Round};
+use tisty_core::api::links::links::{Brain, Round};
 use tisty_core::model::{Kept, TaskId};
 use tisty_core::{Paths, State};
 
 use super::Refused;
 use super::asked::text;
+use tisty_core::api::documents::docs;
+use tisty_core::api::links::links;
 
 pub(super) mod cards;
 pub(super) mod project;
@@ -206,7 +208,7 @@ pub(super) fn moved(name: &str) -> Option<Refused> {
 }
 
 pub(super) fn base(paths: &Paths) -> Option<Brain> {
-    tisty_core::links::kept_up(paths, Round::Looking)?;
+    links::kept_up(paths, Round::Looking)?;
     Brain::looked_at(paths.cache())
 }
 
@@ -243,7 +245,7 @@ impl<'a> Gate<'a> {
         match self.papers.get(id) {
             Some(kept) => self.state.doc_in_sight(kept),
             // A document the state does not hold is out of sight, as the shut diary is; a chat's name is no document.
-            None => tisty_core::docs::resolve(&self.root, id).is_err(),
+            None => docs::resolve(&self.root, id).is_err(),
         }
     }
 }

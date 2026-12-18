@@ -2,6 +2,8 @@ use serde_json::{Map, Value, json};
 
 use super::super::Refused;
 use super::super::jsonrpc::told;
+use tisty_core::api::documents::attach;
+use tisty_core::api::links::refs;
 
 // A document carried whole still has to fit a conversation; past this it leaves as files.
 const AT_MOST: usize = 40_000;
@@ -162,7 +164,7 @@ fn counted(block: &tisty_markdown::Block, body: &str, pages: &[String], lost: &m
         lost.diagrams += 1;
     }
     if block.kind == tisty_markdown::Kind::Html {
-        for one in tisty_core::refs::extract(&body[block.at.clone()]) {
+        for one in refs::extract(&body[block.at.clone()]) {
             filed(&one.target, lost);
         }
     }
@@ -182,7 +184,7 @@ fn counted(block: &tisty_markdown::Block, body: &str, pages: &[String], lost: &m
                 }
             }
             tisty_markdown::Mark::Html => {
-                for one in tisty_core::refs::extract(&body[span.at.clone()]) {
+                for one in refs::extract(&body[span.at.clone()]) {
                     filed(&one.target, lost);
                 }
             }
@@ -195,8 +197,8 @@ fn counted(block: &tisty_markdown::Block, body: &str, pages: &[String], lost: &m
 }
 
 fn filed(to: &str, lost: &mut Lost) {
-    if let Some(at) = tisty_core::attach::canonical(to)
-        && tisty_core::attach::names_an_attachment(&at)
+    if let Some(at) = attach::canonical(to)
+        && attach::names_an_attachment(&at)
     {
         lost.files.push(at);
     }

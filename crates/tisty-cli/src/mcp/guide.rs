@@ -1,6 +1,7 @@
 use serde_json::Value;
 
 use super::jsonrpc::said_alone;
+use tisty_core::api::documents::docs;
 
 // The reference's sections in reading order, named the same in both languages so one topic reads either.
 const TOPICS: [&str; 25] = [
@@ -51,11 +52,11 @@ const ADDED: &[&str] = &[
 ];
 
 fn sections(reference: &str) -> Vec<(String, String)> {
-    tisty_core::docs::outlined(reference)
+    docs::outlined(reference)
         .into_iter()
         .filter(|one| one.level == 2)
         .map(|one| {
-            let body = tisty_core::docs::lines_between(reference, one.line, one.to);
+            let body = docs::lines_between(reference, one.line, one.to);
             (one.title, body.trim_end().to_string())
         })
         .collect()

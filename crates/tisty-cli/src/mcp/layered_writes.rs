@@ -12,6 +12,7 @@ use super::jsonrpc::told;
 use super::layer_refs::{Held, Refs};
 use super::task_notes::NOTE_AT_MOST;
 use super::{Refused, hitch, moved, opened};
+use tisty_core::api::tasks::up_next;
 
 pub(super) fn discard(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(why) = text(args, "why") else {
@@ -304,7 +305,7 @@ fn first_up_next(paths: &Paths, id: TaskId, marked: &[Ulid]) -> Result<bool, Ref
         .tasks
         .get(&id)
         .and_then(|task| {
-            let step = tisty_core::up_next::up_next_step(&now, task)?;
+            let step = up_next::up_next_step(&now, task)?;
             let on_it = |one: &Ulid| {
                 *one == step.id
                     || task

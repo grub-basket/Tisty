@@ -1,5 +1,5 @@
 use serde_json::{Map, Value, json};
-use tisty_core::history::Machines;
+use tisty_core::api::documents::history::Machines;
 use tisty_core::model::Kept;
 use tisty_core::{DeviceId, Paths, State, Store};
 
@@ -8,6 +8,11 @@ use super::super::jsonrpc::told;
 use super::super::mistaken::named_task;
 use super::super::resuming::signed_by_another;
 use super::super::{Refused, doc_named, hitch, title_of, when, written_title};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::history;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::task_docs;
 
 const LISTED_AT_ONCE: usize = 40;
 const SHORT: usize = 12;
@@ -59,8 +64,8 @@ pub(super) fn page_or_doc(state: &State, which: &str) -> Result<String, Refused>
     let Some(task) = named_task(state, which) else {
         return Ok(which.to_string());
     };
-    let owner = tisty_core::task_docs::owner(state, task.id);
-    match tisty_core::task_docs::of(state, owner) {
+    let owner = task_docs::owner(state, task.id);
+    match task_docs::of(state, owner) {
         Some(page) => Ok(page.file.clone()),
         None => Err(Refused::Tool(format!(
             "{:?} has no page yet, so nothing it said was ever written over.",
@@ -83,7 +88,7 @@ pub(super) fn not_the_diary(paths: &Paths, state: &State, kept: &Kept) -> Result
 }
 
 struct Past {
-    all: Vec<tisty_core::history::Row>,
+    all: Vec<history::Row>,
     days: u32,
     says: Option<String>,
     machines: Machines,
@@ -93,14 +98,14 @@ fn past(paths: &Paths, state: &State, store: &Store, kept: &Kept) -> Result<Past
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let days = config.history_days();
     let log = store.read_all().map_err(hitch)?;
-    let says = tisty_core::docs::read(&paths.docs(), &kept.file)
+    let says = docs::read(&paths.docs(), &kept.file)
         .ok()
-        .map(|body| tisty_core::docs::print_of_text(&body));
+        .map(|body| docs::print_of_text(&body));
     let machines = Machines::of(state, &config.device_id, config.agent_id.as_ref()).told_by(&log);
-    let all = tisty_core::history::rows(
+    let all = history::rows(
         paths.data(),
         &kept.file,
-        &tisty_core::history::logged(&log, kept.id),
+        &history::logged(&log, kept.id),
         days,
         jiff::Timestamp::now(),
         |device| machines.elsewhere(device),
@@ -114,7 +119,7 @@ fn past(paths: &Paths, state: &State, store: &Store, kept: &Kept) -> Result<Past
 }
 
 fn gone_back_at(paths: &Paths, doc: &str) -> Option<std::path::PathBuf> {
-    tisty_core::docs::resolve(&paths.data().join(tisty_core::history::GONE_BACK), doc).ok()
+    docs::resolve(&paths.data().join(history::GONE_BACK), doc).ok()
 }
 
 pub(super) fn went_back(paths: &Paths, doc: &str, from: &str, to: &str) {
@@ -123,8 +128,8 @@ pub(super) fn went_back(paths: &Paths, doc: &str, from: &str, to: &str) {
     };
     let prints = format!(
         "{}\n{}\n",
-        tisty_core::docs::print_of_text(from),
-        tisty_core::docs::print_of_text(to)
+        docs::print_of_text(from),
+        docs::print_of_text(to)
     );
     let kept = at
         .parent()
@@ -143,28 +148,21 @@ pub(super) fn went_back(paths: &Paths, doc: &str, from: &str, to: &str) {
 // A page write is settled after the call, so it is noted once its final body is known.
 pub(super) fn noted_if_gone_back(paths: &Paths, doc: &str, before: &str, said: &Value) {
     if said.pointer("/structuredContent/went_back_to").is_some()
-        && let Ok(now) = tisty_core::docs::read(&paths.docs(), doc)
+        && let Ok(now) = docs::read(&paths.docs(), doc)
     {
         went_back(paths, doc, before, &now);
     }
 }
 
 // Only the two bodies a going back moved between, the one standing and the one a step back, are its undo.
-pub(super) fn undoes_a_going_back(
-    paths: &Paths,
-    doc: &str,
-    now: &str,
-) -> Option<tisty_core::history::Before> {
+pub(super) fn undoes_a_going_back(paths: &Paths, doc: &str, now: &str) -> Option<history::Before> {
     let marked: Vec<String> = gone_back_at(paths, doc)
         .and_then(|at| std::fs::read_to_string(at).ok())?
         .lines()
         .map(str::to_string)
         .collect();
-    let back = tisty_core::history::back(paths.data(), doc)?;
-    let (standing, behind) = (
-        tisty_core::docs::print_of_text(now),
-        tisty_core::docs::print_of_text(&back.body),
-    );
+    let back = history::back(paths.data(), doc)?;
+    let (standing, behind) = (docs::print_of_text(now), docs::print_of_text(&back.body));
     let pair = marked == [standing.as_str(), behind.as_str()]
         || marked == [behind.as_str(), standing.as_str()];
     (standing != behind && pair && back.left.as_deref() == Some(standing.as_str())).then_some(back)
@@ -177,7 +175,7 @@ fn short(print: &str) -> &str {
 fn hand(state: &State, by: &DeviceId, via: Option<&str>, signed: Option<&str>) -> String {
     signed_by_another(state, by, signed).unwrap_or_else(|| {
         match (via, state.assistants.contains(by)) {
-            (Some(via), _) => tisty_core::agent::client_named(via),
+            (Some(via), _) => agent::client_named(via),
             (None, true) => "an assistant".to_string(),
             (None, false) => "the person".to_string(),
         }
@@ -208,7 +206,7 @@ pub(super) struct Row {
 }
 
 impl Row {
-    fn of(state: &State, machines: &Machines, one: &tisty_core::history::Row) -> Self {
+    fn of(state: &State, machines: &Machines, one: &history::Row) -> Self {
         Self {
             version: short(&one.print).to_string(),
             written: one.wrote.zip(one.device.as_ref()).map(|(at, by)| Written {
@@ -380,7 +378,7 @@ pub(super) fn listed(
         }
         None => String::new(),
     };
-    let nothing = match tisty_core::history::restore_point(paths.data(), &kept.file) {
+    let nothing = match history::restore_point(paths.data(), &kept.file) {
         Some(_) => format!(
             "No past version of {named} is listed on this machine, but the text before its last \
              write is kept as its step back: `doc_edit` (`mode: \"restore\"`) brings it back"
@@ -449,7 +447,7 @@ pub(super) fn read(
     kept_of.insert("lines".into(), json!(version.body.lines().count()));
     // A version never changes under a cursor, so its parts need no print sent back to join them.
     let mut args = args.clone();
-    args["print"] = json!(tisty_core::attach::printed(version.body.as_bytes()));
+    args["print"] = json!(attach::printed(version.body.as_bytes()));
     super::reading::by_parts(
         super::reading::Reading {
             body: &version.body,
@@ -533,7 +531,7 @@ pub(super) fn kept_here(
              this machine keeps, without `elsewhere`."
         )));
     }
-    let Some(body) = tisty_core::history::read(paths.data(), &kept.file, &one.print) else {
+    let Some(body) = history::read(paths.data(), &kept.file, &one.print) else {
         return Err(Refused::Tool(format!(
             "version {} of {named} could not be read back from this machine's history: it was \
              taken out a moment ago, or it is not text.",

@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use tisty_carrier::{Cloud, Hitch, Remote, Renew, Renewed, Secrets, Shared};
+use tisty_core::api::documents::attach;
 use tisty_core::config::{CloudAt, GOOGLE, ONEDRIVE, WEBDAV};
 use tisty_core::{Config, Paths};
 use tisty_session::knock::Door;
@@ -25,11 +26,7 @@ fn keys_of(paths: &Paths, cloud: &str) -> Result<Arc<dyn Secrets>, Hitch> {
 
 // A WebDAV account is a whole address, too long and too loose to name a file.
 fn scope_of(at: &CloudAt) -> String {
-    format!(
-        "{}-{}",
-        at.provider,
-        tisty_core::attach::printed(at.account.as_bytes())
-    )
+    format!("{}-{}", at.provider, attach::printed(at.account.as_bytes()))
 }
 
 pub fn home_of(paths: &Paths, at: &CloudAt) -> PathBuf {

@@ -1,3 +1,5 @@
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::view;
 use tisty_core::model::{LogId, StepId, Task};
 use tisty_core::{Paths, State};
 
@@ -16,7 +18,7 @@ pub(super) struct Said {
 }
 
 pub(super) fn newest_said(task: &Task, terms: &[String]) -> Option<Said> {
-    let unnamed = tisty_core::view::unnamed(task, terms);
+    let unnamed = view::unnamed(task, terms);
     if unnamed.is_empty() {
         return None;
     }
@@ -69,7 +71,7 @@ pub(super) fn newest_paper_line(
     terms: &[String],
     flat: Option<&str>,
 ) -> Option<String> {
-    let body = tisty_core::docs::read(&paths.docs(), file).ok()?;
+    let body = docs::read(&paths.docs(), file).ok()?;
     let (body, names_one_unseen) = match super::super::masking::masked(state, &body) {
         Some(masked) => (masked, true),
         None => (body, false),
@@ -87,7 +89,7 @@ pub(super) fn newest_paper_line(
         }
     }
     // The core's line is already flat, so a mask could no longer find what to cover in it.
-    best.map(|(_, _, line)| tisty_core::docs::bare(line))
+    best.map(|(_, _, line)| docs::bare(line))
         .or_else(|| flat.filter(|_| !names_one_unseen).map(str::to_string))
 }
 

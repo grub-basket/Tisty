@@ -1,6 +1,6 @@
 use serde_json::Value;
 use tisty_core::Pen;
-use tisty_core::history::RestorePoint;
+use tisty_core::api::documents::history::RestorePoint;
 use tisty_core::model::TaskId;
 use tisty_core::{Op, Paths, State, Store};
 
@@ -10,13 +10,21 @@ use super::super::task_notes::left_as_assistants;
 use super::super::{Refused, history, hitch, moved, opened, retold};
 use super::importing::{as_an_assistant, broken_rule};
 use super::reading::in_sight;
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::history;
+use tisty_core::api::tasks::assistant_notes;
+use tisty_core::api::tasks::paged;
+use tisty_core::api::tasks::stages;
+use tisty_core::api::tasks::step_pages;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::api::tasks::task_state;
 
 const WRITE_A_PAGE: [&str; 2] = ["doc_edit", "doc_edit_table"];
 
 pub(in crate::mcp) fn page_named(name: &str, args: &Value) -> Option<String> {
     let file = text(args, "doc")?;
-    (WRITE_A_PAGE.contains(&name) && tisty_core::task_docs::task_of_file(&file).is_some())
-        .then_some(file)
+    (WRITE_A_PAGE.contains(&name) && task_docs::task_of_file(&file).is_some()).then_some(file)
 }
 
 pub(in crate::mcp) fn page_written(name: &str, args: &Value) -> Option<String> {
@@ -37,7 +45,7 @@ pub(in crate::mcp) fn on_its_page(
     write: impl FnOnce() -> Result<Value, Refused>,
 ) -> Result<Value, Refused> {
     let (state, store) = opened(paths)?;
-    let state = match tisty_core::step_pages::step_owned(file)
+    let state = match step_pages::step_owned(file)
         .filter(|_| !state.docs.values().any(|one| one.file == file))
     {
         Some(_) if !bears => {
@@ -52,8 +60,8 @@ pub(in crate::mcp) fn on_its_page(
         }
         None => state,
     };
-    let Some(id) = tisty_core::task_docs::behind(&state).get(file).copied() else {
-        let before = tisty_core::docs::read(&paths.docs(), file).unwrap_or_default();
+    let Some(id) = task_docs::behind(&state).get(file).copied() else {
+        let before = docs::read(&paths.docs(), file).unwrap_or_default();
         let said = write()?;
         super::versions::noted_if_gone_back(paths, file, &before, &said);
         return Ok(said);
@@ -65,10 +73,10 @@ pub(in crate::mcp) fn on_its_page(
         return Err(history(task));
     }
     let root = paths.docs();
-    let before = tisty_core::docs::read(&root, file).map_err(hitch)?;
-    let point = tisty_core::history::restore_point(paths.data(), file);
+    let before = docs::read(&root, file).map_err(hitch)?;
+    let point = history::restore_point(paths.data(), file);
     let mut said = write()?;
-    let after = tisty_core::docs::read(&root, file).map_err(hitch)?;
+    let after = docs::read(&root, file).map_err(hitch)?;
     if after != before {
         let page = PageWrite {
             file,
@@ -78,19 +86,17 @@ pub(in crate::mcp) fn on_its_page(
         };
         let settled = settled(paths, id, &page)?;
         told_also(&mut said, &settled);
-        if tisty_core::task_state::section(&page.before)
-            != tisty_core::task_state::section(&page.after)
-        {
+        if task_state::section(&page.before) != task_state::section(&page.after) {
             crate::mcp::leading::stated(paths, id);
         }
-        if tisty_core::step_pages::step_owned(file).is_none() {
+        if step_pages::step_owned(file).is_none() {
             noted_as_assistants(paths, &page);
         }
-        let now = tisty_core::docs::read(&root, file).map_err(hitch)?;
+        let now = docs::read(&root, file).map_err(hitch)?;
         if now != page.after
             && let Some(print) = said.pointer_mut("/structuredContent/print")
         {
-            *print = Value::String(tisty_core::attach::printed(now.as_bytes()));
+            *print = Value::String(attach::printed(now.as_bytes()));
         }
         super::versions::noted_if_gone_back(paths, file, &page.before, &said);
     }
@@ -103,7 +109,7 @@ fn born(
     state: &State,
     mut store: Store,
     file: &str,
-    page: tisty_core::step_pages::StepPage,
+    page: step_pages::StepPage,
 ) -> Result<(), Refused> {
     let found = page.step(state).and_then(|step| {
         let turn = state.tasks.values().find(|one| one.step(step).is_some())?;
@@ -121,8 +127,8 @@ fn born(
     if task.folded() {
         return Err(Refused::Missing(no_document_called(state, file)));
     }
-    let owner = tisty_core::task_docs::owner(state, task.id);
-    if let Some(words) = tisty_core::task_docs::of(state, owner) {
+    let owner = task_docs::owner(state, task.id);
+    if let Some(words) = task_docs::of(state, owner) {
         in_sight(state, words, file)?;
         if state.shut(words.id) || state.held_away(words) {
             return Err(Refused::Tool(format!(
@@ -131,7 +137,7 @@ fn born(
             )));
         }
     }
-    let named = tisty_core::step_pages::step_page_named(state, task.id, step);
+    let named = step_pages::step_page_named(state, task.id, step);
     if named.as_deref() != Some(file) {
         return Err(Refused::Tool(format!(
             "the page of that step on {:?} is {}: write it by that name.",
@@ -139,7 +145,7 @@ fn born(
             named.unwrap_or_default()
         )));
     }
-    match tisty_core::step_pages::step_page_made(paths, &mut store, task.id, step).map_err(hitch)? {
+    match step_pages::step_page_made(paths, &mut store, task.id, step).map_err(hitch)? {
         Some(_) => Ok(()),
         None => Err(moved(task)),
     }
@@ -147,11 +153,11 @@ fn born(
 
 // Written by the page's name, an assistant's notes are still theirs when a digest sorts them.
 fn noted_as_assistants(paths: &Paths, page: &PageWrite) {
-    let section = tisty_core::assistant_notes::section;
+    let section = assistant_notes::section;
     if section(&page.before) != section(&page.after) {
         left_as_assistants(paths, page.file, &page.before, &page.after);
     }
-    let state = tisty_core::task_state::section;
+    let state = task_state::section;
     if state(&page.before) != state(&page.after) {
         super::super::task_state::left_as_assistant(paths, page.file, &page.before, &page.after);
     }
@@ -186,19 +192,18 @@ fn settled(paths: &Paths, id: TaskId, page: &PageWrite) -> Result<String, Refuse
             task.title
         )));
     }
-    if let Some(own) = tisty_core::step_pages::step_owned(page.file) {
+    if let Some(own) = step_pages::step_owned(page.file) {
         return match own.step_in(task) {
             Some(step) => step_written(&state, &mut store, task, step),
             None => Ok(String::new()),
         };
     }
-    let state_moved =
-        tisty_core::task_state::section(before) != tisty_core::task_state::section(after);
+    let state_moved = task_state::section(before) != task_state::section(after);
     if state_moved && let Err(refused) = crate::mcp::leading::may_state(paths, id, &task.title) {
         undone(paths, &state, &mut store, page)?;
         return Err(refused);
     }
-    let mut ops = tisty_core::stages::reconciled(task, Some(before), after);
+    let mut ops = stages::reconciled(task, Some(before), after);
     if let Some(why) = broken_rule(task, &ops) {
         undone(paths, &state, &mut store, page)?;
         return Err(Refused::Tool(format!(
@@ -207,7 +212,7 @@ fn settled(paths: &Paths, id: TaskId, page: &PageWrite) -> Result<String, Refuse
             task.title
         )));
     }
-    ops.extend(tisty_core::paged::paged(id, before, after));
+    ops.extend(paged::paged(id, before, after));
     let ops: Vec<Op> = ops
         .into_iter()
         .filter_map(|op| as_an_assistant(&state, task, op))
@@ -238,7 +243,7 @@ fn settled(paths: &Paths, id: TaskId, page: &PageWrite) -> Result<String, Refuse
     }
     let (state, mut store) = opened(paths)?;
     if let Some(task) = state.tasks.get(&id) {
-        let ticked = tisty_core::stages::ticked(task, after);
+        let ticked = stages::ticked(task, after);
         put_back(paths, &state, &mut store, page.file, after, &ticked)?;
     }
     Ok(format!(
@@ -251,11 +256,11 @@ fn settled(paths: &Paths, id: TaskId, page: &PageWrite) -> Result<String, Refuse
 
 // A step with notes or records outlives its box, so a box taken off it comes back on the page.
 fn kept_boxes(task: &tisty_core::Task, before: &str, after: &str) -> Vec<String> {
-    let now: Vec<tisty_core::model::StepId> = tisty_core::stages::shown(task, after)
+    let now: Vec<tisty_core::model::StepId> = stages::shown(task, after)
         .into_iter()
         .map(|(step, _)| step)
         .collect();
-    tisty_core::stages::shown(task, before)
+    stages::shown(task, before)
         .into_iter()
         .map(|(step, _)| step)
         .filter(|step| !now.contains(step) && task.step_kept(*step))
@@ -274,7 +279,7 @@ fn boxes_back(
     }
     let (state, mut store) = opened(paths)?;
     if let Some(task) = state.tasks.get(&id) {
-        let ticked = tisty_core::stages::ticked(task, &page.after);
+        let ticked = stages::ticked(task, &page.after);
         put_back(paths, &state, &mut store, page.file, &page.after, &ticked)?;
     }
     Ok(kept_told(kept))
@@ -303,7 +308,7 @@ fn step_written(
     let op = Op::TaskPaged {
         id,
         d: tisty_core::event::Paged {
-            section: tisty_core::paged::step_section(step),
+            section: paged::step_section(step),
             change: tisty_core::event::PageChange::Written,
         },
     };
@@ -333,7 +338,7 @@ fn undone(
 ) -> Result<(), Refused> {
     let back = put_back(paths, state, store, page.file, &page.after, &page.before)?;
     if back && let Some(point) = &page.point {
-        tisty_core::history::set_restore_point(paths.data(), page.file, point).map_err(hitch)?;
+        history::set_restore_point(paths.data(), page.file, point).map_err(hitch)?;
     }
     Ok(())
 }
@@ -350,9 +355,8 @@ fn put_back(
     if left == body {
         return Ok(true);
     }
-    let whole =
-        tisty_core::docs::rewrite_if(&paths.docs(), &crate::mcp::writing(paths), file, left, body)
-            .map_err(hitch)?;
+    let whole = docs::rewrite_if(&paths.docs(), &crate::mcp::writing(paths), file, left, body)
+        .map_err(hitch)?;
     match whole {
         Some(whole) => retold(state, store, file, &whole).map(|()| true),
         None => Ok(false),

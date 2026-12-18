@@ -3,7 +3,8 @@
 
 use std::collections::HashSet;
 use std::sync::{Mutex, PoisonError};
-use tisty_core::herald::{Due, Happening};
+use tisty_core::api::tasks::herald;
+use tisty_core::api::tasks::herald::{Due, Happening};
 use tisty_core::witness::{self, Fact, channel};
 
 // Windows lets a booked toast go once the machine was off five minutes past its hour.
@@ -58,7 +59,7 @@ pub fn ahead(
     urgent: bool,
 ) -> Vec<Ring> {
     rings(
-        tisty_core::herald::coming(state, now, here, most),
+        herald::coming(state, now, here, most),
         heading,
         heard,
         urgent,

@@ -8,6 +8,7 @@ use tisty_core::{Paths, State};
 use super::asked::text;
 use super::jsonrpc::told;
 use super::{Refused, hitch};
+use tisty_core::api::documents::docs;
 
 const REWRITE_KEYS: &[&str] = &["mode", "doc", "content", "print", "keep_compaction"];
 const PATCH_KEYS: &[&str] = &[
@@ -53,7 +54,7 @@ impl Asked<'_> {
     }
 
     fn printed(&self) -> String {
-        tisty_core::docs::print_of_text(self.base())
+        docs::print_of_text(self.base())
     }
 }
 
@@ -113,7 +114,7 @@ pub(super) fn proposed(
              back or unlock it in the window, then propose your change again."
         )));
     }
-    let approved = tisty_core::docs::read(&paths.docs(), file).map_err(hitch)?;
+    let approved = docs::read(&paths.docs(), file).map_err(hitch)?;
     let asked = Asked {
         args,
         named,
@@ -135,7 +136,7 @@ pub(super) fn proposed(
     }
     let proposal = mended.text;
     agents::proposable(&asked.approved, &proposal).map_err(|why| unfit(&asked.named, why))?;
-    let print = tisty_core::docs::print_of_text(&proposal);
+    let print = docs::print_of_text(&proposal);
     let said = match (proposal == asked.approved, asked.pending) {
         (true, Some(waiting)) => Some(Proposal {
             body: None,
@@ -147,7 +148,7 @@ pub(super) fn proposed(
         (false, Some(waiting)) if waiting.print == print => None,
         (false, _) => Some(Proposal {
             body: Some(proposal.clone()),
-            base: Some(tisty_core::docs::print_of_text(&asked.approved)),
+            base: Some(docs::print_of_text(&asked.approved)),
             settles: None,
             taken: false,
         }),
@@ -230,7 +231,7 @@ fn lines_replaced(asked: &Asked, base: &str) -> Result<String, Refused> {
         return Err(super::sectioned::moved_under_you(&asked.named, section));
     }
     let (from, to) = match &section {
-        Some(section) => tisty_core::docs::section_lines(base, section.at).ok_or_else(|| {
+        Some(section) => docs::section_lines(base, section.at).ok_or_else(|| {
             Refused::Tool(format!("{} has no section {}.", asked.named, section.at))
         })?,
         None => (
@@ -271,8 +272,8 @@ fn lines_replaced(asked: &Asked, base: &str) -> Result<String, Refused> {
     };
     Ok(format!(
         "{}{tail}{}",
-        tisty_core::docs::lines_between(base, 1, from - 1),
-        tisty_core::docs::lines_between(base, to + 1, last)
+        docs::lines_between(base, 1, from - 1),
+        docs::lines_between(base, to + 1, last)
     ))
 }
 
@@ -288,11 +289,13 @@ fn printed_as(asked: &Asked) -> Result<(), Refused> {
         return Ok(());
     }
     let told = match asked.pending {
-        Some(one) if said == tisty_core::docs::print_of_text(&asked.approved) => format!(
-            "that `print` is the approved text of {}, but a proposal already waits on top of it, \
+        Some(one) if said == docs::print_of_text(&asked.approved) => {
+            format!(
+                "that `print` is the approved text of {}, but a proposal already waits on top of it, \
              with the print {}. Build on that proposal: `workspace_read` with this `doc` hands it back.",
-            asked.named, one.print
-        ),
+                asked.named, one.print
+            )
+        }
         _ => format!(
             "{} does not read as it did at that `print`, so nothing was proposed. {}",
             asked.named,

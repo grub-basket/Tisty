@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use tisty_core::Paths;
-use tisty_core::local_git::{BASES, ran};
+use tisty_core::api::mcp::local_git::{BASES, ran};
 use tisty_core::model::{RecordKind, Task, TaskId};
 
 use super::call::{self, Call};

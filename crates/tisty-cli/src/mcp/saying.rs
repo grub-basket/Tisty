@@ -8,10 +8,12 @@ use super::asked::text;
 use super::chores::{seen_task, still_in_sight};
 use super::jsonrpc::told;
 use super::{Refused, history, hitch, moved, opened, unticked, when};
+use tisty_core::api::tasks::mother::{self, Unpublished};
 use tisty_core::model::{Record, RecordKind, RecordStage, Task};
-use tisty_core::mother::{self, Unpublished};
 
 use git_label::{AS_OF, Looked, Read, Unread};
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::record_link;
 
 #[path = "git_label.rs"]
 pub(crate) mod git_label;
@@ -60,7 +62,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
             false => already
                 .via
                 .as_deref()
-                .map(tisty_core::agent::client_named)
+                .map(agent::client_named)
                 .unwrap_or_else(|| "an assistant".to_string()),
         };
         return Err(Refused::Tool(format!(
@@ -462,7 +464,7 @@ fn unrecorded(
     let Some(pr) = pr.map(str::trim).filter(|one| !one.is_empty()) else {
         return branch_unrecorded(state, task, branch);
     };
-    let asked = tisty_core::record_link::read(pr);
+    let asked = record_link::read(pr);
     let repo = asked.as_ref().and_then(|link| link.repo.clone());
     let (named_repo, after_hash) = match pr.rsplit_once('#') {
         Some((repo, number)) if !repo.is_empty() && !repo.contains("://") => (Some(repo), number),
@@ -470,7 +472,7 @@ fn unrecorded(
     };
     let repo = repo.or_else(|| {
         named_repo.and_then(|named| {
-            tisty_core::record_link::read(&format!("https://github.com/{named}/pull/0"))
+            record_link::read(&format!("https://github.com/{named}/pull/0"))
                 .and_then(|link| link.repo)
         })
     });
@@ -485,7 +487,7 @@ fn unrecorded(
         .flat_map(|one| one.records.iter())
         .filter(|one| one.kind == tisty_core::model::RecordKind::Pr)
         .filter_map(|one| one.url.as_deref())
-        .filter_map(tisty_core::record_link::read)
+        .filter_map(record_link::read)
         .any(|link| {
             number.is_some()
                 && link.number == number
@@ -544,8 +546,8 @@ fn landed(args: &Value, key: &str) -> Result<Option<String>, Refused> {
         true => format!("https://{said}"),
         false => said.clone(),
     };
-    if tisty_core::record_link::names_someone(&linked) {
-        let bare = tisty_core::record_link::without_someone(&linked);
+    if record_link::names_someone(&linked) {
+        let bare = record_link::without_someone(&linked);
         let bare = match schemeless {
             true => bare.trim_start_matches("https://").to_string(),
             false => bare,

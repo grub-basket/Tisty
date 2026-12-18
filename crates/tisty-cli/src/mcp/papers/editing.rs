@@ -13,6 +13,8 @@ use super::super::{
     link_for_the_person, loose_words, named_twice, nearest, opened, raw, retold, twice_words, when,
     with_echo, wrapped, written_name, written_title,
 };
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
 
 /// The document opened for an edit, refused when it is put away, waits on a compaction or is locked.
 pub(super) fn writable(
@@ -88,8 +90,7 @@ fn written_since(
 /// A passage inside a fence is code, and one inside the front matter is the document's own
 /// fields: `new` goes in as sent, never read as prose, so a `with_task:` id stays an id.
 pub(in crate::mcp) fn edit_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
-    let body =
-        text(args, "doc").and_then(|which| tisty_core::docs::read(&paths.docs(), &which).ok());
+    let body = text(args, "doc").and_then(|which| docs::read(&paths.docs(), &which).ok());
     if body.is_some_and(|body| kept_as_sent(&body, args)) {
         return edited(paths, args, None);
     }
@@ -117,11 +118,11 @@ fn kept_as_sent(body: &str, args: &Value) -> bool {
 
 /// The passage sits wholly in one fence's code, and `new` brings no fence mark that would shut it.
 fn in_a_fence(body: &str, args: &Value) -> bool {
-    let mut fence = tisty_core::docs::fencing();
+    let mut fence = docs::fencing();
     if raw(args, "new").is_some_and(|new| new.lines().any(&mut fence)) {
         return false;
     }
-    passage(body, args).is_some_and(|(from, to)| tisty_core::docs::fenced_between(body, from, to))
+    passage(body, args).is_some_and(|(from, to)| docs::fenced_between(body, from, to))
 }
 
 /// The passage sits wholly in the front matter, its `---` lines included, and `new` brings as
@@ -230,7 +231,7 @@ fn edited(
     }
 
     let (old, new) = (&old.replace('\r', ""), &new.replace('\r', ""));
-    let before = tisty_core::docs::read(&paths.docs(), &which).unwrap_or_default();
+    let before = docs::read(&paths.docs(), &which).unwrap_or_default();
     // The window may have written between the look at the passage and this read.
     if as_sent && !kept_as_sent(&before, args) {
         return Err(Refused::Tool(format!(
@@ -247,7 +248,7 @@ fn edited(
                 && before.matches(turned.as_str()).count() == 1
         });
     let old = turned_old.as_ref().unwrap_or(old);
-    let (as_old, as_new) = tisty_core::docs::as_written(&before, old, new);
+    let (as_old, as_new) = docs::as_written(&before, old, new);
     if before.matches(as_old.as_str()).count() == 1 {
         let after = before.replacen(as_old.as_str(), &as_new, 1);
         if let Some(start) = before.find(as_old.as_str())
@@ -267,17 +268,19 @@ fn edited(
         super::super::ideas::keeps_every_idea(&state, &which, &before, &after)?;
         super::super::diary::body_kept(&before, &after)?;
     }
-    let made = tisty_core::docs::edit(&paths.docs(), &crate::mcp::writing(paths), &which, old, new)
-        .map_err(|e| match e {
-            tisty_core::Error::DocumentTooBig { limit, .. } => Refused::Tool(format!(
-                "that would take the document past the {limit} bytes Tisty can open."
-            )),
-            other => hitch(other),
+    let made =
+        docs::edit(&paths.docs(), &crate::mcp::writing(paths), &which, old, new).map_err(|e| {
+            match e {
+                tisty_core::Error::DocumentTooBig { limit, .. } => Refused::Tool(format!(
+                    "that would take the document past the {limit} bytes Tisty can open."
+                )),
+                other => hitch(other),
+            }
         })?;
 
     match made {
-        tisty_core::docs::Change::Missing => Err(Refused::Tool({
-            let body = tisty_core::docs::read(&paths.docs(), &which).unwrap_or_default();
+        docs::Change::Missing => Err(Refused::Tool({
+            let body = docs::read(&paths.docs(), &which).unwrap_or_default();
             let since = written_since(&state, &store, &which, args);
             match nearest(&body, old) {
                 Some((line, near)) => format!(
@@ -306,15 +309,15 @@ fn edited(
                 ),
             }
         })),
-        tisty_core::docs::Change::TheLot => Err(Refused::Tool(format!(
+        docs::Change::TheLot => Err(Refused::Tool(format!(
             "that `old` is the whole of {named}, which `doc_edit` (`mode: \"patch\"`) will not \
              take: a passage it cannot tell from the document is a rewrite wearing an edit's \
              clothes. Nothing was changed. Edit the passage that differs, or replace the body \
              with `doc_edit` (`mode: \"rewrite\"`), naming {named} and the `print` `workspace_read` \
              gave you."
         ))),
-        tisty_core::docs::Change::Twice(many) => Err(Refused::Tool({
-            let body = tisty_core::docs::read(&paths.docs(), &which).unwrap_or_default();
+        docs::Change::Twice(many) => Err(Refused::Tool({
+            let body = docs::read(&paths.docs(), &which).unwrap_or_default();
             let at = where_over(&body, old);
             format!(
                 "that `old` fits {many} places in {named}, and Tisty will not choose for you, \
@@ -326,7 +329,7 @@ fn edited(
                     .join(", ")
             )
         })),
-        tisty_core::docs::Change::Made { was, whole } => {
+        docs::Change::Made { was, whole } => {
             let loose = left_loose(&state, &which, &was, &whole);
             let twice = named_twice(&state, &which, &whole);
             let settled = retold(&state, &mut store, &which, &whole).is_ok();
@@ -359,7 +362,7 @@ fn edited(
                         "lines": whole.lines().count(),
                         "grew": grew(&was, &whole),
                         "loose": loose,
-                        "print": tisty_core::attach::printed(whole.as_bytes()),
+                        "print": attach::printed(whole.as_bytes()),
                     }),
                     args,
                     &was,

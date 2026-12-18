@@ -7,6 +7,9 @@ use super::super::chores::seen_task;
 use super::super::jsonrpc::mirrored;
 use super::super::{Refused, opened};
 use super::SIFTS;
+use tisty_core::api::tasks::mother;
+use tisty_core::api::tasks::task_state;
+use tisty_core::api::tasks::up_next;
 
 const PARTS_BY_DEFAULT: u64 = 50;
 const PARTS_AT_MOST: u64 = 100;
@@ -52,7 +55,7 @@ pub(super) fn asked(args: &Value) -> bool {
 }
 
 pub(super) fn stage(task: &Task, state_line: Option<&str>) -> Stage {
-    if state_line.is_some_and(tisty_core::task_state::blocked) {
+    if state_line.is_some_and(task_state::blocked) {
         return Stage::Blocked;
     }
     if task.resolved.is_some() {
@@ -60,8 +63,8 @@ pub(super) fn stage(task: &Task, state_line: Option<&str>) -> Stage {
     }
     let count = task.step_count();
     // A part worked only through notes or records reads as begun, as its mother's index says.
-    let written = task.part_of.is_some()
-        && tisty_core::mother::part_stage(task) == tisty_core::model::StepStage::Doing;
+    let written =
+        task.part_of.is_some() && mother::part_stage(task) == tisty_core::model::StepStage::Doing;
     match count.done + count.said > 0 || state_line.is_some() || written {
         true => Stage::UnderWay,
         false => Stage::NotStarted,
@@ -69,7 +72,7 @@ pub(super) fn stage(task: &Task, state_line: Option<&str>) -> Stage {
 }
 
 pub(super) fn state_line(paths: &Paths, state: &State, task: &Task) -> Option<String> {
-    tisty_core::task_state::first_line(paths, state, task)
+    task_state::first_line(paths, state, task)
 }
 
 pub(in crate::mcp) struct Progress {
@@ -78,7 +81,7 @@ pub(in crate::mcp) struct Progress {
     up_next: Option<String>,
     open: bool,
     state: Option<String>,
-    old: Option<tisty_core::task_state::Since>,
+    old: Option<task_state::Since>,
 }
 
 pub(in crate::mcp) fn progress(paths: &Paths, state: &State, task: &Task) -> Progress {
@@ -86,13 +89,12 @@ pub(in crate::mcp) fn progress(paths: &Paths, state: &State, task: &Task) -> Pro
     Progress {
         stage: stage(task, line.as_deref()),
         count: task.step_count(),
-        up_next: tisty_core::up_next::up_next_step(state, task).map(|step| match step.open() {
+        up_next: up_next::up_next_step(state, task).map(|step| match step.open() {
             true => cut(step.text.trim()),
             false => format!("{} (ticked)", cut(step.text.trim())),
         }),
         open: task.steps.iter().any(|step| step.open()),
-        old: tisty_core::task_state::since(state, task)
-            .filter(|since| line.is_some() && since.old()),
+        old: task_state::since(state, task).filter(|since| line.is_some() && since.old()),
         state: line,
     }
 }
@@ -202,7 +204,7 @@ fn cut(step: &str) -> String {
     }
 }
 
-pub(in crate::mcp) use tisty_core::task_state::last_moved;
+pub(in crate::mcp) use tisty_core::api::tasks::task_state::last_moved;
 
 pub(in crate::mcp) fn view(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let (state, _) = opened(paths)?;

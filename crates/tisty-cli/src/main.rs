@@ -11,6 +11,7 @@ mod run_hook;
 use std::process::ExitCode;
 
 use i18n::Lang;
+use tisty_core::api::syncing::moving;
 
 pub const EXIT_ERROR: u8 = 1;
 
@@ -75,7 +76,7 @@ fn served() -> ExitCode {
             let lang = spoken();
             let said = match e.downcast_ref::<tisty_core::Error>() {
                 Some(tisty_core::Error::UnsupportedVersion { version, .. })
-                    if *version == tisty_core::moving::FENCE_VERSION =>
+                    if *version == moving::FENCE_VERSION =>
                 {
                     lang.get("store-moved").to_string()
                 }

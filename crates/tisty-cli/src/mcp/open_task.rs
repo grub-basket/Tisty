@@ -3,6 +3,9 @@ use tisty_core::model::{Task, TaskId};
 use tisty_core::{Config, Paths, State};
 
 use super::jsonrpc::with_ask;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::api::tasks::task_state;
+use tisty_core::api::tasks::up_next;
 
 // Long enough that reading around a task before starting it is never taken for work done on it.
 const QUIET_FOR_SECONDS: i64 = 600;
@@ -24,9 +27,7 @@ pub(super) fn aimed(args: &Value) -> Option<TaskId> {
         return task.trim().parse().ok();
     }
     let doc = args.get("doc").and_then(Value::as_str)?.trim();
-    doc.parse()
-        .ok()
-        .or_else(|| tisty_core::task_docs::task_of_file(doc))
+    doc.parse().ok().or_else(|| task_docs::task_of_file(doc))
 }
 
 pub(super) fn touch(name: &str, aimed: Option<TaskId>, writes: bool, said: &Value) -> Touch {
@@ -292,7 +293,7 @@ pub(super) fn question(state: &State, task: &Task, due: &Due) -> Option<Value> {
                 0 => String::new(),
                 n => format!(", {n} discarded"),
             },
-            tisty_core::up_next::up_next_step(state, task)
+            up_next::up_next_step(state, task)
                 .map(|step| {
                     let ticked = if step.open() { "" } else { " (ticked)" };
                     format!(", up next {:?}{ticked}", cut(step.text.trim()))
@@ -300,7 +301,7 @@ pub(super) fn question(state: &State, task: &Task, due: &Due) -> Option<Value> {
                 .unwrap_or_default()
         ),
     };
-    let stale = match tisty_core::task_state::since(state, task) {
+    let stale = match task_state::since(state, task) {
         Some(since) if since.steps => "; its state is older than its steps",
         _ => "",
     };

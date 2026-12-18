@@ -6,6 +6,11 @@ use tisty_core::{Op, Paths, State, Store};
 use super::super::mistaken::no_document_called;
 use super::super::{Refused, doc_named, hitch, opened};
 use super::writing::over_again;
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::history;
+use tisty_core::api::links::refs;
+use tisty_core::api::tasks::task_docs;
 
 fn flag(args: &Value, key: &str) -> bool {
     args.get(key).and_then(Value::as_bool).unwrap_or(false)
@@ -43,7 +48,7 @@ pub(super) fn subject_free(state: &State, args: &Value, body: &str) -> Result<()
     if flag(args, "anyway") {
         return Ok(());
     }
-    let wanted = tisty_core::text::subject(&tisty_core::docs::titled(body));
+    let wanted = tisty_core::text::subject(&docs::titled(body));
     if wanted.is_empty() {
         return Ok(());
     }
@@ -78,12 +83,12 @@ pub(super) fn correcting(paths: &Paths, kept: &Kept, args: &Value) -> Option<Ori
         return None;
     }
     let first = kept.compacted.as_ref()?;
-    let now = tisty_core::docs::read(&paths.docs(), &kept.file).ok()?;
+    let now = docs::read(&paths.docs(), &kept.file).ok()?;
     if !first.still_last(&now) {
         return None;
     }
-    let body = tisty_core::history::back(paths.data(), &kept.file)?.body;
-    let print = Some(tisty_core::attach::printed(body.as_bytes()));
+    let body = history::back(paths.data(), &kept.file)?.body;
+    let print = Some(attach::printed(body.as_bytes()));
     match &first.before {
         Some(before) if Some(before) != print.as_ref() => None,
         _ => Some(Original { body, print }),
@@ -113,13 +118,13 @@ pub(super) fn compacted(
     let id = kept.id;
     let was = match &first {
         Some(one) => one.body.clone(),
-        None => tisty_core::docs::read(&paths.docs(), which).map_err(hitch)?,
+        None => docs::read(&paths.docs(), which).map_err(hitch)?,
     };
     unsaid(state, kept, &was, body)?;
     let mut said = over_again(paths, args, state, store, which, body)?;
-    let whole = tisty_core::docs::read(&paths.docs(), which).unwrap_or_else(|_| body.to_string());
+    let whole = docs::read(&paths.docs(), which).unwrap_or_else(|_| body.to_string());
     if let Some(one) = &first
-        && let Err(e) = tisty_core::history::keep_back(paths.data(), which, &one.body, &whole)
+        && let Err(e) = history::keep_back(paths.data(), which, &one.body, &whole)
     {
         tisty_core::witness::warn(
             tisty_core::witness::channel::DOOR,
@@ -127,10 +132,10 @@ pub(super) fn compacted(
             &[("code", tisty_core::witness::Fact::Code(e.coded()))],
         );
     }
-    let print = Some(tisty_core::attach::printed(whole.as_bytes()));
+    let print = Some(attach::printed(whole.as_bytes()));
     let before = match first {
         Some(one) => one.print,
-        None => Some(tisty_core::attach::printed(was.as_bytes())),
+        None => Some(attach::printed(was.as_bytes())),
     };
     // The body is already rewritten, so a mark that fails to land must not read as a write that did not happen.
     if let Err(e) = store.write_one(Op::DocCompacted { id, print, before }) {
@@ -147,7 +152,7 @@ pub(super) fn compacted(
     let dropped = dropped(&was, &whole);
     let unlinked = unlinked(&was, &whole);
     let (before, after) = (was.chars().count(), whole.chars().count());
-    let title = tisty_core::docs::titled(&whole);
+    let title = docs::titled(&whole);
     let more = format!(
         " Compacted from {before} to {after} characters; the window shows the person that you \
          did, with one click to undo, and `doc_edit` (`mode: \"restore\"`) brings the old body \
@@ -204,11 +209,11 @@ fn unsaid(state: &State, kept: &Kept, was: &str, body: &str) -> Result<(), Refus
         .pages_of(kept.id)
         .into_iter()
         .filter(|one| one.flagged.is_none())
-        .map(|one| format!("{}{}", tisty_core::refs::DOC, one.file))
+        .map(|one| format!("{}{}", refs::DOC, one.file))
         .collect();
     // A link to nothing, or to a document marked in this same pass, already has its trace.
     let settled = |target: &str| -> bool {
-        let Some(file) = target.strip_prefix(tisty_core::refs::DOC) else {
+        let Some(file) = target.strip_prefix(refs::DOC) else {
             return false;
         };
         let file = file.split(['#', '?']).next().unwrap_or(file);
@@ -256,9 +261,9 @@ fn unsaid(state: &State, kept: &Kept, was: &str, body: &str) -> Result<(), Refus
 fn mentioned(body: &str, target: &str) -> bool {
     body.contains(target)
         || target
-            .strip_prefix(tisty_core::refs::DOC)
+            .strip_prefix(refs::DOC)
             .is_some_and(|file| body.contains(file))
-        || tisty_core::attach::leaf_of(target).is_some_and(|leaf| body.contains(leaf))
+        || attach::leaf_of(target).is_some_and(|leaf| body.contains(leaf))
 }
 
 // The lines naming its pages come back by themselves, so only other links can be lost.
@@ -266,7 +271,7 @@ pub(super) fn links_lost(state: &State, kept: &Kept, was: &str, body: &str) -> V
     let pages: Vec<String> = state
         .pages_of(kept.id)
         .into_iter()
-        .map(|one| format!("{}{}", tisty_core::refs::DOC, one.file))
+        .map(|one| format!("{}{}", refs::DOC, one.file))
         .collect();
     let mut gone = unlinked(was, body);
     gone.extend(dropped(was, body));
@@ -286,10 +291,10 @@ fn unlinked(was: &str, whole: &str) -> Vec<String> {
 
 fn gone_from(was: &str, whole: &str, files: bool) -> Vec<String> {
     let named = |body: &str| -> Vec<String> {
-        tisty_core::refs::extract(body)
+        refs::extract(body)
             .into_iter()
             .map(|one| one.target)
-            .filter(|one| tisty_core::attach::names_an_attachment(one) == files)
+            .filter(|one| attach::names_an_attachment(one) == files)
             .collect()
     };
     let now = named(whole);
@@ -316,8 +321,8 @@ pub(super) fn page_to_restore(paths: &Paths, which: &str) -> Result<(String, boo
             task.title
         )));
     }
-    let owner = tisty_core::task_docs::owner(&state, id);
-    match tisty_core::task_docs::of(&state, owner) {
+    let owner = task_docs::owner(&state, id);
+    match task_docs::of(&state, owner) {
         Some(page) => Ok((page.file.clone(), true)),
         None => Err(Refused::Tool(format!(
             "{:?} has no page yet, so there is nothing to put back.",
@@ -327,8 +332,8 @@ pub(super) fn page_to_restore(paths: &Paths, which: &str) -> Result<(String, boo
 }
 
 pub(super) fn only_the_notes(now: &str, was: &str) -> Result<(), Refused> {
-    use tisty_core::assistant_notes::outside;
-    match tisty_core::docs::unchanged(&outside(now), &outside(was)) {
+    use tisty_core::api::tasks::assistant_notes::outside;
+    match docs::unchanged(&outside(now), &outside(was)) {
         true => Ok(()),
         false => Err(Refused::Tool(
             "going back on a task's page reaches only the assistant's notes, and what is kept \
@@ -386,7 +391,7 @@ pub(in crate::mcp) fn released(
 }
 
 fn live(state: &State, target: &str) -> bool {
-    let Some(file) = target.strip_prefix(tisty_core::refs::DOC) else {
+    let Some(file) = target.strip_prefix(refs::DOC) else {
         return true;
     };
     let file = file.split(['#', '?']).next().unwrap_or(file);

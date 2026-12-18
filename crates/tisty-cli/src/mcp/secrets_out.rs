@@ -1,5 +1,5 @@
 use serde_json::Value;
-use tisty_core::secrets_out::{Cut, all_cut, links_cut};
+use tisty_core::api::sharing::secrets_out::{Cut, all_cut, links_cut};
 
 const NESTED: [&str; 2] = ["tasks", "parts"];
 

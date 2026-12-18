@@ -1,7 +1,7 @@
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use tisty_core::hook_table::{Entry, Kind};
+use tisty_core::api::mcp::hook_table::{Entry, Kind};
 
 const CLAUDE_PLUGIN: &str = "node \"${CLAUDE_PLUGIN_ROOT}/server/hook.mjs\"";
 const GEMINI_EXTENSION: &str =

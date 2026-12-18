@@ -21,6 +21,12 @@ use tisty_core::{Paths, State, Store};
 
 use super::Refused;
 use super::asked::text;
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::links::links;
+use tisty_core::api::links::refs;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::task_docs;
 
 pub(super) const FOLDERS_AT_MOST: usize = 64;
 
@@ -37,8 +43,8 @@ pub(super) fn same_print(said: &str, now: &str) -> bool {
 
 pub(super) fn widened_print(paths: &Paths, which: &str, said: &str) -> String {
     let said = said.trim();
-    let now = tisty_core::docs::read(&paths.docs(), which)
-        .map(|body| tisty_core::attach::printed(body.as_bytes()))
+    let now = docs::read(&paths.docs(), which)
+        .map(|body| attach::printed(body.as_bytes()))
         .unwrap_or_default();
     match same_print(said, &now) {
         true => now,
@@ -51,7 +57,7 @@ pub(super) fn nothing_there(asked: &std::path::Path) -> bool {
     if asked.exists() {
         return false;
     }
-    let roots = tisty_core::agent::reachable();
+    let roots = agent::reachable();
     asked
         .ancestors()
         .skip(1)
@@ -125,7 +131,7 @@ pub(super) fn reachable_or(
     asked: &std::path::Path,
     doing: &str,
 ) -> Result<std::path::PathBuf, Refused> {
-    tisty_core::agent::may_reach(asked, paths).map_err(|_| {
+    agent::may_reach(asked, paths).map_err(|_| {
         if nothing_there(asked) {
             return Refused::Tool(format!(
                 "nothing is at {said:?}, so nothing was done. Check the name and the folder: \
@@ -135,7 +141,7 @@ pub(super) fn reachable_or(
         Refused::Tool(format!(
             "{said:?} is not somewhere an assistant may {doing}. Those are the person's {} \
              folders, and the temporary folder.",
-            tisty_core::agent::reachable()
+            agent::reachable()
                 .iter()
                 .skip(1)
                 .filter_map(|one| one
@@ -155,7 +161,7 @@ pub(super) fn pointed_from(
     paths: &Paths,
     state: &State,
     which: &str,
-    base: Option<&tisty_core::links::Brain>,
+    base: Option<&links::Brain>,
 ) -> Vec<String> {
     let citing = base.and_then(|base| base.pointing_at(which).ok().flatten());
     match citing {
@@ -165,7 +171,7 @@ pub(super) fn pointed_from(
 }
 
 // A task's links live on its page, which is where the person would see one left hanging.
-fn linked_from(state: &State, which: &str, citing: Vec<tisty_core::links::Citing>) -> Vec<String> {
+fn linked_from(state: &State, which: &str, citing: Vec<links::Citing>) -> Vec<String> {
     let by_file: std::collections::HashMap<&str, &tisty_core::model::Kept> = state
         .docs
         .values()
@@ -176,8 +182,8 @@ fn linked_from(state: &State, which: &str, citing: Vec<tisty_core::links::Citing
         .filter_map(|one| {
             let kept = match one.id.parse::<tisty_core::TaskId>() {
                 Ok(task) if one.kind == "task" => {
-                    let owner = tisty_core::task_docs::owner(state, task);
-                    tisty_core::task_docs::of(state, owner)?
+                    let owner = task_docs::owner(state, task);
+                    task_docs::of(state, owner)?
                 }
                 _ => by_file.get(one.id.as_str()).copied()?,
             };
@@ -200,7 +206,7 @@ fn walked_to(paths: &Paths, state: &State, which: &str) -> Vec<String> {
     // Only a body with a link or a picture in it can be pointing anywhere, and the cards say
     // which those are without reading one byte of the rest.
     let held = tisty_core::cache::Cache::open(paths.cache()).ok().flatten();
-    let cards = tisty_core::docs::cards_of(&paths.docs(), held.as_ref(), &named);
+    let cards = docs::cards_of(&paths.docs(), held.as_ref(), &named);
     let mut found: Vec<String> = named
         .into_iter()
         .filter(|one| {
@@ -211,11 +217,11 @@ fn walked_to(paths: &Paths, state: &State, which: &str) -> Vec<String> {
         .filter(|one| {
             // Pointing at a document is any reference to it, card or mention alike: this answers
             // what would be left hanging, not what reads it as a chapter.
-            tisty_core::docs::read(&paths.docs(), one)
+            docs::read(&paths.docs(), one)
                 .map(|body| {
-                    tisty_core::refs::extract(&body)
+                    refs::extract(&body)
                         .iter()
-                        .filter_map(|one| tisty_core::refs::doc_aimed(&one.target))
+                        .filter_map(|one| refs::doc_aimed(&one.target))
                         .any(|(at, _)| at == which)
                 })
                 .unwrap_or(false)
@@ -276,11 +282,11 @@ pub(super) fn named_anew(
     page: &str,
     whole: &str,
 ) -> String {
-    let title = tisty_core::docs::titled(whole);
-    let Some(up) = tisty_core::docs::book_to_relabel(state, page, &title) else {
+    let title = docs::titled(whole);
+    let Some(up) = docs::book_to_relabel(state, page, &title) else {
         return String::new();
     };
-    let Ok(Some(now)) = tisty_core::docs::relabel_page(
+    let Ok(Some(now)) = docs::relabel_page(
         &paths.docs(),
         &crate::mcp::writing(paths),
         &up.file,
@@ -295,7 +301,7 @@ pub(super) fn named_anew(
     };
     format!(
         " Its line in {:?} now shows the new title, so a print you hold of that one is old.{unsettled}",
-        tisty_core::docs::titled(&now)
+        docs::titled(&now)
     )
 }
 
@@ -321,7 +327,7 @@ pub(super) fn not_a_task_s_words(name: &str, args: &Value) -> Result<(), Refused
             other => other.as_str().into_iter().collect(),
         })
         .map(str::trim)
-        .find(|file| tisty_core::task_docs::task_of_file(file).is_some());
+        .find(|file| task_docs::task_of_file(file).is_some());
     let exporting =
         name == "file_transfer" && args.get("action").and_then(Value::as_str) == Some("export_doc");
     if exporting && args.get("task").is_some() {

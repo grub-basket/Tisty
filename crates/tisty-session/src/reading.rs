@@ -4,6 +4,9 @@ use tisty_core::witness::{self, channel};
 
 use crate::finding::{Vouches, Where, handed_over_with};
 use crate::{Answer, Refusal};
+use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::holes;
+use tisty_core::api::syncing::lately;
 
 pub fn weighed(bytes: u64) -> String {
     let units = ["B", "kB", "MB", "GB"];
@@ -35,7 +38,7 @@ pub fn cannot_read(e: &tisty_core::Error, id: impl Into<String>) -> Refusal {
 
 /// A document the log names whose body has not come down yet is coming, not missing.
 pub fn doc(root: &Path, id: &str, coming: impl FnOnce() -> bool) -> Answer<String> {
-    tisty_core::docs::read_patiently(root, id).map_err(|e| match e {
+    docs::read_patiently(root, id).map_err(|e| match e {
         tisty_core::Error::DocumentTooBig { bytes, limit } => {
             witness::warn(
                 channel::WINDOW,
@@ -54,7 +57,7 @@ pub fn doc(root: &Path, id: &str, coming: impl FnOnce() -> bool) -> Answer<Strin
 }
 
 pub fn unopened(found: &Path, reference: &str) -> Refusal {
-    match tisty_core::holes::a_hole(found) {
+    match holes::a_hole(found) {
         true => Refusal::about("heldAway", reference.to_string()),
         false => Refusal::about("cannotRead", reference.to_string()),
     }
@@ -64,7 +67,7 @@ pub fn unopened(found: &Path, reference: &str) -> Refusal {
 pub fn attachment(reference: &str, at: &Where, vouches: Vouches) -> Answer<Vec<u8>> {
     let found = handed_over_with(reference, at, vouches)?;
     let body = std::fs::read(&found).map_err(|_| unopened(&found, reference))?;
-    tisty_core::lately::used(&at.reached, reference);
+    lately::used(&at.reached, reference);
     Ok(body)
 }
 

@@ -2,14 +2,15 @@
 //! within a budget.
 
 use serde_json::{Map, Value, json};
+use tisty_core::api::tasks::up_next::Ahead;
 use tisty_core::model::{Step, StepStage};
-use tisty_core::up_next::Ahead;
 
 use super::super::Refused;
 use super::super::layer_refs::Refs;
 use super::super::task_reading::{ASKED_AT_MOST, Asked};
 use super::super::task_trail::{Kept, Trail};
 use super::{EVERYTHING, FULL_TAIL, PAGES_LEFT_NAMED, Reading, Shown, TRAIL_AT_LEAST, Told};
+use tisty_core::api::tasks::up_next;
 
 // What a full read brings first, when not all of it fits: the step up next, those under way, those
 // marked or with a record open, then the rest in their order.
@@ -45,11 +46,10 @@ pub(super) fn full(
         first,
         budget.saturating_sub(TRAIL_AT_LEAST + FULL_TAIL),
     );
-    let ahead =
-        tisty_core::up_next::up_next(reading.state, reading.task).and_then(|one| match one.what {
-            Ahead::Step(id) => Some(id),
-            Ahead::Part(_) => None,
-        });
+    let ahead = up_next::up_next(reading.state, reading.task).and_then(|one| match one.what {
+        Ahead::Step(id) => Some(id),
+        Ahead::Part(_) => None,
+    });
     let mut kept: Vec<&Step> = reading
         .task
         .steps

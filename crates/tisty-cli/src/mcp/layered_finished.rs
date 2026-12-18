@@ -5,6 +5,7 @@ use super::super::task_reading::{Window, clipped};
 use super::super::{looking::kept_here, named, when};
 use super::{Reading, Told};
 use crate::mcp::layer_refs::Refs;
+use tisty_core::api::tasks::mother;
 
 const DELIVERED_UP_TO: usize = 1_000;
 const LISTED_UP_TO: usize = 10;
@@ -26,7 +27,7 @@ fn left_open(prs: usize, branches: usize, issues: usize) -> Option<String> {
 
 impl Reading<'_> {
     pub(super) fn turns(&self, told: &mut Told) {
-        let Some(turns) = tisty_core::mother::turns(self.state, self.task) else {
+        let Some(turns) = mother::turns(self.state, self.task) else {
             return;
         };
         let mut kept = json!({
@@ -111,7 +112,7 @@ impl Reading<'_> {
     }
 
     pub(super) fn finished(&self, refs: &Refs, notes: &Window, told: &mut Told) {
-        let Some(finished) = tisty_core::mother::finished(self.task) else {
+        let Some(finished) = mother::finished(self.task) else {
             return;
         };
         let mut kept = json!({});

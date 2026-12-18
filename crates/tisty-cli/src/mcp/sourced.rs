@@ -1,5 +1,5 @@
-use tisty_core::agent::{a_link_with_a_password, a_secret_of_a_source};
-use tisty_core::record_link::{secret_params, without_params, without_user};
+use tisty_core::api::mcp::agent::{a_link_with_a_password, a_secret_of_a_source};
+use tisty_core::api::tasks::record_link::{secret_params, without_params, without_user};
 use tisty_core::{State, Task, TaskId};
 
 const TRACKING: [&str; 4] = ["notification_referrer_id", "ref_src", "fbclid", "gclid"];

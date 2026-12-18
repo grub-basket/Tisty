@@ -2,6 +2,9 @@ use serde_json::{Value, json};
 use tisty_core::witness::{self, Fact};
 
 use super::{VERSIONS, instructions};
+use tisty_core::api::documents::address;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::task_docs;
 
 static SPEAKING_THROUGH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
@@ -15,7 +18,7 @@ pub(super) fn introduced(params: &Value) {
         })
         .and_then(|info| info.get("name"))
         .and_then(Value::as_str)
-        .and_then(tisty_core::agent::client_said);
+        .and_then(agent::client_said);
     let protocol = params
         .get("protocolVersion")
         .and_then(Value::as_str)
@@ -35,7 +38,7 @@ pub(super) fn introduced(params: &Value) {
 }
 
 pub(super) fn speaking_as(client: &str) {
-    if let Some(said) = tisty_core::agent::client_said(client) {
+    if let Some(said) = agent::client_said(client) {
         let _ = SPEAKING_THROUGH.set(said);
     }
 }
@@ -221,16 +224,10 @@ fn link_of(shown: &Value, tool: &str) -> Option<String> {
     }
     let title = shown["title"].as_str()?;
     if let Some(file) = shown["doc"].as_str() {
-        if let Some(task) = tisty_core::task_docs::task_of_file(file) {
-            return Some(tisty_core::address::linked(
-                title,
-                &tisty_core::address::of_task(&task.to_string()),
-            ));
+        if let Some(task) = task_docs::task_of_file(file) {
+            return Some(address::linked(title, &address::of_task(&task.to_string())));
         }
-        return Some(tisty_core::address::linked(
-            title,
-            &tisty_core::address::of_file(file),
-        ));
+        return Some(address::linked(title, &address::of_file(file)));
     }
     let task = match shown["task"].as_str() {
         Some(task) => task,
@@ -238,10 +235,7 @@ fn link_of(shown: &Value, tool: &str) -> Option<String> {
         None => return None,
     };
     task.parse::<tisty_core::TaskId>().ok()?;
-    Some(tisty_core::address::linked(
-        title,
-        &tisty_core::address::of_task(task),
-    ))
+    Some(address::linked(title, &address::of_task(task)))
 }
 
 fn tail_of(shown: &Value, text: &str, tool: &str) -> String {

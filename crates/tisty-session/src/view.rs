@@ -1,5 +1,5 @@
-use tisty_core::standing::Standing;
-use tisty_core::view::{Filter, Scope, Window};
+use tisty_core::api::tasks::standing::Standing;
+use tisty_core::api::tasks::view::{Filter, Scope, Window};
 use tisty_core::{Reading, Tag};
 
 use crate::Refusal;

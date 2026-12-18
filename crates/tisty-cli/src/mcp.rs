@@ -119,6 +119,9 @@ use std::io::{BufRead, Write};
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
+use tisty_core::api::documents::{address, attach, docs};
+use tisty_core::api::links::refs;
+use tisty_core::api::tasks::{task_docs, view};
 use tisty_core::{
     Op, Paths, Pen, State, Store, Task,
     model::FOLDER_NAME_AT_MOST,
@@ -295,7 +298,7 @@ fn answer(
             };
             let writes = !only_reads(name, &params);
             if done.is_ok() && writes {
-                tisty_core::stirring::stir(paths);
+                tisty_core::api::syncing::stirring::stir(paths);
             }
             if done.is_err() {
                 tally.refused += 1;
@@ -548,7 +551,7 @@ fn outline_of(paths: &Paths, which: &str) -> Result<Value, Refused> {
 
 fn turned_away(paths: &Paths) -> Refused {
     CAUSE.set(Some(witnessed::Ended::Refused("noAgent")));
-    let _ = tisty_core::agent::knock(paths, speaking_through().as_deref());
+    let _ = tisty_core::api::mcp::agent::knock(paths, speaking_through().as_deref());
     Refused::Unable(
         "no agent is registered on this machine. The person turns one on in Tisty's settings, \
          under Agents."
@@ -556,8 +559,8 @@ fn turned_away(paths: &Paths) -> Refused {
     )
 }
 
-fn writing(paths: &Paths) -> tisty_core::history::Writer<'_> {
-    tisty_core::history::Writer::now(paths.data(), speaking_through())
+fn writing(paths: &Paths) -> tisty_core::api::documents::history::Writer<'_> {
+    tisty_core::api::documents::history::Writer::now(paths.data(), speaking_through())
 }
 
 fn opened(paths: &Paths) -> Result<(State, Store), Refused> {
@@ -585,7 +588,7 @@ fn seen_by(
     agent: tisty_core::DeviceId,
 ) -> Result<Option<(State, tisty_core::DeviceId)>, Refused> {
     let mut state = tisty_core::cache::project(&paths.store(), paths.cache()).map_err(hitch)?;
-    tisty_core::diary::out_of_sight(&paths.docs(), &mut state);
+    tisty_core::api::documents::diary::out_of_sight(&paths.docs(), &mut state);
     state.hung_out_of_sight();
     // The log says who may write, not the settings file an agent could edit itself.
     Ok(state.agents.contains(&agent).then_some((state, agent)))
@@ -720,11 +723,11 @@ fn said<'a>(one: &'a Value, key: &str) -> &'a str {
     one[key].as_str().unwrap_or_default()
 }
 
-fn scoped(args: &Value) -> Result<tisty_core::view::Scope, Refused> {
+fn scoped(args: &Value) -> Result<view::Scope, Refused> {
     match text(args, "scope").as_deref() {
-        Some("open") => Ok(tisty_core::view::Scope::Open),
-        Some("archive") => Ok(tisty_core::view::Scope::Archived),
-        None | Some("either") => Ok(tisty_core::view::Scope::Either),
+        Some("open") => Ok(view::Scope::Open),
+        Some("archive") => Ok(view::Scope::Archived),
+        None | Some("either") => Ok(view::Scope::Either),
         Some(said) => Err(Refused::Tool(format!(
             "`scope` is open, archive or either — not {said:?}."
         ))),
@@ -814,7 +817,7 @@ fn echoed(args: &Value, was: &str, whole: &str) -> Option<Value> {
     let last = whole.lines().count().max(1);
     let from = at.saturating_sub(AROUND).max(1);
     let to = (at + AROUND).min(last);
-    let body: Vec<String> = tisty_core::docs::lines_between(whole, from, to)
+    let body: Vec<String> = docs::lines_between(whole, from, to)
         .lines()
         .map(|line| match line.char_indices().nth(ECHO_LINE_AT_MOST) {
             Some((at, _)) => format!("{}…", &line[..at]),
@@ -877,8 +880,8 @@ fn nearest(body: &str, old: &str) -> Option<(usize, String)> {
 }
 
 fn left_loose(state: &State, which: &str, was: &str, whole: &str) -> Vec<String> {
-    let before = tisty_core::refs::papers(was);
-    let after = tisty_core::refs::papers(whole);
+    let before = refs::papers(was);
+    let after = refs::papers(whole);
     let Some(kept) = state.docs.values().find(|one| one.file == which) else {
         return Vec::new();
     };
@@ -894,7 +897,7 @@ fn named_twice(state: &State, which: &str, whole: &str) -> Vec<String> {
     let Some(kept) = state.docs.values().find(|one| one.file == which) else {
         return Vec::new();
     };
-    let lines = tisty_core::refs::paper_lines(whole);
+    let lines = refs::paper_lines(whole);
     state
         .pages_of(kept.id)
         .into_iter()
@@ -1036,14 +1039,14 @@ fn folder_found(state: &State, said: &str) -> Result<tisty_core::model::FolderId
 }
 
 fn line_of(lines: &[String], id: &str) -> Option<usize> {
-    tisty_core::refs::paper_lines(&lines.join("\n"))
+    refs::paper_lines(&lines.join("\n"))
         .into_iter()
         .find(|(one, _)| one == id)
         .map(|(_, at)| at)
 }
 
 fn card_alone(line: &str, id: &str) -> bool {
-    card_any(line) && tisty_core::refs::papers(line.trim()) == vec![id.to_string()]
+    card_any(line) && refs::papers(line.trim()) == vec![id.to_string()]
 }
 
 fn blank(lines: &[String], at: usize) -> bool {
@@ -1093,7 +1096,7 @@ impl Spot<'_> {
 }
 
 fn cards_in(lines: &[String]) -> Vec<usize> {
-    let mut at: Vec<usize> = tisty_core::refs::paper_lines(&lines.join("\n"))
+    let mut at: Vec<usize> = refs::paper_lines(&lines.join("\n"))
         .into_iter()
         .map(|(_, at)| at)
         .collect();
@@ -1105,8 +1108,8 @@ fn card_any(line: &str) -> bool {
     let said = line.trim();
     said.starts_with("![")
         && said.ends_with(')')
-        && tisty_core::refs::extract(said).len() == 1
-        && tisty_core::refs::papers(said).len() == 1
+        && refs::extract(said).len() == 1
+        && refs::papers(said).len() == 1
 }
 
 fn card_moved(body: &str, which: &str, title: &str, spot: Spot) -> Option<String> {
@@ -1135,7 +1138,7 @@ fn card_moved(body: &str, which: &str, title: &str, spot: Spot) -> Option<String
             }
         },
     };
-    lines.insert(at, tisty_core::refs::card(which, title));
+    lines.insert(at, refs::card(which, title));
     if !blank(&lines, at + 1) {
         lines.insert(at + 1, String::new());
     }
@@ -1203,18 +1206,18 @@ fn link_for_the_person(state: &State, which: &str, title: &str) -> String {
             .unwrap_or_default(),
         title => title,
     };
-    let address = tisty_core::address::of_placed(
+    let address = address::of_placed(
         state,
         kept.and_then(|one| one.folder),
         kept.and_then(|one| one.page_of),
         Some(shown),
         which,
     );
-    tisty_core::address::linked(shown, &address)
+    address::linked(shown, &address)
 }
 
 fn linked_task(title: &str, id: &str) -> String {
-    tisty_core::address::linked(title, &tisty_core::address::of_task(id))
+    address::linked(title, &address::of_task(id))
 }
 
 /// The words to tell the person what was written: its title and where it sits, never its id.
@@ -1243,13 +1246,13 @@ fn for_the_person(state: &State, which: &str, title: &str) -> String {
 
 // A task's page opens on a section, not a title, so it goes by its task.
 fn page_task<'a>(state: &'a State, which: &str) -> Option<&'a tisty_core::model::Task> {
-    tisty_core::task_docs::task_of_file(which)?;
+    task_docs::task_of_file(which)?;
     state
         .docs
         .values()
         .find(|one| one.file == which)
         .filter(|one| state.doc_in_sight(one))?;
-    tisty_core::task_docs::behind(state)
+    task_docs::behind(state)
         .get(which)
         .and_then(|id| state.tasks.get(id))
 }
@@ -1266,11 +1269,11 @@ fn named_as(state: &State, which: &str, title: &str) -> String {
 }
 
 fn written_title(state: &State, which: &str, whole: &str) -> String {
-    title_of(state, which, tisty_core::docs::titled(whole))
+    title_of(state, which, docs::titled(whole))
 }
 
 fn written_name(state: &State, which: &str, whole: &str) -> String {
-    named_as(state, which, &tisty_core::docs::titled(whole))
+    named_as(state, which, &docs::titled(whole))
 }
 
 fn doc_titled(state: &State, which: &str) -> String {
@@ -1367,7 +1370,7 @@ fn as_far_as(body: &str, start: usize, most: usize, last: usize) -> usize {
 
 // A paragraph is one line, so one alone may outgrow the room a part has.
 fn held_part(body: &str, from: usize, fits: usize, to: usize) -> Part {
-    let part = tisty_core::docs::lines_between(body, from, fits);
+    let part = docs::lines_between(body, from, fits);
     let (part, cut) = match part.char_indices().nth(WHOLE_UP_TO) {
         Some((at, _)) => (format!("{}…", &part[..at]), true),
         None => (part, false),
@@ -1397,7 +1400,7 @@ fn part_asked(body: &str, args: &Value) -> Result<Part, Refused> {
         .and_then(Value::as_u64)
         .map_or(WHOLE_UP_TO, |asked| (asked as usize).min(WHOLE_UP_TO));
     let held = |from: usize, to: usize| Part::Held {
-        body: tisty_core::docs::lines_between(body, from, to),
+        body: docs::lines_between(body, from, to),
         from,
         to,
         next: None,
@@ -1405,7 +1408,7 @@ fn part_asked(body: &str, args: &Value) -> Result<Part, Refused> {
     };
 
     if let Some(section) = sectioned::asked(body, args)?
-        && let Some((from, to)) = tisty_core::docs::section_lines(body, section.at)
+        && let Some((from, to)) = docs::section_lines(body, section.at)
     {
         return Ok(bounded_part(body, from, to, room, last));
     }
@@ -1441,7 +1444,7 @@ fn part_asked(body: &str, args: &Value) -> Result<Part, Refused> {
             .unwrap_or(1)
             .max(1);
         if start > 1 {
-            let now = tisty_core::attach::printed(body.as_bytes());
+            let now = attach::printed(body.as_bytes());
             match text(args, "print") {
                 Some(then) if papers::same_print(&then, &now) => {}
                 Some(_) => {

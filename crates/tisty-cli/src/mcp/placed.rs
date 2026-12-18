@@ -1,5 +1,5 @@
+use tisty_core::api::documents::places::{Places, Ruled};
 use tisty_core::model::Kept;
-use tisty_core::places::{Places, Ruled};
 use tisty_core::{Paths, State};
 
 use super::{Refused, doc_named};

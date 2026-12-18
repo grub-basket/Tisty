@@ -2,6 +2,8 @@ use serde_json::Value;
 use tisty_core::Paths;
 
 use super::Refused;
+use tisty_core::api::documents::arriving;
+use tisty_core::api::documents::docs;
 
 /// Markdown from anywhere is taken: it is turned into the Tisty language first, what it names
 /// exactly is linked, and what that changed rides back on the answer so the person can hear it.
@@ -30,7 +32,7 @@ pub(super) fn spoken(
 // An icon name Tisty does not draw is written as the word alone; the answer names the nearest.
 fn unknown_icons(value: &Value, field: &str, found: &mut Vec<String>) {
     if let Some(said) = value.get(field).and_then(Value::as_str) {
-        for name in tisty_core::docs::unknown_icons(said) {
+        for name in docs::unknown_icons(said) {
             if !found.contains(&name) {
                 found.push(name);
             }
@@ -91,7 +93,7 @@ pub(super) fn heard(mut reply: Value, changed: &[&str]) -> Value {
 
 /// One piece of Markdown in the Tisty language, noting what had to change.
 pub(super) fn said_in_tisty(said: &str, changed: &mut Vec<&'static str>) -> String {
-    let made = tisty_core::arriving::arrived(said);
+    let made = arriving::arrived(said);
     for what in made.changed {
         if what != "Windows line endings" && !changed.contains(&what) {
             changed.push(what);

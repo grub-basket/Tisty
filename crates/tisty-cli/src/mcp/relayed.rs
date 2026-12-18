@@ -1,8 +1,9 @@
-use tisty_core::relay::record::Upstream;
+use tisty_core::api::tasks::relay::record::Upstream;
 use tisty_core::{DeviceId, State};
 
 use super::when;
 use crate::hook::relay::Relayed;
+use tisty_core::api::mcp::agent;
 
 const BRANCH_AT_MOST: usize = 48;
 const COUNTED_EARLY_SECONDS: i64 = 60;
@@ -19,7 +20,7 @@ pub(crate) fn said(state: &State, relayed: &Relayed) -> Vec<String> {
     let client = row
         .client
         .as_deref()
-        .map_or_else(|| "an agent".to_string(), tisty_core::agent::client_named);
+        .map_or_else(|| "an agent".to_string(), agent::client_named);
     let head = match (&row.branch, &row.commit) {
         (Some(branch), Some(commit)) => format!("{} at {commit}", clipped(branch)),
         (None, Some(commit)) => format!("a detached HEAD at {commit}"),

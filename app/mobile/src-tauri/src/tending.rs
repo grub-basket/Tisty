@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
+use tisty_core::api::tasks::standing::Standing;
 use tisty_core::model::Task;
-use tisty_core::standing::Standing;
 use tisty_core::{List, Op, State};
 use tisty_session::row::Row;
 use tisty_session::{Desk, Refusal, View, tasks};

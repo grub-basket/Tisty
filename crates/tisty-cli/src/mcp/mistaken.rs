@@ -1,4 +1,6 @@
 use serde_json::Value;
+use tisty_core::api::documents::address;
+use tisty_core::api::tasks::task_docs;
 use tisty_core::model::{Kept, Task};
 use tisty_core::{State, TaskId};
 
@@ -42,8 +44,8 @@ fn reread(said: &mut Value, read: fn(&str) -> String) {
 
 fn by_its_id(said: &str) -> String {
     let said = said.trim();
-    tisty_core::address::doc_asked(said)
-        .or_else(|| tisty_core::address::doc_linked(said))
+    address::doc_asked(said)
+        .or_else(|| address::doc_linked(said))
         .unwrap_or(said)
         .to_string()
 }
@@ -63,14 +65,14 @@ pub(super) fn named_task<'a>(state: &'a State, said: &str) -> Option<&'a Task> {
 }
 
 fn paged_task<'a>(state: &'a State, said: &str) -> Option<&'a Task> {
-    tisty_core::task_docs::behind(state)
+    task_docs::behind(state)
         .get(said)
         .and_then(|id| state.tasks.get(id))
         .filter(|one| !one.folded())
 }
 
 pub(super) fn not_a_task_id(state: &State, said: &str) -> String {
-    let said = tisty_core::address::doc_asked(said).unwrap_or(said);
+    let said = address::doc_asked(said).unwrap_or(said);
     if let Some(task) = paged_task(state, said) {
         return format!(
             "{said:?} is the page of the task {:?}, and a task is named by its own id: [{}].",
@@ -230,8 +232,8 @@ fn titled_but_not_one(state: &State, which: &str) -> Option<String> {
 
 pub(super) fn not_a_document(state: &State, which: &str) -> Option<String> {
     named_task(state, which).map(|task| {
-        let owner = tisty_core::task_docs::owner(state, task.id);
-        let page = match tisty_core::task_docs::of(state, owner) {
+        let owner = task_docs::owner(state, task.id);
+        let page = match task_docs::of(state, owner) {
             Some(kept) if task.is_open() && !state.shut(kept.id) => format!(
                 " Its page is `{}`: the document tools read and write it by that name.",
                 kept.file

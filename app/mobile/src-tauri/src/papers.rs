@@ -5,13 +5,16 @@ use std::time::Duration;
 
 use tauri::Emitter;
 use tisty_core::State;
-use tisty_core::attach;
+use tisty_core::api::documents::attach;
 use tisty_session::finding::{self, Where};
 use tisty_session::{Desk, Refusal};
 
 use crate::holding::{Phone, sealed_of};
 use crate::tending::said;
 use crate::{Held, away, platform, reaching};
+use tisty_core::api::links::refs;
+use tisty_core::api::syncing::lately;
+use tisty_core::api::syncing::parting;
 
 const PIECE_ABOUT: usize = 64 * 1024;
 // Often enough for a bar that moves, seldom enough that watching never slows the download it watches.
@@ -99,7 +102,7 @@ fn attached(state: &State, data: &Path, reference: &str, label: Option<&str>) ->
 
 fn attachments_in(state: &State, data: &Path, body: &str) -> Vec<Attached> {
     let mut seen = std::collections::BTreeSet::new();
-    tisty_core::refs::extract(body)
+    refs::extract(body)
         .into_iter()
         .filter(|one| attach::names_an_attachment(&one.target))
         .filter(|one| seen.insert(one.target.clone()))
@@ -147,11 +150,7 @@ fn beside_it(target: &Path) -> u64 {
     let (Some(shelf), Some(stem)) = (target.parent(), target.file_stem()) else {
         return 0;
     };
-    let ours = format!(
-        "{}.{}.",
-        stem.to_string_lossy(),
-        tisty_core::parting::ours()
-    );
+    let ours = format!("{}.{}.", stem.to_string_lossy(), parting::ours());
     std::fs::read_dir(shelf)
         .into_iter()
         .flatten()
@@ -287,7 +286,7 @@ impl Phone {
         let brought = finding::handed_over_with(&named.reference, &at, &vouches);
         drop(watching);
         brought.map_err(said)?;
-        tisty_core::lately::used(&at.reached, &named.reference);
+        lately::used(&at.reached, &named.reference);
         self.with(|ledger| {
             Ok(attached(
                 ledger.state(),

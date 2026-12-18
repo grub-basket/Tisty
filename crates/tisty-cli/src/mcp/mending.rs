@@ -13,6 +13,8 @@ use super::chores::{
 use super::companion::{Companion, companion};
 use super::jsonrpc::told;
 use super::{Refused, hitch, moved, opened};
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::stages;
 
 pub(super) fn rename(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "task") else {
@@ -104,7 +106,7 @@ pub(super) fn reword_step(paths: &Paths, args: &Value) -> Result<Value, Refused>
         return Err(moved(task));
     }
     let page = super::worded::worded(paths, &mut store, id, |body, _| {
-        tisty_core::stages::reworded(body, task, step, &words)
+        stages::reworded(body, task, step, &words)
     });
     let unsaid = match task.step(step).is_some_and(|one| one.said) {
         true => {
@@ -252,11 +254,11 @@ pub(super) fn unplan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         return Err(moved(task));
     }
     let mut page = super::worded::worded(paths, &mut store, id, |body, _| {
-        Some(tisty_core::stages::unplanned(body, task, &ids))
+        Some(stages::unplanned(body, task, &ids))
     });
     if let Some(there) = target.filter(|_| fresh_under.is_none()) {
         let also = super::worded::worded(paths, &mut store, there, |was, now| {
-            Some(tisty_core::stages::ticked(now, was))
+            Some(stages::ticked(now, was))
         });
         if page.is_empty() {
             page = also;
@@ -431,7 +433,7 @@ fn not_yours(
     let who = note
         .via
         .as_deref()
-        .map(tisty_core::agent::client_named)
+        .map(agent::client_named)
         .unwrap_or_else(|| "another assistant".to_string());
     Some(Refused::Tool(format!(
         "the note of {on} on {title:?} was written by {who}, not through this connection, and \

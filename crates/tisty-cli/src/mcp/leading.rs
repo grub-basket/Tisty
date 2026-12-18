@@ -6,8 +6,8 @@ use tisty_core::Pen;
 use serde_json::{Value, json};
 
 use tisty_core::Paths;
+use tisty_core::api::tasks::seats::{self, Lead, Seat};
 use tisty_core::model::TaskId;
-use tisty_core::seats::{self, Lead, Seat};
 use tisty_platform::{Current, Processes};
 
 use super::Refused;

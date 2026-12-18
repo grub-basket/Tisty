@@ -10,6 +10,8 @@ use super::asked::text;
 use super::jsonrpc::told;
 use super::mistaken::{a_document, named_document, named_task, no_document_called, not_a_task_id};
 use super::{Refused, history, hitch, opened};
+use tisty_core::api::documents::docs;
+use tisty_core::api::mcp::agent;
 
 enum Beside {
     Task(TaskId),
@@ -78,18 +80,20 @@ fn room(paths: &Paths, which: &str, named: &str) -> Result<(), Refused> {
              in a new document."
         ))
     };
-    let body = match tisty_core::docs::read(&paths.docs(), which) {
+    let body = match docs::read(&paths.docs(), which) {
         Ok(body) => body,
         Err(tisty_core::Error::DocumentTooBig { .. }) => return Err(full()),
         Err(other) => return Err(hitch(other)),
     };
-    match tisty_core::attach::fits(&body, named) {
+    match tisty_core::api::documents::attach::fits(&body, named) {
         Ok(()) => Ok(()),
-        Err(tisty_core::attach::NoRoom::Full) => Err(full()),
-        Err(tisty_core::attach::NoRoom::Crowded(held)) => Err(Refused::Tool(format!(
-            "{which:?} already carries {held} files, which is as many as a document is read with. \
+        Err(tisty_core::api::documents::attach::NoRoom::Full) => Err(full()),
+        Err(tisty_core::api::documents::attach::NoRoom::Crowded(held)) => {
+            Err(Refused::Tool(format!(
+                "{which:?} already carries {held} files, which is as many as a document is read with. \
              Keep this one with a task, or in a document of its own."
-        ))),
+            )))
+        }
     }
 }
 
@@ -114,7 +118,7 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
              that folder is one an assistant may take files from."
         )));
     }
-    let at = &tisty_core::agent::may_attach(asked, paths).map_err(|why| {
+    let at = &agent::may_attach(asked, paths).map_err(|why| {
         Refused::Tool(match why {
             tisty_core::Error::NotForAnAgent(_) => format!(
                 "{said:?} does not hold what its name says it does — a .png whose bytes are not a \
@@ -123,7 +127,7 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             ),
             _ => format!(
                 "{said:?} is not somewhere an assistant may take files from. Those are: {}.",
-                tisty_core::agent::reachable()
+                agent::reachable()
                     .iter()
                     .map(|one| super::papers::plain_path(one))
                     .collect::<Vec<_>>()
@@ -131,13 +135,13 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             ),
         })
     })?;
-    let named = tisty_core::attach::called(at, text(args, "label"));
+    let named = tisty_core::api::documents::attach::called(at, text(args, "label"));
     if let Beside::Doc(which) = &with {
         room(paths, which, &named)?;
     }
     let config = tisty_core::Config::load_or_init(paths).map_err(hitch)?;
     let limit = config.copies_up_to();
-    let kept = tisty_core::attach::keep(at, paths.data(), limit).map_err(|e| match e {
+    let kept = tisty_core::api::documents::attach::keep(at, paths.data(), limit).map_err(|e| match e {
         tisty_core::Error::AttachmentTooBig { bytes, .. } => Refused::Tool(format!(
             "that file is {} MB and this machine copies at most {} MB into a task or a document.",
             bytes / 1_000_000,
@@ -150,10 +154,15 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     match with {
         Beside::Task(id) => {
             let lang = crate::i18n::Lang::detect(config.locale.as_deref());
-            let body = tisty_core::attach::journalled(&kept, &named, at, lang.get("attached-from"));
+            let body = tisty_core::api::documents::attach::journalled(
+                &kept,
+                &named,
+                at,
+                lang.get("attached-from"),
+            );
             let zone = jiff::tz::TimeZone::system();
             store
-                .write_one(kept.told(tisty_core::attach::Via::Assistant))
+                .write_one(kept.told(tisty_core::api::documents::attach::Via::Assistant))
                 .map_err(hitch)?;
             let note = Ulid::generate();
             store
@@ -178,7 +187,7 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             ))
         }
         Beside::Doc(which) => {
-            let whole = tisty_core::docs::append(
+            let whole = docs::append(
                 &paths.docs(),
                 &crate::mcp::writing(paths),
                 &which,
@@ -191,7 +200,9 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 )),
                 other => hitch(other),
             })?;
-            if let Err(why) = store.write_one(kept.told(tisty_core::attach::Via::Assistant)) {
+            if let Err(why) =
+                store.write_one(kept.told(tisty_core::api::documents::attach::Via::Assistant))
+            {
                 tisty_core::witness::warn(
                     tisty_core::witness::channel::ATTACH,
                     "what an attachment holds could not be written down",
@@ -205,7 +216,7 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                     &[],
                 );
             }
-            let title = tisty_core::docs::titled(&whole);
+            let title = docs::titled(&whole);
             let answer = told(
                 format!("Kept {named:?} at the end of {title:?}."),
                 json!({ "doc": which, "title": title, "at": kept.at, "label": named }),
@@ -221,8 +232,10 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
 }
 
 fn asked_what_it_shows(mut answer: Value, at: &str, named: &str, fix: &str) -> Value {
-    let leaf = tisty_core::attach::leaf_of(at).unwrap_or(at);
-    if tisty_core::attach::pictured(leaf) && tisty_core::attach::shows(named, leaf).is_none() {
+    let leaf = tisty_core::api::documents::attach::leaf_of(at).unwrap_or(at);
+    if tisty_core::api::documents::attach::pictured(leaf)
+        && tisty_core::api::documents::attach::shows(named, leaf).is_none()
+    {
         super::jsonrpc::with_ask(
             &mut answer,
             super::referencing::pictures_asked(&[leaf.to_string()], fix),

@@ -2,6 +2,9 @@ use serde_json::{Value, json};
 use tisty_core::model::{LogEntry, LogId, StepId};
 
 use super::{Refused, when};
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::assistant_notes;
+use tisty_core::api::tasks::mother;
 
 const NOTES_SHOWN: usize = 10;
 const NOTES_AT_LEAST: usize = 3;
@@ -61,11 +64,11 @@ impl Notes {
         (digest_most, latest_most): (usize, usize),
         mask: impl Fn(&str) -> String,
     ) -> Self {
-        let notes = tisty_core::assistant_notes::section(body);
+        let notes = assistant_notes::section(body);
         let held = notes.map_or(0, |words| words.trim().chars().count());
         let mut by = std::collections::BTreeMap::new();
         notes
-            .map(tisty_core::assistant_notes::signed)
+            .map(assistant_notes::signed)
             .unwrap_or_default()
             .into_iter()
             .for_each(|hand| *by.entry(hand).or_default() += 1);
@@ -75,7 +78,7 @@ impl Notes {
                 && shown.is_some_and(|words| words.trim_start().starts_with(said.trim()))
         });
         let latest = shown
-            .and_then(tisty_core::assistant_notes::latest)
+            .and_then(assistant_notes::latest)
             .filter(|one| heading.as_deref().is_none_or(|said| said.trim() != *one))
             .map(|one| clipped(&mask(one), latest_most));
         Self {
@@ -201,7 +204,7 @@ impl Page {
             true => json!({
                 "file": self.file,
                 "whole": false,
-                "outline": tisty_core::docs::outlined(&self.body),
+                "outline": docs::outlined(&self.body),
             }),
         };
         self.notes.structured(&mut kept);
@@ -216,7 +219,7 @@ impl Page {
                  of it: `workspace_read` with `doc` {:?} and a `section` brings one.\n{}",
                 self.body.chars().count(),
                 self.file,
-                tisty_core::docs::outlined(&self.body)
+                docs::outlined(&self.body)
                     .iter()
                     .map(|one| serde_json::to_string(one).unwrap_or_default())
                     .collect::<Vec<_>>()
@@ -323,7 +326,7 @@ pub(super) fn weight(journal: &[&LogEntry]) -> usize {
     journal
         .iter()
         .map(|one| match replaced.contains(&one.id) {
-            true => tisty_core::mother::first_line_of(&one.body)
+            true => mother::first_line_of(&one.body)
                 .chars()
                 .count()
                 .min(OUTLINE_LINE_UP_TO),
@@ -421,10 +424,7 @@ fn all<'a>(
             let replaced = replaced.contains(&one.id);
             // The note that replaced it tells its words now, so the old ones are not paid twice.
             let (kept, cut) = match replaced {
-                true => clipped(
-                    &tisty_core::mother::first_line_of(&masked),
-                    OUTLINE_LINE_UP_TO,
-                ),
+                true => clipped(&mother::first_line_of(&masked), OUTLINE_LINE_UP_TO),
                 false => (masked, false),
             };
             let label = label(one);
@@ -446,7 +446,7 @@ fn all<'a>(
         None if chars <= at_most => Mode::Whole,
         None => {
             for one in &mut shown {
-                let first = tisty_core::mother::first_line_of(&one.kept);
+                let first = mother::first_line_of(&one.kept);
                 (one.kept, one.cut) = clipped(&first, OUTLINE_LINE_UP_TO);
             }
             // The newest lines that fit, so a journal of hundreds of notes still answers in one read.

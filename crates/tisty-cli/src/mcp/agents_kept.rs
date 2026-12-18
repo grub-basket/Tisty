@@ -4,6 +4,7 @@ use tisty_core::{Paths, State, agents, model::FolderId, model::Kept};
 use super::Refused;
 use super::asked::text;
 use super::mistaken::{NAMES_A_DOCUMENT, NAMES_A_FOLDER};
+use tisty_core::api::documents::address;
 
 pub(super) fn proposed_or_left(
     paths: &Paths,
@@ -102,7 +103,7 @@ fn kept_in_agents<'a>(state: &'a State, said: &str) -> Option<(&'a Kept, bool)> 
 
 fn meant_document(said: &str) -> String {
     let plain = loosely(said);
-    match tisty_core::address::doc_asked(&plain) {
+    match address::doc_asked(&plain) {
         Some(id) => id.to_string(),
         None => plain,
     }

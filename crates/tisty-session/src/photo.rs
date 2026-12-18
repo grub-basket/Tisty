@@ -6,6 +6,9 @@ use tisty_core::{Config, List, Paths, State};
 use crate::row::Row;
 use crate::summing::{self, Coming, Counted, Habit};
 use crate::{Answer, View};
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::pace;
+use tisty_core::api::tasks::standing;
 
 #[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct Whole {
@@ -61,8 +64,8 @@ pub struct Snapshot {
     pub machine_here: String,
     pub clients: std::collections::BTreeMap<String, String>,
     pub wholes: std::collections::BTreeMap<String, Whole>,
-    pub standings: std::collections::BTreeMap<String, tisty_core::standing::Standing>,
-    pub paces: std::collections::BTreeMap<String, tisty_core::pace::Paced>,
+    pub standings: std::collections::BTreeMap<String, standing::Standing>,
+    pub paces: std::collections::BTreeMap<String, pace::Paced>,
     pub held_up: std::collections::BTreeMap<String, bool>,
 }
 
@@ -134,7 +137,7 @@ fn named_clients(state: &tisty_core::State) -> std::collections::BTreeMap<String
                 .chain(task.resolved.iter().filter_map(|one| one.via.as_ref()))
                 .chain(task.log.iter().filter_map(|entry| entry.via.as_ref()))
         })
-        .map(|via| (via.clone(), tisty_core::agent::client_named(via)))
+        .map(|via| (via.clone(), agent::client_named(via)))
         .collect()
 }
 

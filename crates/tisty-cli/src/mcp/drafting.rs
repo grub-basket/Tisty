@@ -7,6 +7,7 @@ use tisty_core::{Paths, State};
 use super::asked::text;
 use super::jsonrpc::told;
 use super::{Refused, hitch};
+use tisty_core::api::documents::docs;
 
 const TAKES: &[&str] = &["body", "agent"];
 const AGENT_TAKES: &[&str] = &["kind", "name", "for", "assistant", "files", "hook"];
@@ -132,7 +133,7 @@ fn in_its_one_file(
         .ok_or_else(|| Refused::Tool(super::mistaken::no_document_called(state, &file)))?;
     let base = match state.proposals.get(&kept.id) {
         Some(waiting) => waiting.body.clone(),
-        None => tisty_core::docs::read(&paths.docs(), &file).map_err(hitch)?,
+        None => docs::read(&paths.docs(), &file).map_err(hitch)?,
     };
     let named = super::doc_named(state, &file);
     if agents::holds_memory(&base) {
@@ -277,7 +278,7 @@ fn cards(paths: &Paths, state: &State) -> Result<Vec<(String, Card)>, Refused> {
         .values()
         .filter(|one| agents::holds(state, one))
         .filter_map(|kept| {
-            let body = tisty_core::docs::read(&paths.docs(), &kept.file).ok()?;
+            let body = docs::read(&paths.docs(), &kept.file).ok()?;
             Card::of(&body).map(|card| (kept.file.clone(), card))
         })
         .collect())

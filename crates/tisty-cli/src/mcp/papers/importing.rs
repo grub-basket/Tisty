@@ -11,6 +11,12 @@ use super::super::asked::{body_at_most, short_and_plain, text};
 use super::super::chores::{already_said_done, reaching, still_in_sight};
 use super::super::jsonrpc::told;
 use super::super::{Refused, hitch, moved, opened, retold};
+use tisty_core::api::documents::arriving;
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::api::tasks::task_front;
 
 pub(in crate::mcp) fn import_doc(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "path") else {
@@ -36,11 +42,11 @@ pub(in crate::mcp) fn import_doc(paths: &Paths, args: &Value) -> Result<Value, R
         )));
     }
     let big = std::fs::metadata(&at).map(|one| one.len()).unwrap_or(0);
-    if big > tisty_core::docs::BODY_AT_MOST {
+    if big > docs::BODY_AT_MOST {
         return Err(Refused::Tool(format!(
             "{said:?} is {big} bytes, past the {} a file may be to be read at all. Split it \
              before bringing it in.",
-            tisty_core::docs::BODY_AT_MOST
+            docs::BODY_AT_MOST
         )));
     }
     let raw = std::fs::read(&at)
@@ -51,15 +57,14 @@ pub(in crate::mcp) fn import_doc(paths: &Paths, args: &Value) -> Result<Value, R
         ))
     })?;
 
-    let looks =
-        tisty_core::agent::secret_in(raw.as_bytes()).map(|one| match one.named.is_empty() {
-            true => one.why.to_string(),
-            false => one.named,
-        });
+    let looks = agent::secret_in(raw.as_bytes()).map(|one| match one.named.is_empty() {
+        true => one.why.to_string(),
+        false => one.named,
+    });
 
-    let titles = tisty_core::arriving::Titles::of(&tisty_core::docs::all(&paths.docs()));
-    let made = tisty_core::arriving::arrived_among(&raw, &titles);
-    tisty_core::docs::speaks(&made.body).map_err(|unsaid| {
+    let titles = arriving::Titles::of(&docs::all(&paths.docs()));
+    let made = arriving::arrived_among(&raw, &titles);
+    docs::speaks(&made.body).map_err(|unsaid| {
         Refused::Tool(format!(
             "{said:?} still holds {unsaid} after being tidied, which Tisty does not keep in its own words. Nothing was written."
         ))
@@ -220,9 +225,7 @@ fn files_in(at: &std::path::Path) -> std::collections::BTreeSet<std::path::PathB
 fn copied(paths: &Paths, told: &[tisty_core::Op]) -> Vec<std::path::PathBuf> {
     told.iter()
         .filter_map(|op| match op {
-            tisty_core::Op::AttachKept { d } => {
-                tisty_core::attach::resolve(&d.at, paths.data()).ok()
-            }
+            tisty_core::Op::AttachKept { d } => attach::resolve(&d.at, paths.data()).ok(),
             _ => None,
         })
         .collect()
@@ -257,7 +260,7 @@ fn titled(args: &Value, at: &std::path::Path, whole: &str) -> String {
             super::super::asked::past_blank_lines(rest)
         ),
         (None, true) => whole.to_string(),
-        (None, false) if !tisty_core::docs::titled(rest).trim().is_empty() => whole.to_string(),
+        (None, false) if !docs::titled(rest).trim().is_empty() => whole.to_string(),
         (None, false) => {
             let named = at.file_stem().unwrap_or_default().to_string_lossy();
             format!(
@@ -276,7 +279,7 @@ fn zone() -> String {
 }
 
 fn task_named(state: &tisty_core::State, body: &str) -> Result<Option<TaskId>, Refused> {
-    let Some(id) = tisty_core::task_front::read(body, &zone()).task else {
+    let Some(id) = task_front::read(body, &zone()).task else {
         return Ok(None);
     };
     // A task the person hid or let go is no task to an agent, so its page comes in like one naming nothing.
@@ -287,9 +290,9 @@ fn task_named(state: &tisty_core::State, body: &str) -> Result<Option<TaskId>, R
 }
 
 fn page_of(paths: &Paths, state: &tisty_core::State, id: TaskId) -> Option<(String, String)> {
-    let owner = tisty_core::task_docs::owner(state, id);
-    let file = tisty_core::task_docs::of(state, owner)?.file.clone();
-    let body = tisty_core::docs::read(&paths.docs(), &file).ok()?;
+    let owner = task_docs::owner(state, id);
+    let file = task_docs::of(state, owner)?.file.clone();
+    let body = docs::read(&paths.docs(), &file).ok()?;
     Some((file, body))
 }
 
@@ -307,12 +310,12 @@ fn coming_home(
         return Err(why);
     }
     let was = page_of(paths, state, id).map(|(_, body)| body);
-    let Some(taken) = tisty_core::task_front::taken_in(state, body, was.as_deref(), &zone()) else {
+    let Some(taken) = task_front::taken_in(state, body, was.as_deref(), &zone()) else {
         return Ok(());
     };
     if was
         .as_deref()
-        .is_some_and(|was| tisty_core::task_front::left_out(was, &taken.body))
+        .is_some_and(|was| task_front::left_out(was, &taken.body))
     {
         return Err(Refused::Tool(format!(
             "{:?}'s page holds lines this file leaves out or words differently — written since \
@@ -412,11 +415,10 @@ fn came_home(paths: &Paths, id: TaskId, body: &str) -> Result<Value, Refused> {
             "that page names no task here any more.".into(),
         ));
     };
-    let owner = tisty_core::task_docs::owner(&state, id);
+    let owner = task_docs::owner(&state, id);
     let kept = page_of(paths, &state, id);
     let was = kept.as_ref().map(|(_, body)| body.clone());
-    let Some(taken) = tisty_core::task_front::taken_in(&state, body, was.as_deref(), &zone())
-    else {
+    let Some(taken) = task_front::taken_in(&state, body, was.as_deref(), &zone()) else {
         return Err(Refused::Tool(
             "that page names no task here any more.".into(),
         ));
@@ -437,7 +439,7 @@ fn came_home(paths: &Paths, id: TaskId, body: &str) -> Result<Value, Refused> {
         .collect();
     let mut file = kept.map(|(file, _)| file);
     if file.is_none() {
-        let (made, created) = tisty_core::task_docs::made_with(
+        let (made, created) = task_docs::made_with(
             &paths.docs(),
             &crate::mcp::writing(paths),
             &state,
@@ -471,13 +473,12 @@ fn came_home(paths: &Paths, id: TaskId, body: &str) -> Result<Value, Refused> {
     let mut kept_as_it_was = false;
     if let Some(file) = &file {
         let (state, _) = opened(paths)?;
-        let whole =
-            tisty_core::docs::amend(&paths.docs(), &crate::mcp::writing(paths), file, |now| {
-                // Words written on the page since it was read are not written over.
-                kept_as_it_was = was.as_deref().is_some_and(|was| now != was);
-                (!kept_as_it_was && now != taken.body).then(|| taken.body.clone())
-            })
-            .map_err(hitch)?;
+        let whole = docs::amend(&paths.docs(), &crate::mcp::writing(paths), file, |now| {
+            // Words written on the page since it was read are not written over.
+            kept_as_it_was = was.as_deref().is_some_and(|was| now != was);
+            (!kept_as_it_was && now != taken.body).then(|| taken.body.clone())
+        })
+        .map_err(hitch)?;
         if let Some(whole) = whole {
             retold(&state, &mut store, file, &whole)?;
         }

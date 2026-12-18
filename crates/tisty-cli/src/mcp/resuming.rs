@@ -9,6 +9,9 @@ use ulid::Ulid;
 use super::jsonrpc::speaking_through;
 use super::looking::brief;
 use super::when;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::mother;
+use tisty_core::api::tasks::task_docs;
 
 pub(super) const MOVED_SHOWN: usize = 5;
 /// Asked with `since`, a page lists this many of what moved, tasks and documents together.
@@ -145,9 +148,7 @@ pub(super) struct LeftOff {
 }
 
 pub(super) fn hand(via: Option<&str>) -> Option<String> {
-    via.map(|raw| {
-        tisty_core::agent::client_id(raw).map_or_else(|| raw.trim().to_lowercase(), str::to_string)
-    })
+    via.map(|raw| agent::client_id(raw).map_or_else(|| raw.trim().to_lowercase(), str::to_string))
 }
 
 fn my_hand() -> Option<String> {
@@ -177,7 +178,7 @@ pub(super) fn left_off<E: std::borrow::Borrow<Event>>(
     wanted: usize,
 ) -> LeftOff {
     let me = my_hand();
-    let owners = tisty_core::task_docs::behind(state);
+    let owners = task_docs::behind(state);
     let mut at = None;
     let mut ended = None;
     let mut open: Vec<(TaskId, jiff::Timestamp)> = Vec::new();
@@ -390,10 +391,7 @@ pub(super) fn whose(
     if by != me && !state.assistants.contains(by) {
         return Some("the person".to_string());
     }
-    let named = via.map_or_else(
-        || "an assistant".to_string(),
-        tisty_core::agent::client_named,
-    );
+    let named = via.map_or_else(|| "an assistant".to_string(), agent::client_named);
     Some(match by == me && hand(via) == my_hand() {
         true => format!("{named} ({ANOTHER_SESSION})"),
         false => named,
@@ -607,10 +605,10 @@ impl Went {
 fn hand_named(state: &State, event: &Event, me: &DeviceId) -> (Option<String>, String) {
     let other = mover(state, event, me);
     let named = other.clone().unwrap_or_else(|| {
-        event.via.as_deref().map_or_else(
-            || "an assistant".to_string(),
-            tisty_core::agent::client_named,
-        )
+        event
+            .via
+            .as_deref()
+            .map_or_else(|| "an assistant".to_string(), agent::client_named)
     });
     (other, named)
 }
@@ -622,7 +620,7 @@ pub(super) fn moved_since(
     me: &DeviceId,
     today: jiff::civil::Date,
 ) -> Moved {
-    let owners = tisty_core::task_docs::behind(state);
+    let owners = task_docs::behind(state);
     let touched = |one: &Event| -> Option<(Moving, Option<String>, String)> {
         if !asked.since.passed(one) {
             return None;
@@ -721,7 +719,7 @@ pub(super) fn moved_since(
             Moving::Task(id) => state
                 .tasks
                 .get(&id)
-                .map(tisty_core::mother::Unpublished::said_done)
+                .map(mother::Unpublished::said_done)
                 .unwrap_or_default(),
             Moving::Paper(_) => Default::default(),
         };

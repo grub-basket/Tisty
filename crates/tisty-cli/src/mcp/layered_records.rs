@@ -9,6 +9,7 @@ use super::super::looking::kept_here;
 use super::super::saying::git_label;
 use super::super::when;
 use super::{Reading, Shown, Told, listed_by, record_label, record_stage};
+use tisty_core::api::tasks::record_link;
 
 // Branches with no pull request yet are counted apart, so an open PR is one that has its link.
 fn counted(all: &[&Record], heading: &str, told: &mut Told) -> String {
@@ -205,8 +206,7 @@ impl Reading<'_> {
     }
 
     pub(super) fn linked_part(&self, shown: Shown, told: &mut Told) {
-        let linked =
-            tisty_core::record_link::linked_prs_in_pages(self.state, &self.paths.docs(), self.task);
+        let linked = record_link::linked_prs_in_pages(self.state, &self.paths.docs(), self.task);
         if linked.is_empty() {
             return;
         }

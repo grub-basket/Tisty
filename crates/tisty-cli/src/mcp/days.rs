@@ -9,6 +9,7 @@ use super::asked::{day, in_order, text};
 use super::chores::{seen_task, still_in_sight};
 use super::jsonrpc::told;
 use super::{Refused, history, hitch, moved, opened};
+use tisty_core::api::tasks::standing;
 
 pub(super) fn reschedule(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     let Some(said) = text(args, "task") else {
@@ -116,8 +117,8 @@ pub(super) fn reschedule(paths: &Paths, args: &Value) -> Result<Value, Refused> 
 
     let due = standing(&owed, "deadline", &task.deadline);
     let gone = due.as_ref().map(DateSpec::date).filter(|due| {
-        tisty_core::standing::standing_on(None, Some(*due), jiff::ZonedDateTime::now().date())
-            == tisty_core::standing::Standing::Overdue
+        standing::standing_on(None, Some(*due), jiff::ZonedDateTime::now().date())
+            == standing::Standing::Overdue
     });
     let mut kept = json!({
         "id": id.to_string(),

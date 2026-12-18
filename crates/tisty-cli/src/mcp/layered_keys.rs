@@ -8,14 +8,16 @@ use super::super::looking::kept_here;
 use super::super::task_reading::clipped;
 use super::super::when;
 use super::{KEY_NOTE_UP_TO, Reading, Shown, Told};
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::mother;
 
 impl Reading<'_> {
     /// The key notes of its parts, newest first, each told by its part: what a reader of the
     /// mother would otherwise open every part to find.
     pub(super) fn parts_key_notes(&self) -> Vec<(String, Value)> {
         let mut all: Vec<(jiff::Timestamp, String, Value)> = Vec::new();
-        for part in tisty_core::mother::parts_of(self.state, self.task.id) {
-            for note in tisty_core::mother::key_notes(part) {
+        for part in mother::parts_of(self.state, self.task.id) {
+            for note in mother::key_notes(part) {
                 let Some(marked) = part.important(note.id) else {
                     continue;
                 };
@@ -77,7 +79,7 @@ pub(super) fn key_note(
     while let Some(newer) = task.journal().find(|one| one.replaces == Some(now.id)) {
         now = newer;
     }
-    let line = kept_here(&tisty_core::mother::first_line_of(&now.body));
+    let line = kept_here(&mother::first_line_of(&now.body));
     let (line, _) = clipped(&line, KEY_NOTE_UP_TO);
     let mut kept = json!({ "note": now.id.to_string(), "text": line, "at": when(marked.at) });
     let mut about = vec![when(marked.at)];
@@ -98,7 +100,7 @@ pub(super) fn key_note(
 pub(super) fn page_weighed(
     file: &str,
     body: &str,
-    weighed: Option<&tisty_core::docs::PageMarks>,
+    weighed: Option<&docs::PageMarks>,
     document: &mut Value,
 ) -> String {
     let chars = body.chars().count();

@@ -1,8 +1,9 @@
 use tisty_core::State;
+use tisty_core::api::tasks::story::{Chapter, RecordChange};
 use tisty_core::model::{DateSpec, ListId, RecordKind, RecordStage, Tag};
-use tisty_core::story::{Chapter, RecordChange};
 
 use super::super::layered_reading::{record_stage, step_stage};
+use tisty_core::api::tasks::record_link;
 
 fn day(spec: &Option<DateSpec>) -> String {
     match spec {
@@ -41,7 +42,7 @@ fn shown(one: &Option<String>) -> &str {
 }
 
 pub(super) fn bare(url: &str) -> String {
-    tisty_core::record_link::without_someone(url)
+    record_link::without_someone(url)
 }
 
 fn bare_shown(one: &Option<String>) -> String {

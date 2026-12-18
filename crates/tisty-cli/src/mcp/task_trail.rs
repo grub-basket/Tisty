@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
+use tisty_core::api::tasks::story::{Chapter, Page};
 use tisty_core::model::{StepId, Task, TaskId};
-use tisty_core::story::{Chapter, Page};
 use tisty_core::{Event, Paths, State};
 
 use super::asked::{how_many, text};
@@ -10,6 +10,8 @@ use super::looking::{UNPATHED, gone, kept_here, named_task};
 use super::resuming::whose;
 use super::task_reading::clipped;
 use super::{Refused, hitch, opened, when};
+use tisty_core::api::tasks::mother;
+use tisty_core::api::tasks::story;
 
 const TRAIL_SHOWN: usize = 40;
 const TRAIL_SAID_UP_TO: usize = 300;
@@ -223,7 +225,7 @@ impl Kept {
     fn holds(&self, page: &Page) -> bool {
         self.step.is_none_or(|one| page.step == Some(one))
             && (self.notes || !is_note(&page.chapter) || page.stage.is_some())
-            && (!self.corrections || tisty_core::story::correction(page).is_some())
+            && (!self.corrections || story::correction(page).is_some())
     }
 }
 
@@ -236,7 +238,7 @@ impl Trail {
         later: usize,
         kept: Kept,
     ) -> Self {
-        let story = tisty_core::story::story(log, task.id);
+        let story = story::story(log, task.id);
         let held: Vec<&Page> = story.pages.iter().filter(|one| kept.holds(one)).collect();
         let end = held.len().saturating_sub(later);
         let refs = Refs::of(task);
@@ -348,10 +350,10 @@ impl Trail {
 /// A mother's index counts its parts' corrections beside its own, so an empty read of its trail
 /// names the parts that have some, each with what its own read lists.
 fn parts_corrected(state: &State, log: &[Event], task: &Task, whole: &mut Value) -> String {
-    let corrected: Vec<(&Task, usize)> = tisty_core::mother::parts_of(state, task.id)
+    let corrected: Vec<(&Task, usize)> = mother::parts_of(state, task.id)
         .into_iter()
         .map(|part| {
-            let n = tisty_core::story::story(log, part.id).corrections().count();
+            let n = story::story(log, part.id).corrections().count();
             (part, n)
         })
         .filter(|(_, n)| *n > 0)
@@ -444,7 +446,7 @@ pub(super) fn read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 )));
             }
             None => {
-                let part = tisty_core::mother::parts_of(&state, task.id)
+                let part = mother::parts_of(&state, task.id)
                     .into_iter()
                     .find(|part| Refs::of(part).find(part, &said).is_some());
                 return Err(Refused::Tool(match part {

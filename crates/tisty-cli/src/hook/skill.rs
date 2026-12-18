@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use tisty_core::agents::{assistant_root, home_here, told_here};
-use tisty_core::hook_table::{SKILL, TYPED};
-use tisty_core::skill_runs::{self, By, SkillRun};
+use tisty_core::api::mcp::hook_table::{SKILL, TYPED};
+use tisty_core::api::mcp::skill_runs::{self, By, SkillRun};
 
 const MCP_PROMPT: &str = "mcp_prompt";
 const CODEX: &str = "codex";

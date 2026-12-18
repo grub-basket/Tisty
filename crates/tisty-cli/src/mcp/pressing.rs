@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tisty_core::State;
+use tisty_core::api::tasks::standing::{DUE_SOON_DAYS, Standing};
 use tisty_core::model::Task;
-use tisty_core::standing::{DUE_SOON_DAYS, Standing};
 
 use super::looking::{list_of, named_task, standing_of};
 

@@ -9,6 +9,7 @@ use super::asked::{strings, text};
 use super::chores::{already_said_done, reaching, steps_fit, steps_named, still_in_sight};
 use super::jsonrpc::told;
 use super::{Refused, hitch, moved, opened};
+use tisty_core::api::tasks::stages;
 
 enum Beside {
     Before(String),
@@ -68,9 +69,7 @@ fn keys_beside(
 }
 
 fn paged_again(paths: &Paths, store: &mut tisty_core::Store, id: TaskId) -> &'static str {
-    super::worded::worded(paths, store, id, |was, now| {
-        Some(tisty_core::stages::ticked(now, was))
-    })
+    super::worded::worded(paths, store, id, |was, now| Some(stages::ticked(now, was)))
 }
 
 pub(super) fn plan_beside(paths: &Paths, args: &Value) -> Result<Option<Value>, Refused> {
