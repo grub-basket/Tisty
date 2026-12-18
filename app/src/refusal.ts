@@ -294,6 +294,8 @@ const KNOWN = [
   "folioGone",
   "folioRefused",
   "folioChanged",
+  "shareWayElsewhere",
+  "shareWayUnavailable",
   "folioUnopened",
   "folioAppealed",
   "folioTermsNotPublished",

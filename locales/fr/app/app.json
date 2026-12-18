@@ -1093,6 +1093,8 @@
   "sharedPrintSigner": "{{name}} · dernière modification",
   "sharedPrintsWhy": "Demande à chaque personne, par un autre canal, l'empreinte affichée dans ses Réglages › Sécurité, et compare.",
   "folioChanged": "Le document a changé pendant que tu choisissais, il a donc été réexaminé.",
+  "shareWayElsewhere": "Tu as choisi de partager ce document autrement, donc Folio n'a rien envoyé.",
+  "shareWayUnavailable": "Le moyen de partage que tu as choisi n'est pas disponible pour l'instant, donc rien n'a été envoyé.",
   "shareTermsUnchecked": "Les nouvelles conditions de Folio n'ont pas pu être vérifiées. Tu peux continuer à partager selon celles que tu as acceptées.",
   "shareSecretsSync": "Ce que tu allais envoyer semble contenir une clé secrète ou un mot de passe ({{name}}). Toute personne ayant le lien pourrait le lire. Retire-le, ou envoie quand même si ce n'est qu'un exemple.",
   "shareSyncAfterTerms": "Une fois les conditions acceptées, appuie de nouveau sur Synchroniser.",

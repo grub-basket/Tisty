@@ -8,6 +8,7 @@ pub mod package;
 pub mod permission;
 pub mod record;
 pub mod safe;
+pub mod share;
 pub mod theme;
 pub mod trust;
 pub mod update;

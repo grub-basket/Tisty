@@ -1093,6 +1093,8 @@
   "sharedPrintSigner": "{{name}} · última edición",
   "sharedPrintsWhy": "Pídele a cada persona, por otro canal, la huella que ve en Configuración › Seguridad, y compárala.",
   "folioChanged": "El documento cambió mientras elegías, así que se revisó de nuevo.",
+  "shareWayElsewhere": "Elegiste compartir este documento de otra forma, así que Folio no envió nada.",
+  "shareWayUnavailable": "La forma de compartir que elegiste no está disponible ahora, así que no se envió nada.",
   "shareTermsUnchecked": "No se pudieron verificar los términos nuevos de Folio. Puedes seguir compartiendo con los que aceptaste.",
   "shareSecretsSync": "Lo que ibas a subir parece tener una clave secreta o una contraseña ({{name}}). Cualquiera con el link podría leerla. Quítala, o súbelo de todos modos si es solo un ejemplo.",
   "shareSyncAfterTerms": "Cuando aceptes los términos, vuelve a presionar Sincronizar.",

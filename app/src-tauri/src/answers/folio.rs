@@ -24,6 +24,7 @@ use tisty_share_proto::identity::{REVOCATIONS_AT_ONCE, Revocation};
 use tisty_sharing::{Carrying, Desk, Remembered, Told, Under, Unshared};
 
 use super::folio_editing::{Named, SignsAs, said_after_sending, signs_as, who_of};
+use super::share_ways;
 use super::sharing::{doc_id, refused, sealed_by, the_maker_among, the_maker_here, turned};
 use crate::{Answer, Refusal, Session, caught, held};
 use tisty_core::api::documents::docs;
@@ -1229,8 +1230,9 @@ pub async fn doc_shared(
         (new_ones, !folio_holds(&session.state, doc), others)
     };
     let pass = {
-        let (app, home) = (app.clone(), paths.private());
+        let (app, home, top) = (app.clone(), paths.private(), file.clone());
         apart(move || {
+            share_ways::through_folio(&share_ways::ways_here(), &home, &top, !top_new)?;
             let shares_held = top_new.then(|| shares_held(&app, &home, others));
             let door = ToFolio::new(&home)?;
             let asked = admission_to_share(new_ones, shares_held, ttl_days, policy::now());

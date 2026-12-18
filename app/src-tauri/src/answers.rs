@@ -76,6 +76,7 @@ pub mod reviewing;
 pub mod rifts;
 pub mod searching;
 pub mod settings;
+pub mod share_ways;
 pub mod sharing;
 pub mod shelves;
 pub mod signatures;

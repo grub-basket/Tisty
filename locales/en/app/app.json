@@ -1093,6 +1093,8 @@
   "sharedPrintSigner": "{{name}} · last edit",
   "sharedPrintsWhy": "Ask each person, through another channel, for the fingerprint in their Settings › Security, and compare.",
   "folioChanged": "The document changed while you chose, so it was looked over again.",
+  "shareWayElsewhere": "You chose to share this document another way, so Folio sent nothing.",
+  "shareWayUnavailable": "The way you chose to share is not available now, so nothing was sent.",
   "shareTermsUnchecked": "Folio's new terms could not be verified. You can keep sharing under the ones you accepted.",
   "shareSecretsSync": "What you were about to send seems to hold a secret key or a password ({{name}}). Anyone with the link could read it. Take it out, or send it anyway if it is only an example.",
   "shareSyncAfterTerms": "Once you accept the terms, press Sync again.",
