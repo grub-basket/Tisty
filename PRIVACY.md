@@ -146,7 +146,11 @@ visible instead of making it for you.
   request or branch record, or says a task done: whether that branch has commits
   not pushed or changes not committed, was pushed, is merged or is gone from the
   remote, as of the last `git fetch`. It never fetches and never writes, and of
-  your git settings it reads only the `origin` address. On a Mac without the
+  your git settings it reads only the `origin` address and the `filter.*`
+  entries, at every level, to tell which filters a repository sets for itself
+  and keeping none of them: those filters and git's file monitor stay off
+  whenever Tisty runs git there, so git runs no program a repository's own
+  settings name. On a Mac without the
   developer tools, Tisty never starts Apple's own `git`, so Apple's installer
   never comes up.
 - **Earlier versions of your documents** — plain Markdown files, one per
