@@ -4,8 +4,8 @@ use jiff::Timestamp;
 use tisty_share_proto::identity::{Root, ShareKey};
 
 use super::*;
-use crate::package::{LISTING, Package};
-use crate::trust::{Provenance, Roots, listed};
+use crate::package::{LISTING, Package, REVIEW};
+use crate::trust::{Level, Provenance, Roots, listed, reviewed};
 use crate::{admit, manifest};
 
 fn root(n: u8) -> Root {
@@ -30,6 +30,7 @@ fn contents(id: &str, version: &str, permissions: &str) -> BTreeMap<String, Vec<
 enum Seal {
     None,
     Listing,
+    ReviewedToChangeTisty,
 }
 
 fn admitted(id: &str, version: &str, permissions: &[&str], seal: Seal) -> Admission {
@@ -44,6 +45,12 @@ fn admitted(id: &str, version: &str, permissions: &[&str], seal: Seal) -> Admiss
             let certificate = root(5).certify(&share().public(), at);
             let seal = listed(&share(), &certificate, &parsed, &bare).unwrap();
             all.insert(LISTING.to_owned(), serde_json::to_vec(&seal).unwrap());
+        }
+        Seal::ReviewedToChangeTisty => {
+            let certificate = root(1).certify(&share().public(), at);
+            let level = Level::ReviewedToChangeTisty;
+            let seal = reviewed(&share(), &certificate, level, &parsed, &bare).unwrap();
+            all.insert(REVIEW.to_owned(), serde_json::to_vec(&seal).unwrap());
         }
     }
     let package = Package::from_contents(all).unwrap();
@@ -348,4 +355,36 @@ fn a_risky_ask_without_the_warning_is_refused() {
         approve(two_asks(), Path::All, false),
         Err(Refusal::WarningUnread("sync.round".to_owned()))
     );
+}
+
+fn changing_tisty(version: &str, permissions: &[&str]) -> Admission {
+    admitted(
+        "kanban-board",
+        version,
+        permissions,
+        Seal::ReviewedToChangeTisty,
+    )
+}
+
+#[test]
+fn a_new_required_permission_still_pauses_a_plugin_reviewed_to_change_tisty() {
+    let (a, b) = (perm("store.own", true), perm("settings.tisty", true));
+    let was = installed(&changing_tisty("1.0.0", &[&a]), Path::All);
+    assert_eq!(was.provenance, Provenance::ReviewedToChangeTisty);
+
+    let paused = paused(update(&was, &changing_tisty("1.1.0", &[&a, &b])));
+
+    assert_eq!(ids(&paused.asks), ["settings.tisty"]);
+    assert_eq!(ids(&paused.record.granted), ["store.own"]);
+}
+
+#[test]
+fn one_more_network_host_pauses_a_plugin_reviewed_to_change_tisty() {
+    let few = r#"{"id":"network","required":true,"hosts":["a.com"]}"#;
+    let more = r#"{"id":"network","required":true,"hosts":["a.com","b.com"]}"#;
+    let was = installed(&changing_tisty("1.0.0", &[few]), Path::All);
+
+    let paused = paused(update(&was, &changing_tisty("1.1.0", &[more])));
+
+    assert_eq!(ids(&paused.asks), ["network"]);
 }

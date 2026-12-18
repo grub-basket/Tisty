@@ -31,6 +31,7 @@ enum Seal {
     None,
     Listing,
     Review,
+    ReviewedToChangeTisty,
 }
 
 fn admitted(id: &str, version: &str, permissions: &[&str], seal: Seal) -> Admission {
@@ -49,6 +50,12 @@ fn admitted(id: &str, version: &str, permissions: &[&str], seal: Seal) -> Admiss
         Seal::Review => {
             let certificate = root(1).certify(&share().public(), at);
             let seal = reviewed(&share(), &certificate, Level::Reviewed, &parsed, &bare).unwrap();
+            all.insert(REVIEW.to_owned(), serde_json::to_vec(&seal).unwrap());
+        }
+        Seal::ReviewedToChangeTisty => {
+            let certificate = root(1).certify(&share().public(), at);
+            let level = Level::ReviewedToChangeTisty;
+            let seal = reviewed(&share(), &certificate, level, &parsed, &bare).unwrap();
             all.insert(REVIEW.to_owned(), serde_json::to_vec(&seal).unwrap());
         }
     }
@@ -204,4 +211,29 @@ fn a_plugin_already_installed_is_refused_so_it_goes_through_an_update() {
         choose(&loose(&[&a]), Path::All, false, &[first]),
         Err(Refusal::AlreadyInstalled("kanban-board".to_owned()))
     );
+}
+
+#[test]
+fn a_third_party_plugin_reviewed_to_change_tisty_still_needs_the_critical_warning() {
+    let a = perm("sync.linked", true);
+    let admission = admitted("kanban-board", "1.0.0", &[&a], Seal::ReviewedToChangeTisty);
+    assert_eq!(admission.provenance(), Provenance::ReviewedToChangeTisty);
+    assert!(!admission.is_official());
+
+    let refused = choose(&admission, Path::All, false, &[]).unwrap_err();
+    let record = choose(&admission, Path::All, true, &[]).unwrap().unwrap();
+
+    assert_eq!(refused, Refusal::WarningUnread("sync.linked".to_owned()));
+    assert_eq!(ids(&record.granted), ["sync.linked"]);
+}
+
+#[test]
+fn an_official_plugin_reviewed_to_change_tisty_installs_critical_permissions_without_the_warning() {
+    let a = perm("sync.linked", true);
+    let admission = admitted("agentes", "1.0.0", &[&a], Seal::ReviewedToChangeTisty);
+    assert!(admission.is_official());
+
+    let record = choose(&admission, Path::All, false, &[]).unwrap().unwrap();
+
+    assert_eq!(ids(&record.granted), ["sync.linked"]);
 }
