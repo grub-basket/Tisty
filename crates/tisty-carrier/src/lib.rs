@@ -44,12 +44,14 @@ mod remote;
 pub mod said;
 mod sealed;
 mod shift;
+pub mod syncing;
 mod temp;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod tokens;
 pub mod uploads;
 
+pub use cloud::budget::Tally;
 pub use cloud::reading::{Reading, reading};
 pub use cloud::sealing::{
     Left, Stepped, Turning, Wiped, idle_for, turn_of, turn_size, wipe_behind,
@@ -68,6 +70,7 @@ pub use remote::{
 };
 pub use sealed::Sealed;
 pub use shift::{Owed, Shift, all_home, filling, homing, homing_up_to, shift};
+pub use syncing::{Consumer, Syncing, spent_by};
 pub use temp::{largest_in_flight, temps_in};
 pub use tokens::{Renew, Renewed, Secrets, Tokens};
 
@@ -131,6 +134,9 @@ pub trait Carrier: Send + std::marker::Sync {
     fn stirring(&self) -> u64;
     fn unclaimed(&self) -> Holding;
     fn carry(&self, here: &Here, round: Round) -> Result<Moved, Trouble>;
+    fn carry_by(&self, here: &Here, round: Round, _by: Consumer) -> Result<Moved, Trouble> {
+        self.carry(here, round)
+    }
     fn bring_home(&self, here: &Here, round: Round) -> Result<Moved, Trouble>;
     fn could_free(&self, here: &Here, unused_since: SystemTime) -> LetGo;
     fn set_free(&self, here: &Here, unused_since: SystemTime, told: Told)

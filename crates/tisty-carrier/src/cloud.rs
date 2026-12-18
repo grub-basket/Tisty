@@ -9,12 +9,12 @@ use tisty_core::signing::SigningKey;
 use tisty_sync::{NAMED_AT_MOST, carry_through, forget_carried_to, forget_shape};
 
 use crate::{
-    Brought, Carrier, Changes, Deferred, Elsewhere, Here, Holding, Keep, Kin, LetGo, Moved, Reason,
-    Remote, Round, STORE, Seen, Signed, Stitched, Told, Trouble, Watch,
+    Brought, Carrier, Changes, Consumer, Deferred, Elsewhere, Here, Holding, Keep, Kin, LetGo,
+    Moved, Reason, Remote, Round, STORE, Seen, Signed, Stitched, Told, Trouble, Watch,
 };
 
 mod asking;
-mod budget;
+pub(crate) mod budget;
 mod index;
 mod judge;
 pub mod knock;
@@ -55,27 +55,38 @@ struct Turn {
     waits: bool,
     sends: bool,
     homes: bool,
+    by: Consumer,
+}
+
+impl Turn {
+    fn waits(self) -> bool {
+        self.waits && self.by.may_wait()
+    }
 }
 
 const ASKED: Turn = Turn {
     waits: true,
     sends: true,
     homes: false,
+    by: Consumer::Person,
 };
 const PASSING: Turn = Turn {
     waits: false,
     sends: true,
     homes: false,
+    by: Consumer::Tisty,
 };
 const HOMING: Turn = Turn {
     waits: false,
     sends: false,
     homes: true,
+    by: Consumer::Tisty,
 };
 const BINNING: Turn = Turn {
     waits: true,
     sends: false,
     homes: false,
+    by: Consumer::Person,
 };
 
 struct Done<T> {
@@ -215,10 +226,10 @@ impl Cloud {
         ) -> Result<(T, Option<Deferred>), Trouble>,
     ) -> Result<Done<T>, Trouble> {
         // What the person asked for is tried anyway; only the window's own pace waits.
-        if let Some(left) = resting::left(&self.home).filter(|_| !turn.waits) {
+        if let Some(left) = resting::left(&self.home).filter(|_| !turn.waits()) {
             return Ok(Done::deferred(Reason::Limit, Some(left), None));
         }
-        let taken = match turn.waits {
+        let taken = match turn.waits() {
             true => lock::Round::wait_for(&self.home, PATIENCE),
             false => lock::Round::take(&self.home),
         };
@@ -255,7 +266,7 @@ impl Cloud {
         std::fs::create_dir_all(&tree).map_err(|e| Trouble::Broke(e.to_string()))?;
         self.forget_asked(&tree);
         mirror::sweep(&tree);
-        let metered = Metered::over(&*self.remote, &self.home, Class::History);
+        let metered = Metered::over(&*self.remote, &self.home, Class::History).asked_by(turn.by);
         let remote: &dyn Remote = &metered;
         let mut index = self.index();
         let data = here.map(|here| here.data.as_path());
@@ -445,10 +456,19 @@ impl Cloud {
         self.tree()
     }
 
-    fn rounded(&self, here: &Here, round: Round, fetching: bool) -> Result<Moved, Trouble> {
-        let turn = match fetching {
-            true => HOMING,
-            false => PASSING,
+    fn rounded(
+        &self,
+        here: &Here,
+        round: Round,
+        fetching: bool,
+        by: Consumer,
+    ) -> Result<Moved, Trouble> {
+        let turn = Turn {
+            by,
+            ..match fetching {
+                true => HOMING,
+                false => PASSING,
+            }
         };
         let Round {
             way,
@@ -465,7 +485,7 @@ impl Cloud {
             |tree, index, remote, saying| {
                 shelf::sweep(&here.data);
                 shelf::flattened(remote, index);
-                let history = Metered::over(&*self.remote, &self.home, Class::History);
+                let history = Metered::over(&*self.remote, &self.home, Class::History).asked_by(by);
                 let shelf = match fetching {
                     true => Shelf::fetching_all(remote, index),
                     false => Shelf::over(remote, index),
@@ -823,7 +843,11 @@ impl Carrier for Cloud {
     }
 
     fn carry(&self, here: &Here, round: Round) -> Result<Moved, Trouble> {
-        self.rounded(here, round, false)
+        self.carry_by(here, round, Consumer::Tisty)
+    }
+
+    fn carry_by(&self, here: &Here, round: Round, by: Consumer) -> Result<Moved, Trouble> {
+        self.rounded(here, round, false, by)
     }
 
     fn bring_home(&self, here: &Here, round: Round) -> Result<Moved, Trouble> {
@@ -832,7 +856,7 @@ impl Carrier for Cloud {
             holds: tisty_core::config::Holds::Everywhere,
             ..round
         };
-        self.rounded(here, round, true)
+        self.rounded(here, round, true, Consumer::Person)
     }
 
     fn could_free(&self, here: &Here, unused_since: SystemTime) -> LetGo {
@@ -1036,6 +1060,10 @@ impl Carrier for Cloud {
             self.forget_asked(&self.tree());
         }
     }
+}
+
+pub(crate) fn spent_by(home: &Path, by: Consumer) -> budget::Tally {
+    budget::Spent::load(home).by(by)
 }
 
 /// What the last listing of a cloud held and this machine does not, read off this disk alone, for a cloud that can no longer be asked.

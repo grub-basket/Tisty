@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::lock::{BUDGETING, Held};
 use super::policy;
-use crate::{Changes, Expect, Hitch, Limits, Remote, Seen, Watch};
+use crate::{Changes, Consumer, Expect, Hitch, Limits, Remote, Seen, Watch};
 
 const FILE: &str = "budget.json";
 const RESERVED_PERCENT: u64 = 10;
@@ -24,10 +24,28 @@ pub enum Class {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tally {
+    pub units: u64,
+    pub bytes: u64,
+}
+
+impl Tally {
+    fn add(&mut self, units: u64, bytes: u64) {
+        self.units = self.units.saturating_add(units);
+        self.bytes = self.bytes.saturating_add(bytes);
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spent {
     pub day: u64,
     pub units: u64,
     pub bytes: u64,
+    // A day begun by a build that counted no one apart leaves its first spending out of both.
+    #[serde(default)]
+    pub person: Tally,
+    #[serde(default)]
+    pub tisty: Tally,
 }
 
 impl Spent {
@@ -47,6 +65,20 @@ impl Spent {
                 day: today,
                 ..Spent::default()
             })
+    }
+
+    pub fn by(&self, by: Consumer) -> Tally {
+        match by {
+            Consumer::Person => self.person,
+            Consumer::Tisty => self.tisty,
+        }
+    }
+
+    fn tally(&mut self, by: Consumer) -> &mut Tally {
+        match by {
+            Consumer::Person => &mut self.person,
+            Consumer::Tisty => &mut self.tisty,
+        }
     }
 
     fn save(&self, home: &Path) {
@@ -90,6 +122,7 @@ pub struct Metered<'a> {
     limits: Limits,
     home: PathBuf,
     class: Mutex<Class>,
+    by: Consumer,
     idle: Mutex<Idle>,
 }
 
@@ -107,8 +140,17 @@ impl<'a> Metered<'a> {
             limits: policy::applied(remote.limits(), policy::kept(home).as_ref()),
             home: home.to_path_buf(),
             class: Mutex::new(class),
+            by: match class {
+                Class::Asked => Consumer::Person,
+                _ => Consumer::Tisty,
+            },
             idle: Mutex::new(Idle::default()),
         }
+    }
+
+    pub fn asked_by(mut self, by: Consumer) -> Self {
+        self.by = by;
+        self
     }
 
     pub fn as_class(&self, class: Class) {
@@ -118,7 +160,10 @@ impl<'a> Metered<'a> {
     }
 
     fn allowed(&self) -> Result<(), Hitch> {
-        let class = self.class.lock().map_or(Class::History, |one| *one);
+        let class = match self.class.lock().map_or(Class::History, |one| *one) {
+            Class::Asked if !self.by.may_wait() => Class::History,
+            class => class,
+        };
         allowed_at(&self.home, &self.limits, class)?;
         self.unstalled()
     }
@@ -177,7 +222,7 @@ impl<'a> Metered<'a> {
         let units = requests
             .saturating_mul(cost)
             .saturating_add(self.remote.spent_beyond());
-        charged(&self.home, 1, units, bytes);
+        charged(&self.home, self.by, units, bytes);
         units
     }
 
@@ -186,7 +231,7 @@ impl<'a> Metered<'a> {
             .saturating_mul(cost)
             .saturating_add(self.limits.costs.checks)
             .saturating_add(self.remote.spent_beyond());
-        charged(&self.home, 1, units, bytes);
+        charged(&self.home, self.by, units, bytes);
         units
     }
 }
@@ -215,7 +260,7 @@ fn allowed_at(home: &Path, limits: &Limits, class: Class) -> Result<(), Hitch> {
     }
 }
 
-fn charged(home: &Path, requests: u64, cost: u64, bytes: u64) {
+fn charged(home: &Path, by: Consumer, units: u64, bytes: u64) {
     // Threads of one process queue here without a deadline, so only another process can ever wait the lock out.
     static CHARGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _ours = CHARGING
@@ -242,8 +287,9 @@ fn charged(home: &Path, requests: u64, cost: u64, bytes: u64) {
         }
     };
     let mut spent = Spent::load(home);
-    spent.units = spent.units.saturating_add(requests.saturating_mul(cost));
+    spent.units = spent.units.saturating_add(units);
     spent.bytes = spent.bytes.saturating_add(bytes);
+    spent.tally(by).add(units, bytes);
     spent.save(home);
 }
 
@@ -252,13 +298,14 @@ struct Listening {
     watch: Box<dyn Watch>,
     home: PathBuf,
     limits: Limits,
+    by: Consumer,
 }
 
 impl Watch for Listening {
     fn told(&mut self, within: std::time::Duration) -> Result<bool, Hitch> {
         allowed_at(&self.home, &self.limits, Class::History)?;
         let heard = self.watch.told(within);
-        charged(&self.home, 1, self.limits.costs.changes, 0);
+        charged(&self.home, self.by, self.limits.costs.changes, 0);
         heard
     }
 }
@@ -384,6 +431,7 @@ impl Remote for Metered<'_> {
             watch,
             home: self.home.clone(),
             limits: self.limits,
+            by: self.by,
         }))
     }
 
@@ -418,3 +466,7 @@ impl Remote for Metered<'_> {
 #[cfg(test)]
 #[path = "budget_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "budget_by_test.rs"]
+mod by_tests;
