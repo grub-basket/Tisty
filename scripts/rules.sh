@@ -643,6 +643,7 @@ the_packages_keep_to_themselves() {
   keeps_to_itself tisty-sheet "the drawing of the sheet" "tisty-sheet tisty-sheet/glyphs tisty-sheet/lively tisty-sheet/tokens.css tisty-sheet/page.css tisty-sheet/callouts.css tisty-sheet/code.css tisty-sheet/diagrams.css tisty-sheet/tables.css" <<< "$front"
   keeps_to_itself tisty-light-viewer "the light viewer" "" "packages/tisty-light-viewer/src/host.ts" <<< "$front"
   keeps_to_itself tisty-platform "what each system does its own way" "tisty-platform" <<< "$front"
+  keeps_to_itself tisty-api "the public types of the plugin API" "tisty-api" <<< "$front"
 }
 
 # Two frameworks in one bundle would cost the viewer the speed it exists for, and the app a second runtime.

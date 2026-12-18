@@ -1,0 +1,35 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
+  "extends": ["../app/biome.json"],
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true, "root": ".." },
+  "files": {
+    "includes": ["**/*.ts", "**/*.tsx", "**/*.css", "**/*.json"]
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["**", "!tisty-api", "!./**", "!../**"],
+                "message": "A plugin takes from Tisty only tisty-api, and its own files."
+              },
+              {
+                "group": [
+                  "**/app",
+                  "**/app/**",
+                  "**/crates/**",
+                  "**/packages/**",
+                  "**/node_modules/**"
+                ],
+                "message": "A plugin reaches into Tisty only through tisty-api."
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

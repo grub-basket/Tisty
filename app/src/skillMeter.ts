@@ -1,22 +1,12 @@
 import { useEffect, useSyncExternalStore } from "react";
+import type { SkillMeter } from "tisty-api";
 import { AGENTS_CHANGED } from "./agentsSync";
 import { agentSkillMeters, agentSkillUse, agentSkillUseSet } from "./api/linkedFiles";
 import { daysFrom, numbered } from "./format";
 import { lookSkillUse } from "./hookMeter";
 import { fill, locale, perCount, t } from "./locales";
 
-export interface SkillMeter {
-  readonly skill: string;
-  readonly uses: number;
-  readonly byAgent: number;
-  readonly byPerson: number;
-  readonly last: string | null;
-  readonly usedDays: number;
-  readonly unseenIn: readonly string[];
-  readonly alwaysTokens: number;
-  readonly onUseTokens: number;
-}
-
+export type { SkillMeter } from "tisty-api";
 export interface Measured {
   readonly on: boolean | null;
   readonly meters: readonly SkillMeter[];

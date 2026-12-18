@@ -360,11 +360,13 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         "app/scripts/layers-apart.test.mjs",
         "app/scripts/plugins-apart.mjs",
         "app/scripts/plugins-apart.test.mjs",
-    ):
+    ) or path.startswith("plugins/"):
         _mark(scope, "window")
         return True
 
-    if path.startswith(("app/src/", "packages/tisty-diagrams/", "packages/tisty-light-viewer/")) or path in (
+    if path.startswith(
+        ("app/src/", "packages/tisty-diagrams/", "packages/tisty-light-viewer/", "packages/tisty-api/")
+    ) or path in (
         "app/biome.json",
         "app/tsconfig.json",
         "app/tsconfig.node.json",

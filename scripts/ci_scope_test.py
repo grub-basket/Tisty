@@ -211,6 +211,20 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["window"])
         self.assertTrue(scope["rust"])
 
+    def test_the_plugins_folder_runs_the_window_without_rust(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            ["plugins/biome.json", "plugins/notes/src/a.ts"], "pull_request"
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["window"])
+        self.assertFalse(scope["rust"])
+
+    def test_the_public_api_types_run_the_window_without_rust(self) -> None:
+        scope, unclassified = ci_scope.classify(["packages/tisty-api/src/index.ts"], "pull_request")
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["window"])
+        self.assertFalse(scope["rust"])
+
     def test_the_plugins_apart_check_runs_the_window_without_rust(self) -> None:
         scope, unclassified = ci_scope.classify(
             ["app/scripts/plugins-apart.mjs", "app/scripts/plugins-apart.test.mjs"],

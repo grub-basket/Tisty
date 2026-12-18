@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,7 +22,6 @@ const PAST_API = {};
 // A count only goes down: a core file that stops leaning on a plugin's insides lowers it here.
 const INSIDE_A_PLUGIN = {
   "agentsMending.ts": 1,
-  "api/linkedFiles.ts": 2,
   "attention.ts": 1,
   "docMenus.ts": 1,
   "ui/Docs.tsx": 5,
@@ -54,6 +53,7 @@ const src = fileURLToPath(new URL("../src/", import.meta.url));
 
 const filesOf = (folder) =>
   readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === "node_modules") return [];
     const at = join(folder, entry.name);
     return entry.isDirectory() ? filesOf(at) : /\.tsx?$/.test(entry.name) ? [at] : [];
   });
@@ -127,6 +127,28 @@ export const amissInside = (found, left) => [
     .map(([path, allowed]) => `${path} now reaches into a plugin ${found[path] ?? 0} times: lower its count from ${allowed}`),
 ];
 
+// The plugins of plugins/ take tisty-api alone, which plugins/biome.json holds; a relative path it cannot judge stays here.
+const plugins = fileURLToPath(new URL("../../plugins/", import.meta.url));
+
+export const outsideIn = (code, at, own) =>
+  [...code.matchAll(FROM)]
+    .map(([, from]) => from)
+    .filter((from) => from.startsWith(".") && relative(own, resolve(dirname(at), from)).startsWith(".."));
+
+export const astray = (root = plugins) =>
+  existsSync(root)
+    ? readdirSync(root, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .flatMap((entry) => {
+          const own = join(root, entry.name);
+          return filesOf(own).flatMap((at) =>
+            outsideIn(readFileSync(at, "utf8"), at, own).map(
+              (from) => `${relative(root, at).split(sep).join("/")} reaches ${from}, outside its own folder`,
+            ),
+          );
+        })
+    : [];
+
 export const found = () =>
   Object.fromEntries(
     filesOf(src)
@@ -137,7 +159,7 @@ export const found = () =>
   );
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const wrong = [...amiss(found(), PAST_API), ...amissInside(leaning(), INSIDE_A_PLUGIN)];
+  const wrong = [...amiss(found(), PAST_API), ...amissInside(leaning(), INSIDE_A_PLUGIN), ...astray()];
   if (wrong.length > 0) {
     for (const one of wrong) console.error(`x  ${one}`);
     process.exit(1);

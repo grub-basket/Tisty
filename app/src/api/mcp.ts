@@ -1,14 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { WiredHooks } from "../wiredHooks";
+import type { Agent, Assistant, Refreshed, Wired } from "tisty-api";
 
-export interface Agent {
-  on: boolean;
-  called?: string;
-  code?: string;
-  asks?: boolean;
-  hooks?: boolean;
-}
-
+export type { Agent, Assistant, Refreshed, Wired } from "tisty-api";
 export const agentState = (): Promise<Agent> => invoke("agent");
 
 export const agentTurn = (on: boolean): Promise<Agent> => invoke("agent_turn", { on });
@@ -22,29 +15,6 @@ export interface Reach {
 }
 
 export const reachable = (): Promise<Reach> => invoke("reachable");
-
-export interface Wired {
-  id: string;
-  name: string;
-  also?: string | null;
-  place?: string | null;
-  at: string;
-  wired: boolean;
-  astray: boolean;
-  gone?: boolean;
-  apart?: boolean;
-  unread?: boolean;
-  installed?: boolean;
-  points?: string | null;
-  maybe: boolean;
-  byHand: boolean;
-  byPlugin?: boolean;
-  manual: { file: string; snippet: string; cli?: string | null };
-  hooks?: WiredHooks | null;
-  /** Another Copilot home that reaches its files through a link: Tisty leaves it as it is. */
-  linked?: "sharesUsual" | "away" | null;
-}
-
 export interface InDistro {
   distro: { name: string; shut: boolean; command?: string | null };
   seen: Wired[];
@@ -56,9 +26,6 @@ export const watchedAgents = (): Promise<{ agent: Agent; seen: Wired[] | null } 
   invoke("wiring_watched");
 
 export const wiringKnown = (): Promise<Wired[]> => invoke("wiring_known");
-
-export type Refreshed = { id: string; name: string };
-
 export const hooksRound = (): Promise<Refreshed[]> => invoke("hooks_round");
 
 export const wslDistros = (): Promise<string[]> => invoke("wsl_distros");
@@ -66,17 +33,6 @@ export const wslDistros = (): Promise<string[]> => invoke("wsl_distros");
 export const wslSeen = (name: string): Promise<InDistro> => invoke("wsl_seen", { name });
 
 export const wslWatched = (names: string[]): Promise<Wired[]> => invoke("wsl_watched", { names });
-
-/** One assistant as the person meets it: what it is called, whether it is wired, what it wrote. */
-export interface Assistant {
-  via: string | null;
-  named: string;
-  wired: boolean | null;
-  filed: number;
-  wrote: number;
-  last: string | null;
-}
-
 export const assistants = (): Promise<Assistant[]> => invoke("assistants");
 
 export const wireAgent = (id: string): Promise<Wired[]> => invoke("wire", { id });

@@ -14,8 +14,8 @@
     "preview": "vite preview",
     "sidecar": "bash ../scripts/sidecar.sh release",
     "tauri": "tauri",
-    "lint": "biome check src mobile && cd ../packages/tisty-diagrams && biome check . && cd ../tisty-editor && biome check . && cd ../tisty-sheet && biome check . && cd ../tisty-light-viewer && biome check . && cd ../tisty-platform && biome check . && node ../../scripts/promises.mjs",
-    "format": "biome check src mobile --write && cd ../packages/tisty-diagrams && biome check . --write && cd ../tisty-editor && biome check . --write && cd ../tisty-sheet && biome check . --write && cd ../tisty-light-viewer && biome check . --write && cd ../tisty-platform && biome check . --write",
+    "lint": "biome check src mobile && cd ../packages/tisty-diagrams && biome check . && cd ../tisty-editor && biome check . && cd ../tisty-sheet && biome check . && cd ../tisty-light-viewer && biome check . && cd ../tisty-platform && biome check . && cd ../tisty-api && biome check . && cd ../../plugins && biome check . && node ../scripts/promises.mjs",
+    "format": "biome check src mobile --write && cd ../packages/tisty-diagrams && biome check . --write && cd ../tisty-editor && biome check . --write && cd ../tisty-sheet && biome check . --write && cd ../tisty-light-viewer && biome check . --write && cd ../tisty-platform && biome check . --write && cd ../tisty-api && biome check . --write && cd ../../plugins && biome check . --write",
     "e2e": "node e2e/run.mjs",
     "mutants": "stryker run"
   },
@@ -47,6 +47,7 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "sigma": "4.0.6",
+    "tisty-api": "file:../packages/tisty-api",
     "tisty-diagrams": "file:../packages/tisty-diagrams",
     "tisty-editor": "file:../packages/tisty-editor",
     "tisty-platform": "file:../packages/tisty-platform"

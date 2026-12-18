@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { amiss, amissInside, insidesIn, pastApiIn, pluginOf } from "./plugins-apart.mjs";
+import { amiss, amissInside, astray, insidesIn, outsideIn, pastApiIn, pluginOf } from "./plugins-apart.mjs";
 
 test("a relative import of the core counts one", () => {
   assert.equal(pastApiIn(`import { invoke } from "../core";`), 1);
@@ -127,3 +132,50 @@ for (const [name, check, said] of [
     assert.match(wrong[0], /^gone\.ts now .* 0 times: lower its count from 2$/);
   });
 }
+
+test("a plugin of plugins/ may climb within its own folder, never out of it", () => {
+  const own = join("plugins", "notes");
+  const at = join(own, "src", "ui", "list.ts");
+  assert.deepEqual(outsideIn(`import { a } from "./row";\nimport { b } from "../../words";`, at, own), []);
+  assert.deepEqual(outsideIn(`import { a } from "../../../features";`, at, own), ["../../../features"]);
+  assert.deepEqual(outsideIn(`import { a } from "../../../other/src/x";`, at, own), ["../../../other/src/x"]);
+});
+
+test("every plugin of plugins/ is looked through for a path out of its folder", () => {
+  const root = mkdtempSync(join(tmpdir(), "plugins-"));
+  try {
+    mkdirSync(join(root, "notes", "src"), { recursive: true });
+    writeFileSync(join(root, "notes", "src", "a.ts"), `import { b } from "./b";\nimport { c } from "../../shared/c";\n`);
+    assert.deepEqual(astray(root), ["notes/src/a.ts reaches ../../shared/c, outside its own folder"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("plugins/biome.json lets a plugin take tisty-api and its own files, and nothing else of Tisty", () => {
+  const probe = fileURLToPath(new URL(`../../plugins/_probe-${process.pid}/`, import.meta.url));
+  const biome = createRequire(import.meta.url).resolve("@biomejs/biome/bin/biome");
+  try {
+    mkdirSync(join(probe, "src"), { recursive: true });
+    const lines = [
+      `import { a } from "react";`,
+      `import { b } from "../../../app/src/core";`,
+      `import { c } from "@tauri-apps/api/core";`,
+      `import { d } from "../../../crates/tisty-core/src/lib";`,
+      `import { e } from "tisty-editor/read";`,
+      `import type { Filed } from "tisty-api";`,
+      `import { f } from "./f";`,
+      `export const all: unknown[] = [a, b, c, d, e, f, null as Filed | null];`,
+    ];
+    writeFileSync(join(probe, "src", "a.ts"), `${lines.join("\n")}\n`);
+    const ran = spawnSync(process.execPath, [biome, "lint", "--vcs-use-ignore-file=false", "--max-diagnostics=50", probe], {
+      cwd: fileURLToPath(new URL("../../plugins/", import.meta.url)),
+      encoding: "utf8",
+    });
+    const said = `${ran.stdout}${ran.stderr}`;
+    const refused = [...said.matchAll(/a\.ts:(\d+):\d+ lint\/style\/noRestrictedImports/g)].map(([, line]) => Number(line));
+    assert.deepEqual(refused.sort((x, y) => x - y), [1, 2, 3, 4, 5], said);
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+});

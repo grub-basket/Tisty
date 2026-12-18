@@ -1,0 +1,14 @@
+{
+  "name": "tisty-api",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The public types of Tisty's API, the only thing a plugin takes from Tisty.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "vitest": "*"
+  }
+}
