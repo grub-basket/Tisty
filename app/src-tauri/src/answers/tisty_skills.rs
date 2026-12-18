@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Bundled, Ledger};
+use tisty_core::api::syncing::agents::{self, Bundled, Ledger};
 
 use super::agents_sync::{Rounded, gated_with, refused, rounded, word};
 use crate::wiring::agents::{self as places, Homes, Placed};

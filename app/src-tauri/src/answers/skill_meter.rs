@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Card, Kind, Ledger};
 use tisty_core::api::mcp::skill_runs::{self, By, SkillRun};
+use tisty_core::api::syncing::agents::{self, Card, Kind, Ledger};
 
 use super::agents_sync::{bodies, here};
 use crate::wiring::agents::{self as places, Homes};

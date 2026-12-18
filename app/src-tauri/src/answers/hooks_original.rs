@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, BroughtFrom, Event, HookYes, Ledger, Seen, Tools};
+use tisty_core::api::syncing::agents::{self, BroughtFrom, Event, HookYes, Ledger, Seen, Tools};
 use tisty_core::witness::{self, Fact, channel};
 
 use super::hooks_found::{beside, speaks};

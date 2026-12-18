@@ -2,7 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Card, Found, GLOBAL, Gate, Kind, Ledger, Seen, Standing, Target};
+use tisty_core::api::syncing::agents::{self, Card, Found, GLOBAL, Gate, Kind};
+use tisty_core::api::syncing::agents::{Ledger, Seen, Standing, Target};
 use tisty_core::model::{FolderId, Kept};
 use tisty_core::{Op, State};
 

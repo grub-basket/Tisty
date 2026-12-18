@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tisty_core::Op;
-use tisty_core::agents::{self, Card, Endings, GLOBAL, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, Card, Endings, GLOBAL, Kind, Ledger};
 use tisty_core::event::{DeviceId, Filed};
 use tisty_core::model::DocId;
 

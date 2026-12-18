@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
+use tisty_core::api::links::brainsty::{self, Network};
 use tisty_core::api::links::links::Card;
-use tisty_core::brainsty::{self, Network};
 
 use crate::{Answer, Session, elsewhere, finding, held};
 use tisty_core::api::syncing::holes;

@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde_json::json;
-use tisty_core::agents::{
+use tisty_core::api::syncing::agents::{
     self, Card, Event, HookYes, Ledger, Reach, Seen, Tools, Trigger, hook_run,
 };
 

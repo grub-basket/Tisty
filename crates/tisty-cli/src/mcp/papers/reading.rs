@@ -17,6 +17,7 @@ use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
 use tisty_core::api::links::links;
 use tisty_core::api::links::refs;
+use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::stages;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::api::tasks::task_front;
@@ -104,7 +105,7 @@ pub(in crate::mcp) fn destination(
             "{said:?} is not a folder. Name one that exists, and the files are left inside it."
         )));
     }
-    if tisty_core::agents::inside_an_assistant(&into) {
+    if agents::inside_an_assistant(&into) {
         return Err(Refused::Tool(format!(
             "{said:?} is inside an assistant's own folder, which only the Agents folder writes. \
              Name a folder outside it."

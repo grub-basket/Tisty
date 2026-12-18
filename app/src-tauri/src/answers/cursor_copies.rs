@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use tisty_core::agents::{self, GLOBAL, Gate, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, GLOBAL, Gate, Kind, Ledger};
 
 use super::agents_sync::Told;
 use super::tisty_skills::changed_now;

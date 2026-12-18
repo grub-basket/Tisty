@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use tisty_core::agents::{self, Card, GLOBAL, Gate, Kind, Ledger, Seen};
+use tisty_core::api::syncing::agents::{self, Card, GLOBAL, Gate, Kind, Ledger, Seen};
 use tisty_core::event::{DeviceId, DocAdd, Filed, Said};
 use tisty_core::model::{Folder, FolderId, Kept};
 use tisty_core::{Op, State};

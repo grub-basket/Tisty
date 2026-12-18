@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Ledger};
+use tisty_core::api::syncing::agents::{self, Ledger};
 
 use super::agents_sync::{Rounded, gated, here, homes, joined_here, round_now};
 use crate::wiring::agents::{self as places, Homes};

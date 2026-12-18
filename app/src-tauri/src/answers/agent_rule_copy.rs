@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Card, Endings, GLOBAL, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, Card, Endings, GLOBAL, Kind, Ledger};
 
 use super::agent_docs::{global_made, rule_for_all, rule_made};
 use super::agents_sync::{bodies, homes, joined_here, rewritten_by, round_now};

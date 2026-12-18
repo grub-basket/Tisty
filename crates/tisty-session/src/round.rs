@@ -3,6 +3,7 @@ use tisty_core::witness::{self, Fact, channel};
 
 use crate::trouble::last_ok_said;
 use crate::{Answer, Desk, Refusal};
+use tisty_core::api::syncing::moved;
 
 #[derive(Clone, serde::Serialize)]
 pub struct Stuck {
@@ -340,7 +341,7 @@ pub fn heeded(
     me: &tisty_core::DeviceId,
     place: &str,
 ) -> Option<Refusal> {
-    let word = tisty_core::api::syncing::moved::heeded(said, data, me, place)?;
+    let word = moved::heeded(said, data, me, place)?;
     Some(match tisty_core::config::bound(&word.to) {
         tisty_core::config::Bound::Cloud { provider, email } => {
             let shown = tisty_core::config::shown_of(provider);

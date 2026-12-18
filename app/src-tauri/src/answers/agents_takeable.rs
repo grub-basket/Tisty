@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Found, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, Found, Kind, Ledger};
 use tisty_core::model::FolderId;
 
 use super::agents_sync::{gathered, here, homes, memory_waiting_with, root_of, takeable_with};

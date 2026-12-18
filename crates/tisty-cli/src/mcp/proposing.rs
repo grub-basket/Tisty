@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Pen;
-use tisty_core::agents::{self, Unfit};
+use tisty_core::api::syncing::agents::{self, Unfit};
 use tisty_core::event::{Op, Proposal};
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State};

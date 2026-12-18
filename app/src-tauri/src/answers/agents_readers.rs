@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, GLOBAL, Kind, Ledger};
+use tisty_core::api::syncing::agents::{self, GLOBAL, Kind, Ledger};
 
 use super::agents_sync::{gated, here, homes, joined_here, refused, round_now};
 use crate::wiring::agents::{self as places, Homes};

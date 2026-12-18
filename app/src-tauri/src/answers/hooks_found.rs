@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Card, Event, Tools, Trigger};
 use tisty_core::api::mcp::hook_table::ALL;
+use tisty_core::api::syncing::agents::{self, Card, Event, Tools, Trigger};
 
 use crate::wiring::found_hooks::{self, Entry, UNTIMED, Unfit};
 use crate::wiring::hooks::Kind;

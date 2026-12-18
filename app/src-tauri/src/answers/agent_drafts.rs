@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tisty_core::agents::{self, Card, Ledger, Making, Whom};
+use tisty_core::api::syncing::agents::{self, Card, Ledger, Making, Whom};
 use tisty_core::event::{DeviceId, Draft, DraftId, Op};
 use tisty_core::model::Drafted;
 

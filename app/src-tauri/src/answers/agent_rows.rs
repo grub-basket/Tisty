@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Shown};
+use tisty_core::api::syncing::agents::{self, Shown};
 
 use super::agents_sync::{docs_in, root_of, tree};
 use crate::{Answer, Session, held};

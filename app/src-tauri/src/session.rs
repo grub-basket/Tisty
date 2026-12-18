@@ -13,6 +13,7 @@ use tisty_core::api::documents::trash;
 use tisty_core::api::links::links;
 use tisty_core::api::links::refs;
 use tisty_core::api::mcp::agent;
+use tisty_core::api::syncing::agents;
 use tisty_core::api::syncing::moving;
 use tisty_core::api::syncing::parcel;
 use tisty_core::api::tasks::paged;
@@ -1238,7 +1239,7 @@ impl tisty_session::Desk for Session {
 }
 
 fn marked(body: &str) -> bool {
-    tisty_core::agents::Card::of(body).is_some_and(|card| card.computer.is_some())
+    agents::Card::of(body).is_some_and(|card| card.computer.is_some())
 }
 
 #[cfg(test)]

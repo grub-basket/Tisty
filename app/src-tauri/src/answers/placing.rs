@@ -105,7 +105,7 @@ fn lodged(session: &Session, places: &Places, doc: DocId, into: Place) -> Answer
     };
     let agents_own = into == Place::Agents
         && docs::read(&session.paths.docs(), &kept.file)
-            .is_ok_and(|body| tisty_core::agents::Card::of(&body).is_some());
+            .is_ok_and(|body| tisty_core::api::syncing::agents::Card::of(&body).is_some());
     places
         .may_lodge(state, kept, into, agents_own)
         .map_err(refused)
@@ -168,7 +168,7 @@ pub fn doc_place(session: tauri::State<'_, Mutex<Session>>, file: String) -> Ans
     let place = places(&session).of_doc(&session.state, kept);
     let agents_own = place == Place::Agents
         && docs::read(&session.paths.docs(), &kept.file)
-            .is_ok_and(|body| tisty_core::agents::Card::of(&body).is_some());
+            .is_ok_and(|body| tisty_core::api::syncing::agents::Card::of(&body).is_some());
     Ok(Placed {
         place,
         cards: !agents_own,

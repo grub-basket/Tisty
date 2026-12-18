@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Pen;
-use tisty_core::agents::{self, Card, Making, Undrafted};
+use tisty_core::api::syncing::agents::{self, Card, Making, Undrafted};
 use tisty_core::event::{DeviceId, Draft, DraftFile, DraftHook, DraftMade, Op};
 use tisty_core::{Paths, State};
 

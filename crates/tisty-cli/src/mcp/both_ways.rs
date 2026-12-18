@@ -9,6 +9,7 @@ use tisty_markdown::refs::{DOC, TASK, doc_aimed, labelled, link_spots};
 
 use super::referencing::Known;
 use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::task_docs;
 
 const SAID_SHOWN: usize = 3;
@@ -330,7 +331,7 @@ fn writable<'a>(state: &'a State, file: &str) -> Option<&'a Kept> {
             && !state.held_away(one)
             && !state.shut(one.id)
             && one.compacted.is_none()
-            && !tisty_core::agents::holds(state, one)
+            && !agents::holds(state, one)
     })
 }
 

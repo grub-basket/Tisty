@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Gate, Ledger, Target};
+use tisty_core::api::syncing::agents::{self, Gate, Ledger, Target};
 use tisty_core::model::DocId;
 
 use super::agents_sync::{

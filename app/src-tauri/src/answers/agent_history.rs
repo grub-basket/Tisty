@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use tisty_core::agents;
+use tisty_core::api::syncing::agents;
 
 use super::earlier::Shelf;
 use crate::{Answer, Session, held};

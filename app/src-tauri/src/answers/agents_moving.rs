@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use tisty_core::State;
-use tisty_core::agents::{self, Card, GLOBAL, Gate, Kind, Ledger, Seen};
+use tisty_core::api::syncing::agents::{self, Card, GLOBAL, Gate, Kind, Ledger, Seen};
 use tisty_core::event::DeviceId;
 use tisty_core::model::{DocId, FolderId, Kept};
 

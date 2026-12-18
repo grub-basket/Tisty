@@ -1,13 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use tisty_core::agents::{self, Card, GLOBAL, Gate, Kind, Ledger, Place as Spot, Target};
+use tisty_core::api::syncing::agents::{
+    self, Card, GLOBAL, Gate, Kind, Ledger, Place as Spot, Target,
+};
 
 use super::shared_skills;
 
-pub const ICON: &str = tisty_core::agents::ICON;
+pub const ICON: &str = agents::ICON;
 pub const HUE: &str = "purple";
-pub const FOLDER: &str = tisty_core::agents::FOLDER;
+pub const FOLDER: &str = agents::FOLDER;
 pub const GLOBAL_FOLDER: &str = "Global";
 
 // Cursor comes last: it reads the shared folder too, and the order decides who owns copies already written there.
@@ -126,17 +128,14 @@ pub fn fresh_rule(level: &str, taken: impl Fn(&str) -> bool) -> Option<String> {
 #[derive(Debug, Clone, Default)]
 pub struct Homes {
     home: PathBuf,
-    told: tisty_core::agents::Told,
+    told: agents::Told,
     /// A WSL distro's root: nothing is written outside it, and what is written there is read by Linux.
     fence: Option<PathBuf>,
 }
 
 impl Homes {
     pub fn here() -> Option<Self> {
-        Self::told(
-            tisty_core::agents::home_here()?,
-            tisty_core::agents::told_here(),
-        )
+        Self::told(agents::home_here()?, agents::told_here())
     }
 
     fn told(
@@ -163,7 +162,7 @@ impl Homes {
     }
 
     pub fn root(&self, id: &str) -> Option<PathBuf> {
-        tisty_core::agents::assistant_root(&self.home, &self.told, id)
+        agents::assistant_root(&self.home, &self.told, id)
     }
 
     fn shared(&self) -> PathBuf {

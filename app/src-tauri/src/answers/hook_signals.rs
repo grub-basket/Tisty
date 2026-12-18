@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use tisty_core::agents::{self, Event, HookYes, Ledger};
 use tisty_core::api::mcp::agent;
 use tisty_core::api::mcp::hook_meter::{Declared, Signal, SignalKind};
+use tisty_core::api::syncing::agents::{self, Event, HookYes, Ledger};
 
 const NETWORK: [&str; 21] = [
     "curl",

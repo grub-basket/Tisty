@@ -1,11 +1,12 @@
-use tisty_core::agents::{Card, Kind, Ledger, Unfit, proposable};
 use tisty_core::api::mcp::hook_meter::Signal;
+use tisty_core::api::syncing::agents::{Card, Kind, Ledger, Unfit, proposable};
 use tisty_core::event::{Op, Proposal as Settled};
 
 use super::agents_sync::{Line, compared};
 use super::hook_signals;
 use crate::{Answer, Refusal, Session};
 use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::agents;
 
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -71,19 +72,19 @@ fn is_hook(body: &str) -> bool {
 fn registered_here(session: &Session, file: &str) -> Option<Vec<u8>> {
     let ledger = Ledger::open(session.paths.data(), &super::agents_sync::here());
     let yes = ledger.hook_yes(file)?;
-    tisty_core::agents::script_kept(&ledger.scripts(session.paths.data()), yes)
+    agents::script_kept(&ledger.scripts(session.paths.data()), yes)
 }
 
 type HookRead = (Vec<Line>, Option<&'static str>, Vec<Signal>);
 
 fn hook_read(session: &Session, file: &str, approved: &str, proposed: &str) -> HookRead {
-    let script = tisty_core::agents::rendered(proposed).ok();
+    let script = agents::rendered(proposed).ok();
     if let (Some(registered), Some(script)) = (registered_here(session, file), script.as_deref()) {
         let signals = hook_signals::added(&registered, script);
         return (compared(&registered, script), Some("registered"), signals);
     }
     // An approved text with no script to read counts as empty, so all the proposal brings reads as added.
-    let before = tisty_core::agents::rendered(approved).unwrap_or_default();
+    let before = agents::rendered(approved).unwrap_or_default();
     let signals = script.map_or_else(Vec::new, |after| hook_signals::added(&before, &after));
     (
         compared(approved.as_bytes(), proposed.as_bytes()),

@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use tisty_core::agents::{Event, Tools};
+use tisty_core::api::syncing::agents::{Event, Tools};
 
 use super::catalog::{self, Client};
 use super::files::{self, Read, Writes};
@@ -9,6 +9,7 @@ use super::leads::{Leads, leads};
 use super::places::Place;
 use super::user_hook_table::{events, placed, retired_tools_of};
 use super::{Stuck, json, running};
+use tisty_core::api::syncing::agents;
 
 const ANYTHING: &str = "*";
 pub(super) const ANY_HOOK: &str = "run-hook --name";
@@ -175,7 +176,7 @@ fn entry(kind: Kind, place: &Place, hook: &Hook, matcher: Option<&str>) -> Value
         args.extend(["--wsl", id]);
     }
     let before = hook.event == Event::BeforeTool;
-    let seconds = u64::from(hook.timeout) + tisty_core::agents::hook_run::SLACK.as_secs();
+    let seconds = u64::from(hook.timeout) + agents::hook_run::SLACK.as_secs();
     let named = format!("tisty-{}", hook.name);
     let mut run = kind.run_with(
         place,

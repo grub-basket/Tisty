@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use tisty_core::agents::{self, Card, Gate, Kind};
+use tisty_core::api::syncing::agents::{self, Card, Gate, Kind};
 
 pub const LEVELS: [&str; 2] = ["codex", "dsh"];
 pub const LEVEL: &str = LEVELS[0];

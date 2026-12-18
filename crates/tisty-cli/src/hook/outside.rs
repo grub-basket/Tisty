@@ -1,7 +1,7 @@
 use std::path::{Component, Path, PathBuf};
 use tisty_platform::{Current, Facts};
 
-use tisty_core::agents::{Told, guarded_folders, told_here};
+use tisty_core::api::syncing::agents::{Told, guarded_folders, told_here};
 
 const PROSE: [&str; 6] = ["md", "markdown", "txt", "rst", "adoc", "org"];
 const BARE: [&str; 6] = ["handoff", "notes", "todo", "plan", "prompt", "brief"];

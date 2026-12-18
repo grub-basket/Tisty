@@ -4,6 +4,7 @@ use tisty_core::{List, Op, State};
 
 use crate::{Answer, Refusal, Session, folder_open, held, stop, tray};
 use tisty_core::api::documents::places;
+use tisty_core::api::syncing::agents;
 
 #[tauri::command]
 pub fn list_add(
@@ -458,7 +459,7 @@ pub fn beside_folders(
 
 // The core lets such an event go wherever it comes from; the window says so instead of seeming to do it.
 pub(crate) fn stays_hooked(state: &tisty_core::State, ops: &[Op]) -> Answer<()> {
-    match ops.iter().any(|op| tisty_core::agents::unhooks(state, op)) {
+    match ops.iter().any(|op| agents::unhooks(state, op)) {
         true => Err(Refusal::of("agentsRootStays")),
         false => Ok(()),
     }

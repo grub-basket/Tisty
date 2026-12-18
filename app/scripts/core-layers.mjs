@@ -33,52 +33,7 @@ export const BASE = new Set([
 ]);
 
 // A count only goes down: a file that stops naming a module behind a layer lowers it here.
-const NAMED_OUTSIDE_LAYERS = {
-  "app/src-tauri/src/answers/agent_docs.rs": 1,
-  "app/src-tauri/src/answers/agent_drafts.rs": 1,
-  "app/src-tauri/src/answers/agent_history.rs": 1,
-  "app/src-tauri/src/answers/agent_proposals.rs": 4,
-  "app/src-tauri/src/answers/agent_rows.rs": 1,
-  "app/src-tauri/src/answers/agent_rule_copy.rs": 1,
-  "app/src-tauri/src/answers/agent_skills.rs": 1,
-  "app/src-tauri/src/answers/agents_drop.rs": 1,
-  "app/src-tauri/src/answers/agents_homes.rs": 1,
-  "app/src-tauri/src/answers/agents_moving.rs": 1,
-  "app/src-tauri/src/answers/agents_readers.rs": 1,
-  "app/src-tauri/src/answers/agents_sync.rs": 1,
-  "app/src-tauri/src/answers/agents_takeable.rs": 1,
-  "app/src-tauri/src/answers/agents_vanished.rs": 1,
-  "app/src-tauri/src/answers/agents_wsl.rs": 1,
-  "app/src-tauri/src/answers/brainsty.rs": 1,
-  "app/src-tauri/src/answers/cursor_copies.rs": 1,
-  "app/src-tauri/src/answers/emptying.rs": 2,
-  "app/src-tauri/src/answers/hook_signals.rs": 1,
-  "app/src-tauri/src/answers/hooks_found.rs": 1,
-  "app/src-tauri/src/answers/hooks_original.rs": 1,
-  "app/src-tauri/src/answers/placing.rs": 2,
-  "app/src-tauri/src/answers/shelves.rs": 1,
-  "app/src-tauri/src/answers/skill_meter.rs": 1,
-  "app/src-tauri/src/answers/tisty_skills.rs": 1,
-  "app/src-tauri/src/answers/user_hooks.rs": 1,
-  "app/src-tauri/src/answers/wired.rs": 1,
-  "app/src-tauri/src/session.rs": 1,
-  "app/src-tauri/src/wiring/agents.rs": 7,
-  "app/src-tauri/src/wiring/found_hooks.rs": 1,
-  "app/src-tauri/src/wiring/shared_skills.rs": 1,
-  "app/src-tauri/src/wiring/user_hook_table.rs": 1,
-  "app/src-tauri/src/wiring/user_hooks.rs": 2,
-  "crates/tisty-cli/src/hook/outside.rs": 1,
-  "crates/tisty-cli/src/hook/skill.rs": 1,
-  "crates/tisty-cli/src/mcp/agents_kept.rs": 1,
-  "crates/tisty-cli/src/mcp/both_ways.rs": 1,
-  "crates/tisty-cli/src/mcp/diary.rs": 1,
-  "crates/tisty-cli/src/mcp/drafting.rs": 1,
-  "crates/tisty-cli/src/mcp/papers/reading.rs": 1,
-  "crates/tisty-cli/src/mcp/papers/writing.rs": 1,
-  "crates/tisty-cli/src/mcp/proposing.rs": 1,
-  "crates/tisty-cli/src/mcp/recipes.rs": 2,
-  "crates/tisty-cli/src/run_hook.rs": 1,
-};
+const NAMED_OUTSIDE_LAYERS = {};
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 export const CONSUMERS = [

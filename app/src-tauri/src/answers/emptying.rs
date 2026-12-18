@@ -2,6 +2,7 @@ use tisty_core::model::{DocId, FolderId};
 use tisty_core::{Op, State};
 
 use crate::{Answer, Refusal, Session, folder_open};
+use tisty_core::api::syncing::agents;
 
 /// What a deleted folder does with what it holds: hand it up a level, hand it to another folder, or let it go too.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -44,7 +45,7 @@ pub(crate) fn emptied(session: &mut Session, id: FolderId, contents: Contents) -
     let holds =
         !docs_in(&session.state, id).is_empty() || !folders_in(&session.state, id).is_empty();
     // A folder's name inside AGENTS says whose files it holds, so they leave it only through Agents' own moves.
-    if holds && tisty_core::agents::holds_folder(&session.state, id) {
+    if holds && agents::holds_folder(&session.state, id) {
         return Err(Refusal::of("agentsFolderHolds"));
     }
     match contents {
@@ -69,7 +70,7 @@ fn fits(session: &Session, id: FolderId, into: Option<FolderId>) -> Answer<()> {
         return Err(Refusal::of("noSuchFolder"));
     }
     folder_open(state, at, true)?;
-    if tisty_core::agents::holds_folder(state, at) {
+    if agents::holds_folder(state, at) {
         return Err(Refusal::of("agentsHoldOnlyRules"));
     }
     if at == id || state.would_swallow(id, at) {

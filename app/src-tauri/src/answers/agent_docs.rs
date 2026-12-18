@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::agents::{self, Card, Ledger, Refused, Seen, Standing, Target};
+use tisty_core::api::syncing::agents::{self, Card, Ledger, Refused, Seen, Standing, Target};
 
 use super::agents_moving::{Scope, scope};
 use super::agents_sync::{refused, unled};

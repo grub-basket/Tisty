@@ -24,6 +24,7 @@ use tisty_core::api::documents::history;
 use tisty_core::api::documents::places;
 use tisty_core::api::links::refs;
 use tisty_core::api::mcp::agent;
+use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::assistant_notes;
 use tisty_core::api::tasks::task_docs;
 
@@ -52,7 +53,7 @@ pub(super) fn written_doc(
     let (state, mut store) = opened(paths)?;
 
     keeps(&body)?;
-    if tisty_core::agents::Card::of(&body).is_some() {
+    if agents::Card::of(&body).is_some() {
         return Err(Refused::Tool(
             "a body with an `agent:` line is an assistant's own file, which only the person makes, \
              in AGENTS. Write it without that line, or tell the person what the file should say."

@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::agents::Ledger;
+use tisty_core::api::syncing::agents::Ledger;
 
 use super::agents::{Agent, agent_apart};
 use crate::wiring::Bringer;

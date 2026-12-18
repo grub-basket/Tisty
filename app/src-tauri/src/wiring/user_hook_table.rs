@@ -1,4 +1,4 @@
-use tisty_core::agents::{Event, Tools};
+use tisty_core::api::syncing::agents::{Event, Tools};
 
 use super::hooks::Kind;
 use tisty_core::api::mcp::hook_table;

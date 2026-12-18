@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
-use tisty_core::agents::{EXTENSIONS, Event, TIMEOUT_AT_MOST, Tools};
+use tisty_core::api::syncing::agents::{EXTENSIONS, Event, TIMEOUT_AT_MOST, Tools};
 
 use super::Stuck;
 use super::files;

@@ -1,5 +1,6 @@
 use tisty_core::api::mcp::agent;
 use tisty_core::api::mcp::skill_runs::{self, By, SkillRun};
+use tisty_core::api::syncing::agents;
 
 const UNNAMED_CLIENT: &str = "unknown";
 
@@ -143,7 +144,7 @@ pub(super) fn named(topic: &str) -> Option<&'static str> {
         _ => TAUGHT_AS
             .iter()
             .find(|(asked, skill)| *asked == topic || *skill == topic)
-            .and_then(|(_, skill)| tisty_core::agents::taught(skill)),
+            .and_then(|(_, skill)| agents::taught(skill)),
     }
 }
 
@@ -186,7 +187,7 @@ pub(super) fn counted(paths: &tisty_core::Paths, topic: &str, at: jiff::Timestam
     let Some((_, skill)) = TAUGHT_AS
         .iter()
         .find(|(asked, skill)| *asked == topic || *skill == topic)
-        .filter(|(_, skill)| tisty_core::agents::taught(skill).is_some())
+        .filter(|(_, skill)| agents::taught(skill).is_some())
     else {
         return;
     };

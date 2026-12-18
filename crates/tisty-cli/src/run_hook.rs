@@ -4,8 +4,8 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
-use tisty_core::agents::{self, Event, HookYes, Ledger, hook_run};
 use tisty_core::api::mcp::hook_runs::{self, Outcome, Run};
+use tisty_core::api::syncing::agents::{self, Event, HookYes, Ledger, hook_run};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::hook::Settings;

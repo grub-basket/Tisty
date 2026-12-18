@@ -9,6 +9,7 @@ use super::jsonrpc::told;
 use super::{Refused, UNSETTLED, doc_named, hitch, retold};
 use tisty_core::api::documents::attach;
 use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::assistant_notes;
 
 fn says_diary(body: &str) -> bool {
@@ -31,8 +32,7 @@ pub(super) fn body_kept(before: &str, after: &str) -> Result<(), Refused> {
 
 // An `agent:` line added or changed anywhere would make an assistant's file, which only the person makes in AGENTS.
 fn agent_line_kept(before: &str, after: &str) -> Result<(), Refused> {
-    let address =
-        |body: &str| tisty_core::agents::Card::of(body).map(|card| (card.address(), card.computer));
+    let address = |body: &str| agents::Card::of(body).map(|card| (card.address(), card.computer));
     let after_card = address(after);
     match after_card.is_some() && after_card != address(before) {
         true => Err(Refused::Tool(

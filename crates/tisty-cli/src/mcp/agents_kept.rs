@@ -1,5 +1,5 @@
 use serde_json::Value;
-use tisty_core::{Paths, State, agents, model::FolderId, model::Kept};
+use tisty_core::{Paths, State, api::syncing::agents, model::FolderId, model::Kept};
 
 use super::Refused;
 use super::asked::text;
