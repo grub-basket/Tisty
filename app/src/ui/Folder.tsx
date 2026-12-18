@@ -15,6 +15,7 @@ import { countedAs, dateOf, longAgo, shortStamp } from "../format";
 import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
+import { AGENTS_PLUGIN } from "../officialPlugins";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
 import AgentDrafts from "./AgentDrafts";
@@ -348,9 +349,9 @@ export default function Folder({
               {folder ? folderShown(folder, folders) : t("unfiled")}
             </button>
           </h1>
-          {(stage === "brought" || stage === "syncs") && <AgentsRefresh />}
+          {AGENTS_PLUGIN && (stage === "brought" || stage === "syncs") && <AgentsRefresh />}
         </div>
-        {stage === "brought" && (
+        {AGENTS_PLUGIN && stage === "brought" && (
           <p className="mt-1 text-[12.5px] text-faint">
             {t("agentsNotSynced")} ·{" "}
             <button

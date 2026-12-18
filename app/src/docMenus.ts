@@ -36,6 +36,7 @@ import { agentsKeys, BRAINSTORM, hideChoice } from "./hiding";
 import { waysOut } from "./leaving";
 import { fill, perCount, t, type Word } from "./locales";
 import { measureChoice, widens } from "./measureMenu";
+import { AGENTS_PLUGIN } from "./officialPlugins";
 import { folderPlace, type Place, placeOf, rulesOf } from "./places";
 import { tongueChoices } from "./tongueMenus";
 import { openTrash } from "./trashing";
@@ -133,9 +134,12 @@ const newDocChoice = (h: Hands, folder: string | undefined, label: Word = "newDo
 });
 
 // The rules of AGENTS: a new document there is a rule, and other files come in through «Bring another file».
+// Bringing, syncing and looking again ask the AGENTS keeper, which only the Agents plugin mounts.
 const agentsHere = (h: Hands, folder: string | undefined, off = false): Choice[] => [
   { ...newDocChoice(h, folder, "agentsNewRule"), off },
-  { key: "agentsMore", icon: "↧", label: t("agentsMoreTitle"), off, onPick: bringMoreAgents },
+  ...(AGENTS_PLUGIN
+    ? [{ key: "agentsMore", icon: "↧", label: t("agentsMoreTitle"), off, onPick: bringMoreAgents }]
+    : []),
 ];
 
 export const hereChoices = (h: Hands, folder?: string): Choice[] => {
@@ -222,8 +226,8 @@ export const stageFor = (
 const agentsRootChoices = (folder: Folded, h: Hands, stage: AgentsStage | null): Choice[] => {
   const hiding = { ...agentsHideChoice(agentsKeys(folder.id), stage, h), apart: false };
   if (stage === "unbrought") return [hiding];
-  if (stage === "brought") return [syncChoice(), rescanChoice(), hiding];
-  return [unsyncChoice(h), rescanChoice(), hiding];
+  if (stage === "brought") return AGENTS_PLUGIN ? [syncChoice(), rescanChoice(), hiding] : [hiding];
+  return AGENTS_PLUGIN ? [unsyncChoice(h), rescanChoice(), hiding] : [unsyncChoice(h), hiding];
 };
 
 const underRoot = (folder: Folded, folders: readonly Folded[], root: string | undefined) => {

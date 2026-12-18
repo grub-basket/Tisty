@@ -443,18 +443,21 @@ describe("the Agents folder open in the content panel", () => {
       />,
     );
 
-  it("says under its title that it does not sync, and its link asks to sync", async () => {
-    ipc.state = state({ consented: true, allOn: false });
-    const sync = listening(AGENTS_SYNC);
-    opened(held);
-    const link = await screen.findByRole("button", { name: "Sync" });
-    expect(screen.getByText(/Not synced with your agents/)).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 }).textContent?.trim()).toBe("Agents");
-    expect(screen.getByRole("heading", { level: 1 }).querySelector(".text-faint")).toBeTruthy();
-    await userEvent.click(link);
-    expect(sync.heard).toHaveBeenCalledTimes(1);
-    sync.off();
-  });
+  it.skipIf(!AGENTS_PLUGIN)(
+    "says under its title that it does not sync, and its link asks to sync",
+    async () => {
+      ipc.state = state({ consented: true, allOn: false });
+      const sync = listening(AGENTS_SYNC);
+      opened(held);
+      const link = await screen.findByRole("button", { name: "Sync" });
+      expect(screen.getByText(/Not synced with your agents/)).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 1 }).textContent?.trim()).toBe("Agents");
+      expect(screen.getByRole("heading", { level: 1 }).querySelector(".text-faint")).toBeTruthy();
+      await userEvent.click(link);
+      expect(sync.heard).toHaveBeenCalledTimes(1);
+      sync.off();
+    },
+  );
 
   it("says nothing of syncing while it syncs, and wears its coral", async () => {
     ipc.state = state({ consented: true });
@@ -562,7 +565,7 @@ describe("the menu of an Agents with no folder", () => {
     expect(isHidden(AGENTS)).toBe(true);
   });
 
-  it("asks the stage before Agents' own folder menu opens", async () => {
+  it.skipIf(!AGENTS_PLUGIN)("asks the stage before Agents' own folder menu opens", async () => {
     ipc.state = state({ consented: true, allOn: false });
     const held = stand();
     (held as Record<string, unknown>).papers = { folders: [root], docs: [filed("D1", "A")] };
