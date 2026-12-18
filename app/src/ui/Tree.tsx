@@ -17,6 +17,7 @@ import { AGENTS, agentsHidden, BRAINSTORM, DIARY, useHidden } from "../hiding";
 import type { KnownAgents } from "../knownAgents";
 import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
+import { AGENTS_PLUGIN } from "../officialPlugins";
 import { placeOf, rulesOf, useRuling } from "../places";
 import { compactedBy } from "../tidying";
 import { clientNamed } from "../who";
@@ -166,7 +167,8 @@ export default function Tree({
   // While the sidebar is sifted everything shows, so a match never sits behind a hidden row.
   const veiled = (key: string) => !unfolded && hidden.includes(key);
   const agentsVeiled = !unfolded && agentsHidden(hidden, root);
-  const unborn = !root && !agentsVeiled && !unfolded;
+  // Without its plugin nobody answers askAgents(), so the grey row that only asks stays out.
+  const unborn = AGENTS_PLUGIN && !root && !agentsVeiled && !unfolded;
   const agentRows = useAgentRows(papers);
   const groups = useMemo(
     () => (root ? agentGroups(papers.docs, papers.folders, agentRows, root) : null),
@@ -1147,7 +1149,7 @@ export default function Tree({
     const closed = !unfolded && !opened.has(folder.id);
     const isRoot = folder.id === root;
     // Nothing brought yet: the row opens the first time instead of an empty folder.
-    const dim = isRoot && stage === "unbrought";
+    const dim = AGENTS_PLUGIN && isRoot && stage === "unbrought";
     const shown = folderShown(folder, papers.folders);
     const kids = drawnUnder(folder.id);
     const papersIn = inside(folder.id);
@@ -1301,7 +1303,7 @@ export default function Tree({
     const shown = folderShown(folder, papers.folders);
     if (lifted?.id === folder.id) return fill("liftedIs", shown);
     if (folder.id !== root) return shown;
-    if (stage === "unbrought") return `${shown} — ${t("agentsUnbroughtSaid")}`;
+    if (stage === "unbrought" && AGENTS_PLUGIN) return `${shown} — ${t("agentsUnbroughtSaid")}`;
     return stage === "brought" ? `${shown} — ${t("agentsNotSynced")}` : shown;
   };
 

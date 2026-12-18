@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import type { AgentDoc, Agreeing, Here, NamedDoc, Place, Said } from "../agentDocs";
-import { copied } from "../core";
+import { copied } from "../api/app";
 import { fill, t } from "../locales";
 import { useMinute } from "../today";
 import { agentRows, backupsSaid, copySize, type FactRow } from "./agentFile";

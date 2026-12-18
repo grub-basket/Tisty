@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { seenAgents } from "../core";
+import { seenAgents } from "../api/mcp";
 import { EVENT_WORD, TOOLS_WORD } from "../hookWords";
 import { fill, t } from "../locales";
 import {

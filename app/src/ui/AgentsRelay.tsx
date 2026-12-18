@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { syncNow } from "../core";
+import { syncNow } from "../api/sync";
 import { stamped } from "../format";
 import { fill, t } from "../locales";
 import {

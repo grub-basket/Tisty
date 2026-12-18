@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Filed } from "../core";
+import type { Filed } from "../api/documents";
 import { meterOf, useMeters } from "../hookMeter";
 import { t, type Word } from "../locales";
 import type { HookLook } from "../userHooks";

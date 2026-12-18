@@ -16,5 +16,5 @@ phone = false
 brainsty_plugin = true
 
 # Agents: Settings › Agents, the AGENTS folder's state in the sidebar, rules, skills, hooks and what an agent proposes.
-# On because it ships as an official plugin; nothing is behind it yet, until its interface reaches the core through app/src/api/ alone.
+# On because it ships as an official plugin; today it turns off the AGENTS folder's keeper and drop dialogs, and the rest follows with the extension points.
 agents_plugin = true

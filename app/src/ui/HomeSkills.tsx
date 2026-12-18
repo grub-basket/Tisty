@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { below } from "../agentGroups";
 import type { AgentRow } from "../agentsSync";
-import type { Filed, Folded, Papers } from "../core";
+import type { Filed, Folded, Papers } from "../api/documents";
 import { perCount, t } from "../locales";
 import { meterFor, unused, useSkillMeters } from "../skillMeter";
 import { AddButton, type RowOf } from "./AgentGroupRows";

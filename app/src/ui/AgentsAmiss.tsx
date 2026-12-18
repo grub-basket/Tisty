@@ -1,6 +1,6 @@
 import { hush, hushedHere, unheeded } from "../agentsAmiss";
 import { noticeSaid } from "../agentsSaid";
-import type { Wired } from "../core";
+import type { Wired } from "../api/mcp";
 import type { KnownAgents } from "../knownAgents";
 import { t } from "../locales";
 import { useStored } from "../stored";

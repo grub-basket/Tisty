@@ -14,7 +14,7 @@ import { addExtras, bringing, mendAll, type Outcome } from "../agentsMending";
 import { hooksToken, markOffered, SKILLS_DECLINED } from "../agentsOffered";
 import { partsSaid, pathsSaid, pendingSaid, placeNamed } from "../agentsSaid";
 import type { TistySkills } from "../agentsSync";
-import type { Wired } from "../core";
+import type { Wired } from "../api/mcp";
 import type { KnownAgents } from "../knownAgents";
 import { fill, perCount, t, type Word } from "../locales";
 import { useStored } from "../stored";

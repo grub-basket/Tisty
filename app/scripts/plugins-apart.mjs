@@ -9,83 +9,45 @@ export const PLUGINS = {
 };
 
 // The core opens a plugin only here, behind its flag in `officialPlugins.ts`.
-export const ENTRIES = new Set(["ui/BrainstyView.tsx", "ui/SideBrainsty.tsx"]);
+export const ENTRIES = new Set([
+  "ui/BrainstyView.tsx",
+  "ui/SideBrainsty.tsx",
+  "ui/AgentsKeeper.tsx",
+  "ui/AgentsDropping.tsx",
+]);
 
 // A count only goes down: a file of a plugin that stops reaching past app/src/api/ lowers it here.
-const PAST_API = {
-  "agentGroups.ts": 1,
-  "agentsAmiss.ts": 1,
-  "agentsMending.ts": 1,
-  "agentsOffered.ts": 1,
-  "agentsSaid.ts": 1,
-  "agentsSync.ts": 1,
-  "ui/AgentCard.tsx": 1,
-  "ui/AgentCardParts.tsx": 1,
-  "ui/AgentGroupRows.tsx": 1,
-  "ui/AgentWord.tsx": 1,
-  "ui/Agents.tsx": 1,
-  "ui/AgentsAmiss.tsx": 1,
-  "ui/AgentsMark.tsx": 1,
-  "ui/AgentsMending.tsx": 1,
-  "ui/AgentsRelay.tsx": 1,
-  "ui/HomeSkills.tsx": 1,
-  "ui/HookTriggerFields.tsx": 1,
-  "ui/Hooking.tsx": 1,
-  "ui/HooksRefreshed.tsx": 1,
-  "ui/UserHooks.tsx": 1,
-  "ui/agentRows.ts": 1,
-};
+const PAST_API = {};
 
 // A count only goes down: a core file that stops leaning on a plugin's insides lowers it here.
 const INSIDE_A_PLUGIN = {
-  "App.tsx": 4,
-  "agentsWelcome.ts": 4,
-  "api/linkedFiles.ts": 3,
-  "attention.ts": 3,
-  "docMenus.ts": 3,
-  "folders.ts": 1,
-  "knownAgents.ts": 2,
-  "places.ts": 1,
-  "tistyOwn.ts": 2,
-  "ui/Beside.tsx": 1,
-  "ui/BringingBack.tsx": 1,
-  "ui/ComparedLines.tsx": 1,
-  "ui/Detail.tsx": 1,
-  "ui/Docs.tsx": 6,
+  "agentsMending.ts": 1,
+  "api/linkedFiles.ts": 2,
+  "attention.ts": 1,
+  "docMenus.ts": 1,
+  "ui/Docs.tsx": 5,
   "ui/Earlier.tsx": 1,
-  "ui/EarlierCopies.tsx": 3,
+  "ui/EarlierCopies.tsx": 2,
   "ui/FileChoice.tsx": 3,
-  "ui/Folder.tsx": 4,
-  "ui/FolderDropping.tsx": 2,
-  "ui/HiddenFolders.tsx": 1,
+  "ui/Folder.tsx": 3,
+  "ui/FolderDropping.tsx": 1,
   "ui/Keeping.tsx": 1,
   "ui/KeepingPages.tsx": 1,
-  "ui/LayerWhole.tsx": 1,
-  "ui/Layers.tsx": 1,
-  "ui/MemoryWaiting.tsx": 1,
-  "ui/MendAsk.tsx": 5,
+  "ui/MendAsk.tsx": 1,
   "ui/OriginalEntries.tsx": 2,
-  "ui/Parts.tsx": 1,
-  "ui/Review.tsx": 1,
-  "ui/RuleCopies.tsx": 3,
-  "ui/SideLibrary.tsx": 4,
-  "ui/SideRail.tsx": 2,
+  "ui/RuleCopies.tsx": 2,
+  "ui/SideLibrary.tsx": 3,
+  "ui/SideRail.tsx": 1,
   "ui/Sidebar.tsx": 2,
   "ui/Sparkline.tsx": 1,
-  "ui/Stage.tsx": 1,
-  "ui/Summary.tsx": 1,
-  "ui/TaskList.tsx": 1,
   "ui/TistyOwn.tsx": 1,
-  "ui/TistySkills.tsx": 4,
-  "ui/Tree.tsx": 7,
+  "ui/TistySkills.tsx": 1,
+  "ui/Tree.tsx": 6,
   "ui/TreeSection.tsx": 1,
   "ui/TreeTrace.tsx": 1,
-  "ui/WelcomeAgents.tsx": 2,
-  "ui/WiredRow.tsx": 5,
-  "ui/Wiring.tsx": 7,
-  "ui/useExtras.ts": 2,
-  "ui/useOverview.ts": 2,
-  "usePapers.ts": 2,
+  "ui/WiredRow.tsx": 1,
+  "ui/Wiring.tsx": 2,
+  "usePapers.ts": 1,
 };
 
 const src = fileURLToPath(new URL("../src/", import.meta.url));
@@ -102,8 +64,20 @@ export const pastApiIn = (code) =>
   [...code.matchAll(FROM)].filter(([, from]) => /^@tauri-apps\//.test(from) || /^(\.\.?\/)+core$/.test(from))
     .length;
 
-// Connecting an agent and Tisty's own skills are the core's, whatever their names say.
-export const STAYS_IN_THE_CORE = new Set(["knownAgents.ts", "agentsWelcome.ts", "ui/WelcomeAgents.tsx", "ui/TistySkills.tsx"]);
+// The core's, whatever their names say: the protected AGENTS folder, connecting MCP clients and Tisty's own skills.
+export const STAYS_IN_THE_CORE = new Set([
+  "agentsSync.ts",
+  "agentsMoving.ts",
+  "agentsOffered.ts",
+  "agentsAmiss.ts",
+  "agentsMending.ts",
+  "agentsWelcome.ts",
+  "hookBringers.ts",
+  "knownAgents.ts",
+  "ui/AgentWord.tsx",
+  "ui/TistySkills.tsx",
+  "ui/WelcomeAgents.tsx",
+]);
 
 export const pluginOf = (path) =>
   STAYS_IN_THE_CORE.has(path) ? undefined : Object.keys(PLUGINS).find((name) => PLUGINS[name].test(path));

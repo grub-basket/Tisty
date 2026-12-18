@@ -18,6 +18,7 @@ import type { Filed, Folded, Papers, Snapshot } from "../core";
 import { deskOf } from "../desk";
 import { AGENTS, hide, isHidden, showAll } from "../hiding";
 import { adopt } from "../locales";
+import { AGENTS_PLUGIN } from "../officialPlugins";
 import { foundSaid } from "../ui/AgentsFound";
 import Folder from "../ui/Folder";
 import Modal from "../ui/Modal";
@@ -207,7 +208,8 @@ describe("the words Agents speaks with", () => {
   });
 });
 
-describe("Agents in the sidebar with nothing brought and no folder", () => {
+// Without its plugin the grey Agents that only asks is not drawn.
+describe.skipIf(!AGENTS_PLUGIN)("Agents in the sidebar with nothing brought and no folder", () => {
   it("stands there grey, with no words, and a click opens the first time", async () => {
     const first = listening(AGENTS_FIRST);
     tree(bare);
@@ -279,24 +281,27 @@ describe("Agents in the sidebar with nothing brought and no folder", () => {
   });
 });
 
-describe("Agents in the sidebar with an empty folder never allowed here", () => {
-  it("is still unbrought: grey, no count, and a click opens the first time", async () => {
-    const first = listening(AGENTS_FIRST);
-    const onHere = vi.fn();
-    tree(empty, { onHere });
-    const row = await screen.findByRole("button", { name: unbroughtName });
-    expect(row.textContent).toBe("Agents");
-    expect(row.className).toContain("text-faint");
-    expect(
-      screen.getByRole("button", { name: "Open Agents" }).querySelector(".text-faint"),
-    ).toBeTruthy();
-    expect(document.querySelector(".text-hue-coral")).toBeNull();
-    await userEvent.click(row);
-    expect(first.heard).toHaveBeenCalledTimes(1);
-    expect(onHere).not.toHaveBeenCalled();
-    first.off();
-  });
-});
+describe.skipIf(!AGENTS_PLUGIN)(
+  "Agents in the sidebar with an empty folder never allowed here",
+  () => {
+    it("is still unbrought: grey, no count, and a click opens the first time", async () => {
+      const first = listening(AGENTS_FIRST);
+      const onHere = vi.fn();
+      tree(empty, { onHere });
+      const row = await screen.findByRole("button", { name: unbroughtName });
+      expect(row.textContent).toBe("Agents");
+      expect(row.className).toContain("text-faint");
+      expect(
+        screen.getByRole("button", { name: "Open Agents" }).querySelector(".text-faint"),
+      ).toBeTruthy();
+      expect(document.querySelector(".text-hue-coral")).toBeNull();
+      await userEvent.click(row);
+      expect(first.heard).toHaveBeenCalledTimes(1);
+      expect(onHere).not.toHaveBeenCalled();
+      first.off();
+    });
+  },
+);
 
 describe("Agents in the sidebar, brought but not synced", () => {
   it("draws a grey icon and its plain name, says it does not sync, and opens like any folder", async () => {
@@ -370,7 +375,7 @@ describe("Agents in the sidebar while it syncs", () => {
   });
 });
 
-describe("Agents in the folded sidebar", () => {
+describe.skipIf(!AGENTS_PLUGIN)("Agents in the folded sidebar", () => {
   const iconOf = (button: HTMLElement) => button.querySelector("span") as HTMLElement;
 
   it("stands there grey without a folder, and answers with the first time", async () => {

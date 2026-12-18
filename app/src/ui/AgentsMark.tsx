@@ -8,7 +8,7 @@ import {
   agentsState,
   tistySkills,
 } from "../agentsSync";
-import type { Papers } from "../core";
+import type { Papers } from "../api/documents";
 
 // Only whether each assistant's folder exists, so it may ask before the person ever said yes; without a folder AGENTS is off anyway.
 export function useAgentsState(root: string | null): AgentsState | null {

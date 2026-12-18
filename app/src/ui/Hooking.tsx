@@ -1,4 +1,4 @@
-import type { Wired } from "../core";
+import type { Wired } from "../api/mcp";
 import { stamped } from "../format";
 import { broughtSaid } from "../hookBringers";
 import { fill, t, type Word } from "../locales";

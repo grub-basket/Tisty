@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { hooksRound, type Refreshed } from "../core";
+import { hooksRound, type Refreshed } from "../api/mcp";
 import { fill, t } from "../locales";
 import { trustedByHand } from "../wiredHooks";
 

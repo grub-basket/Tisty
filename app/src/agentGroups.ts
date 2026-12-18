@@ -1,5 +1,5 @@
 import { type AgentRow, ASSISTANT_FOLDERS, ASSISTANTS } from "./agentsSync";
-import type { Filed, Folded } from "./core";
+import type { Filed, Folded } from "./api/documents";
 import { t } from "./locales";
 import { type Drawn, grouped } from "./ui/agentRows";
 

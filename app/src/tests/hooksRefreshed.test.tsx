@@ -11,7 +11,7 @@ const codex: Agent = { id: "codex", name: "Codex" };
 const load = async (round: Round) => {
   vi.resetModules();
   const hooksRound = vi.fn(round);
-  vi.doMock("../core", () => ({ hooksRound }));
+  vi.doMock("../api/mcp", () => ({ hooksRound }));
   const testing = await import("@testing-library/react");
   const clicking = (await import("@testing-library/user-event")).default;
   const locales = await import("../locales");

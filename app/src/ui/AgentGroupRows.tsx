@@ -1,6 +1,7 @@
 import { type ButtonHTMLAttributes, type ReactNode, useRef, useState } from "react";
 import type { AgentGroups, RuleTarget } from "../agentGroups";
-import type { Filed, Wired } from "../core";
+import type { Filed } from "../api/documents";
+import type { Wired } from "../api/mcp";
 import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
 import { tistyHookLines } from "../tistyOwn";

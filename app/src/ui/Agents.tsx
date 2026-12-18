@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { type Agent, type Assistant, agentAsks, agentHooks, agentTurn, copied } from "../core";
+import { copied } from "../api/app";
+import { type Agent, type Assistant, agentAsks, agentHooks, agentTurn } from "../api/mcp";
 import { credit, type Place, type Signing, useCredit } from "../crediting";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { stamped } from "../format";

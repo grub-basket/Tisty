@@ -19,8 +19,8 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
-vi.mock("../core", async (real) => ({
-  ...(await real<typeof import("../core")>()),
+vi.mock("../api/app", async (real) => ({
+  ...(await real<typeof import("../api/app")>()),
   copied: (text: string) => {
     ipc.calls.push({ cmd: "copied", args: { text } });
     return Promise.resolve();

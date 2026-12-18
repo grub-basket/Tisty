@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentKind } from "../agentDocs";
 import { type AgentRow, ASSISTANTS, agentsPrint, agentsRows, agentsTree } from "../agentsSync";
-import type { Filed, Papers } from "../core";
+import type { Filed, Papers } from "../api/documents";
 import { fill, t } from "../locales";
 import { skillDirs, skillOf } from "../skillFolders";
 

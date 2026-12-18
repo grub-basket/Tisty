@@ -8,7 +8,7 @@ import { useFilled, useFocused } from "./focusing";
 import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
 import { fill, t } from "./locales";
-import { BRAINSTY_PLUGIN } from "./officialPlugins";
+import { AGENTS_PLUGIN, BRAINSTY_PLUGIN } from "./officialPlugins";
 import { saidPlainly } from "./refusal";
 import { useTongue } from "./speaking";
 import AgentsDropping from "./ui/AgentsDropping";
@@ -179,8 +179,8 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
 
           <Layers parcels={desk.parcels.shown} />
           <News />
-          <AgentsKeeper />
-          <AgentsDropping />
+          {AGENTS_PLUGIN && <AgentsKeeper />}
+          {AGENTS_PLUGIN && <AgentsDropping />}
           <FolderDropping folders={papers.folders} />
           <DropUndo />
           <Trash onChanged={papersChanged} onTrouble={setError} />

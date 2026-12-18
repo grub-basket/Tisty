@@ -1,5 +1,5 @@
 import { onlyHooks, type Parts, partsIn, type State } from "./agentsAmiss";
-import type { Wired } from "./core";
+import type { Wired } from "./api/mcp";
 import { fill, t, type Word } from "./locales";
 
 type Kind = "connection" | "hooks" | "mixed";
