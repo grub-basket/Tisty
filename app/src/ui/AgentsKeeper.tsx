@@ -1,4 +1,3 @@
-import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AGENTS_CHANGED,
@@ -22,6 +21,7 @@ import {
   tistySkillsRound,
 } from "../agentsSync";
 import { agentsWslRound } from "../agentsWsl";
+import { onTold } from "../api/events";
 import { useDesk } from "../desk";
 import { agentsKeys, show, useHidden } from "../hiding";
 import { saidPlainly } from "../refusal";
@@ -98,7 +98,7 @@ export default function AgentsKeeper() {
 
   // An assistant's proposal changes no document the sidebar lists, so the log stirring is the only sign of it.
   useEffect(() => {
-    const stirred = listen("stirred", () => window.dispatchEvent(new Event(AGENTS_CHANGED)));
+    const stirred = onTold("stirred", () => window.dispatchEvent(new Event(AGENTS_CHANGED)));
     return () => {
       stirred.then((off) => off()).catch(() => undefined);
     };

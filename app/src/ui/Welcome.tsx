@@ -175,7 +175,7 @@ export default function Welcome({ onDone }: Props) {
 
   // A machine that held only what it starts with took the place's history, so nothing is sown on top of it.
   const round = (left = TRIES): Promise<Settled | undefined> =>
-    syncNow().then((how) => {
+    syncNow("person").then((how) => {
       if (how?.adopted) joined.current = true;
       return how?.carried === "busy" && left > 0
         ? new Promise<void>((soon) => setTimeout(soon, BREATH)).then(() => round(left - 1))

@@ -17,7 +17,13 @@ pub async fn join_them(
         return Err(Refusal::of("sandboxCannotJoin"));
     }
     if super::relaying_retire::retire(&held(&session)) {
-        let _ = super::storing::carried_round(&app, &session, Some("push".to_string())).await;
+        let _ = super::storing::carried_round(
+            &app,
+            &session,
+            Some("push".to_string()),
+            tisty_carrier::Consumer::Tisty,
+        )
+        .await;
     }
     let (paths, aside, let_in) = {
         let session = held(&session);

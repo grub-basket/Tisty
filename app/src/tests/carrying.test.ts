@@ -984,3 +984,93 @@ describe("the pace of the glance", () => {
     expect(astir()).toBe(0);
   });
 });
+
+describe("who asks for a round", () => {
+  const askedBy = () => sent("sync_now").map((one) => one.args.by);
+
+  it("sends the startup pull, the timer and a change as Tisty's own", async () => {
+    carried = carrying(() => {});
+    await settle();
+    expect(askedBy()).toEqual(["tisty"]);
+
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    carried.changed();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(askedBy().length).toBeGreaterThan(1);
+    expect(new Set(askedBy())).toEqual(new Set(["tisty"]));
+  });
+
+  it("sends a round the glance sets out as Tisty's own", async () => {
+    let mark = "one";
+    ipc.answer = (cmd) => {
+      if (cmd === "sync_state") return Promise.resolve({ ...state });
+      if (cmd === "folder_astir") return Promise.resolve(mark);
+      return Promise.resolve({ carried: "came", undecided: [] });
+    };
+    carried = carrying(() => {});
+    await settle();
+    await vi.advanceTimersByTimeAsync(30_000);
+    ipc.calls = [];
+    mark = "two";
+    await vi.advanceTimersByTimeAsync(30_000);
+    await settle();
+
+    expect(sent("sync_now").map((one) => one.args.way)).toEqual(["pull"]);
+    expect(askedBy()).toEqual(["tisty"]);
+  });
+
+  it("sends the round an agent's ring asks for as Tisty's own", async () => {
+    carried = carrying(() => {});
+    await settle();
+    ipc.calls = [];
+
+    carried.rung();
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(sent("sync_now").map((one) => one.args.way)).toEqual(["push"]);
+    expect(askedBy()).toEqual(["tisty"]);
+  });
+
+  it("sends the foot's Sync button as the person's", async () => {
+    carried = carrying(() => {});
+    await settle();
+    ipc.calls = [];
+
+    await carried.now();
+
+    expect(sent("sync_now")).toHaveLength(1);
+    expect(sent("sync_now")[0].args.by).toBe("person");
+  });
+
+  it("sends the round the person's ask left owed as theirs, and the next one as Tisty's", async () => {
+    let release: (answer: unknown) => void = () => {};
+    let held = true;
+    ipc.answer = (cmd) =>
+      cmd === "sync_state"
+        ? Promise.resolve({ ...state })
+        : held
+          ? new Promise((resolve) => {
+              release = resolve;
+            })
+          : Promise.resolve({ carried: "same", undecided: [] });
+    carried = carrying(() => {});
+    await settle();
+    ipc.calls = [];
+
+    const pressed = carried.now();
+    await settle();
+    expect(await pressed).toBe("busy");
+    held = false;
+    release({ carried: "same", undecided: [] });
+    await settle();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(askedBy()).toEqual(["person"]);
+
+    carried.changed();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(askedBy()).toEqual(["person", "tisty"]);
+  });
+});

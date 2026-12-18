@@ -1,9 +1,10 @@
 use std::sync::Mutex;
 
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 use tisty_core::witness::{self, Fact, channel};
 
 use super::choosing::{choose, restored_store, went_back_on};
+use crate::to_window::ToWindow;
 use crate::{
     Answer, Carrying, Filter, OneAtATime, Refusal, Scope, Session, Settling, blamed, elsewhere,
     glimpse, held, report, room, said, said_carrying, session, show, today, within,
@@ -33,7 +34,7 @@ const KEPT_EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 const KEPT_AT_MOST: usize = 64;
 
 #[derive(Clone, serde::Serialize)]
-struct Bringing {
+pub(crate) struct Bringing {
     stage: &'static str,
     done: usize,
     whole: usize,
@@ -98,10 +99,10 @@ impl Telling {
     pub(crate) fn hear(&mut self, far: tisty_carrier::Reached) {
         match far {
             tisty_carrier::Reached::Log => {
-                let _ = self.app.emit("carried", "log");
+                let _ = ToWindow::Carried("log").everywhere(&self.app);
             }
             tisty_carrier::Reached::Papers => {
-                let _ = self.app.emit("carried", "papers");
+                let _ = ToWindow::Carried("papers").everywhere(&self.app);
             }
             tisty_carrier::Reached::Along { stage, done, whole } => {
                 let stage = match stage {
@@ -136,13 +137,13 @@ impl Telling {
             up,
         };
         if let Some(step) = self.pacing.told(step, std::time::Instant::now()) {
-            let _ = self.app.emit("bringing", step);
+            let _ = ToWindow::Bringing(step).everywhere(&self.app);
         }
     }
 
     pub(crate) fn flush(&mut self) {
         if let Some(last) = self.pacing.flushed() {
-            let _ = self.app.emit("bringing", last);
+            let _ = ToWindow::Bringing(last).everywhere(&self.app);
         }
         self.kept_at = std::time::Instant::now();
         if self.kept.is_empty() {
@@ -287,7 +288,7 @@ pub async fn settle_in(
                 arrived = done.arrived;
             }
         }
-        let _ = app.emit("brought", ());
+        let _ = ToWindow::Brought(None).everywhere(&app);
     }
 
     if brought {
@@ -537,7 +538,7 @@ pub fn choose_sync(
         let after = choose(&session, dest)?;
         after.done();
     }
-    let _ = app.emit("unstuck", ());
+    let _ = ToWindow::Unstuck.everywhere(&app);
     Ok(())
 }
 
@@ -667,7 +668,9 @@ pub async fn sync_now(
     session: tauri::State<'_, Mutex<Session>>,
     alone: tauri::State<'_, OneAtATime>,
     way: Option<String>,
+    by: Option<String>,
 ) -> Answer<Settled> {
+    let by = tisty_session::round::by_of(by.as_deref());
     let Some(_done) = alone.inner().claim_round() else {
         return Ok(Settled {
             running: alone.inner().round_held_for(),
@@ -693,12 +696,12 @@ pub async fn sync_now(
             .map(|at| session.reach.home_of(at));
         (session.config.sync.clone(), home)
     };
-    let mut done = carried_round(&app, &session, way.clone()).await;
+    let mut done = carried_round(&app, &session, way.clone(), by).await;
     let (code, theirs) = held_apart(&done);
     if let Some(theirs) = super::joining::will_adopt(&session, None, code, theirs).await
         && super::joining::adopted_quietly(&session, theirs).await
     {
-        done = carried_round(&app, &session, way).await;
+        done = carried_round(&app, &session, way, by).await;
         if let Ok(settled) = done.as_mut() {
             settled.adopted = true;
         }
@@ -714,10 +717,8 @@ pub async fn sync_now(
         waiting.since = kept.since;
     }
     let now = held(&session);
-    let _ = app.emit(
-        "brought",
-        stuck_after(done.as_ref().err(), &was, &now.config.sync),
-    );
+    let _ = ToWindow::Brought(stuck_after(done.as_ref().err(), &was, &now.config.sync))
+        .everywhere(&app);
     drop(now);
     done
 }
@@ -831,6 +832,7 @@ pub(crate) async fn carried_round(
     app: &tauri::AppHandle,
     session: &tauri::State<'_, Mutex<Session>>,
     way: Option<String>,
+    by: tisty_carrier::Consumer,
 ) -> Answer<Settled> {
     crate::identity::seal_the_cloud(session).await;
     crate::handed::tend(app.clone());
@@ -874,7 +876,7 @@ pub(crate) async fn carried_round(
     let began = std::time::Instant::now();
     let done = tauri::async_runtime::spawn_blocking(move || {
         let mut saying = |far| telling.hear(far);
-        let done = carrier.carry(
+        let done = tisty_carrier::Syncing::by(carrier, by).round(
             &home,
             tisty_carrier::Round {
                 way,
@@ -1064,7 +1066,13 @@ pub async fn restore(
         session.paths.clone()
     };
     if super::relaying_retire::retire(&held(&session)) {
-        let _ = carried_round(&app, &session, Some("push".to_string())).await;
+        let _ = carried_round(
+            &app,
+            &session,
+            Some("push".to_string()),
+            tisty_carrier::Consumer::Tisty,
+        )
+        .await;
     }
 
     let at = std::path::PathBuf::from(&from);

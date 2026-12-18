@@ -1,22 +1,9 @@
-import { listen } from "@tauri-apps/api/event";
 import { useSyncExternalStore } from "react";
+import { type Bringing, onTold } from "./api/events";
 
-export type Stage = "log" | "papers" | "attachments" | "uploading";
+export type { Stage, Up } from "./api/events";
 
-/** One part of a round that sends, told on its own: the window adds the parts up. */
-export interface Up {
-  part: number;
-  sent: number;
-  weighs: number;
-}
-
-export interface Heard {
-  stage: Stage;
-  done: number;
-  whole: number;
-  joining?: boolean;
-  up?: Up;
-}
+export type Heard = Bringing;
 
 export interface Coming extends Heard {
   since: number;
@@ -141,9 +128,9 @@ export const unstuck = () => {
 const hear = () => {
   if (hearing) return;
   hearing = true;
-  void listen<Heard>("bringing", (step) => heard(step.payload));
-  void listen<unknown>("brought", (end) => ended(end.payload));
-  void listen("unstuck", unstuck);
+  void onTold("bringing", (step) => heard(step.payload));
+  void onTold("brought", (end) => ended(end.payload));
+  void onTold("unstuck", unstuck);
 };
 
 const subscribe = (change: () => void) => {

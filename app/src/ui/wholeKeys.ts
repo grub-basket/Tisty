@@ -1,6 +1,6 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import { platform } from "tisty-platform";
+import { onTold } from "../api/events";
 import { stepText } from "../textSize";
 import { letterOf, modKey } from "./macKeys";
 
@@ -54,7 +54,7 @@ export function useWholeKeys(shown: boolean, wholeable: boolean, keepable = fals
     // On a Mac the menu holds the keys, so the switch arrives as its item.
     let drop: (() => void) | undefined;
     let gone = false;
-    listen("whole", asked)
+    onTold("whole", asked)
       .then((off) => {
         if (gone) off();
         else drop = off;

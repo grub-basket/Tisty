@@ -1,19 +1,14 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
+import { type Along, onTold } from "./api/events";
 import { weigh } from "./format";
 import { adopt, fill, t } from "./locales";
-
-interface Along {
-  done: number;
-  whole: number;
-}
 
 export default function Moving() {
   useState(() => adopt(new URLSearchParams(window.location.search).get("locale") ?? undefined));
   const [along, setAlong] = useState<Along | null>(null);
 
   useEffect(() => {
-    const off = listen<Along>("moving", ({ payload }) => setAlong(payload));
+    const off = onTold("moving", ({ payload }) => setAlong(payload));
     return () => {
       void off.then((stop) => stop());
     };

@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef } from "react";
+import { onTold } from "../api/events";
 
 export default function KeepingMenu({ onOpen }: { readonly onOpen: () => void }) {
   const now = useRef(onOpen);
@@ -7,7 +7,7 @@ export default function KeepingMenu({ onOpen }: { readonly onOpen: () => void })
   useEffect(() => {
     let drop: (() => void) | undefined;
     let gone = false;
-    listen("keeping", () => now.current())
+    onTold("keeping", () => now.current())
       .then((off) => {
         if (gone) off();
         else drop = off;

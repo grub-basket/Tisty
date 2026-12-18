@@ -1,8 +1,9 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
+use crate::to_window::ToWindow;
 use crate::{Session, held};
 
 const LISTENS: Duration = Duration::from_secs(60);
@@ -21,7 +22,7 @@ pub fn listen(app: AppHandle) {
                         let asked = Instant::now();
                         match heard.told(LISTENS) {
                             Ok(true) => {
-                                let _ = app.emit("told", ());
+                                let _ = ToWindow::Told.everywhere(&app);
                             }
                             Ok(false) => {}
                             Err(_) => {

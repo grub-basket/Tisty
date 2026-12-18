@@ -416,10 +416,7 @@ export const complete = (
 ): Promise<Task> =>
   closed(id, false, (staying) => closeAsDone(id, staying, also, summary, how.rung), how.asking);
 
-export interface Underway {
-  stage: "getting" | "installing";
-  far: number;
-}
+export type { Afoot, Underway } from "./api/events";
 
 export const whatWentAmiss = (said: Settled) =>
   (said.unprojected && "ownLogUnreadable") ||
@@ -462,10 +459,3 @@ export const ALIAS_AT_MOST = 40;
 export const NAME_AT_MOST = 80;
 
 export type { Admitted, Newcomer } from "./admitting";
-
-export interface Afoot {
-  stage: "packing" | "landing";
-  far: number;
-  done: number;
-  whole: number;
-}

@@ -1,6 +1,6 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import type { Citer, Panel } from "tisty-editor/read";
+import { onTold } from "../api/events";
 import { type Citing, docCitedBy } from "../citing";
 import { fill, t } from "../locales";
 
@@ -43,7 +43,7 @@ export const useCited = (paper: string): Citing[] | null | undefined => {
         .catch(() => {});
     };
     void ask();
-    const heard = listen("brain", () => void ask());
+    const heard = onTold("brain", () => void ask());
     return () => {
       gone = true;
       void heard.then((stop) => stop()).catch(() => {});

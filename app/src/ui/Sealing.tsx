@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { onTold } from "../api/events";
 import { accessGone, notOffered } from "../cloudState";
 import { carding, unstuck } from "../coming";
 import {
@@ -122,7 +122,7 @@ export default function Sealing({
     return () => clearInterval(again);
   }, [shown?.wiping, wiping, look]);
   useEffect(() => {
-    const off = listen<SealTold | null>("sealing", (told) => {
+    const off = onTold("sealing", (told) => {
       setShown((was) => (was ? { ...was, turning: told.payload } : was));
       if (!told.payload || told.payload.step === "done") {
         look();

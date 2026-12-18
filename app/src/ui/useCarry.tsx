@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { stillApart, walkThrough } from "../apart";
+import type { AskedBy } from "../api/sync";
 import { choose, onEnded, toldAside } from "../coming";
 import { docs, type Kin, syncKin, syncNow, whatWaits, whatWentAmiss } from "../core";
 import { decideAll, putOffSaid } from "../deciding";
@@ -46,19 +47,19 @@ export function useCarry({ held, cloud, start, stop, clear, tell, fail, look, on
     return files.map((one) => `«${titled.get(one)?.trim() || t("untitledDoc")}»`).join(", ");
   };
 
-  const carryNow = async (way?: "again"): Promise<"done" | "declined" | "failed"> => {
+  const carryNow = async (by: AskedBy, way?: "again"): Promise<"done" | "declined" | "failed"> => {
     if (held) return "failed";
     start("sync");
     forget.current?.();
     clear("sync");
     try {
-      const answer = await syncNow(way).catch(async (problem) => {
+      const answer = await syncNow(by, way).catch(async (problem) => {
         if (!stillApart(problem)) throw problem;
         setKin(await syncKin().catch(() => "unsure" as const));
         const door = await new Promise<Door | "else" | null>((settle) => setApart(() => settle));
         if (door === null) return "declined" as const;
         if (!(await walkThrough(door))) return "declined" as const;
-        return syncNow();
+        return syncNow(by);
       });
 
       if (answer === "declined") {

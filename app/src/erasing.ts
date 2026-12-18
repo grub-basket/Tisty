@@ -1,11 +1,8 @@
-import { listen } from "@tauri-apps/api/event";
 import { useSyncExternalStore } from "react";
+import { type Erased, onTold } from "./api/events";
 import { cloudWipe } from "./core";
 
-export interface Erased {
-  gone: number;
-  of: number;
-}
+export type { Erased };
 
 export interface Erasing {
   account: string;
@@ -28,7 +25,7 @@ export const erase = async (account: string, email: string, provider?: string) =
   if (now?.going) return;
   set({ account, going: true });
   // Listened to before asking, so the first counts are not said to nobody.
-  const off = await listen<Erased>("wiping", (step) => {
+  const off = await onTold("wiping", (step) => {
     if (now?.going) set({ ...now, erased: step.payload });
   }).catch(() => undefined);
   await cloudWipe(account, email, provider)

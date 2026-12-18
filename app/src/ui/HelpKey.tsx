@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef } from "react";
+import { onTold } from "../api/events";
 import { askedHere } from "../guide/asked";
 import { modKey } from "./macKeys";
 
@@ -39,7 +39,7 @@ export default function HelpKey({
     window.addEventListener("keydown", keyed);
     let drop: (() => void) | undefined;
     let gone = false;
-    listen("help", () => now.current())
+    onTold("help", () => now.current())
       .then((off) => {
         if (gone) off();
         else drop = off;

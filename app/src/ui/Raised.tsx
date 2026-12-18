@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
+import { onTold } from "../api/events";
 import { placeRaised, placeRaisedTold } from "../core";
 import { fill, t } from "../locales";
 
@@ -15,7 +15,7 @@ export default function Raised() {
         .catch(() => {});
     look();
     window.addEventListener("focus", look);
-    const brought = listen("brought", look);
+    const brought = onTold("brought", look);
     return () => {
       window.removeEventListener("focus", look);
       void brought.then((stop) => stop());

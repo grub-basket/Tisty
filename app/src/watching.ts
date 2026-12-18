@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { onTold } from "./api/events";
 import { type Ready, type Underway, updateAloneDue, updateReady } from "./core";
 import { useFleetingHeld } from "./fleeting";
 import { noticeBehind } from "./refusal";
@@ -45,7 +45,7 @@ export function useUpdates() {
   }, []);
 
   useEffect(() => {
-    const off = listen<Underway>("updating", (said) => setUnderway(said.payload));
+    const off = onTold("updating", (said) => setUnderway(said.payload));
     return () => {
       void off.then((stop) => stop());
     };

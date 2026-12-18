@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel as told_by};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow};
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindow};
 use tisty_core::witness::{self, Fact, channel};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
@@ -17,6 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use super::sight::Unseen;
 use crate::desktop::{Ending, WINDOW_ANSWERS_WITHIN};
 use crate::platform::{Current, Lifecycle};
+use crate::to_window::ToWindow;
 
 const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 
@@ -35,7 +36,7 @@ impl Lifecycle for Current {
         let tell = Box::new(move |round: u64| {
             let app = app.clone();
             std::thread::spawn(move || {
-                let _ = app.emit_to("main", "ending", round);
+                let _ = ToWindow::Ending(round).to(&app, "main");
             });
         });
         let give_up = Arc::new(|| {

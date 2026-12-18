@@ -1,5 +1,5 @@
-import { emit } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
+import { tellWindows } from "../api/events";
 import { capture, type Parsed, read } from "../capturing";
 import { whenLabel } from "../format";
 import { fill, t } from "../locales";
@@ -41,7 +41,7 @@ export default function QuickLine() {
     setProblem(null);
     capture(sent, {})
       .then(() => {
-        void emit("captured");
+        void tellWindows("captured");
         if (shown.current === sent) setText("");
       })
       .catch((caught) => setProblem(saidPlainly(caught)))

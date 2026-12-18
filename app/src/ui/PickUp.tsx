@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { onTold } from "../api/events";
 import { chosenPlace } from "../carrying";
 import { type Carried, type Carrying, copied, syncState, taskOf, watchedAgents } from "../core";
 import { useDeskActs } from "../desk";
@@ -95,7 +95,7 @@ export default function PickUp() {
 
   useEffect(() => {
     look();
-    const heard = RELAY_HEARD.map((name) => listen(name, look));
+    const heard = RELAY_HEARD.map((name) => onTold(name, look));
     return () => {
       for (const one of heard) void one.then((stop) => stop());
     };

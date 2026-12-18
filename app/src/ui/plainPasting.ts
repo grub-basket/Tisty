@@ -1,6 +1,6 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef } from "react";
 import { pastedPlainly } from "../api/app";
+import { onTold } from "../api/events";
 
 /** The item of a Mac's Edit menu that pastes without formatting, as the window hears it. */
 export const PASTE_PLAINLY = "paste-plainly";
@@ -12,7 +12,7 @@ export const usePlainPasting = (focused: () => { plainNext: () => void } | null)
   useEffect(() => {
     let drop: (() => void) | undefined;
     let gone = false;
-    listen(PASTE_PLAINLY, () => {
+    onTold(PASTE_PLAINLY, () => {
       const page = asking.current();
       if (!page) return;
       page.plainNext();

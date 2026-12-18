@@ -114,7 +114,7 @@ describe("the relay row", () => {
     await waitFor(() => expect(sent("relay_turn")).toHaveLength(1));
     expect(sent("relay_turn")[0].args).toEqual({ on: false });
     await waitFor(() => expect(sent("sync_now")).toHaveLength(1));
-    expect(sent("sync_now")[0].args).toEqual({ way: "push" });
+    expect(sent("sync_now")[0].args).toEqual({ way: "push", by: "tisty" });
   });
 
   it("lists the pending projects with Send and Don't send", async () => {
@@ -128,7 +128,7 @@ describe("the relay row", () => {
     await waitFor(() => expect(sent("relay_send")).toHaveLength(1));
     expect(sent("relay_send")[0].args).toEqual({ origins: ["github.com/a/b"] });
     await waitFor(() => expect(sent("sync_now")).toHaveLength(1));
-    expect(sent("sync_now")[0].args).toEqual({ way: "push" });
+    expect(sent("sync_now")[0].args).toEqual({ way: "push", by: "tisty" });
   });
 
   it("leaves a pending project out and pushes", async () => {
@@ -193,7 +193,7 @@ describe("the relay row", () => {
     await user.click(go);
     await waitFor(() => expect(sent("relay_wipe_all")).toHaveLength(1));
     await waitFor(() => expect(sent("sync_now")).toHaveLength(1));
-    expect(sent("sync_now")[0].args).toEqual({ way: "push" });
+    expect(sent("sync_now")[0].args).toEqual({ way: "push", by: "tisty" });
   });
 
   it("does not delete when the person cancels", async () => {
@@ -232,7 +232,7 @@ describe("the relay row", () => {
     await user.click(go);
     await waitFor(() => expect(sent("relay_wipe_all")).toHaveLength(1));
     await waitFor(() => expect(sent("sync_now")).toHaveLength(1));
-    expect(sent("sync_now")[0].args).toEqual({ way: "push" });
+    expect(sent("sync_now")[0].args).toEqual({ way: "push", by: "tisty" });
   });
 
   it("does not delete with the switch off when the person cancels", async () => {

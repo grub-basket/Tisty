@@ -4,13 +4,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tisty_carrier::{Hitch, Left, Remote, Sealing, Stepped, Turn, Turning};
 use tisty_core::Op;
 use tisty_core::config::CloudAt;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_share_proto::cloud::CloudKey;
 
+use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, elsewhere, held};
 
 const ORPHANED_AFTER: u64 = 7 * 24 * 60 * 60;
@@ -428,7 +429,7 @@ fn told(app: &AppHandle, turns: &Turns, said: Option<Told>) {
     if let Ok(mut last) = turns.last.lock() {
         last.clone_from(&said);
     }
-    let _ = app.emit("sealing", said);
+    let _ = ToWindow::Sealing(said).everywhere(app);
 }
 
 fn standing_of(left: &Left) -> Told {
@@ -576,7 +577,7 @@ fn driven(app: &AppHandle, ours: u64) {
                     key,
                     at,
                 );
-                let _ = app.emit("told", ());
+                let _ = ToWindow::Told.everywhere(app);
                 return;
             }
             Ok(Stepped::GaveUp) => {

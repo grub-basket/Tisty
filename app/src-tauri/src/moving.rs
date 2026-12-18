@@ -1,5 +1,7 @@
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 use tisty_core::witness::{self, Fact, channel};
+
+use crate::to_window::ToWindow;
 
 const BETWEEN: std::time::Duration = std::time::Duration::from_millis(150);
 
@@ -38,7 +40,7 @@ pub fn begin(app: tauri::AppHandle, docs: Vec<String>) {
                 return;
             }
             last = Some(std::time::Instant::now());
-            let _ = app.emit_to("moving", "moving", Along { done, whole });
+            let _ = ToWindow::Moving(Along { done, whole }).to(&app, "moving");
         });
         let back = app.clone();
         let _ = app.run_on_main_thread(move || settled_in(&back, docs));

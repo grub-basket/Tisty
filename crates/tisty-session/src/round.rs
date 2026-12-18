@@ -304,6 +304,14 @@ pub fn way_of(asked: Option<&str>) -> tisty_carrier::Way {
     }
 }
 
+/// Only a round the person asked for by name counts as theirs; any other is Tisty's own.
+pub fn by_of(asked: Option<&str>) -> tisty_carrier::Consumer {
+    match asked {
+        Some("person") => tisty_carrier::Consumer::Person,
+        _ => tisty_carrier::Consumer::Tisty,
+    }
+}
+
 pub fn said_no_longer_held(desk: &mut impl Desk, let_go: &[String]) {
     if let_go.is_empty() {
         return;

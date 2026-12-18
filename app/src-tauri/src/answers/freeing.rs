@@ -2,10 +2,11 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 use tisty_core::witness::{self, Fact, channel};
 
 use super::storing::said_no_longer_held;
+use crate::to_window::ToWindow;
 use crate::{Answer, OneAtATime, Refusal, Session, held, said};
 
 const A_DAY: u64 = 24 * 60 * 60;
@@ -61,14 +62,12 @@ async fn letting_go(
         work(carrier, &home, &mut |far| {
             if far.gone > 0 && said_at.is_none_or(|at| at.elapsed() >= SAID_EVERY) {
                 said_at = Some(Instant::now());
-                let _ = telling.emit(
-                    "freeing",
-                    Freeing {
-                        gone: far.gone,
-                        freed: far.freed,
-                        done: false,
-                    },
-                );
+                let _ = ToWindow::Freeing(Freeing {
+                    gone: far.gone,
+                    freed: far.freed,
+                    done: false,
+                })
+                .everywhere(&telling);
             }
             !telling.state::<Stopping>().0.load(Ordering::Relaxed)
         })
@@ -91,7 +90,7 @@ async fn letting_go(
         freed: done.freed,
         done: true,
     };
-    let _ = app.emit("freeing", now.clone());
+    let _ = ToWindow::Freeing(now.clone()).everywhere(&app);
     Ok(now)
 }
 

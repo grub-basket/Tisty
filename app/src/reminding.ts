@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { onTold } from "./api/events";
 import { taskWaiting, wakeDue } from "./api/tasks";
 import { caught } from "./broke";
 import { type Task, taskOf, type Waking } from "./core";
@@ -32,7 +32,7 @@ export function useCalledTasks(seeing: Seeing) {
         })
         .catch(caught);
     // Listening first: a reminder pressed while the waiting one is read is still heard.
-    const heard = listen("showtask", see);
+    const heard = onTold("showtask", see);
     heard.then(see, see);
     return () => {
       heard.then((off) => off()).catch(() => {});

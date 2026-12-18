@@ -1,9 +1,10 @@
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tisty_markdown::diagrams::{self, Place};
 
 use crate::answers::papers::{unwritten, writable};
+use crate::to_window::ToWindow;
 use crate::viewing::{self, Paper, Shown, Views};
 use crate::{Answer, Refusal, Session, held, signing};
 
@@ -96,7 +97,7 @@ pub fn diagram_save(
         );
         viewing::Stirred::of(&file, &before, &body)
     };
-    let _ = app.emit_to("main", "stirred", stirred);
+    let _ = ToWindow::Stirred(Some(stirred)).to(&app, "main");
     Ok(())
 }
 
@@ -218,7 +219,7 @@ pub(crate) fn holds_back<R: Runtime>(app: &tauri::AppHandle<R>) -> bool {
         return false;
     };
     brought(&window);
-    let _ = window.emit_to(window.label(), "diagramLeaving", ());
+    let _ = ToWindow::DiagramLeaving.to(&window, window.label());
     true
 }
 

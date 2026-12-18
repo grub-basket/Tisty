@@ -47,6 +47,7 @@ mod starting;
 mod summing;
 mod surviving;
 mod sync_trouble;
+mod to_window;
 mod tray;
 mod unsealing;
 mod update;
@@ -56,7 +57,7 @@ mod waking;
 mod weighing;
 mod wiring;
 
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 #[cfg(test)]
 use asked::Resolving;
@@ -71,6 +72,7 @@ pub(crate) use summing::{coming, recurring};
 use surviving::caught;
 pub(crate) use sync_trouble::{said, said_carrying};
 use tisty_session::photo::Snapshot;
+use to_window::ToWindow;
 pub(crate) use weighing::weighed;
 
 use tisty_core::{
@@ -846,7 +848,7 @@ fn window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         }
         None => {
             api.prevent_close();
-            let _ = window.emit("closing", ());
+            let _ = ToWindow::Closing.everywhere(window);
         }
     }
 }

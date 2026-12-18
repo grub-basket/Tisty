@@ -1,4 +1,5 @@
 use crate::platform::{Current, Pasting};
+use crate::to_window::ToWindow;
 
 /// The window answers in milliseconds; this is only for the window that never does.
 pub(crate) const WINDOW_ANSWERS_WITHIN: std::time::Duration =
@@ -39,7 +40,7 @@ pub(crate) fn within(at: i32, length: u32, start: i32, room: u32) -> i32 {
 }
 
 pub(crate) fn parting<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    use tauri::{Emitter, Manager};
+    use tauri::Manager;
 
     if crate::diagramming::holds_back(app) {
         return;
@@ -52,7 +53,7 @@ pub(crate) fn parting<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         return;
     }
     let round = app.state::<Parting>().asked_again();
-    let _ = app.emit("parting", ());
+    let _ = ToWindow::Parting.everywhere(app);
 
     let handle = app.clone();
     std::thread::spawn(move || {

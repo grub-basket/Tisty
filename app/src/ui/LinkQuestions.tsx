@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { onTold } from "../api/events";
 import {
   linkQuestionAnswered,
   linkQuestionStanding,
@@ -145,7 +145,7 @@ export default function LinkQuestions() {
 
   useEffect(() => {
     // Read only once it listens: a question asked in between would never be heard of.
-    const off = listen("linkquestion", look);
+    const off = onTold("linkquestion", look);
     void off.then(look);
     return () => {
       void off.then((stop) => stop());

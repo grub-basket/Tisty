@@ -1,10 +1,11 @@
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tisty_markdown::diagrams::{self, Held, Place, Unwritten};
 
 use crate::answers::papers::{unwritten, writable};
 use crate::diagramming::brought;
+use crate::to_window::ToWindow;
 use crate::viewing::{self, Paper, Shown, Views};
 use crate::{Answer, Refusal, Session, held, signing};
 
@@ -131,7 +132,7 @@ pub fn piece_save(
         );
         viewing::Stirred::of(&file, &before, &body)
     };
-    let _ = app.emit_to("main", "stirred", stirred);
+    let _ = ToWindow::Stirred(Some(stirred)).to(&app, "main");
     Ok(())
 }
 

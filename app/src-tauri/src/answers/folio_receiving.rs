@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tisty_carrier::folio_client::{self, Door, Fetched};
 use tisty_carrier::{folio_domains, folio_limits, folio_reviewed};
 use tisty_contracts::{EnvelopeKind, Opening, Review, Served, Verdict};
@@ -15,6 +15,7 @@ use tisty_sharing::{Asked, Desk, Received, Remembered};
 use super::folio::{ToFolio, said};
 use super::folio_standing::{Party, print_of, standing_of};
 use super::sharing::turned;
+use crate::to_window::ToWindow;
 use crate::viewing::{LinkQuestion, Views};
 use crate::{Answer, Refusal, Session, held};
 
@@ -966,7 +967,7 @@ fn question(app: &AppHandle, asked: LinkQuestion) -> bool {
     }
     crate::tray::surface(app);
     let answer = app.state::<Views>().ask_of_a_link(asked);
-    let _ = app.emit_to("main", "linkquestion", ());
+    let _ = ToWindow::LinkQuestion.to(app, "main");
     answer.recv().unwrap_or(false)
 }
 
@@ -1020,7 +1021,7 @@ fn brought(app: &AppHandle, web: &url::Url) -> Answer<Option<Brought>> {
 fn bring_one(app: &AppHandle, web: &url::Url) {
     match brought(app, web) {
         Ok(Some(Brought { shown, left })) => {
-            let _ = app.emit_to("main", "showdoc", shown);
+            let _ = ToWindow::ShowDoc(shown).to(app, "main");
             crate::tray::surface(app);
             if !left.is_empty() {
                 question(app, LinkQuestion::LanguagesLeft { languages: left });

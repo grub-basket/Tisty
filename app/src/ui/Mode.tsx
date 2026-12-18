@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
+import { onTold } from "../api/events";
 import { type Carrying, syncState } from "../core";
 import { fill, t } from "../locales";
 
@@ -22,7 +22,7 @@ export default function Mode({ onOpen }: { onOpen: () => void }) {
         .catch(() => {});
     look();
     window.addEventListener("focus", look);
-    const changed = listen("unstuck", look);
+    const changed = onTold("unstuck", look);
     return () => {
       window.removeEventListener("focus", look);
       void changed.then((stop) => stop());

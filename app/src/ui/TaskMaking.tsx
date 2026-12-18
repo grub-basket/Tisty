@@ -1,5 +1,5 @@
-import { emit } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
+import { tellWindows } from "../api/events";
 import { type Born, capture, captureKnown, type Edits } from "../capturing";
 import type { Counted, List, Task } from "../core";
 import { every, turnOf } from "../examples";
@@ -41,7 +41,7 @@ export default function TaskMaking({
     onMaking(true);
     const asking = capture(text, {}, edits, born)
       .then((task) => {
-        void emit("captured");
+        void tellWindows("captured");
         onMade(task);
         return task;
       })

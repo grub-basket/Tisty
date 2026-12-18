@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
+import { onTold } from "../api/events";
 import {
   type IcsBrought,
   type IcsFound,
@@ -50,7 +50,7 @@ export default function Calendars() {
     };
     const waiting = () => icsWaiting().then(more, () => {});
     // Listening first: a calendar handed over while the queue is read is still heard.
-    const heard = listen("calendar", waiting);
+    const heard = onTold("calendar", waiting);
     heard.then(waiting, waiting);
     const dropped = (event: Event) => more((event as CustomEvent<string[]>).detail ?? []);
     window.addEventListener(CALENDAR_DROPPED, dropped);

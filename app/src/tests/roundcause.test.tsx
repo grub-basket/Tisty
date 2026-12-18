@@ -195,7 +195,7 @@ describe("a round that runs long", () => {
       }),
     );
 
-    await act(() => result.current.carryNow());
+    await act(() => result.current.carryNow("person"));
 
     expect(tell).toHaveBeenLastCalledWith({
       card: "sync",

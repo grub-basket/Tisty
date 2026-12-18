@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use tauri::Emitter;
 use tisty_core::relay::record::{Recent, Upstream};
 use tisty_core::relay::{self, Computer, Here, Left};
 use tisty_core::{Config, DeviceId, Event, Op, Paths, State, TaskId};
 
+use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
@@ -86,7 +86,7 @@ pub fn relay_show(
             session.commit(Op::RelayShow { task: id })?;
         }
     }
-    let _ = app.emit("stirred", ());
+    let _ = ToWindow::Stirred(None).everywhere(&app);
     Ok(())
 }
 
@@ -107,7 +107,7 @@ pub fn relay_pass(
         }
         session.commit(Op::RelayPass { task: id, seen })?;
     }
-    let _ = app.emit("stirred", ());
+    let _ = ToWindow::Stirred(None).everywhere(&app);
     Ok(())
 }
 

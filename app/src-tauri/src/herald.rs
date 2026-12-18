@@ -1,9 +1,10 @@
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 use tisty_core::herald::{Channel, Due, Happening, Heralds, Told, Trouble};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Chimes, Current, Notices};
 use crate::surviving::survived;
+use crate::to_window::ToWindow;
 
 pub struct Screen {
     app: tauri::AppHandle,
@@ -68,10 +69,12 @@ impl Channel for Chime {
         if Current.rang(tone) {
             return Ok(());
         }
-        self.app.emit("chime", tone).map_err(|why| Trouble {
-            channel: "chime",
-            why: why.to_string(),
-        })
+        ToWindow::Chime(tone)
+            .everywhere(&self.app)
+            .map_err(|why| Trouble {
+                channel: "chime",
+                why: why.to_string(),
+            })
     }
 }
 
@@ -358,7 +361,7 @@ pub fn watch(
         loop {
             std::thread::sleep(LISTENS);
             if moved.taken() {
-                let _ = app.emit("brain", ());
+                let _ = ToWindow::Brain.everywhere(&app);
             }
             let bell = tisty_core::stirring::rung(&paths);
             let nudged = nudge.taken();
@@ -369,7 +372,7 @@ pub fn watch(
                 continue;
             }
             if bell != heard {
-                let _ = app.emit("rung", ());
+                let _ = ToWindow::Rung.everywhere(&app);
             }
             heard = bell;
             round = std::time::Instant::now();
@@ -394,14 +397,14 @@ pub fn watch(
                 );
             }
             if stirred {
-                let _ = app.emit("stirred", ());
+                let _ = ToWindow::Stirred(None).everywhere(&app);
             } else if watching.glanced {
                 // The window read its tasks back with the answer; its documents and what is new are read again here.
-                let _ = app.emit("jotted", ());
+                let _ = ToWindow::Jotted.everywhere(&app);
             }
             #[cfg(tisty_flag = "relay")]
             for said in watching.relayed(&paths) {
-                let _ = app.emit("relayed", said);
+                let _ = ToWindow::Relayed(said).everywhere(&app);
             }
             let booking = app.try_state::<crate::booking::Booking>();
             let owed = unheld(owed, booking.as_deref(), now);

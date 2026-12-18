@@ -1,9 +1,9 @@
-import { listen } from "@tauri-apps/api/event";
 import { open as pick } from "@tauri-apps/plugin-dialog";
 import { type MutableRefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { Start } from "tisty-diagrams/read";
 import { dropAsked } from "./agentsDropping";
 import { agentsDrop, agentsReach, inAgents, type Reach } from "./agentsSync";
+import { onTold } from "./api/events";
 import type { carrying } from "./carrying";
 import {
   docAway,
@@ -372,7 +372,7 @@ export function usePapers({
   const opening = useRef(openDoc);
   opening.current = openDoc;
   useEffect(() => {
-    const off = listen<string>("showdoc", ({ payload }) => opening.current(payload));
+    const off = onTold("showdoc", ({ payload }) => opening.current(payload));
     return () => {
       void off.then((stop) => stop());
     };

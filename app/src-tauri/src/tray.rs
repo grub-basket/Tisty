@@ -1,13 +1,14 @@
 use std::sync::Mutex;
 
 use tauri::{
-    AppHandle, Emitter, Manager, Runtime,
+    AppHandle, Manager, Runtime,
     menu::{Menu, MenuItem},
     tray::{TrayIcon, TrayIconBuilder, TrayIconEvent},
 };
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Current, QuickWindow, Sight, Tray};
+use crate::to_window::ToWindow;
 
 pub(crate) fn kept<T, E: std::fmt::Display>(what: Result<T, E>, said: &'static str) -> Option<T> {
     match what {
@@ -108,7 +109,11 @@ pub fn quicken<R: Runtime>(app: &AppHandle<R>, door: &str) {
     if !again {
         Current.bring(&window);
     }
-    let _ = window.emit("door", serde_json::json!({ "door": door, "again": again }));
+    let _ = ToWindow::Door {
+        door: door.to_string(),
+        again,
+    }
+    .everywhere(&window);
 }
 
 pub fn sow<R: Runtime>(app: &AppHandle<R>, priority: Option<String>) {
@@ -116,7 +121,7 @@ pub fn sow<R: Runtime>(app: &AppHandle<R>, priority: Option<String>) {
         return;
     };
     Current.bring(&window);
-    let _ = window.emit("sow", priority);
+    let _ = ToWindow::Sow(priority).everywhere(&window);
 }
 
 /// Hiding the window alone leaves WebView2 drawing for nobody; the webview itself has to be told.
@@ -127,7 +132,7 @@ pub fn tuck<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub fn withdraw<R: Runtime>(window: &tauri::Window<R>) {
-    let _ = window.emit("withdrawn", ());
+    let _ = ToWindow::Withdrawn.everywhere(window);
     let _ = window.hide();
     if window.label() == "main" {
         Current.page_seen(window.app_handle(), false);

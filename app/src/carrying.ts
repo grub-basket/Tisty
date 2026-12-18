@@ -1,4 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
+import { onTold } from "./api/events";
+import type { AskedBy } from "./api/sync";
 import { cameBack } from "./back";
 import { choiceWaits, toldAside } from "./coming";
 import {
@@ -52,16 +53,22 @@ export function carrying(
   let running = false;
   let choosing = false;
   let owed: Way | null = null;
+  let owedBy: AskedBy = "tisty";
   let round = 0;
   let soon: ReturnType<typeof setTimeout> | undefined;
   let expire: ReturnType<typeof setTimeout> | undefined;
   let later: ReturnType<typeof setTimeout> | undefined;
   let astir: string | undefined;
 
-  const go = (way: Way): Promise<Carried | undefined> => {
+  const owe = (way: Way, by: AskedBy) => {
+    owed = owing(owed, way);
+    if (by === "person") owedBy = by;
+  };
+
+  const go = (way: Way, by: AskedBy = "tisty"): Promise<Carried | undefined> => {
     if (gone || folder === undefined) return Promise.resolve(undefined);
     if (running) {
-      owed = owing(owed, way);
+      owe(way, by);
       return Promise.resolve("busy");
     }
     running = true;
@@ -77,7 +84,7 @@ export function carrying(
     // Read as the round sets out, so whatever lands after it still moves the mark the glance weighs.
     const marked = way === "push" ? undefined : folderAstir().catch(() => undefined);
 
-    return syncNow(way)
+    return syncNow(by, way)
       .then((answer) => {
         if (gone) return undefined;
         choosing = false;
@@ -85,7 +92,7 @@ export function carrying(
         // A round that did nothing, here or in the cloud another round held, still owes what was asked.
         const busy = answer.carried === "busy" || answer.deferred?.reason === "busy";
         if (busy) {
-          owed = owing(owed, way);
+          owe(way, by);
           stalled = true;
         }
         if (!busy && answer.owed && !answer.deferred && way !== "push") owed = owing(owed, "push");
@@ -133,10 +140,12 @@ export function carrying(
         }
         if (owed === null || gone || running) return;
         const again = owed;
+        const askedBy = owedBy;
         owed = null;
-        if (!stalled) return void go(again);
+        owedBy = "tisty";
+        if (!stalled) return void go(again, askedBy);
         clearTimeout(later);
-        later = setTimeout(() => go(again), AFTER_A_CHANGE);
+        later = setTimeout(() => go(again, askedBy), AFTER_A_CHANGE);
       });
   };
 
@@ -256,12 +265,12 @@ export function carrying(
   window.addEventListener("focus", focused);
   window.addEventListener("blur", retimed);
   document.addEventListener("visibilitychange", seen);
-  const told = listen("told", () => void stirred(true));
+  const told = onTold("told", () => void stirred(true));
   const beat = setInterval(both, EVERY_SO_OFTEN);
   glanceLater();
 
   return {
-    now: both,
+    now: () => go(undefined, "person"),
     changed() {
       clearTimeout(soon);
       soon = setTimeout(() => go("push"), AFTER_A_CHANGE);

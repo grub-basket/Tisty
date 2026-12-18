@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { asRead, kindName, kindOf } from "tisty-diagrams/read";
 import { DiagramStudio } from "tisty-diagrams/studio";
 import { drawing } from "tisty-editor/read";
+import { onToldHere } from "../../api/events";
 import type { Viewed } from "../../core";
 import {
   diagramAgain,
@@ -125,7 +126,7 @@ export default function Diagramming({
       if (!latest.current.unsaved) return;
       if (!(await latest.current.leaving("diagramLeave"))) e.preventDefault();
     });
-    const quitting = here.listen("diagramLeaving", async () => {
+    const quitting = onToldHere("diagramLeaving", async () => {
       if (await latest.current.leaving("diagramLeaveApp")) await diagramLeave();
     });
     return () => {

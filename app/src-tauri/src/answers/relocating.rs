@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 use tisty_core::config::{CloudAt, Leaving, Sync};
 use tisty_core::witness::channel;
 
@@ -9,6 +9,7 @@ use super::storing::{
     After, Joins, Telling, catching_up, changed_with, cloud_joined, forget_word_in, joined_on,
 };
 use crate::reaching::GOOGLE;
+use crate::to_window::ToWindow;
 use crate::{Answer, Erasing, OneAtATime, Refusal, Session, elsewhere, held, said};
 
 const PENDING: &str = "moving.json";
@@ -413,7 +414,7 @@ async fn moving(
             let told = tauri::async_runtime::spawn_blocking(move || delivered(&at, after, from))
                 .await
                 .map_err(|_| Refusal::of("internal"))?;
-            let _ = app.emit("unstuck", ());
+            let _ = ToWindow::Unstuck.everywhere(&app);
             let left_cloud = left.filter(|was| tisty_carrier::cloud_of(Some(&way)) != Some(was));
             Ok(Moving::Done { left_cloud, told })
         }
@@ -543,7 +544,7 @@ pub fn move_dropped(session: tauri::State<'_, Mutex<Session>>) {
 }
 
 #[derive(Clone, serde::Serialize)]
-struct Wiping {
+pub(crate) struct Wiping {
     gone: usize,
     of: usize,
 }
@@ -606,7 +607,7 @@ pub async fn cloud_wipe(
             let now = (gone * 100).checked_div(of);
             if now != told {
                 told = now;
-                let _ = app.emit("wiping", Wiping { gone, of });
+                let _ = ToWindow::Wiping(Wiping { gone, of }).everywhere(&app);
             }
         })
     })
@@ -699,7 +700,7 @@ pub async fn cloud_abandon(
         lost_cloud(&session)?;
         left_for_alone(&mut session)?;
     }
-    let _ = app.emit("unstuck", ());
+    let _ = ToWindow::Unstuck.everywhere(&app);
     Ok(())
 }
 

@@ -43,6 +43,20 @@ fn a_round_asked_by_name_sets_out_that_way() {
 }
 
 #[test]
+fn only_a_round_asked_as_the_person_counts_as_theirs() {
+    assert!(matches!(
+        by_of(Some("person")),
+        tisty_carrier::Consumer::Person
+    ));
+    for other in [Some("tisty"), Some("x"), Some("Person"), Some(""), None] {
+        assert!(
+            matches!(by_of(other), tisty_carrier::Consumer::Tisty),
+            "{other:?}"
+        );
+    }
+}
+
+#[test]
 fn a_way_is_worded_as_it_was_asked() {
     assert_eq!(way_worded(Way::Both), "both");
     assert_eq!(way_worded(Way::Push), "push");

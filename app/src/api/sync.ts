@@ -321,8 +321,11 @@ export type Waiting = {
   since?: number;
 };
 
-export const syncNow = (way?: "push" | "pull" | "again"): Promise<Settled> =>
-  invoke("sync_now", { way });
+// The person's own asks are counted apart from the rounds Tisty sets out by itself.
+export type AskedBy = "person" | "tisty";
+
+export const syncNow = (by: AskedBy, way?: "push" | "pull" | "again"): Promise<Settled> =>
+  invoke("sync_now", { way, by });
 
 export interface Rift {
   was: string[];

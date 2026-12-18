@@ -43,7 +43,7 @@ export const walkThrough = async (door: Door | "else"): Promise<boolean> => {
   if (door === "merge") {
     await mergeStores(at);
     // Only once the other side has come in is anything there twice.
-    await syncNow("pull").catch(() => undefined);
+    await syncNow("tisty", "pull").catch(() => undefined);
     await tidyMerged().catch(() => undefined);
   } else if (door === "mine") await takeOver(at);
   else await joinThem(at);
@@ -57,7 +57,7 @@ export const turnedOff = (kept: Settings | null): Promise<void> =>
       if (!kept || (problem as { code?: string } | undefined)?.code !== "sharedAwayToLeave")
         throw problem;
       return keepSettings({ ...kept, holds: "everywhere" })
-        .then(() => syncNow("pull"))
+        .then(() => syncNow("tisty", "pull"))
         .then((said) => {
           if (said.carried === "busy") throw problem;
           return chooseSync(undefined);

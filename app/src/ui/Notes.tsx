@@ -1,5 +1,5 @@
-import { emit } from "@tauri-apps/api/event";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { tellWindows } from "../api/events";
 import { ideaToDoc, ideaUnflag } from "../brainstorm";
 import { capture } from "../capturing";
 import type { Filed, IdeaMarked, Task } from "../core";
@@ -266,7 +266,7 @@ export default function Notes({
                 void capture(note.text)
                   .then((task) => {
                     settled(note)();
-                    void emit("captured");
+                    void tellWindows("captured");
                     send(fill("ideaMadeTask", task.title), t("ideaSeeTask"), () => onTask?.(task));
                   })
                   .catch(failed)

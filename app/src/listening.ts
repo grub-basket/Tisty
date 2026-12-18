@@ -1,5 +1,5 @@
-import { listen } from "@tauri-apps/api/event";
 import { type MutableRefObject, useEffect, useRef } from "react";
+import { onTold } from "./api/events";
 import { cameBack } from "./back";
 import { carrying } from "./carrying";
 import { heard, play } from "./chime";
@@ -146,8 +146,8 @@ export function useListening({
 
   useEffect(() => {
     const off = [
-      listen("parting", () => void departing()),
-      listen<number>("ending", ({ payload }) => resentThen(() => keptForTheEnd(payload))()),
+      onTold("parting", () => void departing()),
+      onTold("ending", ({ payload }) => resentThen(() => keptForTheEnd(payload))()),
     ];
     return () => {
       for (const one of off) void one.then((stop) => stop());
@@ -163,27 +163,27 @@ export function useListening({
   }, [returning, setReturning]);
 
   useEffect(() => {
-    const stop = listen("closing", () => setLeaving(true));
+    const stop = onTold("closing", () => setLeaving(true));
     // A hidden window has nobody to undo with, so what waits to be deleted goes now instead of in the dark.
-    const gone = listen("withdrawn", () => {
+    const gone = onTold("withdrawn", () => {
       fireAll();
       setStarring(false);
       setOffering(null);
     });
-    const caught = listen("captured", () => latest.current());
-    const jotted = listen("jotted", () => round.current?.ask({ papers: true, fresh: true }));
+    const caught = onTold("captured", () => latest.current());
+    const jotted = onTold("jotted", () => round.current?.ask({ papers: true, fresh: true }));
     // The snapshot carries no documents, so a paper written from outside would go unseen till relaunch.
-    const stirred = listen<unknown>("stirred", (heard) => {
+    const stirred = onTold("stirred", (heard) => {
       heardStirred(heard?.payload);
       round.current?.ask({ tasks: true, papers: true, fresh: true, seen: true });
     });
-    const rung = listen("rung", () => carries.current?.rung());
+    const rung = onTold("rung", () => carries.current?.rung());
     const relayed = PICK_UP_AND_RELAY
-      ? listen<string>("relayed", ({ payload }) => {
+      ? onTold("relayed", ({ payload }) => {
           if (payload === "here") carries.current?.changed();
         })
       : null;
-    const landed = listen<string>("carried", (far) =>
+    const landed = onTold("carried", (far) =>
       round.current?.ask({
         tasks: true,
         papers: far.payload === "papers",
@@ -191,10 +191,10 @@ export function useListening({
         seen: true,
       }),
     );
-    const sound = listen<unknown>("chime", (rung) => {
+    const sound = onTold("chime", (rung) => {
       if (heard(rung.payload)) play(rung.payload);
     });
-    const along = listen<Afoot>("carrying", (step) => {
+    const along = onTold("carrying", (step) => {
       setAfoot((was) => (was ? step.payload : was));
     });
     return () => {

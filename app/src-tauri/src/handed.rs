@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tisty_carrier::{Hitch, Remote, Sealing, knock};
 use tisty_core::Paths;
 use tisty_core::event::DeviceId;
@@ -10,6 +10,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::handing::{Ask, Handed, OneUse, SigningKey, handed};
 
+use crate::to_window::ToWindow;
 use crate::{Refusal, Session, held};
 
 const KEY: &str = "key";
@@ -172,7 +173,7 @@ fn tended(app: &AppHandle, knocking: &Knocking) {
         }
         (None, false) => asking(&session, knocking, &here).map(|took| {
             if took {
-                let _ = app.emit("stirred", ());
+                let _ = ToWindow::Stirred(None).everywhere(app);
             }
         }),
     };

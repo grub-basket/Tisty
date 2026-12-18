@@ -1,9 +1,9 @@
-import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
+import { onTold } from "../api/events";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { cardOf, markSeen, type RelayRow, relayCard, seenUntil, unseen } from "../relaying";
 
-export const RELAY_HEARD = ["stirred", "carried", "brought", "relayed"];
+export const RELAY_HEARD = ["stirred", "carried", "brought", "relayed"] as const;
 /// Rows leave by the clock too (8 hours, a day, a week), so the number is read again now and then.
 const LOOKED_AGAIN = 10 * 60_000;
 
@@ -29,7 +29,7 @@ export function useRelayWaiting(open: boolean): number {
         .catch(() => take([]));
     };
     look();
-    const heard = RELAY_HEARD.map((name) => listen(name, look));
+    const heard = RELAY_HEARD.map((name) => onTold(name, look));
     const again = window.setInterval(look, LOOKED_AGAIN);
     return () => {
       window.clearInterval(again);

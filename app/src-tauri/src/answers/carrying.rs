@@ -1,9 +1,9 @@
 use std::sync::Mutex;
 
-use tauri::Emitter;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Paths};
 
+use crate::to_window::ToWindow;
 use crate::{Answer, Packing, Refusal, Session, blamed, folder_open, held, signing, weighed};
 
 #[tauri::command(async)]
@@ -393,7 +393,7 @@ pub(crate) fn imported_as(
 
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Afoot {
+pub(crate) struct Afoot {
     stage: &'static str,
     far: u64,
     done: usize,
@@ -414,15 +414,13 @@ fn along_the_way(
         if said.swap(far, std::sync::atomic::Ordering::Relaxed) == far {
             return;
         }
-        let _ = app.emit(
-            "carrying",
-            Afoot {
-                stage,
-                far,
-                done: step.done,
-                whole: step.whole,
-            },
-        );
+        let _ = ToWindow::Carrying(Afoot {
+            stage,
+            far,
+            done: step.done,
+            whole: step.whole,
+        })
+        .everywhere(&app);
     }
 }
 

@@ -1,6 +1,6 @@
-import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
+import { onTold, tellWindows } from "./api/events";
 import { jot } from "./brainstorm";
 import { capture } from "./capturing";
 import { type Priority, type Snapshot, shortcut, snapshot } from "./core";
@@ -74,7 +74,7 @@ export default function Quick() {
 
     void look();
 
-    const sown = listen<Priority | null>("sow", ({ payload }) => {
+    const sown = onTold("sow", ({ payload }) => {
       setWhere(payload ?? "unset");
       setMode("task");
       setKept(undefined);
@@ -82,7 +82,7 @@ export default function Quick() {
       setRound((n) => n + 1);
     });
 
-    const opened = listen<{ door: string; again: boolean }>("door", ({ payload }) => {
+    const opened = onTold("door", ({ payload }) => {
       const asked: Mode = payload.door === "idea" ? "idea" : "task";
       if (payload.again && modeNow.current === asked) {
         away();
@@ -147,7 +147,7 @@ export default function Quick() {
             const kept = mode === "idea" ? jot(text, t("brainstorm")) : diaryWrite(text);
             return kept.then(() => {
               tipUsed("quick-capture").catch(() => {});
-              void emit("jotted");
+              void tellWindows("jotted");
               done(text.trim());
             });
           }}
@@ -164,7 +164,7 @@ export default function Quick() {
             const asked = where === "unset" ? edits : { ...edits, priority: where };
             return capture(written, {}, asked).then((task) => {
               tipUsed("quick-capture").catch(() => {});
-              void emit("captured");
+              void tellWindows("captured");
               done(task.title);
               return task;
             });

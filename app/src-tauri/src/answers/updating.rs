@@ -1,10 +1,9 @@
 use std::sync::Mutex;
 
-use tauri::Emitter;
-
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Current, Shop, Updates};
+use crate::to_window::ToWindow;
 use crate::{Answer, HERE, Refusal, Session, Updating, held, shop, update};
 
 #[tauri::command]
@@ -181,7 +180,7 @@ fn answered(shelf: &shop::Shelf, ahead: &update::Ahead) -> bool {
 
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Underway {
+pub(crate) struct Underway {
     stage: &'static str,
     far: u64,
 }
@@ -269,26 +268,22 @@ async fn installing(
                 let far = whole.map_or(0, |all| carried * 100 / all.max(1));
                 if far != said {
                     said = far;
-                    let _ = telling.emit(
-                        "updating",
-                        Underway {
-                            stage: "getting",
-                            far,
-                        },
-                    );
+                    let _ = ToWindow::Updating(Underway {
+                        stage: "getting",
+                        far,
+                    })
+                    .everywhere(&telling);
                 }
             },
             // The last thing anyone sees on Windows: the installer takes the process with it and
             // nothing after the await ever runs.
             move || {
                 crate::runs::ended();
-                let _ = done.emit(
-                    "updating",
-                    Underway {
-                        stage: "installing",
-                        far: 100,
-                    },
-                );
+                let _ = ToWindow::Updating(Underway {
+                    stage: "installing",
+                    far: 100,
+                })
+                .everywhere(&done);
             },
         )
         .await
@@ -396,7 +391,7 @@ async fn take_from_the_shop(app: tauri::AppHandle) -> Answer<()> {
         Current.take(window, move |stage, far| {
             if said != (stage, far) {
                 said = (stage, far);
-                let _ = telling.emit("updating", Underway { stage, far });
+                let _ = ToWindow::Updating(Underway { stage, far }).everywhere(&telling);
             }
         })
     })

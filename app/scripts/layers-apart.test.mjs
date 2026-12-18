@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { amiss, callsIn } from "./layers-apart.mjs";
+import { amiss, callsIn, hearsIn } from "./layers-apart.mjs";
 
 const CORE = "@tauri-apps/api/core";
 
@@ -88,4 +88,32 @@ test("a call with a nested generic counts one", () => {
 
 test("passing invoke on to other modules counts one", () => {
   assert.equal(callsIn(`export { invoke } from "${CORE}";`), 1);
+});
+
+const EVENT = "@tauri-apps/api/event";
+
+test("a plain listen counts the call and the import", () => {
+  assert.equal(hearsIn(`import { listen } from "${EVENT}";\nawait listen("x", f);`), 2);
+});
+
+test("a generic listen counts one", () => {
+  assert.equal(hearsIn(`await listen<Foo>("x", f);`), 1);
+});
+
+test("a listen on a window counts one", () => {
+  assert.equal(hearsIn(`await getCurrentWindow().listen("x", f);`), 1);
+});
+
+test("importing emit from the event module counts one", () => {
+  assert.equal(hearsIn(`import { emit } from "${EVENT}";`), 1);
+});
+
+test("a dynamic import of the event module counts one", () => {
+  assert.equal(hearsIn(`const events = await import("${EVENT}");`), 1);
+});
+
+test("onTold, addEventListener and listener count none", () => {
+  assert.equal(hearsIn(`onTold("x", f);`), 0);
+  assert.equal(hearsIn(`window.addEventListener("x", f);`), 0);
+  assert.equal(hearsIn(`listener("x", f);`), 0);
 });

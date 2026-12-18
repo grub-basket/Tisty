@@ -3,7 +3,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tisty_carrier::folio_hosts;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_markdown::diagrams::Held;
@@ -11,6 +11,7 @@ use tisty_markdown::diagrams::Held;
 use crate::answers::carrying::Left;
 use crate::answers::papers::{cannot_read, unreadable};
 use crate::platform::{Current, Sight};
+use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
 
 const OPENS: [&str; 5] = ["md", "markdown", "txt", "ics", "ical"];
@@ -345,7 +346,7 @@ pub fn to_task(app: &AppHandle, task: String) {
         *owed = Some(task);
     }
     crate::tray::surface(app);
-    let _ = app.emit_to("main", "showtask", ());
+    let _ = ToWindow::ShowTask.to(app, "main");
 }
 
 #[tauri::command]
@@ -580,7 +581,7 @@ fn awaited(app: &AppHandle, calendars: Vec<PathBuf>) {
         held.extend(calendars);
     }
     crate::tray::surface(app);
-    let _ = app.emit_to("main", "calendar", ());
+    let _ = ToWindow::Calendar.to(app, "main");
 }
 
 #[tauri::command]
@@ -863,7 +864,7 @@ pub fn view_facts(
 }
 
 fn bring(app: &AppHandle, file: &str) {
-    let _ = app.emit_to("main", "showdoc", file.to_string());
+    let _ = ToWindow::ShowDoc(file.to_string()).to(app, "main");
     crate::tray::surface(app);
 }
 
@@ -891,7 +892,7 @@ pub fn view_import(
 #[tauri::command(async)]
 pub fn view_welcomed(app: AppHandle, views: tauri::State<'_, Views>) {
     for label in views.edits_due() {
-        let _ = app.emit_to(label.as_str(), "view-edit", ());
+        let _ = ToWindow::ViewEdit.to(&app, label.as_str());
     }
     for link in views.links_due() {
         crate::answers::folio_receiving::bring_apart(&app, link);

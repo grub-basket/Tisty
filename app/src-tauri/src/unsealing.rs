@@ -1,13 +1,14 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tisty_carrier::{Remote, Sealing, knock};
 use tisty_core::event::DeviceId;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_share_proto::notice::Unsealed;
 
 use crate::handed::Knocking;
+use crate::to_window::ToWindow;
 use crate::{Session, held};
 
 // Left in the plain root, since the machines still reading the sealed side can never pull the log's own word of it.
@@ -124,7 +125,7 @@ pub fn looked_for(app: &AppHandle, session: &Mutex<Session>, knocking: &Knocking
     };
     if took {
         tauri::async_runtime::block_on(crate::identity::seal_the_cloud(session));
-        let _ = app.emit("stirred", ());
+        let _ = ToWindow::Stirred(None).everywhere(app);
     }
     true
 }

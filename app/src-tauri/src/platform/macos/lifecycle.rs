@@ -2,10 +2,11 @@ use std::sync::Mutex;
 use std::sync::atomic::Ordering;
 
 use tauri::menu::{AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindow, Wry};
+use tauri::{AppHandle, Manager, RunEvent, WebviewWindow, Wry};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Current, Lifecycle};
+use crate::to_window::ToWindow;
 use crate::viewing::{Views, docs_named, show, to_docs, told_of_edits, told_of_tasks, wanted};
 use crate::{Session, held, worded};
 
@@ -46,16 +47,16 @@ fn menu_heard(app: &AppHandle, event: &MenuEvent) {
     }
     if event.id() == "keeping" {
         crate::tray::surface(app);
-        let _ = app.emit_to("main", "keeping", ());
+        let _ = ToWindow::Keeping.to(app, "main");
     }
     if event.id() == "help" {
-        let _ = app.emit_to("main", "help", ());
+        let _ = ToWindow::Help.to(app, "main");
     }
     if event.id() == "whole" {
-        let _ = app.emit_to("main", "whole", ());
+        let _ = ToWindow::Whole.to(app, "main");
     }
     if event.id() == "pastePlain" {
-        let _ = app.emit_to("main", "paste-plainly", ());
+        let _ = ToWindow::PastePlainly.to(app, "main");
     }
     if event.id() == "chooseAll" {
         chosen_all(app);

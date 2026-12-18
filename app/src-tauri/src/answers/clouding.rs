@@ -2,11 +2,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 use tisty_carrier::{Hitch, Secrets, Tokens};
 use tisty_core::config::{CloudAt, GOOGLE_SHOWN, Leaving, ONEDRIVE_SHOWN, Sync, WEBDAV_SHOWN};
 
 use crate::reaching::{GOOGLE, KEPT_AS, ONEDRIVE, WEBDAV, secrets_for};
+use crate::to_window::ToWindow;
 use crate::{Answer, OneAtATime, Refusal, Session, held};
 
 const CONSENT_WAITED: Duration = Duration::from_secs(5 * 60);
@@ -463,7 +464,7 @@ fn chosen_cloud_now(app: &tauri::AppHandle, at: CloudAt) -> Answer<()> {
         &app.state::<OneAtATime>(),
         at,
     )?;
-    let _ = app.emit("unstuck", ());
+    let _ = ToWindow::Unstuck.everywhere(app);
     Ok(())
 }
 

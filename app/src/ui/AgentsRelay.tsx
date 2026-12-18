@@ -43,7 +43,7 @@ const WIPING = (): Danger => ({
   undone: true,
 });
 
-const carried = () => void syncNow("push").catch(() => undefined);
+const carried = () => void syncNow("tisty", "push").catch(() => undefined);
 
 export default function AgentsRelay({ busy, quietly, tell, open }: Props) {
   const [relaying, setRelaying] = useState<Relaying | null>(null);

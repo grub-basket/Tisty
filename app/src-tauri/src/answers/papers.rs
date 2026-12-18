@@ -5,6 +5,7 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Op, Reading, State};
 
 pub(crate) use super::laying::{held_alone, saved, written_by_hand, written_open};
+use crate::to_window::ToWindow;
 use crate::{
     Answer, Refusal, Session, Task, blamed, caught, doc_out, elsewhere, folder_open, held, placed,
     reading_as, said, signing, stop, weighed,
@@ -1252,7 +1253,7 @@ fn seen(kept: &tisty_core::model::Kept) -> Seen {
 
 /// Front matter tags only count since 1.31, so what an older build filed learns them once, off the window's way.
 pub fn tags_once(app: tauri::AppHandle) {
-    use tauri::{Emitter, Manager};
+    use tauri::Manager;
     std::thread::spawn(move || {
         let session = app.state::<Mutex<Session>>();
         let (root, owing) = {
@@ -1274,7 +1275,7 @@ pub fn tags_once(app: tauri::AppHandle) {
             }
         }
         let _ = held(&session).keep(|config| config.tags_read = Some(true));
-        let _ = app.emit("stirred", ());
+        let _ = ToWindow::Stirred(None).everywhere(&app);
     });
 }
 
