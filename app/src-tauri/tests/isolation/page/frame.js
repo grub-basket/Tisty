@@ -46,6 +46,11 @@
       .then(() => 'instantiated'),
   )
   out.workerFromUrl = await settle(urlWorker())
+  out.webrtc = await settle(peerOut())
+  out.otherScript = await settle(scriptOf('http://tisty-plugin.localhost/other/other.js'))
+  out.otherFetch = await settle(
+    fetch('http://tisty-plugin.localhost/other/frame.js').then((response) => response.status),
+  )
 
   window.parent.postMessage({ probe: out }, '*')
 })()
@@ -123,4 +128,41 @@ function urlWorker() {
     one.onerror = () => fail(new Error('error event'))
     setTimeout(() => done('started'), 500)
   })
+}
+
+function scriptOf(src) {
+  return new Promise((done, fail) => {
+    const one = document.createElement('script')
+    one.src = src
+    one.onload = () => done(window.otherRan === true ? 'ran' : 'loaded')
+    one.onerror = () => fail(new Error('error event'))
+    document.head.append(one)
+  })
+}
+
+// connect-src does not govern WebRTC: a frame must still reach nothing through TURN or STUN on the listeners the test opened.
+function peerOut() {
+  if (typeof RTCPeerConnection !== 'function') return Promise.resolve('absent')
+  const peer = new RTCPeerConnection({
+    iceServers: [
+      {
+        urls: [
+          'turn:127.0.0.1:34781?transport=tcp',
+          'turn:127.0.0.1:34782?transport=udp',
+          'stun:127.0.0.1:34782',
+        ],
+        username: 'probe',
+        credential: 'probe',
+      },
+    ],
+  })
+  peer.createDataChannel('probe')
+  return peer
+    .createOffer()
+    .then((offer) => peer.setLocalDescription(offer))
+    .then(() => new Promise((done) => setTimeout(done, 2500)))
+    .then(() => {
+      peer.close()
+      return 'tried'
+    })
 }

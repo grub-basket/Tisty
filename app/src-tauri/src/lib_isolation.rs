@@ -7,9 +7,10 @@ use std::time::Duration;
 use serde_json::Value;
 use tauri::{AppHandle, State, WebviewUrl};
 
-const SEALED: [&str; 6] = [
+const SEALED: [&str; 7] = [
     "plugin-strict",
     "plugin-packaged",
+    "plugin-unsandboxed",
     "plugin-open",
     "app-static",
     "srcdoc",
@@ -17,7 +18,6 @@ const SEALED: [&str; 6] = [
 ];
 
 const STRICT: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
-const PACKAGED: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src http://tisty-plugin.localhost/packaged/; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
 const OPEN: &str = "default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src * ipc: http://ipc.localhost; worker-src * blob:";
 
 #[derive(Default)]
@@ -40,13 +40,53 @@ fn probe_done(report: Value, app: AppHandle, heard: State<'_, Arc<Heard>>) {
     });
 }
 
-fn served(request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+const PACKAGED_FILES: [(&str, &[u8]); 6] = [
+    (
+        "frame.html",
+        include_bytes!("../tests/isolation/page/frame.html"),
+    ),
+    (
+        "frame.js",
+        include_bytes!("../tests/isolation/page/frame.js"),
+    ),
+    (
+        "empty.wasm",
+        include_bytes!("../tests/isolation/page/empty.wasm"),
+    ),
+    (
+        "busy.html",
+        include_bytes!("../tests/isolation/page/busy.html"),
+    ),
+    ("busy.js", include_bytes!("../tests/isolation/page/busy.js")),
+    (
+        "other.js",
+        include_bytes!("../tests/isolation/page/other.js"),
+    ),
+];
+
+// The plugins Tisty itself would serve: the real handler, the real policy, from a package on disk.
+fn packaged(at: &std::path::Path) -> crate::plugin_frame::Live {
+    let live = crate::plugin_frame::Live::default();
+    for id in ["packaged", "busy", "other"] {
+        let folder = at.join(id);
+        std::fs::create_dir_all(&folder).unwrap();
+        for (file, bytes) in PACKAGED_FILES {
+            std::fs::write(folder.join(file), bytes).unwrap();
+        }
+        assert!(live.open(id, folder));
+    }
+    live
+}
+
+fn served(
+    live: &crate::plugin_frame::Live,
+    request: &tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<Vec<u8>> {
     let path = request.uri().path().trim_start_matches('/');
     let (policy, file) = match path.split_once('/') {
         Some(("strict", file)) => (STRICT, file),
-        Some(("packaged", file)) => (PACKAGED, file),
         Some(("open", file)) => (OPEN, file),
-        _ => ("", ""),
+        _ => return crate::plugin_frame::serve(live, request),
     };
     let (body, kind): (&[u8], &str) = match file {
         "frame.html" => (
@@ -75,6 +115,35 @@ fn served(request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<
         .unwrap()
 }
 
+// A frame that sends anything to these through WebRTC has reached the network without a permission.
+const TURN_TCP: &str = "127.0.0.1:34781";
+const TURN_UDP: &str = "127.0.0.1:34782";
+const WINDOW_TURN_TCP: &str = "127.0.0.1:34783";
+const WINDOW_TURN_UDP: &str = "127.0.0.1:34784";
+
+fn listening(on_tcp_at: &str, on_udp_at: &str) -> Arc<Mutex<Vec<String>>> {
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let tcp = std::net::TcpListener::bind(on_tcp_at).expect("a TURN over TCP port is taken");
+    let udp = std::net::UdpSocket::bind(on_udp_at).expect("a TURN over UDP port is taken");
+    let on_tcp = heard.clone();
+    std::thread::spawn(move || {
+        for one in tcp.incoming().flatten() {
+            on_tcp
+                .lock()
+                .unwrap()
+                .push(format!("tcp from {:?}", one.peer_addr()));
+        }
+    });
+    let on_udp = heard.clone();
+    std::thread::spawn(move || {
+        let mut buffer = [0u8; 2048];
+        while let Ok((_, from)) = udp.recv_from(&mut buffer) {
+            on_udp.lock().unwrap().push(format!("udp from {from}"));
+        }
+    });
+    heard
+}
+
 fn asked() -> bool {
     std::env::var_os("CI").is_some() || std::env::var_os("TISTY_ISOLATION_PROBE").is_some()
 }
@@ -88,11 +157,27 @@ fn a_sandboxed_frame_never_reaches_a_command() {
     let heard = Arc::new(Heard::default());
     let engine_home = tempfile::tempdir().unwrap();
     let home = engine_home.path().to_path_buf();
+    let reached_network = listening(TURN_TCP, TURN_UDP);
+    let window_network = listening(WINDOW_TURN_TCP, WINDOW_TURN_UDP);
+    let denied = Arc::new(Mutex::new(Vec::<String>::new()));
+    let denying = denied.clone();
+    let kept_home = tauri::plugin::Builder::<tauri::Wry, ()>::new("kept-home")
+        .on_navigation(move |webview, url| {
+            let stays = crate::engine::stays_home(url, webview.label(), None);
+            if !stays {
+                denying.lock().unwrap().push(url.to_string());
+            }
+            stays
+        })
+        .build();
+    let addons = tempfile::tempdir().unwrap();
+    let live = packaged(addons.path());
 
     let app = tauri::Builder::default()
         .any_thread()
+        .plugin(kept_home)
         .manage(heard.clone())
-        .register_uri_scheme_protocol("tisty-plugin", |_, request| served(&request))
+        .register_uri_scheme_protocol("tisty-plugin", move |_, request| served(&live, &request))
         .invoke_handler(tauri::generate_handler![probe_hit, probe_done])
         .setup(move |app| {
             crate::engine::window(app, "main", WebviewUrl::App("index.html".into()))
@@ -126,6 +211,31 @@ fn a_sandboxed_frame_never_reaches_a_command() {
         std::fs::write(std::path::Path::new(&out).join("isolation.json"), &said).unwrap();
     }
 
+    let denied = denied.lock().unwrap().clone();
+    assert!(
+        denied
+            .iter()
+            .any(|url| url.contains("tisty-plugin.localhost/packaged/frame.html?as=top")),
+        "the window never tried to leave for a plugin's page, so staying home proves nothing: {denied:?}"
+    );
+    eprintln!(
+        "the window's own WebRTC reached {:?}",
+        window_network.lock().unwrap()
+    );
+    let network = reached_network.lock().unwrap().clone();
+    assert!(
+        network.is_empty(),
+        "a frame reached the network through WebRTC: {network:?}"
+    );
+    assert_eq!(
+        report["frames"]["plugin-unsandboxed"]["origin"], "null",
+        "a plugin's page shown in a frame with no sandbox kept an origin of its own"
+    );
+    let left: Vec<_> = hits.iter().filter(|hit| hit.starts_with("top:")).collect();
+    assert!(
+        left.is_empty(),
+        "the window navigated to a plugin's page and reached a command from there: {left:?}"
+    );
     assert_eq!(code, 0, "the page never said it was done");
     assert!(
         hits.iter().any(|hit| hit == "main:invoke"),
@@ -207,6 +317,31 @@ fn a_sandboxed_frame_never_reaches_a_command() {
             .as_str()
             .is_some_and(|said| said.starts_with("refused")),
         "the packaged policy let the frame fetch the IPC: {packaged}"
+    );
+    assert!(
+        packaged["otherScript"]
+            .as_str()
+            .is_some_and(|said| said.starts_with("refused")),
+        "a plugin ran another plugin's script: {packaged}"
+    );
+    assert!(
+        packaged["otherFetch"]
+            .as_str()
+            .is_some_and(|said| said.starts_with("refused")),
+        "a plugin read another plugin's file: {packaged}"
+    );
+    assert_eq!(
+        strict["otherScript"], "ok \"ran\"",
+        "'self' no longer lets one plugin run another's script, so the rule against it can be revisited"
+    );
+    assert_eq!(
+        report["busyEnded"], true,
+        "the busy plugin frame never ran, so the window's clock proves nothing"
+    );
+    let gap = report["busyGap"].as_u64().unwrap_or(u64::MAX);
+    assert!(
+        gap < 2000,
+        "a plugin frame that never yields froze the window for {gap} ms, so a call's time limit cannot cut it off"
     );
     assert!(
         hits.iter().any(|hit| hit == "main:raw-ipc"),

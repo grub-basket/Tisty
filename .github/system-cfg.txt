@@ -12,6 +12,7 @@
 3 app/src-tauri/src/command_finding.rs
 1 app/src-tauri/src/lib_isolation.rs
 3 app/src-tauri/src/lib_test.rs
+2 app/src-tauri/src/plugin_frame_test.rs
 3 app/src-tauri/src/wiring/copilot_homes_test.rs
 5 app/src-tauri/src/wiring/files_test.rs
 2 app/src-tauri/src/wiring/found_hooks_test.rs

@@ -1,0 +1,57 @@
+import { BRIDGE_VERSION, type Bridge, openBridge, type Wiring } from "./bridge";
+
+export const PLUGIN_ORIGIN = "http://tisty-plugin.localhost";
+
+const ID = /^[a-z](?:[a-z0-9]|-(?!-))*[a-z0-9]$/;
+const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+export interface PluginFrame {
+  readonly frame: HTMLIFrameElement;
+  readonly bridge: Bridge;
+  stop(): void;
+}
+
+export function pluginAddress(id: string, entry = "index.html") {
+  if (id.length < 3 || id.length > 40 || !ID.test(id)) throw new Error(`not a plugin id: ${id}`);
+  if (!entry.split("/").every((one) => SEGMENT.test(one)))
+    throw new Error(`not a path in a plugin: ${entry}`);
+  return `${PLUGIN_ORIGIN}/${id}/${entry}`;
+}
+
+export function mountPlugin(
+  into: HTMLElement,
+  plugin: { id: string; entry?: string },
+  wiring: Wiring,
+): PluginFrame {
+  const address = pluginAddress(plugin.id, plugin.entry);
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.setAttribute("allow", "");
+  frame.referrerPolicy = "no-referrer";
+  frame.title = plugin.id;
+
+  const channel = new MessageChannel();
+  let mounted: PluginFrame | undefined;
+  const bridge = openBridge(channel.port1, {
+    ...wiring,
+    onStopped: () => {
+      frame.remove();
+      wiring.onStopped?.();
+    },
+  });
+
+  let loads = 0;
+  frame.addEventListener("load", () => {
+    loads += 1;
+    // A later load means the frame navigated: it never gets another port, and the first one carries only this plugin's grants.
+    if (loads > 1) return mounted?.stop();
+    frame.contentWindow?.postMessage({ tisty: BRIDGE_VERSION, kind: "hello" }, "*", [
+      channel.port2,
+    ]);
+  });
+
+  frame.src = address;
+  into.append(frame);
+  mounted = { frame, bridge, stop: () => bridge.stop() };
+  return mounted;
+}

@@ -10,6 +10,7 @@ pub mod notices;
 pub mod pasting;
 pub mod pdf;
 pub mod pictures;
+pub mod plugin_frames;
 pub mod quick_window;
 pub mod shop;
 pub mod sight;

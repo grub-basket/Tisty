@@ -33,6 +33,27 @@ pub fn window<'a, M: tauri::Manager<tauri::Wry>>(
         .theme(chosen(manager))
 }
 
+// Tauri counts any registered scheme as the app itself, so a window that left the app's own pages could reach every command.
+pub fn stays_home(url: &url::Url, label: &str, dev: Option<&url::Url>) -> bool {
+    let host = url.host_str().unwrap_or_default();
+    match url.scheme() {
+        "http" | "https" if host == "tauri.localhost" => true,
+        "tauri" => host == "localhost",
+        "file" => label.starts_with("paper-"),
+        "about" => url.as_str() == "about:blank",
+        _ => cfg!(debug_assertions) && dev.is_some_and(|dev| dev.origin() == url.origin()),
+    }
+}
+
+pub fn kept_home<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("kept-home")
+        .on_navigation(|webview, url| {
+            let dev = tauri::Manager::config(webview).build.dev_url.clone();
+            stays_home(url, webview.label(), dev.as_ref())
+        })
+        .build()
+}
+
 // Every window's engine shares one colour scheme, and a window born without a theme sets it to the computer's:
 // the windows already open would turn to it until the app restarts, so a new one takes the theme they show.
 fn chosen<M: tauri::Manager<tauri::Wry>>(manager: &M) -> Option<tauri::Theme> {

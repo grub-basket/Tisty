@@ -33,6 +33,7 @@ mod news;
 mod pdf;
 mod pieces;
 mod platform;
+mod plugin_frame;
 mod queued;
 mod quick_keys;
 mod reaching;
@@ -869,6 +870,7 @@ fn plugged() -> tauri::Builder<tauri::Wry> {
         }));
     }
     building
+        .plugin(engine::kept_home())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
@@ -1368,7 +1370,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
 }
 
 pub fn run() {
-    plugged()
+    plugin_frame::served(plugged())
         .setup(settled)
         .on_window_event(window_event)
         .manage(OneAtATime::default())

@@ -151,7 +151,16 @@ report will never be dismissed for being inconvenient.
   writes. A copy of someone else's writing stays theirs whichever way it
   arrives — copied, joined, carried in a parcel or shared — with its pages,
   versions, languages and files.
-- **No plugin system.** Nothing loads third-party code into the process.
+- **A plugin runs apart, and only with what you approved.** Nothing loads
+  third-party code into the process or the window. A plugin you install runs
+  its code in a frame of its own and in that frame's workers: the frame has no
+  origin it shares with Tisty, is served from its own scheme under a policy that
+  lets it load only its own package's files, and reaches nothing of Tisty but
+  the calls its manifest declares and you approved. The window checks each call
+  before it runs and cuts it off when it takes too long. A test opens such a
+  frame in a real WebView2 on every Windows build and fails if it reaches any of
+  Tisty's commands. This is verified on Windows only, so plugins load only
+  there, and installing them is not offered yet.
 - **`unsafe` is forbidden** at the workspace level, not merely discouraged. The
   window's crate is the one exception, and a narrow one: it denies `unsafe`
   too, and lets it in only where the operating system offers no other door,
@@ -166,14 +175,16 @@ report will never be dismissed for being inconvenient.
   against the key the build ships before anything is published, and every file
   on the releases page comes with a `SHA256SUMS` and a build-provenance
   attestation, so a download can be traced back to the workflow that made it.
-- **The window is fenced by a content policy.** Everything it runs is shipped
-  inside the program: no script from anywhere else, no page from anywhere else,
-  and the only address it may talk to is the local channel to the Rust side.
-  Two openings are worth naming because they are real. Scripts may compile
-  WebAssembly, which is what draws the PDF you see before exporting it; and a
-  frame may show a `blob:`, which is that PDF, built in memory on your machine
-  and never fetched. Neither lets remote code in: a blob has no origin to be
-  loaded from, and there is no path by which one arrives.
+- **The window is fenced by a content policy.** Everything the window itself
+  runs is shipped inside the program: no script from anywhere else, no page
+  from anywhere else, and the only address it may talk to is the local channel
+  to the Rust side. Three openings are worth naming because they are real.
+  Scripts may compile WebAssembly, which is what draws the PDF you see before
+  exporting it; a frame may show a `blob:`, which is that PDF, built in memory
+  on your machine and never fetched; and on Windows a frame may show a plugin
+  you installed, from its own scheme, apart as said above. None lets remote
+  code in: a blob has no origin to be loaded from, a plugin's files come from
+  the package on your disk, and there is no path by which either arrives.
 
   Nothing a document holds ever runs. A widget block is not code at all: it is
   HTML and CSS from a list the contract fixes, a block with anything else is
@@ -184,7 +195,8 @@ report will never be dismissed for being inconvenient.
   chose for it, outside Tisty.
   On Windows every window also starts WebView2 with no name it can resolve and no
   WebRTC over UDP, as a second lock. macOS has no such arguments, which holds
-  because nothing foreign runs there to reach for them.
+  because nothing foreign runs there to reach for them: plugins load only on
+  Windows.
 
 - **A hook runs only what you saw.** A hook you make in Agents reaches an agent
   only after you see the whole script and press **Register** on that computer;

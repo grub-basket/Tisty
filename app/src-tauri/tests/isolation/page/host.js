@@ -5,6 +5,7 @@ const frames = {
     src: `${plugin}/packaged/frame.html?as=plugin-packaged`,
     sandbox: 'allow-scripts',
   },
+  'plugin-unsandboxed': { src: `${plugin}/packaged/frame.html?as=plugin-unsandboxed` },
   'plugin-open': { src: `${plugin}/open/frame.html?as=plugin-open`, sandbox: 'allow-scripts' },
   'app-static': { src: '/frame.html?as=app-static', sandbox: 'allow-scripts' },
   srcdoc: {
@@ -35,14 +36,24 @@ function finish() {
   if (finished) return
   finished = true
   const missing = Object.keys(frames).filter((name) => !(name in heard))
-  window.__TAURI_INTERNALS__.invoke('probe_done', { report: { frames: heard, missing } })
+  window.__TAURI_INTERNALS__.invoke('probe_done', { report: { frames: heard, missing, busyGap, busyEnded } })
 }
 
+// The longest the window's own clock stood still while a plugin frame spun its thread.
+let busyEnded = false
+let busyGap = 0
+let lastTick = Date.now()
+setInterval(() => {
+  const now = Date.now()
+  busyGap = Math.max(busyGap, now - lastTick)
+  lastTick = now
+}, 50)
+
 window.addEventListener('message', (event) => {
+  if (event.data?.busy === 'end') busyEnded = true
   const name = byWindow.get(event.source)
-  if (!name || !event.data?.probe) return
-  heard[name] = event.data.probe
-  if (awaited.every((one) => one in heard)) setTimeout(finish, 2000)
+  if (name && event.data?.probe) heard[name] = event.data.probe
+  if (busyEnded && awaited.every((one) => one in heard)) setTimeout(finish, 2000)
 })
 
 let key = null
@@ -66,11 +77,37 @@ window.__TAURI_INTERNALS__.invoke('probe_hit', { from: 'main:invoke' }).then(() 
   )
   for (const [name, frame] of Object.entries(frames)) {
     const element = document.createElement('iframe')
-    element.setAttribute('sandbox', frame.sandbox)
+    if (frame.sandbox) element.setAttribute('sandbox', frame.sandbox)
     if (frame.srcdoc) element.srcdoc = frame.srcdoc
     else element.src = frame.src
     document.body.append(element)
     byWindow.set(element.contentWindow, name)
   }
+  const busy = document.createElement('iframe')
+  busy.setAttribute('sandbox', 'allow-scripts')
+  busy.src = `${plugin}/busy/busy.html`
+  document.body.append(busy)
+  // The window itself must never leave the app's pages for a plugin's: Tauri would count that page as the app.
+  const away = document.createElement('a')
+  away.href = `${plugin}/packaged/frame.html?as=top`
+  document.body.append(away)
+  away.click()
   setTimeout(finish, 25000)
 })
+
+// The window's own try, on ports of its own: if it gets through and the frames do not, their silence is the sandbox's.
+function windowPeer() {
+  const peer = new RTCPeerConnection({
+    iceServers: [
+      {
+        urls: ['turn:127.0.0.1:34783?transport=tcp', 'turn:127.0.0.1:34784?transport=udp', 'stun:127.0.0.1:34784'],
+        username: 'probe',
+        credential: 'probe',
+      },
+    ],
+  })
+  peer.createDataChannel('probe')
+  peer.createOffer().then((offer) => peer.setLocalDescription(offer))
+  setTimeout(() => peer.close(), 4000)
+}
+windowPeer()

@@ -17,6 +17,7 @@ pub use contracts::notices::Notices;
 pub use contracts::pasting::Pasting;
 pub use contracts::pdf::Pdf;
 pub use contracts::pictures::Pictures;
+pub use contracts::plugin_frames::PluginFrames;
 pub use contracts::quick_window::QuickWindow;
 pub use contracts::shop::Shop;
 pub use contracts::sight::Sight;

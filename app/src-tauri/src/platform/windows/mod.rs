@@ -12,6 +12,7 @@ mod notices;
 mod pasting;
 mod pdf;
 mod pictures;
+mod plugin_frames;
 mod quick_window;
 mod shop;
 mod sight;
