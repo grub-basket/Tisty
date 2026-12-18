@@ -56,8 +56,8 @@ fn a_word_that_is_not_a_class_name_reads_as_none() {
 }
 
 #[test]
-fn the_four_ui_permissions_are_minimal_and_take_no_narrowing() {
-    for id in ["ui.commands", "ui.views", "ui.bars", "ui.blocks"] {
+fn the_ui_permissions_are_minimal_and_take_no_narrowing() {
+    for id in ["ui.commands", "ui.views", "ui.bars", "ui.blocks", "ui.open"] {
         let rule = rule_of(id).unwrap_or_else(|| panic!("{id} is not in the table"));
         assert_eq!(rule.class, Class::Minimal, "{id}");
         assert_eq!(rule.narrowing, Narrowing::Nothing, "{id}");

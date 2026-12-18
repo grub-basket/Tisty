@@ -1,4 +1,5 @@
 import { BRIDGE_VERSION, type Bridge, openBridge, type Wiring } from "./bridge";
+import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
 
 export const PLUGIN_ORIGIN = "http://tisty-plugin.localhost";
 
@@ -32,12 +33,18 @@ export function mountPlugin(
 
   const channel = new MessageChannel();
   let mounted: PluginFrame | undefined;
+  let unwatch = () => {};
   const bridge = openBridge(channel.port1, {
     ...wiring,
     onStopped: () => {
+      unwatch();
       frame.remove();
       wiring.onStopped?.();
     },
+  });
+  // A plugin that does not answer a change of look keeps the one it had; it is told again at the next.
+  unwatch = onLook((look) => {
+    if (!bridge.stopped) void bridge.call(LOOK_METHOD, look, LOOK_TIMEOUT_MS).catch(() => {});
   });
 
   let loads = 0;
@@ -45,9 +52,11 @@ export function mountPlugin(
     loads += 1;
     // A later load means the frame navigated: it never gets another port, and the first one carries only this plugin's grants.
     if (loads > 1) return mounted?.stop();
-    frame.contentWindow?.postMessage({ tisty: BRIDGE_VERSION, kind: "hello" }, "*", [
-      channel.port2,
-    ]);
+    frame.contentWindow?.postMessage(
+      { tisty: BRIDGE_VERSION, kind: "hello", look: lookNow() },
+      "*",
+      [channel.port2],
+    );
   });
 
   frame.src = address;

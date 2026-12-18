@@ -86,6 +86,7 @@ pub const TABLE: &[Rule] = &[
     rule("ui.views", Class::Minimal, Narrowing::Nothing),
     rule("ui.bars", Class::Minimal, Narrowing::Nothing),
     rule("ui.blocks", Class::Minimal, Narrowing::Nothing),
+    rule("ui.open", Class::Minimal, Narrowing::Nothing),
     rule("sync.status", Class::Medium, Narrowing::Nothing),
     rule("sync.round", Class::Risky, Narrowing::Nothing),
     rule("sync.linked", Class::Critical, Narrowing::Nothing),

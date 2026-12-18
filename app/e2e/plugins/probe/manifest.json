@@ -8,6 +8,8 @@
     { "id": "ui.commands", "required": true },
     { "id": "ui.views", "required": true },
     { "id": "ui.bars", "required": true },
+    { "id": "ui.open", "required": true },
+    { "id": "tasks.read", "required": false },
     { "id": "docs.read", "required": false }
   ],
   "contributes": {

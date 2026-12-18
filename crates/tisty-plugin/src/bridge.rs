@@ -23,7 +23,7 @@ pub const METHODS: &[(&str, Method)] = &[
 pub const LOCKED: &str = "docs.locked";
 
 // Served by the window itself, never as bridge methods.
-pub const IN_WINDOW: &[&str] = &["ui.commands", "ui.views", "ui.bars", "ui.blocks"];
+pub const IN_WINDOW: &[&str] = &["ui.commands", "ui.views", "ui.bars", "ui.blocks", "ui.open"];
 
 pub const NOT_YET: &[&str] = &[
     "tasks.write",

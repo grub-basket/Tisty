@@ -79,7 +79,7 @@ describe("mountPlugin", () => {
       string,
       unknown[],
     ];
-    expect(message).toEqual({ tisty: 1, kind: "hello" });
+    expect(message).toEqual({ tisty: 1, kind: "hello", look: expect.any(Object) });
     expect(target).toBe("*");
     expect(transfer).toHaveLength(1);
     expect(transfer[0]).toBeInstanceOf(MessagePort);
