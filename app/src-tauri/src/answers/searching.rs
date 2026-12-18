@@ -46,7 +46,6 @@ fn sought(session: &mut Session, query: &str, scope: Option<&str>) -> Found {
         Some("archived") => Scope::Archived,
         _ => Scope::Either,
     };
-    let behind = tisty_core::task_docs::behind(&session.state);
     let listed: std::collections::BTreeMap<String, bool> = session
         .state
         .papers()
@@ -54,25 +53,24 @@ fn sought(session: &mut Session, query: &str, scope: Option<&str>) -> Found {
         .map(|one| (one.file.clone(), session.state.held_away(one)))
         .collect();
     let root = session.paths.docs();
-    let worded = session
-        .corpus
-        .searching(&root, query, usize::MAX, |id| behind.contains_key(id));
-    let (mut found, _) = session.state.searching(query, scope, usize::MAX);
-    let mut seen: std::collections::HashSet<_> = found.iter().map(|one| one.id).collect();
-    for task in worded
-        .iter()
-        .filter_map(|one| session.state.tasks.get(behind.get(&one.id)?))
-        .filter(|task| scope.keeps(task))
-    {
-        if seen.insert(task.id) {
-            found.push(task);
-        }
-    }
-    let total = found.len();
-    let tasks: Vec<Task> = found.into_iter().take(MOST).cloned().collect();
-    let sighted = session
-        .corpus
-        .searching(&root, query, PAPERS_MOST, |id| listed.contains_key(id));
+    let found = tisty_core::search::search(
+        &session.state,
+        &mut tisty_core::search::Walked {
+            root: &root,
+            corpus: &mut session.corpus,
+        },
+        &tisty_core::search::Asked {
+            query,
+            scope,
+            order: tisty_core::search::Order::Window,
+            papers_most: PAPERS_MOST,
+            task_readable: &|_| true,
+            doc_readable: &|id| listed.contains_key(id),
+        },
+    );
+    let total = found.tasks.len();
+    let tasks: Vec<Task> = found.tasks.into_iter().take(MOST).cloned().collect();
+    let sighted = found.papers;
     let terms = tisty_core::text::terms(query);
     let papers = answers::tongues::once_each(&session.state, sighted, |one| &one.id)
         .into_iter()

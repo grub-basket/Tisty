@@ -16,7 +16,7 @@ use super::super::unpathing::{PATH_MARK, fenced_in};
 use super::super::{
     Refused, alike, already, doc_named, hitch, lists, named_doc, opened, said, scoped,
 };
-use super::ranking::{Ranked, newest_paper_line, newest_said, ranked};
+use super::ranking::{newest_paper_line, newest_said};
 use super::tally::{Tally, what_to_try};
 
 pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refused> {
@@ -69,7 +69,7 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
     // Counting what it cannot see would still say the thing exists.
     let keeps = |one: &Task| scope.keeps(one) && !one.folded() && sifted.keeps(one, &state);
     let paper_kept = |file: &str| docs_too && here.contains_key(file);
-    let Ranked {
+    let tisty_core::search::Found {
         tasks: hits,
         lined,
         papers: seen,
@@ -77,7 +77,18 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
         at_least,
         under_half,
     } = match &query {
-        Some(query) => ranked(paths, &state, query, scope, &keeps, &paper_kept),
+        Some(query) => tisty_core::search::search(
+            &state,
+            &mut tisty_core::search::Carded::open(&paths.docs(), paths.cache()),
+            &tisty_core::search::Asked {
+                query,
+                scope,
+                order: tisty_core::search::Order::Agent,
+                papers_most: usize::MAX,
+                task_readable: &keeps,
+                doc_readable: &paper_kept,
+            },
+        ),
         None => {
             let mut all: Vec<&Task> = state.tasks.values().filter(|one| keeps(one)).collect();
             in_their_order(
@@ -85,13 +96,10 @@ pub(in crate::mcp) fn found(paths: &Paths, args: &Value) -> Result<Value, Refuse
                 text(args, "scope").is_none(),
                 sifted.due.is_some(),
             );
-            Ranked {
+            tisty_core::search::Found {
                 tasks: all,
-                lined: Default::default(),
                 papers: tagged_papers(&state, &here, sifted.only_tag()),
-                every_word: true,
-                at_least: None,
-                under_half: None,
+                ..tisty_core::search::Found::empty()
             }
         }
     };
@@ -913,15 +921,6 @@ fn papers_matching(
         })
         .collect();
     (shown, all)
-}
-
-pub(super) fn sightings(paths: &Paths, query: &str) -> Vec<tisty_core::docs::Sighting> {
-    let held = tisty_core::cache::Cache::open(paths.cache()).ok().flatten();
-    tisty_core::docs::sighted(&paths.docs(), held.as_ref(), query, usize::MAX, |_| true)
-        .unwrap_or_else(|| {
-            tisty_core::docs::Corpus::default()
-                .searching(&paths.docs(), query, usize::MAX, |_| true)
-        })
 }
 
 // Asked what is due, the day that binds comes first: the deadline, else the planned day; on the same day, what moved last comes first, so a task just made is not left on a later page.
