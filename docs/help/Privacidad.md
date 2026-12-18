@@ -46,6 +46,7 @@ Depende de dónde guardes tus cosas:
 | **Un zip de respaldo, un paquete `.tistyx` o un reporte de un fallo** | Donde lo pongas, y quien lo reciba de ti |
 | **Un agente al que le abres la puerta** | El servicio con el que hable ese agente |
 | **Una tarea que guardas en tu calendario** | Google, Microsoft o el Calendario de Apple, según sus términos |
+| **Un documento que compartes con un complemento en vez de Folio** (cuando se puedan instalar complementos) | Los servidores que ese complemento nombró y tú aprobaste, según sus términos |
 
 [Cada opción en detalle](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-part-that-is-not-everything-stays-local).
 
@@ -94,6 +95,17 @@ La carpeta **Agentes** guarda las reglas, skills y memoria de tus agentes como d
 **Configuración › Agentes › Conectados** lee los archivos de ajustes de tus agentes en este equipo, para mostrar cómo está cada uno, y escribe la entrada y los hooks de Tisty cuando haces clic. Al abrir la ventana con la puerta abierta, también pone al día los hooks que escribió un Tisty anterior, y te dice en qué agentes. Los hooks de Tisty leen el paso que da un agente, no la conversación: en Codex y Copilot CLI miran cada mensaje que envías solo para buscar el nombre de una skill. Guardan en este equipo marcas y las líneas que miden tus hooks y skills, hasta 30 días, y la carpeta de un repositorio desde el que un agente hizo push.
 
 [Qué archivos, cuándo y para qué](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-agents-you-connect) · [La puerta que le abres a un agente](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-door-you-can-open-for-an-assistant).
+
+## Complementos
+
+Todavía no se pueden instalar complementos. Para los que vendrán, y para los propios de Tisty:
+
+- **Sin red.** Un complemento corre en un marco propio que solo carga sus propios archivos, con WebRTC bloqueado. Hoy ningún complemento puede enviar nada fuera de tu equipo.
+- **Solo lo que aprobaste.** Lee las listas y carpetas que aprobaste, y nunca tu diario, salvo que apruebes el diario mismo.
+- **Compartir con un complemento.** Folio sigue siendo lo predeterminado. Un complemento puede ofrecer otra forma solo con sus permisos de compartir y de red aprobados, y solo si lo eliges. Entonces recibe el texto y el título del documento para sus propios servidores, según sus propios términos. Si no puede compartir, no se envía nada.
+- **Tus agentes leen sus guías.** Cuando un agente lo pide, `tisty mcp` lee la guía de cada complemento al que permitiste ofrecer una, desde este equipo, y la sirve solo mientras coincida con lo que aprobaste.
+
+[Qué lee y qué envía cada uno](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#plugins).
 
 ## Sin IA
 

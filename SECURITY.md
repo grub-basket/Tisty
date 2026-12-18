@@ -160,7 +160,16 @@ report will never be dismissed for being inconvenient.
   before it runs and cuts it off when it takes too long. A test opens such a
   frame in a real WebView2 on every Windows build and fails if it reaches any of
   Tisty's commands. This is verified on Windows only, so plugins load only
-  there, and installing them is not offered yet.
+  there, and installing them is not offered yet. The frame's policy lets a
+  plugin fetch only its own files, and WebRTC, which that policy does not
+  govern, is taken out of the frame and of any frame it makes, so a plugin
+  reaches no network: the hosts a manifest names behind `network` are not
+  opened yet. Each read is weighed in Rust against what Tisty loaded, never
+  against what the call claims, and only within the lists and folders you
+  approved; the diary is never inside a wider reach, the root included, but
+  only its own. No seal and no permission reaches what you approve with: the
+  permissions dialog, installing, Settings › Plugins, the seal check, About,
+  Privacy, connecting agents and the network you approved.
 - **`unsafe` is forbidden** at the workspace level, not merely discouraged. The
   window's crate is the one exception, and a narrow one: it denies `unsafe`
   too, and lets it in only where the operating system offers no other door,
@@ -554,6 +563,15 @@ never replaces a newer one. A note it carries is shown only if it is short and
 holds no character that can hide text. The terms you are asked to accept are
 checked against a print in that same signed file. Folio applies its own limits
 either way.
+
+**Another way to share.** A plugin may offer to share instead of Folio, with
+its own servers, only with `share.provider` and `network` to those hosts
+approved, and only once you choose it. None of the above holds for it: the
+plugin gets the document's text, its title and its identifier, and seals it,
+keeps it and limits it as it sees fit.
+Tisty takes back only an `https` link on a host you approved, keeps Folio's
+documents with Folio, and sends nothing when the plugin you chose cannot share,
+rather than falling back to Folio.
 
 **What this does not protect.** The link is the key: whoever holds it reads the
 document, and stopping a share does not take back what they already read. The

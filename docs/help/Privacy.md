@@ -46,6 +46,7 @@ It depends on where you keep your things:
 | **A backup zip, a `.tistyx` parcel or a report for a bug** | Wherever you put it, and whoever you hand it to |
 | **An agent you let in** | Whatever service that agent talks to |
 | **A task you save to your calendar** | Google, Microsoft or Apple's Calendar, under their terms |
+| **A document you share through a plugin instead of Folio** (once plugins can be installed) | The servers that plugin named and you approved, under its terms |
 
 [Each choice in full](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-part-that-is-not-everything-stays-local).
 
@@ -94,6 +95,17 @@ The **Agents** folder keeps your agents' rules, skills and memory as documents. 
 **Settings › Agents › Connected** reads your agents' settings files on this computer, to show how each one stands, and writes Tisty's own entry and hooks when you click. When the window opens with the door open, it also brings up to date the hooks an older Tisty wrote, and tells you which agents. Tisty's hooks read the step an agent takes, not the conversation: in Codex and Copilot CLI they look at each message you send only to find a skill's name. They keep, on this computer, marks and the lines that measure your hooks and skills, for up to 30 days, and the folder of a repository an agent pushed from.
 
 [Which files, when and what for](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-agents-you-connect) · [The door you open for an agent](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-door-you-can-open-for-an-assistant).
+
+## Plugins
+
+Installing plugins is not offered yet. For the ones to come, and for Tisty's own:
+
+- **No network.** A plugin runs in a frame of its own that loads only its own files, with WebRTC blocked. Today no plugin can send anything off your computer.
+- **Only what you approved.** It reads the lists and folders you approved, and never your diary unless you approve the diary itself.
+- **Sharing through a plugin.** Folio stays the default. A plugin may offer another way only with its sharing and network permissions approved, and only if you choose it. It then gets the document's text and title for its own servers, under its own terms. If it cannot share, nothing is sent.
+- **Your agents read their guides.** When an agent asks, `tisty mcp` reads the guide of each plugin you allowed to offer one, from this computer, and serves it only while it matches what you approved.
+
+[What each one reads and sends](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#plugins).
 
 ## No AI
 

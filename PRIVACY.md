@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated:** December 17, 2026
+**Last updated:** December 18, 2026
 
 ## The short version
 
@@ -72,6 +72,7 @@ What you can choose, and what each implies:
 | **A document you share by link through Folio** | Whoever has the link. Folio holds the document sealed and cannot read what is in it, but sees what [Sharing by link](#sharing-by-link) lists |
 | **What you keep in Agents** | The same as your other documents, plus, while it syncs, each assistant whose files Tisty writes, and whatever service that assistant talks to — even one you never let in. See [Your assistants' files, in Agents](#your-assistants-files-in-agents) |
 | **A task you save to your calendar** | Google or Microsoft, under their terms and their jurisdiction, when the calendar is theirs; with Apple Calendar, the Calendar app on your Mac and whatever account it keeps that calendar in. Only the task you pressed the button on, and only what [Saving a task to your calendar](#saving-a-task-to-your-calendar) lists |
+| **A document you share through a plugin instead of Folio** (once plugins can be installed) | The servers that plugin named and you approved, under that plugin's terms. Tisty does not seal it for them, and Folio's limits do not apply. See [Plugins](#plugins) |
 
 With a folder, Tisty only ever reads and writes local paths. It has no network
 code for it, no credentials, and no idea which provider — if any — is behind the
@@ -1218,6 +1219,46 @@ look, what it looks at is on its way to that service. Tisty still sends nothing
 files Agents writes for your assistants while it syncs, it is how your data can
 leave this machine. It comes open on a new install,
 and **Stop it** closes it whenever you like.
+
+## Plugins
+
+Installing plugins is not offered yet. What follows is what already holds for
+the ones that will come, and for Tisty's own, Agents and Brain.
+
+- **A plugin reaches no network.** It runs in a frame of its own, on Windows
+  only, under a policy that lets it load and fetch nothing but its own
+  package's files, from your disk. WebRTC is blocked in that frame and in any
+  frame it makes, since that policy does not govern it. A plugin may declare
+  the hosts it would talk to, behind the `network` permission, but nothing
+  opens them yet: today no plugin can send anything off this computer.
+- **It reads only what you approved.** A plugin reads tasks and documents
+  through the window, and Tisty checks each call against the lists or folders
+  you approved for it. Locked and archived documents need a permission of
+  their own. Your diary stays out of every reach, the whole store and the
+  folder that holds it included, unless you approve the diary itself. The
+  links between tasks and documents show it only what those reads already
+  reach.
+- **Sharing through a plugin.** Folio stays the way a document is shared
+  unless you choose otherwise. A plugin may offer another way, with its own
+  servers, only with both `share.provider` and `network` to those hosts
+  approved. Choosing it is kept in `private/share-ways.json` on this computer,
+  never synced: the way new shares take, and the way each document went. Such a
+  plugin gets the document's identifier, its title, its text and how many days
+  the link should last; what it does with them is up to it and its terms.
+  Tisty takes back only an `https` link on one of the hosts you approved. A
+  document Folio already holds stays with Folio until you stop it, and if the
+  plugin you chose is gone, paused or missing a permission, nothing is sent:
+  Folio does not step in on its own.
+  Those shares never count against Folio's limits, since Folio never sees
+  them. Nothing in the window offers this choice yet.
+- **What `tisty mcp` reads of a plugin.** When an assistant asks
+  `workspace_help` for plugins, `tisty mcp` reads what you approved for each
+  plugin, in `addon-records/` in Tisty's cache on this computer, and the guide
+  files of the ones you allowed to offer a guide, in `addons/<id>/`. It serves
+  a guide only while its file still matches the print you approved, framed so
+  the assistant knows who wrote it. For now only Tisty's own plugins offer one.
+  Nothing is fetched, and whatever the assistant reads goes wherever that
+  assistant goes, as with anything else it reads.
 
 ## Children's privacy
 
