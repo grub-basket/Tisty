@@ -1,0 +1,94 @@
+use crate::manifest::Reach;
+use crate::record::Installed;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Method {
+    TasksList,
+    TasksGet,
+    DocsList,
+    DocsRead,
+}
+
+pub const METHODS: &[(&str, Method)] = &[
+    ("tasks.list", Method::TasksList),
+    ("tasks.get", Method::TasksGet),
+    ("docs.list", Method::DocsList),
+    ("docs.read", Method::DocsRead),
+];
+
+pub const LOCKED: &str = "docs.locked";
+
+pub const NOT_YET: &[&str] = &[
+    "tasks.write",
+    "docs.write",
+    "links.read",
+    "events.hear",
+    "store.own",
+    "settings.own",
+    "sync.status",
+    "sync.round",
+    "share.folio",
+    "share.provider",
+    "network",
+    "mcp.guide",
+    "mcp.tools",
+    "linked.status",
+];
+
+impl Method {
+    pub fn named(said: &str) -> Option<Self> {
+        METHODS
+            .iter()
+            .find(|(name, _)| *name == said)
+            .map(|(_, method)| *method)
+    }
+
+    pub fn permission(self) -> &'static str {
+        match self {
+            Self::TasksList | Self::TasksGet => "tasks.read",
+            Self::DocsList | Self::DocsRead => "docs.read",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target<'a> {
+    Task {
+        list: Option<&'a str>,
+    },
+    Doc {
+        folders: &'a [String],
+        held_back: bool,
+    },
+}
+
+// Judged on what was loaded, never on what the call said: a task read by id answers for the list it is in.
+pub fn reaches(record: &Installed, permission: &str, target: Target<'_>) -> bool {
+    let covers = |reach: &Reach| match (reach, target) {
+        (Reach::Everything, _) => true,
+        (Reach::List(list), Target::Task { list: Some(at) }) => list == at,
+        (Reach::Folder(folder), Target::Doc { folders, .. }) => folders.contains(folder),
+        _ => false,
+    };
+    let granted = record.granted.iter().any(|grant| {
+        grant.id == permission && record.within_ceiling(grant) && covers(&grant.reach)
+    });
+    let open = match target {
+        Target::Doc {
+            held_back: true, ..
+        } => unlocks(record),
+        _ => true,
+    };
+    granted && open
+}
+
+pub fn unlocks(record: &Installed) -> bool {
+    record
+        .granted
+        .iter()
+        .any(|grant| grant.id == LOCKED && record.within_ceiling(grant))
+}
+
+#[cfg(test)]
+#[path = "bridge_test.rs"]
+mod tests;

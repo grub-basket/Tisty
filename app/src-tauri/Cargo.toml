@@ -69,6 +69,7 @@ tisty-help.workspace = true
 tisty-markdown = { workspace = true, features = ["default"] }
 tisty-nl.workspace = true
 tisty-platform.workspace = true
+tisty-plugin.workspace = true
 tauri.workspace = true
 log.workspace = true
 tauri-plugin-opener.workspace = true

@@ -1,5 +1,6 @@
 pub mod api;
 pub mod archive;
+pub mod bridge;
 pub mod guide;
 pub mod health;
 pub mod install;

@@ -1,0 +1,642 @@
+use std::collections::BTreeMap;
+
+use super::*;
+use serde_json::json;
+use tisty_core::Op;
+use tisty_core::event::{DeviceId, DocAdd, Event, FolderAdd, ListAdd, TaskAdd};
+use tisty_plugin::manifest::Reach;
+use tisty_plugin::record::Grant;
+use tisty_plugin::trust::Provenance;
+use ulid::Ulid;
+
+fn apply(state: &mut State, op: Op) {
+    state.apply(&Event::new(
+        DeviceId("dev_a".into()),
+        jiff::Timestamp::from_millisecond(1).unwrap(),
+        op,
+    ));
+}
+
+fn list(state: &mut State) -> Ulid {
+    let id = Ulid::generate();
+    let d = ListAdd {
+        name: "Casa".into(),
+        order: "a0".into(),
+        color: None,
+    };
+    apply(state, Op::ListAdd { id, d });
+    id
+}
+
+fn task(state: &mut State, title: &str, list: Option<Ulid>) -> TaskId {
+    let id = Ulid::generate();
+    let mut d = TaskAdd::new(title, "a0");
+    d.list = list;
+    apply(state, Op::TaskAdd { id, d });
+    id
+}
+
+fn folder(state: &mut State, parent: Option<Ulid>) -> Ulid {
+    let id = Ulid::generate();
+    let d = FolderAdd {
+        name: "F".into(),
+        order: "a0".into(),
+        parent,
+        icon: None,
+        color: None,
+        computer: None,
+    };
+    apply(state, Op::FolderAdd { id, d });
+    id
+}
+
+fn doc_with(
+    state: &mut State,
+    docs: &Path,
+    body: &str,
+    folder: Option<Ulid>,
+    page_of: Option<Ulid>,
+    task_of: Option<TaskId>,
+) -> Ulid {
+    let id = Ulid::generate();
+    let file = format!("dev_a-{}", state.docs.len() + 1);
+    std::fs::write(docs.join(format!("{file}.md")), body).unwrap();
+    let d = DocAdd {
+        step_of: None,
+        wrote: None,
+        guest: false,
+        sown: false,
+        made: None,
+        by: None,
+        said: None,
+        file,
+        order: "a0".into(),
+        folder,
+        page_of,
+        task_of,
+        edited: None,
+    };
+    apply(state, Op::DocAdd { id, d });
+    id
+}
+
+fn doc(state: &mut State, docs: &Path, body: &str, folder: Option<Ulid>) -> Ulid {
+    doc_with(state, docs, body, folder, None, None)
+}
+
+fn grant(id: &str, reach: Reach) -> Grant {
+    Grant {
+        id: id.to_owned(),
+        required: false,
+        reach,
+    }
+}
+
+fn holding(granted: Vec<Grant>) -> Installed {
+    Installed {
+        id: "kanban-board".to_owned(),
+        name: "Kanban".to_owned(),
+        version: "1.0.0".to_owned(),
+        api: "1.0.0".to_owned(),
+        print: "abc".to_owned(),
+        provenance: Provenance::Loose,
+        declared: granted.clone(),
+        granted,
+        guides: BTreeMap::new(),
+    }
+}
+
+fn everything() -> Installed {
+    holding(vec![
+        grant("tasks.read", Reach::Everything),
+        grant("docs.read", Reach::Everything),
+    ])
+}
+
+fn unlocked() -> Installed {
+    holding(vec![
+        grant("tasks.read", Reach::Everything),
+        grant("docs.read", Reach::Everything),
+        grant("docs.locked", Reach::Everything),
+    ])
+}
+
+fn room() -> tempfile::TempDir {
+    tempfile::tempdir().unwrap()
+}
+
+fn ids(value: &Value) -> Vec<String> {
+    let mut out: Vec<String> = value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["id"].as_str().unwrap().to_owned())
+        .collect();
+    out.sort();
+    out
+}
+
+fn sorted(mut ids: Vec<String>) -> Vec<String> {
+    ids.sort();
+    ids
+}
+
+fn ask(
+    state: &State,
+    docs: &Path,
+    record: &Installed,
+    method: Method,
+    args: Value,
+) -> Result<Value, Refused> {
+    answer(state, docs, record, method, &args)
+}
+
+#[test]
+fn tasks_list_brings_only_open_tasks_in_reach() {
+    let tmp = room();
+    let mut state = State::default();
+    let home = list(&mut state);
+    let work = list(&mut state);
+    let in_home = task(&mut state, "Home", Some(home));
+    let in_work = task(&mut state, "Work", Some(work));
+    let loose = task(&mut state, "Loose", None);
+    let done = task(&mut state, "Done", Some(home));
+    let dropped = task(&mut state, "Dropped", Some(home));
+    apply(
+        &mut state,
+        Op::TaskDone {
+            id: done,
+            filled: false,
+        },
+    );
+    apply(&mut state, Op::TaskDrop { id: dropped });
+
+    let all = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::TasksList,
+        json!({}),
+    )
+    .unwrap();
+    assert_eq!(
+        ids(&all),
+        sorted(vec![
+            in_home.to_string(),
+            in_work.to_string(),
+            loose.to_string()
+        ])
+    );
+
+    let only_home = holding(vec![grant("tasks.read", Reach::List(home.to_string()))]);
+    let some = ask(&state, tmp.path(), &only_home, Method::TasksList, json!({})).unwrap();
+    assert_eq!(ids(&some), vec![in_home.to_string()]);
+}
+
+#[test]
+fn tasks_list_narrows_to_the_list_asked_for() {
+    let tmp = room();
+    let mut state = State::default();
+    let home = list(&mut state);
+    let work = list(&mut state);
+    let in_home = task(&mut state, "Home", Some(home));
+    task(&mut state, "Work", Some(work));
+
+    let found = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::TasksList,
+        json!({"list": home.to_string()}),
+    )
+    .unwrap();
+    assert_eq!(ids(&found), vec![in_home.to_string()]);
+    assert_eq!(found[0]["title"], "Home");
+    assert_eq!(found[0]["done"], false);
+    assert_eq!(found[0]["list"], home.to_string());
+}
+
+#[test]
+fn asking_for_a_list_outside_the_reach_brings_nothing() {
+    let tmp = room();
+    let mut state = State::default();
+    let home = list(&mut state);
+    let work = list(&mut state);
+    task(&mut state, "Work", Some(work));
+    let only_home = holding(vec![grant("tasks.read", Reach::List(home.to_string()))]);
+
+    let found = ask(
+        &state,
+        tmp.path(),
+        &only_home,
+        Method::TasksList,
+        json!({"list": work.to_string()}),
+    )
+    .unwrap();
+    assert!(found.as_array().unwrap().is_empty());
+}
+
+#[test]
+fn a_list_argument_that_is_not_text_is_invalid() {
+    let tmp = room();
+    let state = State::default();
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &everything(),
+            Method::TasksList,
+            json!({"list": 3})
+        ),
+        Err(Refused::Invalid)
+    );
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &everything(),
+            Method::DocsList,
+            json!({"folder": ["a"]})
+        ),
+        Err(Refused::Invalid)
+    );
+}
+
+#[test]
+fn tasks_get_denies_a_task_outside_the_reach() {
+    let tmp = room();
+    let mut state = State::default();
+    let home = list(&mut state);
+    let work = list(&mut state);
+    let id = task(&mut state, "Work", Some(work));
+    let only_home = holding(vec![grant("tasks.read", Reach::List(home.to_string()))]);
+
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &only_home,
+            Method::TasksGet,
+            json!({"id": id.to_string()})
+        ),
+        Err(Refused::Denied)
+    );
+}
+
+#[test]
+fn tasks_get_denies_a_dropped_task_and_an_unknown_one() {
+    let tmp = room();
+    let mut state = State::default();
+    let id = task(&mut state, "Gone", None);
+    apply(&mut state, Op::TaskDrop { id });
+
+    for asked in [id, Ulid::generate()] {
+        assert_eq!(
+            ask(
+                &state,
+                tmp.path(),
+                &everything(),
+                Method::TasksGet,
+                json!({"id": asked.to_string()})
+            ),
+            Err(Refused::Denied)
+        );
+    }
+}
+
+#[test]
+fn tasks_get_with_a_bad_or_missing_id_is_invalid() {
+    let tmp = room();
+    let state = State::default();
+    for args in [json!({}), json!({"id": "nope"}), json!({"id": 7})] {
+        assert_eq!(
+            ask(&state, tmp.path(), &everything(), Method::TasksGet, args),
+            Err(Refused::Invalid)
+        );
+    }
+}
+
+#[test]
+fn tasks_get_brings_the_task_without_a_page_when_it_has_none() {
+    let tmp = room();
+    let mut state = State::default();
+    let id = task(&mut state, "Plain", None);
+
+    let got = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::TasksGet,
+        json!({"id": id.to_string()}),
+    )
+    .unwrap();
+    assert_eq!(got["id"], id.to_string());
+    assert_eq!(got["title"], "Plain");
+    assert!(got["page"].is_null());
+    assert!(got["steps"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn tasks_get_includes_the_page_of_the_task() {
+    let tmp = room();
+    let mut state = State::default();
+    let id = task(&mut state, "Moving", None);
+    doc_with(
+        &mut state,
+        tmp.path(),
+        "# Moving\n\nbox it\n",
+        None,
+        None,
+        Some(id),
+    );
+
+    let got = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::TasksGet,
+        json!({"id": id.to_string()}),
+    )
+    .unwrap();
+    assert_eq!(got["page"]["text"], "# Moving\n\nbox it\n");
+    assert_eq!(got["page"]["cut"], false);
+}
+
+#[test]
+fn a_locked_task_page_is_left_out_unless_docs_locked_is_granted() {
+    let tmp = room();
+    let mut state = State::default();
+    let id = task(&mut state, "Moving", None);
+    let page = doc_with(&mut state, tmp.path(), "secret", None, None, Some(id));
+    apply(&mut state, Op::DocLock { id: page });
+    let args = json!({"id": id.to_string()});
+
+    let without = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::TasksGet,
+        args.clone(),
+    )
+    .unwrap();
+    assert!(without["page"].is_null());
+    assert_eq!(without["title"], "Moving");
+
+    let with = ask(&state, tmp.path(), &unlocked(), Method::TasksGet, args).unwrap();
+    assert_eq!(with["page"]["text"], "secret");
+}
+
+#[test]
+fn docs_list_follows_the_folder_reach_into_subfolders() {
+    let tmp = room();
+    let mut state = State::default();
+    let top = folder(&mut state, None);
+    let sub = folder(&mut state, Some(top));
+    let other = folder(&mut state, None);
+    let in_top = doc(&mut state, tmp.path(), "a", Some(top));
+    let in_sub = doc(&mut state, tmp.path(), "b", Some(sub));
+    doc(&mut state, tmp.path(), "c", Some(other));
+    doc(&mut state, tmp.path(), "d", None);
+    let only_top = holding(vec![grant("docs.read", Reach::Folder(top.to_string()))]);
+
+    let found = ask(&state, tmp.path(), &only_top, Method::DocsList, json!({})).unwrap();
+    assert_eq!(
+        ids(&found),
+        sorted(vec![in_top.to_string(), in_sub.to_string()])
+    );
+
+    let narrowed = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsList,
+        json!({"folder": sub.to_string()}),
+    )
+    .unwrap();
+    assert_eq!(ids(&narrowed), vec![in_sub.to_string()]);
+}
+
+#[test]
+fn docs_list_hides_locked_and_archived_docs_without_docs_locked() {
+    let tmp = room();
+    let mut state = State::default();
+    let open = doc(&mut state, tmp.path(), "a", None);
+    let locked = doc(&mut state, tmp.path(), "b", None);
+    let archived = doc(&mut state, tmp.path(), "c", None);
+    apply(&mut state, Op::DocLock { id: locked });
+    apply(&mut state, Op::DocArchive { id: archived });
+
+    let without = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsList,
+        json!({}),
+    )
+    .unwrap();
+    assert_eq!(ids(&without), vec![open.to_string()]);
+
+    let with = ask(&state, tmp.path(), &unlocked(), Method::DocsList, json!({})).unwrap();
+    assert_eq!(
+        ids(&with),
+        sorted(vec![
+            open.to_string(),
+            locked.to_string(),
+            archived.to_string()
+        ])
+    );
+}
+
+#[test]
+fn a_page_of_a_locked_doc_is_hidden_without_docs_locked() {
+    let tmp = room();
+    let mut state = State::default();
+    let up = doc(&mut state, tmp.path(), "up", None);
+    let page = doc_with(&mut state, tmp.path(), "page", None, Some(up), None);
+    apply(&mut state, Op::DocLock { id: up });
+    let args = json!({"id": page.to_string()});
+
+    let listed = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsList,
+        json!({}),
+    )
+    .unwrap();
+    assert!(!ids(&listed).contains(&page.to_string()));
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &everything(),
+            Method::DocsRead,
+            args.clone()
+        ),
+        Err(Refused::Denied)
+    );
+    assert!(ask(&state, tmp.path(), &unlocked(), Method::DocsRead, args).is_ok());
+}
+
+#[test]
+fn a_doc_in_an_archived_folder_is_hidden_without_docs_locked() {
+    let tmp = room();
+    let mut state = State::default();
+    let shelf = folder(&mut state, None);
+    let inside = doc(&mut state, tmp.path(), "inside", Some(shelf));
+    apply(&mut state, Op::FolderArchive { id: shelf });
+    let args = json!({"id": inside.to_string()});
+
+    let listed = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsList,
+        json!({}),
+    )
+    .unwrap();
+    assert!(listed.as_array().unwrap().is_empty());
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &everything(),
+            Method::DocsRead,
+            args.clone()
+        ),
+        Err(Refused::Denied)
+    );
+    let with = ask(&state, tmp.path(), &unlocked(), Method::DocsRead, args).unwrap();
+    assert_eq!(with["body"]["text"], "inside");
+}
+
+#[test]
+fn docs_read_returns_the_body_and_the_card() {
+    let tmp = room();
+    let mut state = State::default();
+    let top = folder(&mut state, None);
+    let id = doc(&mut state, tmp.path(), "# Hi\n\nthere\n", Some(top));
+
+    let got = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsRead,
+        json!({"id": id.to_string()}),
+    )
+    .unwrap();
+    assert_eq!(got["id"], id.to_string());
+    assert_eq!(got["folder"], top.to_string());
+    assert_eq!(got["body"]["text"], "# Hi\n\nthere\n");
+    assert_eq!(got["body"]["cut"], false);
+}
+
+#[test]
+fn docs_read_cuts_a_body_past_the_longest() {
+    let tmp = room();
+    let mut state = State::default();
+    let exact = doc(&mut state, tmp.path(), &"a".repeat(LONGEST_BODY), None);
+    let over = doc(&mut state, tmp.path(), &"b".repeat(LONGEST_BODY + 5), None);
+
+    let whole = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsRead,
+        json!({"id": exact.to_string()}),
+    )
+    .unwrap();
+    assert_eq!(whole["body"]["cut"], false);
+
+    let short = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsRead,
+        json!({"id": over.to_string()}),
+    )
+    .unwrap();
+    assert_eq!(short["body"]["cut"], true);
+    assert_eq!(
+        short["body"]["text"].as_str().unwrap().chars().count(),
+        LONGEST_BODY
+    );
+}
+
+#[test]
+fn docs_read_outside_the_reach_or_unknown_is_denied_and_a_bad_id_invalid() {
+    let tmp = room();
+    let mut state = State::default();
+    let top = folder(&mut state, None);
+    let other = folder(&mut state, None);
+    let id = doc(&mut state, tmp.path(), "x", Some(other));
+    let only_top = holding(vec![grant("docs.read", Reach::Folder(top.to_string()))]);
+
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &only_top,
+            Method::DocsRead,
+            json!({"id": id.to_string()})
+        ),
+        Err(Refused::Denied)
+    );
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &everything(),
+            Method::DocsRead,
+            json!({"id": Ulid::generate().to_string()})
+        ),
+        Err(Refused::Denied)
+    );
+    for args in [json!({}), json!({"id": "nope"}), json!({"id": 1})] {
+        assert_eq!(
+            ask(&state, tmp.path(), &everything(), Method::DocsRead, args),
+            Err(Refused::Invalid)
+        );
+    }
+}
+
+#[test]
+fn a_record_that_is_not_ready_is_not_opened() {
+    let approved = Approved::default();
+    let mut stale = everything();
+    stale.api = "2.0.0".to_owned();
+    assert!(!approved.open(stale));
+    assert!(approved.record("kanban-board").is_none());
+    let mut garbled = everything();
+    garbled.api = "garbage".to_owned();
+    assert!(!approved.open(garbled));
+}
+
+#[test]
+fn a_ready_record_is_opened_and_closing_removes_it() {
+    let approved = Approved::default();
+    assert!(approved.open(everything()));
+    assert_eq!(approved.record("kanban-board"), Some(everything()));
+    approved.close("kanban-board");
+    assert!(approved.record("kanban-board").is_none());
+    approved.close("kanban-board");
+}
+
+#[test]
+fn refusals_carry_their_code() {
+    assert_eq!(Refused::Unknown.code(), "unknown");
+    assert_eq!(Refused::Denied.code(), "denied");
+    assert_eq!(Refused::Invalid.code(), "invalid");
+}
+
+#[test]
+fn folders_up_walks_to_the_root_and_stops_on_a_missing_parent() {
+    let mut state = State::default();
+    let top = folder(&mut state, None);
+    let sub = folder(&mut state, Some(top));
+    assert_eq!(
+        folders_up(&state, Some(sub)),
+        vec![sub.to_string(), top.to_string()]
+    );
+    assert!(folders_up(&state, None).is_empty());
+}

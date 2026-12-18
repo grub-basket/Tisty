@@ -1,0 +1,339 @@
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Mutex, PoisonError, RwLock};
+
+use serde::Serialize;
+use serde_json::Value;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::model::{DocId, FolderId, Kept};
+use tisty_core::{State, Status, Task, TaskId};
+use tisty_plugin::api::SERVED;
+use tisty_plugin::bridge::{Method, Target, reaches, unlocks};
+use tisty_plugin::record::{Installed, Standing};
+
+use crate::{Session, held};
+
+const MOST_ITEMS: usize = 500;
+const LONGEST_BODY: usize = 200_000;
+
+#[derive(Default)]
+pub struct Approved {
+    open: RwLock<HashMap<String, Installed>>,
+}
+
+impl Approved {
+    #[allow(dead_code)]
+    pub fn open(&self, record: Installed) -> bool {
+        if record.standing(SERVED) != Standing::Ready {
+            return false;
+        }
+        self.open
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(record.id.clone(), record);
+        true
+    }
+
+    #[allow(dead_code)]
+    pub fn close(&self, id: &str) {
+        self.open
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(id);
+    }
+
+    fn record(&self, id: &str) -> Option<Installed> {
+        self.open
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(id)
+            .cloned()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    Unknown,
+    Denied,
+    Invalid,
+}
+
+impl Refused {
+    fn code(self) -> String {
+        match self {
+            Self::Unknown => "unknown",
+            Self::Denied => "denied",
+            Self::Invalid => "invalid",
+        }
+        .to_owned()
+    }
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskCard {
+    id: String,
+    title: String,
+    done: bool,
+    list: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StepCard {
+    text: String,
+    done: bool,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskRead {
+    #[serde(flatten)]
+    card: TaskCard,
+    description: Option<String>,
+    steps: Vec<StepCard>,
+    page: Option<Body>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DocCard {
+    id: String,
+    title: Option<String>,
+    folder: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Body {
+    text: String,
+    cut: bool,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DocRead {
+    #[serde(flatten)]
+    card: DocCard,
+    body: Body,
+}
+
+fn task_card(task: &Task) -> TaskCard {
+    TaskCard {
+        id: task.id.to_string(),
+        title: task.title.clone(),
+        done: task.status == Status::Done,
+        list: task.list.map(|list| list.to_string()),
+    }
+}
+
+fn list_of(task: &Task) -> Option<String> {
+    task.list.map(|list| list.to_string())
+}
+
+fn task_reached(record: &Installed, task: &Task) -> bool {
+    let list = list_of(task);
+    task.status != Status::Dropped
+        && reaches(
+            record,
+            "tasks.read",
+            Target::Task {
+                list: list.as_deref(),
+            },
+        )
+}
+
+fn folders_up(state: &State, from: Option<FolderId>) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut at = from;
+    while let Some(id) = at {
+        if out.len() > state.folders.len() {
+            break;
+        }
+        out.push(id.to_string());
+        at = state.folders.get(&id).and_then(|folder| folder.parent);
+    }
+    out
+}
+
+fn doc_reached(state: &State, record: &Installed, kept: &Kept) -> bool {
+    let folders = folders_up(state, kept.folder);
+    reaches(
+        record,
+        "docs.read",
+        Target::Doc {
+            folders: &folders,
+            held_back: state.shut(kept.id) || state.held_away(kept),
+        },
+    )
+}
+
+fn doc_card(kept: &Kept) -> DocCard {
+    DocCard {
+        id: kept.id.to_string(),
+        title: kept.title.clone(),
+        folder: kept.folder.map(|folder| folder.to_string()),
+    }
+}
+
+fn cut(text: String) -> Body {
+    match text.char_indices().nth(LONGEST_BODY) {
+        Some((at, _)) => Body {
+            text: text[..at].to_owned(),
+            cut: true,
+        },
+        None => Body { text, cut: false },
+    }
+}
+
+fn read_body(docs: &Path, file: &str) -> Option<Body> {
+    tisty_session::reading::doc(docs, file, || false)
+        .ok()
+        .map(cut)
+}
+
+fn text_arg<'a>(args: &'a Value, key: &str) -> Result<Option<&'a str>, Refused> {
+    match &args[key] {
+        Value::Null => Ok(None),
+        Value::String(said) => Ok(Some(said)),
+        _ => Err(Refused::Invalid),
+    }
+}
+
+fn json<T: Serialize>(value: &T) -> Result<Value, Refused> {
+    serde_json::to_value(value).map_err(|_| Refused::Invalid)
+}
+
+#[derive(Debug)]
+pub enum Planned {
+    Ready(Value),
+    Task(TaskRead, Option<String>),
+    Doc(DocCard, String),
+}
+
+// Decided under the session lock; the file itself is read once the lock is let go.
+pub fn plan(
+    state: &State,
+    record: &Installed,
+    method: Method,
+    args: &Value,
+) -> Result<Planned, Refused> {
+    match method {
+        Method::TasksList => {
+            let list = text_arg(args, "list")?;
+            let cards: Vec<TaskCard> = state
+                .tasks
+                .values()
+                .filter(|task| task.status == Status::Open && task_reached(record, task))
+                .filter(|task| list.is_none_or(|asked| list_of(task).as_deref() == Some(asked)))
+                .take(MOST_ITEMS)
+                .map(task_card)
+                .collect();
+            json(&cards).map(Planned::Ready)
+        }
+        Method::TasksGet => {
+            let id: TaskId = text_arg(args, "id")?
+                .ok_or(Refused::Invalid)?
+                .parse()
+                .map_err(|_| Refused::Invalid)?;
+            let task = state
+                .tasks
+                .get(&id)
+                .filter(|task| task_reached(record, task))
+                .ok_or(Refused::Denied)?;
+            let page = task_docs::of(state, id)
+                .filter(|kept| unlocks(record) || !state.shut(kept.id))
+                .map(|kept| kept.file.clone());
+            let read = TaskRead {
+                card: task_card(task),
+                description: task.description.clone(),
+                steps: task
+                    .steps
+                    .iter()
+                    .map(|step| StepCard {
+                        text: step.text.clone(),
+                        done: step.done,
+                    })
+                    .collect(),
+                page: None,
+            };
+            Ok(Planned::Task(read, page))
+        }
+        Method::DocsList => {
+            let folder = text_arg(args, "folder")?;
+            let cards: Vec<DocCard> = state
+                .papers()
+                .filter(|kept| doc_reached(state, record, kept))
+                .filter(|kept| {
+                    folder.is_none_or(|asked| {
+                        folders_up(state, kept.folder)
+                            .iter()
+                            .any(|one| one == asked)
+                    })
+                })
+                .take(MOST_ITEMS)
+                .map(doc_card)
+                .collect();
+            json(&cards).map(Planned::Ready)
+        }
+        Method::DocsRead => {
+            let id: DocId = text_arg(args, "id")?
+                .ok_or(Refused::Invalid)?
+                .parse()
+                .map_err(|_| Refused::Invalid)?;
+            let kept = state
+                .papers()
+                .find(|kept| kept.id == id)
+                .filter(|kept| doc_reached(state, record, kept))
+                .ok_or(Refused::Denied)?;
+            Ok(Planned::Doc(doc_card(kept), kept.file.clone()))
+        }
+    }
+}
+
+pub fn finish(planned: Planned, docs: &Path) -> Result<Value, Refused> {
+    match planned {
+        Planned::Ready(value) => Ok(value),
+        Planned::Task(mut read, page) => {
+            read.page = page.and_then(|file| read_body(docs, &file));
+            json(&read)
+        }
+        Planned::Doc(card, file) => {
+            let body = read_body(docs, &file).ok_or(Refused::Denied)?;
+            json(&DocRead { card, body })
+        }
+    }
+}
+
+#[cfg(test)]
+pub fn answer(
+    state: &State,
+    docs: &Path,
+    record: &Installed,
+    method: Method,
+    args: &Value,
+) -> Result<Value, Refused> {
+    finish(plan(state, record, method, args)?, docs)
+}
+
+#[tauri::command(async)]
+pub fn plugin_call(
+    session: tauri::State<'_, Mutex<Session>>,
+    approved: tauri::State<'_, Approved>,
+    id: String,
+    method: String,
+    args: Value,
+) -> Result<Value, String> {
+    let record = approved.record(&id).ok_or_else(|| Refused::Denied.code())?;
+    let method = Method::named(&method).ok_or_else(|| Refused::Unknown.code())?;
+    let (planned, docs) = {
+        let session = held(&session);
+        let planned = plan(&session.state, &record, method, &args);
+        (planned, session.paths.docs())
+    };
+    finish(planned.map_err(Refused::code)?, &docs).map_err(Refused::code)
+}
+
+#[cfg(test)]
+#[path = "plugin_bridge_test.rs"]
+mod tests;

@@ -3,3 +3,4 @@ export type * from "./documents";
 export type * from "./linkedFiles";
 export type * from "./mcp";
 export type * from "./meters";
+export type * from "./plugins";

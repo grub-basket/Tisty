@@ -1,0 +1,258 @@
+use std::collections::BTreeMap;
+
+use super::*;
+use crate::permission::{Class, TABLE};
+use crate::record::Grant;
+use crate::trust::Provenance;
+
+fn grant(id: &str, reach: Reach) -> Grant {
+    Grant {
+        id: id.to_owned(),
+        required: false,
+        reach,
+    }
+}
+
+fn holding(granted: Vec<Grant>) -> Installed {
+    Installed {
+        id: "kanban-board".to_owned(),
+        name: "Kanban".to_owned(),
+        version: "1.0.0".to_owned(),
+        api: "1.0.0".to_owned(),
+        print: "abc".to_owned(),
+        provenance: Provenance::Loose,
+        declared: granted.clone(),
+        granted,
+        guides: BTreeMap::new(),
+    }
+}
+
+fn folders(names: &[&str]) -> Vec<String> {
+    names.iter().map(|one| (*one).to_owned()).collect()
+}
+
+#[test]
+fn every_method_is_found_by_its_name() {
+    for (name, method) in METHODS {
+        assert_eq!(Method::named(name), Some(*method));
+    }
+    assert_eq!(Method::named("tasks.list"), Some(Method::TasksList));
+    assert_eq!(Method::named("tasks.get"), Some(Method::TasksGet));
+    assert_eq!(Method::named("docs.list"), Some(Method::DocsList));
+    assert_eq!(Method::named("docs.read"), Some(Method::DocsRead));
+}
+
+#[test]
+fn a_name_that_is_not_a_method_is_not_found() {
+    assert_eq!(Method::named("tasks.write"), None);
+    assert_eq!(Method::named("Tasks.List"), None);
+    assert_eq!(Method::named(""), None);
+}
+
+#[test]
+fn a_method_asks_for_the_permission_of_what_it_reads() {
+    assert_eq!(Method::TasksList.permission(), "tasks.read");
+    assert_eq!(Method::TasksGet.permission(), "tasks.read");
+    assert_eq!(Method::DocsList.permission(), "docs.read");
+    assert_eq!(Method::DocsRead.permission(), "docs.read");
+}
+
+#[test]
+fn a_grant_for_everything_reaches_any_task_and_any_doc() {
+    let one = holding(vec![
+        grant("tasks.read", Reach::Everything),
+        grant("docs.read", Reach::Everything),
+    ]);
+    assert!(reaches(&one, "tasks.read", Target::Task { list: None }));
+    assert!(reaches(
+        &one,
+        "tasks.read",
+        Target::Task { list: Some("L1") }
+    ));
+    assert!(reaches(
+        &one,
+        "docs.read",
+        Target::Doc {
+            folders: &[],
+            held_back: false
+        }
+    ));
+}
+
+#[test]
+fn a_grant_for_a_list_reaches_only_tasks_in_that_list() {
+    let one = holding(vec![grant("tasks.read", Reach::List("L1".to_owned()))]);
+    assert!(reaches(
+        &one,
+        "tasks.read",
+        Target::Task { list: Some("L1") }
+    ));
+    assert!(!reaches(
+        &one,
+        "tasks.read",
+        Target::Task { list: Some("L2") }
+    ));
+}
+
+#[test]
+fn a_grant_for_a_list_does_not_reach_a_task_without_one() {
+    let one = holding(vec![grant("tasks.read", Reach::List("L1".to_owned()))]);
+    assert!(!reaches(&one, "tasks.read", Target::Task { list: None }));
+}
+
+#[test]
+fn a_grant_for_a_folder_reaches_a_doc_anywhere_under_it() {
+    let one = holding(vec![grant("docs.read", Reach::Folder("A".to_owned()))]);
+    let chain = folders(&["C", "B", "A"]);
+    assert!(reaches(
+        &one,
+        "docs.read",
+        Target::Doc {
+            folders: &chain,
+            held_back: false
+        }
+    ));
+}
+
+#[test]
+fn a_grant_for_a_folder_does_not_reach_a_doc_outside_it() {
+    let one = holding(vec![grant("docs.read", Reach::Folder("A".to_owned()))]);
+    let chain = folders(&["C", "B"]);
+    assert!(!reaches(
+        &one,
+        "docs.read",
+        Target::Doc {
+            folders: &chain,
+            held_back: false
+        }
+    ));
+    assert!(!reaches(
+        &one,
+        "docs.read",
+        Target::Doc {
+            folders: &[],
+            held_back: false
+        }
+    ));
+}
+
+#[test]
+fn a_folder_grant_never_reaches_a_task_nor_a_list_grant_a_doc() {
+    let by_folder = holding(vec![grant("tasks.read", Reach::Folder("A".to_owned()))]);
+    assert!(!reaches(
+        &by_folder,
+        "tasks.read",
+        Target::Task { list: Some("A") }
+    ));
+    let by_list = holding(vec![grant("docs.read", Reach::List("A".to_owned()))]);
+    let chain = folders(&["A"]);
+    assert!(!reaches(
+        &by_list,
+        "docs.read",
+        Target::Doc {
+            folders: &chain,
+            held_back: false
+        }
+    ));
+}
+
+#[test]
+fn a_grant_for_another_permission_reaches_nothing() {
+    let one = holding(vec![grant("docs.read", Reach::Everything)]);
+    assert!(!reaches(&one, "tasks.read", Target::Task { list: None }));
+    let none = holding(Vec::new());
+    assert!(!reaches(&none, "tasks.read", Target::Task { list: None }));
+}
+
+#[test]
+fn a_held_back_doc_needs_the_locked_grant_besides_its_reach() {
+    let chain = folders(&["A"]);
+    let held = Target::Doc {
+        folders: &chain,
+        held_back: true,
+    };
+    let without = holding(vec![grant("docs.read", Reach::Everything)]);
+    assert!(!reaches(&without, "docs.read", held));
+    let with = holding(vec![
+        grant("docs.read", Reach::Everything),
+        grant(LOCKED, Reach::Everything),
+    ]);
+    assert!(reaches(&with, "docs.read", held));
+}
+
+#[test]
+fn the_locked_grant_alone_reaches_nothing() {
+    let chain = folders(&["A"]);
+    let one = holding(vec![grant(LOCKED, Reach::Everything)]);
+    assert!(!reaches(
+        &one,
+        "docs.read",
+        Target::Doc {
+            folders: &chain,
+            held_back: true
+        }
+    ));
+}
+
+#[test]
+fn the_locked_grant_does_not_widen_the_reach_of_the_folder() {
+    let chain = folders(&["B"]);
+    let one = holding(vec![
+        grant("docs.read", Reach::Folder("A".to_owned())),
+        grant(LOCKED, Reach::Everything),
+    ]);
+    assert!(!reaches(
+        &one,
+        "docs.read",
+        Target::Doc {
+            folders: &chain,
+            held_back: true
+        }
+    ));
+}
+
+#[test]
+fn every_permission_below_critical_is_served_locked_or_not_yet() {
+    let served: Vec<&str> = METHODS
+        .iter()
+        .map(|(_, method)| method.permission())
+        .collect();
+    let missing: Vec<&str> = TABLE
+        .iter()
+        .filter(|rule| rule.class != Class::Critical)
+        .map(|rule| rule.id)
+        .filter(|id| !served.contains(id) && *id != LOCKED && !NOT_YET.contains(id))
+        .collect();
+    assert!(missing.is_empty(), "left without a place: {missing:?}");
+}
+
+#[test]
+fn nothing_served_or_waiting_is_missing_from_the_table() {
+    let known = |id: &str| TABLE.iter().any(|rule| rule.id == id);
+    let unknown: Vec<&str> = METHODS
+        .iter()
+        .map(|(_, method)| method.permission())
+        .chain(NOT_YET.iter().copied())
+        .chain([LOCKED])
+        .filter(|id| !known(id))
+        .collect();
+    assert!(unknown.is_empty(), "not in the table: {unknown:?}");
+}
+
+#[test]
+fn a_permission_is_not_both_served_and_waiting() {
+    for (_, method) in METHODS {
+        assert!(!NOT_YET.contains(&method.permission()));
+    }
+    assert!(!NOT_YET.contains(&LOCKED));
+}
+
+#[test]
+fn only_a_locked_grant_unlocks() {
+    assert!(unlocks(&holding(vec![grant(LOCKED, Reach::Everything)])));
+    assert!(!unlocks(&holding(vec![grant(
+        "docs.read",
+        Reach::Everything
+    )])));
+    assert!(!unlocks(&holding(Vec::new())));
+}

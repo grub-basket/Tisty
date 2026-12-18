@@ -5809,6 +5809,7 @@ dependencies = [
  "tisty-nl",
  "tisty-onedrive",
  "tisty-platform",
+ "tisty-plugin",
  "tisty-session",
  "tisty-share-proto",
  "tisty-sharing",
