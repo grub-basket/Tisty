@@ -122,11 +122,13 @@ const typedAt = async (page, name, frame, spot) => {
   };
   await watched(page);
   await still(OPENED_CALM_MS, "once opened");
-  await hands.clickAt(spot.words);
+  // A spot near the window's edge makes each Enter scroll, and the key then pays for the frame the scroll waits on:
+  // what is measured here is the key, so its spot stands in the middle however tall the page above it grew.
+  await hands.clickAt(spot.words, false, true);
   await still(CLICKED_CALM_MS, "once clicked");
   const unopened = [];
   if (await typed(STEPS)) {
-    await hands.clickAt(spot.lead, true);
+    await hands.clickAt(spot.lead, true, true);
     await still(CLICKED_CALM_MS, "once clicked before the words that will open a paragraph");
     const deleted = await typed(FIRST_WORD);
     const text = await page.evaluate(() => window.engines.text());

@@ -61,7 +61,7 @@ const evidence = (home, name) => {
   mkdirSync(into, { recursive: true });
   for (const [from, file] of [
     [join(home, "driver.log"), "tauri-driver.log"],
-    [join(home, "config", "private", "tisty.log"), "tisty.log"],
+    [appLog(home), "tisty.log"],
   ]) {
     if (existsSync(from)) copyFileSync(from, join(into, file));
   }
@@ -141,7 +141,7 @@ export const starting = async (env, home) => {
     console.log(`# tauri-driver said:
 ${tail(logFile)}
 # tisty.log:
-${tail(join(home, "config", "private", "tisty.log"))}`);
+${tail(appLog(home))}`);
     console.log(`# processes:
 ${await run("tasklist", ["/fi", "imagename eq tisty-gui.exe"])}`);
     await stop();
@@ -219,12 +219,18 @@ export const written = (browser, text) =>
 // A first run asks for a language, a mode and agents: answered in Spanish, alone, with no agents.
 export const welcomed = async (browser) => {
   for (const id of ["welcome-tongue-es", "welcome-alone", "welcome-not-now", "welcome-agents-no"]) await pressed(browser, id);
+  // The last answer sows the lists and writes the guide before the window is free: how long that took is told.
+  const asked = Date.now();
   await pressed(browser, "nav-tasks");
+  console.log(`# the welcome let the window go ${Date.now() - asked} ms after its last answer`);
   await (await byId(browser, "capture")).waitForDisplayed({ timeout: SLOW });
 };
 
 // The store of the e2e profile: documents and task pages are plain .md files under it.
 export const kept = (home) => join(home, "data", "sandboxes", "e2e");
+
+// The app writes its log under the profile's own config, as it does the store under the profile's data.
+const appLog = (home) => join(home, "config", "sandboxes", "e2e", "private", "tisty.log");
 
 const markdownIn = (dir) =>
   existsSync(dir)

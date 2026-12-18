@@ -31,16 +31,17 @@ const busy = (page, held) =>
 export const handsOn = (page, frame) => {
   let mac;
   const onMac = async () => (mac ??= await macIn(page));
-  const clickAt = async (words, before = false) => {
+  // `centred` brings the words to the middle of the window even when they show, so a key typed there never reaches its edge.
+  const clickAt = async (words, before = false, centred = false) => {
     await page.waitForFunction(() => window.engines.drawn());
     const spot = await frame.evaluate(
-      ([said, early]) => {
+      ([said, early, middle]) => {
         const walk = document.createTreeWalker(document.querySelector(".page"), NodeFilter.SHOW_TEXT);
         for (let node = walk.nextNode(); node; node = walk.nextNode()) {
           const at = node.data.indexOf(said);
           if (at < 0) continue;
           const shown = node.parentElement.getBoundingClientRect();
-          if (shown.top < 0 || shown.bottom > innerHeight) node.parentElement.scrollIntoView({ block: "center" });
+          if (middle || shown.top < 0 || shown.bottom > innerHeight) node.parentElement.scrollIntoView({ block: "center" });
           const range = document.createRange();
           const end = early ? at : at + said.length;
           range.setStart(node, early ? end : end - 1);
@@ -50,7 +51,7 @@ export const handsOn = (page, frame) => {
         }
         return null;
       },
-      [words, before],
+      [words, before, centred],
     );
     if (!spot) throw new Error(`no "${words}" on the page`);
     const sheet = await (await frame.frameElement()).boundingBox();
