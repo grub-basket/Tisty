@@ -214,7 +214,7 @@ pub(in crate::mcp) fn outlined(
     paths: &Paths,
     state: &State,
     which: &str,
-    base: Option<&tisty_core::brain::Brain>,
+    base: Option<&tisty_core::links::Brain>,
 ) -> Result<Value, Refused> {
     let which = which.to_string();
     let Some(kept) = state.docs.values().find(|one| one.file == which) else {

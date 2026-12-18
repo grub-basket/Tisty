@@ -155,7 +155,7 @@ pub(super) fn pointed_from(
     paths: &Paths,
     state: &State,
     which: &str,
-    base: Option<&tisty_core::brain::Brain>,
+    base: Option<&tisty_core::links::Brain>,
 ) -> Vec<String> {
     let citing = base.and_then(|base| base.pointing_at(which).ok().flatten());
     match citing {
@@ -165,7 +165,7 @@ pub(super) fn pointed_from(
 }
 
 // A task's links live on its page, which is where the person would see one left hanging.
-fn linked_from(state: &State, which: &str, citing: Vec<tisty_core::brain::Citing>) -> Vec<String> {
+fn linked_from(state: &State, which: &str, citing: Vec<tisty_core::links::Citing>) -> Vec<String> {
     let by_file: std::collections::HashMap<&str, &tisty_core::model::Kept> = state
         .docs
         .values()

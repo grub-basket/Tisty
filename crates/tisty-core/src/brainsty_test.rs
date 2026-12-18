@@ -1,10 +1,10 @@
 use jiff::Timestamp;
 
-use super::super::tests::{World, doc, task};
 use super::{
     CAPS, Caps, Held, LeftOut, Network, Neuron, TIES, card_of, dates, file_seen, kept_out, network,
     touched_last, woven,
 };
+use crate::links::tests::{World, doc, task};
 
 fn neuron(id: &str, kind: &str, state: Option<&str>) -> Held {
     (

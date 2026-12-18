@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
-use tisty_core::brain::{self, Card, Network};
+use tisty_core::brainsty::{self, Network};
+use tisty_core::links::Card;
 
 use crate::{Answer, Session, elsewhere, finding, held};
 
@@ -18,18 +19,18 @@ pub async fn brain_network(
 ) -> Answer<Option<Network>> {
     let (paths, hidden, touched, dates) = {
         let session = held(&session);
-        let hidden = brain::kept_out(&session.paths.docs(), &session.state);
-        let touched = brain::touched_last(&session.state, &hidden);
+        let hidden = brainsty::kept_out(&session.paths.docs(), &session.state);
+        let touched = brainsty::touched_last(&session.state, &hidden);
         (
             session.paths.clone(),
             hidden,
             touched,
-            brain::dates(&session.state),
+            brainsty::dates(&session.state),
         )
     };
     let near: Vec<String> = near.into_iter().chain(touched).collect();
     elsewhere(move || {
-        brain::network(&paths, |id| !hidden.contains(id), &near).map(|mut network| {
+        brainsty::network(&paths, |id| !hidden.contains(id), &near).map(|mut network| {
             network.dated(&dates);
             network
         })
@@ -46,11 +47,11 @@ pub async fn brain_card(
         let session = held(&session);
         (
             session.paths.clone(),
-            brain::kept_out(&session.paths.docs(), &session.state),
+            brainsty::kept_out(&session.paths.docs(), &session.state),
         )
     };
     let today = jiff::ZonedDateTime::now().date();
-    elsewhere(move || brain::card_of(&paths, &id, today, |one| !hidden.contains(one))).await
+    elsewhere(move || brainsty::card_of(&paths, &id, today, |one| !hidden.contains(one))).await
 }
 
 // Told only of a file the network shows, so one used by nothing in sight stays as if it were not there.
@@ -66,13 +67,13 @@ pub async fn brain_file(
         };
         (
             session.paths.clone(),
-            brain::kept_out(&session.paths.docs(), &session.state),
+            brainsty::kept_out(&session.paths.docs(), &session.state),
             *bytes,
             (session.paths.data().to_path_buf(), session.shared_now()),
         )
     };
     elsewhere(move || {
-        brain::file_seen(&paths, &id, |one| !hidden.contains(one)).then(|| FileFacts {
+        brainsty::file_seen(&paths, &id, |one| !hidden.contains(one)).then(|| FileFacts {
             bytes,
             changed: changed_at(&id, &looking.0, looking.1.as_deref()),
         })

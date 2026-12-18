@@ -1,5 +1,5 @@
 use serde_json::{Map, Value, json};
-use tisty_core::brain::{Brain, Card};
+use tisty_core::links::{Brain, Card};
 use tisty_core::model::TaskId;
 use tisty_core::{Paths, State};
 

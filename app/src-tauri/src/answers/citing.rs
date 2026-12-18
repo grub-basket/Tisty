@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use tisty_core::brain::Citing;
+use tisty_core::links::Citing;
 use tisty_core::model::DocId;
 use tisty_markdown::Kind;
 
@@ -37,7 +37,7 @@ pub async fn doc_cited_by(
         let mut headed = headed
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        tisty_core::brain::cited_by(&paths, &id, &mut headed)
+        tisty_core::links::cited_by(&paths, &id, &mut headed)
     })
     .await
 }

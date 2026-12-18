@@ -35,7 +35,7 @@ pub struct Session {
     stepped: std::collections::VecDeque<(u64, std::path::PathBuf, String, String)>,
     brain_nudge: crate::herald::Nudge,
     pub brain_moved: crate::herald::Nudge,
-    pub headed: std::sync::Arc<std::sync::Mutex<tisty_core::brain::Headed>>,
+    pub headed: std::sync::Arc<std::sync::Mutex<tisty_core::links::Headed>>,
     /// A torn tail was set aside since the window last told the person, so it tells them once.
     pub set_aside: bool,
 }

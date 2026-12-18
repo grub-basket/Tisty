@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use tisty_core::brain::{Brain, Passed, Round, Weighing, kept_up};
 use tisty_core::config::Holds;
 use tisty_core::event::{DocAdd, Said, TaskAdd};
+use tisty_core::links::{Brain, Passed, Round, Weighing, kept_up};
 use tisty_core::{DeviceId, Op, Paths, Store, docs};
 use tisty_sync::{Way, carry_telling};
 use ulid::Ulid;

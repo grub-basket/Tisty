@@ -7,38 +7,38 @@ use crate::event::{DeviceId, DocAdd, Said, TaskAdd};
 use crate::model::Tag;
 use crate::{Op, Store, docs};
 
-pub(super) struct World {
+pub(crate) struct World {
     _tmp: tempfile::TempDir,
-    pub(super) paths: Paths,
+    pub(crate) paths: Paths,
 }
 
 impl World {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let paths = Paths::new(tmp.path().join("data"), tmp.path().join("config"));
         Self { _tmp: tmp, paths }
     }
 
-    pub(super) fn store(&self) -> Store {
+    pub(crate) fn store(&self) -> Store {
         Store::open(self.paths.store(), DeviceId("dev_a".into())).unwrap()
     }
 
-    pub(super) fn state(&self) -> State {
+    pub(crate) fn state(&self) -> State {
         State::replay(&crate::store::read_all(self.paths.store()).unwrap())
     }
 
-    pub(super) fn brain(&self) -> Brain {
+    pub(crate) fn brain(&self) -> Brain {
         Brain::open(self.paths.cache()).expect("a brain opens")
     }
 
-    pub(super) fn refreshed(&self, brain: &mut Brain, state: &State) -> Refreshed {
+    pub(crate) fn refreshed(&self, brain: &mut Brain, state: &State) -> Refreshed {
         brain
             .refresh(state, &Docs::on_disk(&self.paths.docs()), "seen")
             .unwrap()
     }
 }
 
-pub(super) fn task(store: &mut Store, title: &str, tags: &[&str]) -> Ulid {
+pub(crate) fn task(store: &mut Store, title: &str, tags: &[&str]) -> Ulid {
     let id = Ulid::generate();
     let mut d = TaskAdd::new(title, "a0");
     d.tags = tags.iter().map(|one| Tag::new(one).unwrap()).collect();
@@ -46,7 +46,7 @@ pub(super) fn task(store: &mut Store, title: &str, tags: &[&str]) -> Ulid {
     id
 }
 
-pub(super) fn doc(
+pub(crate) fn doc(
     world: &World,
     store: &mut Store,
     body: &str,
@@ -78,7 +78,7 @@ pub(super) fn doc(
     (id, made.id)
 }
 
-pub(super) fn held(brain: &Brain, column: &str) -> BTreeMap<String, String> {
+pub(crate) fn held(brain: &Brain, column: &str) -> BTreeMap<String, String> {
     let mut asked = brain
         .db
         .prepare(&format!("SELECT id, {column} FROM node"))
@@ -90,7 +90,7 @@ pub(super) fn held(brain: &Brain, column: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
-pub(super) fn edges(brain: &Brain) -> Vec<(String, String, String)> {
+pub(crate) fn edges(brain: &Brain) -> Vec<(String, String, String)> {
     let mut asked = brain
         .db
         .prepare("SELECT source, target, kind FROM edge ORDER BY source, target, kind")

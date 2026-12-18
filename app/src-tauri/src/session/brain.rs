@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
-use tisty_core::brain::{self, Refreshed, Round};
+use tisty_core::links::{self, Refreshed, Round};
 use tisty_core::witness::{self, channel};
 
 use crate::herald::Nudge;
@@ -46,7 +46,7 @@ fn due(written: bool, since: Duration) -> Option<Round> {
 
 fn kept(paths: &Paths, round: Round, moved: &Nudge) {
     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        brain::kept_up(paths, round)
+        links::kept_up(paths, round)
     }));
     match done {
         Ok(Some(Refreshed::Moved { .. })) => moved.give(),
@@ -57,7 +57,7 @@ fn kept(paths: &Paths, round: Round, moved: &Nudge) {
 
 fn weigh(paths: &Paths) {
     Current.lowered();
-    let mut weighing = brain::Weighing::default();
+    let mut weighing = links::Weighing::default();
     let dictionary = std::env::current_exe()
         .ok()
         .map(|exe| Current.resource(&exe, DICTIONARY));

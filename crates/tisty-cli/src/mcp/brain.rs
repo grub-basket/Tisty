@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde_json::Value;
-use tisty_core::brain::{Brain, Round};
+use tisty_core::links::{Brain, Round};
 use tisty_core::model::{Kept, TaskId};
 use tisty_core::{Paths, State};
 
@@ -206,7 +206,7 @@ pub(super) fn moved(name: &str) -> Option<Refused> {
 }
 
 pub(super) fn base(paths: &Paths) -> Option<Brain> {
-    tisty_core::brain::kept_up(paths, Round::Looking)?;
+    tisty_core::links::kept_up(paths, Round::Looking)?;
     Brain::looked_at(paths.cache())
 }
 

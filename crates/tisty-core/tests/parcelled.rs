@@ -2029,11 +2029,11 @@ fn everything_exported_lands_elsewhere_with_each_document_tied_to_those_it_names
 
     let mut there = Room::new(room.path(), "theirs");
     there.take_in(&box_at);
-    let mut brain = tisty_core::brain::Brain::open(there.paths.cache()).unwrap();
+    let mut brain = tisty_core::links::Brain::open(there.paths.cache()).unwrap();
     brain
         .refresh(
             &there.state,
-            &tisty_core::brain::Docs::on_disk(&there.paths.docs()),
+            &tisty_core::links::Docs::on_disk(&there.paths.docs()),
             "seen",
         )
         .unwrap();
@@ -2082,10 +2082,10 @@ fn everything_exported_lands_elsewhere_with_each_document_tied_to_those_it_names
         "only the task waits, since tasks never travel in a parcel"
     );
 
-    let citing = tisty_core::brain::cited_by(
+    let citing = tisty_core::links::cited_by(
         &there.paths,
         &trip,
-        &mut tisty_core::brain::Headed::default(),
+        &mut tisty_core::links::Headed::default(),
     )
     .expect("the base answers");
     assert_eq!(

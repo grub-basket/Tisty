@@ -3,13 +3,10 @@ use std::collections::{HashMap, HashSet};
 use jiff::Timestamp;
 use serde::Serialize;
 
-use super::Brain;
-use super::alike::SHOWN;
+use crate::links::{Brain, Card, TIES};
 use crate::witness::{self, Fact, channel};
 use crate::{Paths, State, Task};
 
-// A tie travels as its place in this list, so the window reads the numbers in this order.
-pub const TIES: [&str; 5] = ["cite", "mention", "structure", "tag", "uses"];
 pub const NODES_AT_MOST: usize = 12_000;
 pub const EDGES_AT_MOST: usize = 40_000;
 
@@ -65,63 +62,39 @@ const CAPS: Caps = Caps {
 
 type Held = (Neuron, Option<String>);
 
+// The view keeps nothing of its own: it reads the index through `links` and weaves what it read.
 impl Brain {
-    pub fn network(
+    fn network(
         &self,
         shown: impl Fn(&str) -> bool,
         near: &[String],
     ) -> rusqlite::Result<Option<Network>> {
-        if self.seen().is_none() {
+        let Some(read) = self.snapshot()? else {
             return Ok(None);
-        }
-        // One snapshot, so a round that commits meanwhile never leaves an edge without its node.
-        let tx = self.db.unchecked_transaction()?;
-        let mut held: Vec<Held> = Vec::new();
-        {
-            let mut asked =
-                tx.prepare("SELECT id, kind, title, grp, state, uid FROM node ORDER BY id")?;
-            let rows = asked.query_map([], |row| {
+        };
+        let held: Vec<Held> = read
+            .nodes
+            .into_iter()
+            .filter(|one| shown(&one.id))
+            .map(|one| {
                 let neuron = Neuron {
-                    id: row.get(0)?,
-                    kind: row.get(1)?,
-                    title: row.get(2)?,
-                    group: row.get(3)?,
-                    state: row.get(4)?,
+                    id: one.id,
+                    kind: one.kind,
+                    title: one.title,
+                    group: one.group,
+                    state: one.state,
                     when: None,
                 };
-                Ok((neuron, row.get(5)?))
-            })?;
-            for row in rows {
-                let one = row?;
-                if shown(&one.0.id) {
-                    held.push(one);
-                }
-            }
-        }
-        let mut ties: Vec<(String, String, String)> = Vec::new();
-        {
-            let mut asked = tx.prepare("SELECT source, target, kind FROM edge")?;
-            let rows = asked.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
-            for row in rows {
-                ties.push(row?);
-            }
-        }
-        let mut guessed: Vec<Guessed> = Vec::new();
-        {
-            let mut asked = tx.prepare(&format!(
-                "SELECT a, b, score, shared FROM alike WHERE {SHOWN}"
-            ))?;
-            let rows = asked.query_map([], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
-            })?;
-            for row in rows {
-                guessed.push(row?);
-            }
-        }
-        drop(tx);
-        let mut network = woven(held, &ties, near, CAPS);
-        network.alike = guesses(&network.nodes, &guessed);
+                (neuron, one.uid)
+            })
+            .collect();
+        let mut network = woven(held, &read.ties, near, CAPS);
+        network.alike = guesses(&network.nodes, &read.guessed);
         Ok(Some(network))
+    }
+
+    fn file_seen(&self, file: &str, shown: impl Fn(&str) -> bool) -> rusqlite::Result<bool> {
+        Ok(self.used_by(file)?.iter().any(|user| shown(user)))
     }
 }
 
@@ -145,7 +118,7 @@ pub fn card_of(
     id: &str,
     today: jiff::civil::Date,
     shown: impl Fn(&str) -> bool,
-) -> Option<super::Card> {
+) -> Option<Card> {
     let brain = Brain::looked_at(paths.cache())?;
     brain
         .card(id, today, shown)
@@ -158,21 +131,6 @@ pub fn card_of(
         })
         .ok()
         .flatten()
-}
-
-impl Brain {
-    fn file_seen(&self, file: &str, shown: impl Fn(&str) -> bool) -> rusqlite::Result<bool> {
-        let mut asked = self
-            .db
-            .prepare("SELECT source FROM edge WHERE target = ?1 AND kind = 'uses'")?;
-        let users = asked.query_map([file], |row| row.get::<_, String>(0))?;
-        for user in users {
-            if shown(&user?) {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
 }
 
 // A file is in sight only while something in sight uses it, as in the network.
@@ -463,5 +421,5 @@ fn tie_rank(tie: u8) -> u8 {
 }
 
 #[cfg(test)]
-#[path = "network_test.rs"]
+#[path = "brainsty_test.rs"]
 mod tests;

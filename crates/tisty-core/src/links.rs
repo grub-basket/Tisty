@@ -12,19 +12,19 @@ mod alike;
 mod card;
 mod decided;
 mod linked;
-mod network;
 mod nodes;
 mod own;
 mod reading;
+mod snapshot;
 
 pub use alike::{Alike, Passed, TISTY_NOTICES, Weighing};
 pub use card::{Around, Card, DocFacts, Facts, Guessed, Near, Section, TaskFacts, Tongue, Used};
 pub use decided::Decision;
-pub use network::{
-    EDGES_AT_MOST, Guess, LeftOut, NODES_AT_MOST, Network, Neuron, TIES, card_of, dates, file_seen,
-    kept_out, network, touched_last,
-};
 pub use reading::{Citing, Headed, Under, cited_by};
+pub use snapshot::{Indexed, Snapshot};
+
+// The layers that tie one thing to another; a reader that numbers a tie numbers it in this order.
+pub const TIES: [&str; 5] = ["cite", "mention", "structure", "tag", "uses"];
 
 const SCHEMA: i64 = 12;
 const FILE: &str = "brain.db";
@@ -96,7 +96,7 @@ const GONE_WITH_A_NODE: [&str; 6] = [
 ];
 
 pub struct Brain {
-    db: Connection,
+    pub(crate) db: Connection,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -458,5 +458,9 @@ fn warned(said: &'static str, at: &Path, why: &str) {
 }
 
 #[cfg(test)]
-#[path = "brain_test.rs"]
-mod tests;
+#[path = "links_test.rs"]
+pub(crate) mod tests;
+
+#[cfg(test)]
+#[path = "links_carried_test.rs"]
+mod carried;

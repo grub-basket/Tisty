@@ -54,7 +54,7 @@ fn the_notice_over_a_credential_opens_as_the_brain_leaves_it_out() {
     for lang in Lang::every() {
         let said = lang.get("secret-warning");
         assert!(
-            tisty_core::brain::TISTY_NOTICES
+            tisty_core::links::TISTY_NOTICES
                 .iter()
                 .any(|one| said.starts_with(one)),
             "{said}"
