@@ -1,9 +1,11 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Mutex, PoisonError, RwLock};
 
 use serde::Serialize;
 use serde_json::Value;
+use tisty_core::Paths;
+use tisty_core::api::links::brainsty;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_core::{State, Status, Task, TaskId};
@@ -204,11 +206,65 @@ fn json<T: Serialize>(value: &T) -> Result<Value, Refused> {
     serde_json::to_value(value).map_err(|_| Refused::Invalid)
 }
 
+// A node is shown when the plugin reaches its task or document; a tag or a file only beside one.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Sight {
+    shown: HashSet<String>,
+    known: HashSet<String>,
+}
+
+// An index a step behind may still hold a task or document gone from the state: only a tag or a file passes unknown.
+impl Sight {
+    fn shows(&self, id: &str) -> bool {
+        self.shown.contains(id)
+            || (!self.known.contains(id) && (id.starts_with('#') || id.contains('/')))
+    }
+}
+
+fn page_reached(state: &State, record: &Installed, kept: &Kept, task: TaskId) -> bool {
+    state
+        .tasks
+        .get(&task)
+        .is_some_and(|task| task_reached(record, task))
+        && (unlocks(record) || !state.shut(kept.id))
+}
+
+pub fn sight(state: &State, record: &Installed) -> Sight {
+    let tasks = state.tasks.values().map(|task| {
+        let shown = !task.folded() && task_reached(record, task);
+        (task.id.to_string(), shown)
+    });
+    let docs = state.docs.values().map(|kept| {
+        let shown = state.doc_in_sight(kept)
+            && match state.of_a_task(kept) {
+                Some(task) => page_reached(state, record, kept, task),
+                None => doc_reached(state, record, kept),
+            };
+        (kept.file.clone(), shown)
+    });
+    let mut seen = Sight::default();
+    for (id, shown) in tasks.chain(docs) {
+        if shown {
+            seen.shown.insert(id.clone());
+        }
+        seen.known.insert(id);
+    }
+    seen
+}
+
+#[derive(Debug)]
+pub struct Drawn {
+    sight: Sight,
+    near: Vec<String>,
+    dates: HashMap<String, String>,
+}
+
 #[derive(Debug)]
 pub enum Planned {
     Ready(Value),
     Task(TaskRead, Option<String>),
     Doc(DocCard, String),
+    Network(Drawn),
 }
 
 // Decided under the session lock; the file itself is read once the lock is let go.
@@ -288,10 +344,31 @@ pub fn plan(
                 .ok_or(Refused::Denied)?;
             Ok(Planned::Doc(doc_card(kept), kept.file.clone()))
         }
+        Method::LinksNetwork => {
+            let near = text_arg(args, "near")?.map(str::to_owned);
+            Ok(Planned::Network(Drawn {
+                sight: sight(state, record),
+                near: near.into_iter().collect(),
+                dates: brainsty::dates(state),
+            }))
+        }
     }
 }
 
-pub fn finish(planned: Planned, docs: &Path) -> Result<Value, Refused> {
+pub fn finish(planned: Planned, paths: &Paths) -> Result<Value, Refused> {
+    finished(planned, &paths.docs(), Some(paths))
+}
+
+fn drawn(asked: Drawn, brain: Option<&Paths>) -> Result<Value, Refused> {
+    let Drawn { sight, near, dates } = asked;
+    let network = brain.and_then(|paths| brainsty::network(paths, |id| sight.shows(id), &near));
+    json(&network.map(|mut network| {
+        network.dated(&dates);
+        network
+    }))
+}
+
+fn finished(planned: Planned, docs: &Path, brain: Option<&Paths>) -> Result<Value, Refused> {
     match planned {
         Planned::Ready(value) => Ok(value),
         Planned::Task(mut read, page) => {
@@ -302,6 +379,7 @@ pub fn finish(planned: Planned, docs: &Path) -> Result<Value, Refused> {
             let body = read_body(docs, &file).ok_or(Refused::Denied)?;
             json(&DocRead { card, body })
         }
+        Planned::Network(asked) => drawn(asked, brain),
     }
 }
 
@@ -313,7 +391,18 @@ pub fn answer(
     method: Method,
     args: &Value,
 ) -> Result<Value, Refused> {
-    finish(plan(state, record, method, args)?, docs)
+    finished(plan(state, record, method, args)?, docs, None)
+}
+
+#[cfg(test)]
+pub fn answer_in(
+    state: &State,
+    paths: &Paths,
+    record: &Installed,
+    method: Method,
+    args: &Value,
+) -> Result<Value, Refused> {
+    finish(plan(state, record, method, args)?, paths)
 }
 
 #[tauri::command(async)]
@@ -326,12 +415,12 @@ pub fn plugin_call(
 ) -> Result<Value, String> {
     let record = approved.record(&id).ok_or_else(|| Refused::Denied.code())?;
     let method = Method::named(&method).ok_or_else(|| Refused::Unknown.code())?;
-    let (planned, docs) = {
+    let (planned, paths) = {
         let session = held(&session);
         let planned = plan(&session.state, &record, method, &args);
-        (planned, session.paths.docs())
+        (planned, session.paths.clone())
     };
-    finish(planned.map_err(Refused::code)?, &docs).map_err(Refused::code)
+    finish(planned.map_err(Refused::code)?, &paths).map_err(Refused::code)
 }
 
 #[cfg(test)]

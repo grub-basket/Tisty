@@ -640,3 +640,225 @@ fn folders_up_walks_to_the_root_and_stops_on_a_missing_parent() {
     );
     assert!(folders_up(&state, None).is_empty());
 }
+
+fn links_only() -> Installed {
+    holding(vec![grant("links.read", Reach::Everything)])
+}
+
+fn seen_file(state: &State, id: Ulid) -> String {
+    state.docs[&id].file.clone()
+}
+
+#[test]
+fn sight_with_links_read_alone_shows_no_task_and_no_document() {
+    let tmp = room();
+    let mut state = State::default();
+    let one = task(&mut state, "Moving", None);
+    let page = doc(&mut state, tmp.path(), "# Plans", None);
+
+    let seen = sight(&state, &links_only());
+
+    assert!(!seen.shows(&one.to_string()));
+    assert!(!seen.shows(&seen_file(&state, page)));
+}
+
+#[test]
+fn sight_shows_what_the_list_and_folder_reach_covers_and_nothing_else() {
+    let tmp = room();
+    let mut state = State::default();
+    let home = list(&mut state);
+    let work = list(&mut state);
+    let in_home = task(&mut state, "Home", Some(home));
+    let in_work = task(&mut state, "Work", Some(work));
+    let mine = folder(&mut state, None);
+    let other = folder(&mut state, None);
+    let in_mine = doc(&mut state, tmp.path(), "a", Some(mine));
+    let in_other = doc(&mut state, tmp.path(), "b", Some(other));
+    let record = holding(vec![
+        grant("links.read", Reach::Everything),
+        grant("tasks.read", Reach::List(home.to_string())),
+        grant("docs.read", Reach::Folder(mine.to_string())),
+    ]);
+
+    let seen = sight(&state, &record);
+
+    assert!(seen.shows(&in_home.to_string()));
+    assert!(seen.shows(&seen_file(&state, in_mine)));
+    assert!(!seen.shows(&in_work.to_string()));
+    assert!(!seen.shows(&seen_file(&state, in_other)));
+}
+
+#[test]
+fn sight_leaves_out_a_dropped_task_and_a_document_out_of_sight() {
+    let tmp = room();
+    let mut state = State::default();
+    let kept = task(&mut state, "Kept", None);
+    let dropped = task(&mut state, "Dropped", None);
+    apply(&mut state, Op::TaskDrop { id: dropped });
+    let shelf = folder(&mut state, None);
+    let archived = doc(&mut state, tmp.path(), "old", Some(shelf));
+    apply(&mut state, Op::DocArchive { id: archived });
+    let record = holding(vec![
+        grant("links.read", Reach::Everything),
+        grant("tasks.read", Reach::Everything),
+        grant("docs.read", Reach::Everything),
+    ]);
+
+    let seen = sight(&state, &record);
+
+    assert!(seen.shows(&kept.to_string()));
+    assert!(!seen.shows(&dropped.to_string()));
+    assert!(!seen.shows(&seen_file(&state, archived)));
+}
+
+#[test]
+fn a_locked_document_and_a_locked_task_page_are_shown_only_with_docs_locked() {
+    let tmp = room();
+    let mut state = State::default();
+    let secret = doc(&mut state, tmp.path(), "secret", None);
+    apply(&mut state, Op::DocLock { id: secret });
+    let owner = task(&mut state, "Moving", None);
+    let page = doc_with(&mut state, tmp.path(), "page", None, None, Some(owner));
+    apply(&mut state, Op::DocLock { id: page });
+    let plain = holding(vec![
+        grant("links.read", Reach::Everything),
+        grant("tasks.read", Reach::Everything),
+        grant("docs.read", Reach::Everything),
+    ]);
+    let opened = holding(vec![
+        grant("links.read", Reach::Everything),
+        grant("tasks.read", Reach::Everything),
+        grant("docs.read", Reach::Everything),
+        grant("docs.locked", Reach::Everything),
+    ]);
+
+    let without = sight(&state, &plain);
+    let with = sight(&state, &opened);
+
+    assert!(!without.shows(&seen_file(&state, secret)));
+    assert!(!without.shows(&seen_file(&state, page)));
+    assert!(without.shows(&owner.to_string()));
+    assert!(with.shows(&seen_file(&state, secret)));
+    assert!(with.shows(&seen_file(&state, page)));
+}
+
+#[test]
+fn an_id_the_state_does_not_know_such_as_a_tag_is_shown_beside_a_shown_node() {
+    let state = State::default();
+
+    let seen = sight(&state, &links_only());
+
+    assert!(seen.shows("#home"));
+    assert!(seen.shows("attachments/map-1a2b3c4d.png"));
+}
+
+#[test]
+fn a_task_or_document_the_index_still_holds_but_the_state_lost_is_never_shown() {
+    let state = State::default();
+
+    let seen = sight(&state, &links_only());
+
+    assert!(!seen.shows(&Ulid::generate().to_string()));
+    assert!(!seen.shows("dev_a-7"));
+}
+
+#[test]
+fn links_network_with_a_near_that_is_not_text_is_invalid() {
+    let tmp = room();
+    let state = State::default();
+
+    let got = ask(
+        &state,
+        tmp.path(),
+        &links_only(),
+        Method::LinksNetwork,
+        json!({"near": 7}),
+    );
+
+    assert!(matches!(got, Err(Refused::Invalid)));
+}
+
+#[test]
+fn links_network_without_a_brain_index_is_null() {
+    let tmp = room();
+    let state = State::default();
+
+    let got = ask(
+        &state,
+        tmp.path(),
+        &links_only(),
+        Method::LinksNetwork,
+        json!({}),
+    )
+    .unwrap();
+
+    assert!(got.is_null());
+}
+
+fn lived_in(tmp: &Path) -> (Paths, State, TaskId, TaskId, String, Ulid) {
+    let paths = Paths::new(tmp.join("data"), tmp.join("config"));
+    let device = tisty_core::DeviceId("dev_a".into());
+    let mut store = tisty_core::Store::open(paths.store(), device.clone()).unwrap();
+    let home = Ulid::generate();
+    let d = ListAdd {
+        name: "Casa".into(),
+        order: "a0".into(),
+        color: None,
+    };
+    store.append(Op::ListAdd { id: home, d }).unwrap();
+    let mut add = |title: &str, tag: &str, list: Option<Ulid>| {
+        let id = Ulid::generate();
+        let mut d = TaskAdd::new(title, "a0");
+        d.tags = vec![tisty_core::model::Tag::new(tag).unwrap()];
+        d.list = list;
+        store.append(Op::TaskAdd { id, d }).unwrap();
+        id
+    };
+    let reached = add("Reached", "yes", Some(home));
+    let outside = add("Outside", "no", None);
+    let body = "# Plans\n";
+    let made = tisty_core::docs::create(&paths.docs(), &device, body).unwrap();
+    let d = DocAdd {
+        step_of: None,
+        wrote: None,
+        guest: false,
+        sown: false,
+        made: None,
+        by: None,
+        said: Some(tisty_core::event::Said::of(body)),
+        file: made.id.clone(),
+        order: "a0".into(),
+        folder: None,
+        page_of: None,
+        task_of: None,
+        edited: None,
+    };
+    let id = Ulid::generate();
+    store.append(Op::DocAdd { id, d }).unwrap();
+    tisty_core::links::kept_up(&paths, tisty_core::links::Round::Starting).unwrap();
+    let state = State::replay(&tisty_core::store::read_all(paths.store()).unwrap());
+    (paths, state, reached, outside, made.id, home)
+}
+
+#[test]
+fn a_real_network_never_shows_a_node_outside_the_reach_and_keeps_the_tag_of_one_in_reach() {
+    let tmp = room();
+    let (paths, state, reached, outside, plans, home) = lived_in(tmp.path());
+    let record = holding(vec![
+        grant("links.read", Reach::Everything),
+        grant("tasks.read", Reach::List(home.to_string())),
+    ]);
+
+    let got = answer_in(&state, &paths, &record, Method::LinksNetwork, &json!({})).unwrap();
+
+    let named: Vec<&str> = got["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["id"].as_str().unwrap())
+        .collect();
+    assert!(named.contains(&reached.to_string().as_str()), "{named:?}");
+    assert!(named.contains(&"#yes"), "{named:?}");
+    assert!(!named.contains(&outside.to_string().as_str()));
+    assert!(!named.contains(&plans.as_str()));
+}

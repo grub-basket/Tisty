@@ -8,6 +8,7 @@ export const READS = {
   "tasks.get": "tasks.read",
   "docs.list": "docs.read",
   "docs.read": "docs.read",
+  "links.network": "links.read",
 } as const;
 
 function refused(error: unknown): never {

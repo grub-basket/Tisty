@@ -40,6 +40,7 @@ fn every_method_is_found_by_its_name() {
     assert_eq!(Method::named("tasks.get"), Some(Method::TasksGet));
     assert_eq!(Method::named("docs.list"), Some(Method::DocsList));
     assert_eq!(Method::named("docs.read"), Some(Method::DocsRead));
+    assert_eq!(Method::named("links.network"), Some(Method::LinksNetwork));
 }
 
 #[test]
@@ -55,6 +56,13 @@ fn a_method_asks_for_the_permission_of_what_it_reads() {
     assert_eq!(Method::TasksGet.permission(), "tasks.read");
     assert_eq!(Method::DocsList.permission(), "docs.read");
     assert_eq!(Method::DocsRead.permission(), "docs.read");
+    assert_eq!(Method::LinksNetwork.permission(), "links.read");
+}
+
+#[test]
+fn links_read_is_served_and_no_longer_waiting() {
+    assert!(!NOT_YET.contains(&"links.read"));
+    assert!(METHODS.iter().any(|(name, _)| *name == "links.network"));
 }
 
 #[test]
