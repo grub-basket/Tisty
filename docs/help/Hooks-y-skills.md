@@ -460,9 +460,10 @@ Un agente puede ver otro PATH que Tisty. Por eso, lo que corre en la prueba pued
 
 **Cuando un agente propone un script**
 
-Un agente puede proponer un cambio al script de un hook por el MCP, y solo a su script.
+Un agente puede proponer por el MCP un cambio al script de un hook y, si se lo pides, a cuándo corre, con qué herramientas, para qué agentes y su plazo.
 
-- Cuándo corre, para qué agentes, su plazo y cada línea fuera del script siguen siendo tuyos. Ningún agente puede crear un hook, archivarlo, restaurar una versión anterior ni desregistrarlo.
+- Su línea `agent:`, su título y cada otra línea fuera del script siguen siendo tuyos. Ningún agente puede archivarlo, restaurar una versión anterior, registrarlo ni desregistrarlo.
+- Si la propuesta cambia cuándo corre, la ficha lo muestra destacado, antes y después, arriba de las líneas comparadas.
 - La propuesta espera en la ficha del hook, como la de una regla. La ficha siempre te avisa que el agente que propone puede ser uno de los que el hook revisa.
 - Compara la propuesta con el script registrado en este equipo. Si todavía no hay uno registrado, la compara con el texto aprobado.
 - Si la propuesta suma [señales del script](#cómo-ha-corrido) que el anterior no tenía, la ficha las nombra: «Este script suma señales que el anterior no tenía. Es solo un aviso:». Si no suma nada, no dice nada, y eso tampoco es una garantía.
@@ -470,7 +471,7 @@ Un agente puede proponer un cambio al script de un hook por el MCP, y solo a su 
 - **Aprobar y registrar aquí** la aprueba y abre Registrar en este equipo, con el script entero.
 - Mientras su texto siga siendo ese, la ficha del hook y Registrar dicen que vino de una propuesta de un agente, en cada equipo.
 
-Para empezar un hook nuevo con un agente, créalo tú con **Nuevo hook** y pídele al agente que proponga su script.
+Un agente también puede proponerte un hook nuevo: queda en **Propuestas nuevas**, en la carpeta Agentes, hasta que lo apruebes ([[Algo nuevo que te propone tu agente|Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente]]). Aprobarlo tampoco lo registra.
 
 ### Cómo ha corrido
 

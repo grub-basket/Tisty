@@ -1870,7 +1870,7 @@ Qué guarda Tisty de todo esto, y qué viaja, está en [Privacidad](Privacidad#t
 
 Un agente que dejas entrar por [[MCP|Agentes-y-MCP]] **lee** tus documentos de Agentes como cualquier otro, sincronice o no. Su guía le explica qué son.
 
-**No los escribe: te propone el cambio, y solo tú lo apruebas.**
+**No los escribe: te propone el cambio, o algo nuevo, y solo tú lo apruebas.** Nunca aplica ni registra nada, y nunca decide para quién es un archivo.
 
 Tampoco puede traer, sincronizar, dejar de sincronizar, ocultar ni mostrar Agentes. Ninguna herramienta MCP lo hace. Solo tú, en la ventana de Tisty.
 
@@ -1941,14 +1941,52 @@ Lo que decía antes queda en su historial.
 - **Si el texto del documento [espera tu aprobación](#por-aprobar)**, primero apruebas su texto con **Aprobar este texto**, y después la propuesta. La ficha dice: «El texto de este documento aún no tiene tu aprobación. Apruébalo primero y después la propuesta.».
 - **Los `#palabras` de un documento de agente no son etiquetas de Tisty.** Una regla que dice «usa #rust» no aparece bajo esa etiqueta.
 
+### Algo nuevo que te propone tu agente
+
+Cuando se lo pides, tu agente también te propone **algo nuevo**: una regla, una skill, un hook o una memoria. Usa `doc_create` con el campo `agent` y el texto del archivo en `body`.
+
+**Hasta que lo apruebas, no es un documento.** No aparece en Agentes, no viaja como documento y no llega a ningún archivo. Queda aparte, como un borrador, en el equipo donde lo propuso.
+
+**1. Lo ves en Tisty.** Abre la carpeta **Agentes**. Arriba aparece **Propuestas nuevas**, con un recuadro morado por cada una:
+
+- «Un agente (Claude Code) propone crear la skill «abrir-pr»», con cuándo lo propuso;
+- en un hook, destacado arriba del script: cuándo corre, con qué herramientas, para qué agentes y cuántos segundos como máximo;
+- **Para quién**, con lo que el agente sugiere marcado;
+- dónde se escribiría en este equipo;
+- cada archivo entero;
+- los botones **Aprobar** y **Descartar**.
+
+**2. Eliges para quién.** El agente solo sugiere. Las opciones son las mismas que tienes al crear ese tipo en la ventana:
+
+| Tipo | Para quién | Archivo que lee el agente |
+|---|---|---|
+| Regla | Claude o Copilot de este equipo | `rules/<nombre>.md` o `instructions/<nombre>.instructions.md` |
+| Skill | Este equipo o todos; todos los agentes, Claude o la carpeta compartida | `skills/<nombre>/…` |
+| Hook | Este equipo o todos | Lo corre `tisty run-hook`, después de **Registrar** |
+| Memoria | Claude, Copilot o Gemini de este equipo | `tisty-memory.md`, un archivo de Tisty, nunca la memoria propia del agente |
+| Memoria | Codex o DeepSeek Harness de este equipo | Una sección marcada de su `AGENTS.md`, que llega como un cambio propuesto a ese documento, dentro de 32 KiB |
+
+Codex y Gemini leen un solo archivo de reglas: ahí el agente te propone el cambio a ese archivo, no una regla nueva.
+
+**3. Apruebas o descartas.** **Aprobar** crea el documento en Agentes, como si lo hubieras creado tú, y **queda en espera**: no llega a ningún agente hasta que presionas **Aplicar aquí** en cada equipo. Un hook, además, corre solo donde lo registres. **Descartar** la quita y no crea nada.
+
+**Antes de aprobar, Tisty revisa los choques:**
+
+- un documento que ya tiene ese destino: el agente debe proponer el cambio sobre él;
+- un archivo que ya existe en ese lugar de este equipo y que nunca trajiste: tráelo primero o elige otro **Para quién**;
+- un nombre que empieza con `tisty` o el de una skill de Tisty, que son de Tisty;
+- un equipo que todavía no dio el sí a Agentes.
+
+**Topes:** cada archivo hasta 64.000 caracteres y 2.000 líneas; una skill hasta 32 archivos y 256 KB; el script de un hook hasta 400 líneas; ningún carácter oculto ni que cambie la dirección del texto, ni nada que parezca una credencial; hasta 16 propuestas esperando por equipo.
+
 ### Lo que no puede proponer
 
 - **La línea `agent:` no cambia**, porque decide en qué archivo se escribe el documento. No se propone nada, y Tisty le pide al agente que te diga qué cambiaría y por qué.
 - **Cualquier otra herramienta** que nombre un documento de Agentes o la carpeta `AGENTS` se rechaza: mover, archivar, marcar o resumir un documento; hacerlo página de otro, unirlo a otro idioma o adjuntarle un archivo; volver a una versión anterior; y mover, renombrar o archivar la carpeta misma. La lista completa está en [[Herramientas MCP|Herramientas-MCP#la-carpeta-agentes]]. La respuesta de Tisty le dice al agente cómo proponer en su lugar.
-- **Poner otro documento o crear una carpeta** dentro de Agentes también se rechaza. Ahí Tisty le pide que te diga qué cambiaría, para que lo hagas tú.
-- **Un documento nuevo con línea `agent:`** se rechaza en cualquier carpeta, así nadie mete una regla desde afuera. **Tampoco poner ni cambiar una línea `agent:` en un documento que ya existe**, en cualquier carpeta y con cualquier herramienta, `doc_edit` incluido. Si `doc_edit` (`mode: "append"`) deja esas líneas al final de un documento, quedan como palabras del texto, nunca como sus propiedades, y ese documento no llega a ningún agente.
-- **La memoria del agente** no recibe propuestas: la escribe el propio agente, en su archivo.
-- **En un hook**, propone solo las líneas dentro del bloque de código del script, hasta 400 líneas, y ninguna línea nueva con caracteres ocultos. Cuándo y para quién corre el hook siguen siendo tuyos ([[Hooks y skills|Hooks-y-skills]]).
+- **Poner otro documento o crear una carpeta** dentro de Agentes también se rechaza. Para algo nuevo, Tisty le indica proponerlo con `doc_create` y `agent`; lo demás, que te diga qué cambiaría, para que lo hagas tú.
+- **Un documento nuevo con línea `agent:`** se rechaza en cualquier carpeta, así nadie mete una regla desde afuera. Lo nuevo entra solo como propuesta, y la línea `agent:` la arma Tisty con lo que eliges en **Para quién**. **Tampoco poner ni cambiar una línea `agent:` en un documento que ya existe**, en cualquier carpeta y con cualquier herramienta, `doc_edit` incluido. Si `doc_edit` (`mode: "append"`) deja esas líneas al final de un documento, quedan como palabras del texto, nunca como sus propiedades, y ese documento no llega a ningún agente.
+- **La memoria propia del agente** no recibe propuestas: la escribe el propio agente, en su archivo. Sí puede proponerte una memoria en el archivo de Tisty, `tisty-memory.md`.
+- **En un hook**, propone el script, hasta 400 líneas, y, si se lo pides, cuándo corre, con qué herramientas, para qué agentes y su plazo; ninguna línea nueva con caracteres ocultos. Su línea `agent:`, su título y el resto de sus propiedades siguen siendo tuyos, y registrarlo también ([[Hooks y skills|Hooks-y-skills]]).
 - **Tampoco entra una propuesta** que dejaría roto el bloque de código de un script, o que pase de 64.000 caracteres o de 2.000 líneas, las que la ficha alcanza a comparar.
 
 Y editar el archivo en disco tampoco sirve: ese cambio queda como **Cambiado por fuera** y espera tu decisión.

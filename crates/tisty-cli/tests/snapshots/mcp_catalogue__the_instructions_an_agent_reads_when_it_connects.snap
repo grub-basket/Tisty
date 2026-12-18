@@ -1,5 +1,6 @@
 ---
 source: crates/tisty-cli/tests/mcp_catalogue.rs
+assertion_line: 62
 expression: kept
 ---
 Tisty is one person's local workspace of tasks and documents.
@@ -13,4 +14,4 @@ Tisty is one person's local workspace of tasks and documents.
 - **Session loop**: `workspace_resume` -> `workspace_read` -> `task_edit_steps(tick+state)` / `task_note(step)` -> `task_resolve`. Read a task before writing its state.
 - **Formatting**: Headings, one-line paragraphs, lists, tables. On refusal, fix the call; never resend it unchanged.
 
-Guides: `workspace_help`, `kind: "rules"` (`tasks`, `documents`, `tidying`, `ideas`, recipes `plan`, `catch-up`, `tidy`, skills `tisty-*` such as `tisty-handoff`), `kind: "markdown"` or `"help"`.
+Guides: `workspace_help`, `kind: "rules"` (`tasks`, `documents`, `documents/agents`, `tidying`, `ideas`, recipes `plan`, `catch-up`, `tidy`, skills `tisty-*` such as `tisty-handoff`), `kind: "markdown"` or `"help"`.

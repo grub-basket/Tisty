@@ -460,9 +460,10 @@ An agent may see another PATH than Tisty. So what runs in the try may not run in
 
 **When an agent proposes a script**
 
-An agent can propose a change to a hook's script through MCP, and only to its script.
+Through MCP, an agent can propose a change to a hook's script and, when you ask it to, to when it runs, with which tools, for which agents and its timeout.
 
-- When it runs, for which agents, its timeout and every line outside the script stay yours. An agent can't make a hook, archive it, restore an earlier version or unregister it.
+- Its `agent:` line, its title and every other line outside the script stay yours. No agent can archive it, restore an earlier version, register it or unregister it.
+- If the proposal changes when it runs, the card shows that set apart, before and after, above the compared lines.
 - The proposal waits on the hook's card, like a rule's. The card always warns you that the agent proposing may be one of the agents the hook checks.
 - It compares the proposal with the script registered on this computer. If none is registered yet, it compares with the approved text.
 - If the proposal adds [script signals](#how-it-has-run) the one before it did not have, the card lists them: «This script adds signals the one before it did not have. It is only a warning:». With nothing added it says nothing, which is not a guarantee either.
@@ -470,7 +471,7 @@ An agent can propose a change to a hook's script through MCP, and only to its sc
 - **Approve and register here** approves it, then opens Register on this computer, with the whole script.
 - While its text is still that one, the hook's card and Register say that it came from an agent's proposal, on every computer.
 
-To start a new hook with an agent, make it yourself with **New hook** and ask the agent to propose its script.
+An agent can also propose a new hook: it waits under **New proposals** in the Agents folder until you approve it ([[Something new your agent proposes|AGENTS-Folder#something-new-your-agent-proposes]]). Approving it doesn't register it either.
 
 ### How it has run
 

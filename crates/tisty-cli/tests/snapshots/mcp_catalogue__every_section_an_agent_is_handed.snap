@@ -1,5 +1,6 @@
 ---
 source: crates/tisty-cli/tests/mcp_catalogue.rs
+assertion_line: 129
 expression: "rules(Some(\"all\"))"
 ---
 ## Every rule, by section
@@ -21,8 +22,8 @@ Ask `workspace_help` (`kind: "rules"`) for the section you need now, by its `top
 - `"documents/removing"` (1,082 characters): Removing and putting away — marking instead of deleting, archiving.
 - `"documents/writing"` (1,492 characters): Writing — the Tisty language, callouts, tags, links.
 - `"documents/diary"` (658 characters): The diary — the person's diary, and when you may add to it.
-- `"documents/agents"` (1,097 characters): Assistants' files in AGENTS — rule files, skills and hooks, changed only by proposing.
-- `"tidying/compacting"` (3,804 characters): Compacting — putting documents and task pages back in order.
+- `"documents/agents"` (3,420 characters): Assistants' files in AGENTS — rules, skills, hooks and memory: proposing a change or something new.
+- `"tidying"` (3,804 characters): Compacting — putting documents and task pages back in order.
 - `"ideas"` (3,558 characters): Ideas — making the sheet, jotting, sorting and marking ideas.
 
-`"all/whole"` brings every rule at once: 45,179 characters, about 11,294 tokens.
+`"all/whole"` brings every rule at once: 47,502 characters, about 11,875 tokens.

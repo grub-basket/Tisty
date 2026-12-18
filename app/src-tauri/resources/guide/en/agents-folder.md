@@ -7,7 +7,7 @@ Here you'll find:
 - how to keep your AI agents' rules, skills and memory in Tisty, and how they reach the files each one reads;
 - what to do when a file changes outside or on another computer;
 - how to bring a file in later, or take away the one of a rule you take out;
-- how to stop syncing or hide it, and how to approve what your agent proposes.
+- how to stop syncing or hide it, and how to approve what your agent proposes: a change or something new.
 
 I use more than one AI agent.
 Each one reads its rules from a different file, in a different folder: `CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md`, `GEMINI.md`.
@@ -619,9 +619,11 @@ Any other tool that names those documents or the folder `AGENTS` is refused:
 
 - it can't move, archive or mark them, or propose on a memory;
 - it can't move, rename or archive Agents;
-- it can't add or change an `agent:` line in any document, in any folder, not even with `doc_edit`, or make a new document with that line.
+- it can't add or change an `agent:` line in any document, in any folder, not even with `doc_edit`.
 
-If it tries, Tisty refuses it, touching nothing. It tells the agent how to propose the change, or to tell you what it would change.
+If it tries, Tisty refuses it, touching nothing. It always tells the agent how to go on: propose the change, propose something new, or tell you what it would change.
+
+It never applies or registers anything, and never decides whom a file is for: you do that on the card.
 
 ## A proposal from your agent
 
@@ -637,6 +639,29 @@ Each button acts only on what the card showed you.
 If the agent wrote again while you were looking, Tisty asks you to look at it again.
 If it writes again, its change goes on top of its own proposal, so there's one per document.
 And while a proposal waits, what you already approved keeps reaching your agents.
+
+## Something new your agent proposes
+
+Your agent can also propose something new: a rule, a skill, a hook or a memory.
+It does so only when you ask it to. Until you approve it, it isn't a document: it doesn't show in Agents and reaches no file.
+
+**An example.**
+You ask your agent «make a skill to open a PR».
+
+1. The agent proposes it to Tisty with `doc_create` and its `agent` field. Tisty keeps it apart and answers that it waits for you.
+2. Open the **Agents** folder. At the top, **New proposals** shows a purple box for each one: «An agent (Claude Code) proposes to make the skill “open-pr”».
+3. Read every file whole. In **For whom** you choose whom it is for: this computer or all your computers and, depending on the kind, which agent. The agent only suggests; the suggested option says so.
+4. **Approve** makes the document in Agents, in the folder it belongs in. It waits: it reaches no agent until you press **Apply here** on each computer. **Discard** removes it and makes nothing.
+
+What it can propose:
+
+- **A new rule**, for Claude (`rules/<name>.md`) or Copilot (`instructions/<name>.instructions.md`) on this computer. Codex and Gemini read one rules file each, so there it proposes the change to that file.
+- **A skill**, with its `SKILL.md` and its files, for all your computers or only this one.
+- **A hook**: the script, when it runs, with which tools, for which agents and for how many seconds at most. The card shows those on top, set apart from the script. Approving it runs nothing: it runs only where you register it.
+- **A memory** of this computer. For Claude, Copilot or Gemini, Tisty writes it to a file of its own the agent reads (`tisty-memory.md`). Codex and DeepSeek Harness read one `AGENTS.md`: there the memory comes as a proposed change to that document, in a marked section and within 32 KiB. It never goes to the memory the agent keeps by itself.
+
+If a document already has the same place, Tisty asks the agent to propose its change on that document.
+If that file already exists on this computer and you never brought it in, the card says so and won't let you approve: bring it in first, or choose another **For whom**.
 
 ## More in the help
 

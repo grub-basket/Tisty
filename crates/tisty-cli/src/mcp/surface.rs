@@ -204,6 +204,12 @@ fn workspace_read(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 .into(),
         ));
     }
+    if let Some(waiting) = doc
+        .as_deref()
+        .and_then(|said| super::drafting::read(paths, said))
+    {
+        return waiting;
+    }
     if view != "trail" && args.get("only").is_some() {
         return Err(Refused::Tool(
             "`only` filters a task's trail: send it with `view: \"trail\"` and the task's id."

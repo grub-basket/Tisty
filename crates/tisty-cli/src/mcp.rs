@@ -17,6 +17,7 @@ mod chores;
 mod companion;
 mod days;
 mod diary;
+mod drafting;
 mod dropped;
 mod each;
 mod ended;

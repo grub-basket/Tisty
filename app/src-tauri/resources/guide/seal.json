@@ -3,7 +3,7 @@
   "files": {
     "en/agent.md": "065c33de75c9cabb8bd3693e813f4fe6bf42340ec602b8b2d349da7286a936d2",
     "en/agents-card.png": "9762604cd26870aede82bbe11dc077b0395d1aa2079e59145f75981738a10ccb",
-    "en/agents-folder.md": "532f7cf09518f991beeebede6a809b93961b2b2126d4e66c3daf746490064abd",
+    "en/agents-folder.md": "5a7d48981ca3b4e7f7bda3c5891c265d4bdfbf86a2783f6c007b9ea285d59737",
     "en/agents-sidebar.png": "7f370b7aad30cb30bd83a2299dd68e2847d21a87d6c20309164e555ca63ecc98",
     "en/archive.png": "82bf3e265a37b74e70ff295041f768348b4c4a49570b32af694ec54d40e17137",
     "en/bark.mp3": "bba762f7b47a5ae1cfc963ebcd6609b9e4ebec2da9f2ce3d01d20ba297905b0e",
@@ -34,7 +34,7 @@
     "es/bark.mp3": "bba762f7b47a5ae1cfc963ebcd6609b9e4ebec2da9f2ce3d01d20ba297905b0e",
     "es/brainsty.md": "0fe85c2bda17a3fda0485cce8f45c53eb5a3d17b98c3adfea10eecc09b49e89f",
     "es/captura.png": "7913eb165ed6590c797821f1f5664737f9cef62ed2caa707b71bb8f403857a76",
-    "es/carpeta-agents.md": "a6b7a0db56663a9b871ddb74dd6b0257204fcbf12c408ab1ff3d70f9e433dcb2",
+    "es/carpeta-agents.md": "2d636d277d1410e82edb7698e508953d5cc463e58c44a9ae7e37569db7539421",
     "es/cartilla.pdf": "284c3eef816388b2062d7aa44c587529a978fa6d4a99ad8c268cd2b7e2b82682",
     "es/codigo.md": "0e0b78f29e9130ab4115c90750239d6474b79814992171059fd8ad9cd5fc996b",
     "es/diagramas.png": "84846168283d57087a4eca4b141bfc87351e2dc5dc7db779a895ee9ac228beeb",
@@ -62,6 +62,6 @@
       "since": "2026-11-10T00:52:29Z",
       "sig": "HdUTmQ2TmV6_6AMUyB3IHv_ryzoPlDnBc7AFW1OnuKvbZ4cwp3pOe0WRwnII-W-kDgVSYOWKgiVKxEyrl2R8Bg"
     },
-    "sig": "cFvbCe2oLyAOwZK9qRw1nGOEvxOylo3iKk0-YilnH-QL-7VjlOWYmC2fYzvZc5I43vcJISzItmLLlnkXhRxfBg"
+    "sig": "zowftT6IrBVF8GgzgsayAau_TpXKeus7Ri_3FrMMtIj7LbFz_IX95_AhPc9Nc-SWOGtEAyRtYhzDIM77owuABA"
   }
 }

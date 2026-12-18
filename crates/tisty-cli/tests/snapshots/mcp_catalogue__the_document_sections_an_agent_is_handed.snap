@@ -1,5 +1,6 @@
 ---
 source: crates/tisty-cli/tests/mcp_catalogue.rs
+assertion_line: 124
 expression: "rules(Some(\"documents\"))"
 ---
 ## The documents rules, by section
@@ -12,6 +13,6 @@ Ask `workspace_help` (`kind: "rules"`) for the one you need now, by its `topic`:
 - `"documents/removing"` (1,082 characters): Removing and putting away — marking instead of deleting, archiving.
 - `"documents/writing"` (1,492 characters): Writing — the Tisty language, callouts, tags, links.
 - `"documents/diary"` (658 characters): The diary — the person's diary, and when you may add to it.
-- `"documents/agents"` (1,097 characters): Assistants' files in AGENTS — rule files, skills and hooks, changed only by proposing.
+- `"documents/agents"` (3,420 characters): Assistants' files in AGENTS — rules, skills, hooks and memory: proposing a change or something new.
 
-`"documents/whole"` brings all 8 at once: 12,884 characters, about 3,221 tokens.
+`"documents/whole"` brings all 8 at once: 15,207 characters, about 3,801 tokens.

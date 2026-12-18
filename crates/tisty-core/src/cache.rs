@@ -330,6 +330,10 @@ impl Cache {
             .meta("relay_passed")
             .and_then(|said| serde_json::from_str(&said).ok())
             .unwrap_or_default();
+        state.drafts = self
+            .meta("drafts")
+            .and_then(|said| serde_json::from_str(&said).ok())
+            .unwrap_or_default();
         state.came = self
             .meta("came")
             .and_then(|said| serde_json::from_str(&said).ok())
@@ -523,7 +527,7 @@ impl Cache {
                 }
             }
             tx.execute(
-                "INSERT OR REPLACE INTO meta VALUES ('schema', ?), ('fingerprint', ?), ('signed', ?), ('signed_before', ?), ('devices', ?), ('keys', ?), ('dropped', ?), ('retired', ?), ('shed', ?), ('agents', ?), ('assistants', ?), ('forebears', ?), ('hosts', ?), ('named', ?), ('runs', ?), ('heard', ?), ('sealed_at', ?), ('sealed', ?), ('persons', ?), ('sharing', ?), ('sharing_stopped', ?), ('sharing_editors', ?), ('diary_open', ?), ('relay_passed', ?), ('came', ?), ('trash', ?), ('unhung', ?)",
+                "INSERT OR REPLACE INTO meta VALUES ('schema', ?), ('fingerprint', ?), ('signed', ?), ('signed_before', ?), ('devices', ?), ('keys', ?), ('dropped', ?), ('retired', ?), ('shed', ?), ('agents', ?), ('assistants', ?), ('forebears', ?), ('hosts', ?), ('named', ?), ('runs', ?), ('heard', ?), ('sealed_at', ?), ('sealed', ?), ('persons', ?), ('sharing', ?), ('sharing_stopped', ?), ('sharing_editors', ?), ('diary_open', ?), ('relay_passed', ?), ('came', ?), ('trash', ?), ('unhung', ?), ('drafts', ?)",
                 rusqlite::params![
                     SCHEMA.to_string(),
                     fingerprint,
@@ -552,6 +556,7 @@ impl Cache {
                     serde_json::to_string(&state.came).unwrap_or_default(),
                     serde_json::to_string(&state.trash).unwrap_or_default(),
                     serde_json::to_string(&state.unhung).unwrap_or_default(),
+                    serde_json::to_string(&state.drafts).unwrap_or_default(),
                 ],
             )?;
             match last {
@@ -585,6 +590,13 @@ impl Cache {
         self.db.execute(
             "INSERT OR REPLACE INTO meta VALUES ('relay_passed', ?)",
             [serde_json::to_string(&state.relay_passed).unwrap_or_default()],
+        )
+    }
+
+    fn drafts_up(&self, state: &State) -> rusqlite::Result<usize> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO meta VALUES ('drafts', ?)",
+            [serde_json::to_string(&state.drafts).unwrap_or_default()],
         )
     }
 
@@ -1128,6 +1140,9 @@ fn reached(
         && cache.heard_up(state).is_ok()
         && cache.passed_up(state).is_ok()
         && cache.came_up(state).is_ok()
+        // Only a draft event moves the drafts: every other write skips the row.
+        && (!events.iter().any(|event| matches!(event.op, crate::Op::AgentDraft { .. }))
+            || cache.drafts_up(state).is_ok())
         // In the same transaction as the rows: a reader between the two would apply their tail again.
         && highest(events).is_none_or(|onward| cache.marked(&onward).is_ok());
     if !carried || cache.db.execute_batch("COMMIT").is_err() {

@@ -95,18 +95,17 @@ fn a_hook_proposal_that_touches_its_front_is_refused() {
 }
 
 #[test]
-fn a_hook_proposal_that_changes_when_or_for_whom_it_runs_is_retargeted() {
+fn a_hook_proposal_may_change_when_and_for_whom_it_runs_but_never_its_card() {
     let approved = guard("echo one\n");
-    let event = approved.replace("hook-event: before-tool", "hook-event: stop");
     let tools = approved.replace("hook-tools: shell", "hook-tools: any");
     let timeout = approved.replace("hook-timeout: 5", "hook-timeout: 9");
     let agents = approved.replace("[claude-code]", "[claude-code, codex]");
-    assert_ne!(approved, event);
-    assert_ne!(approved, tools);
-    assert_ne!(approved, timeout);
-    assert_ne!(approved, agents);
-    for changed in [event, tools, timeout, agents] {
-        assert_eq!(proposable(&approved, &changed), Err(Unfit::Retargeted));
+    let whole = tools
+        .replace("hook-event: before-tool", "hook-event: stop")
+        .replace("echo one", "echo two");
+    for changed in [&tools, &timeout, &agents, &whole] {
+        assert_ne!(&approved, changed);
+        assert_eq!(proposable(&approved, changed), Ok(()), "{changed}");
     }
     let marked = crate::agents::hook_doc(
         "guard.sh",
@@ -116,6 +115,28 @@ fn a_hook_proposal_that_changes_when_or_for_whom_it_runs_is_retargeted() {
     )
     .unwrap();
     assert_eq!(proposable(&approved, &marked), Err(Unfit::Retargeted));
+}
+
+#[test]
+fn a_hook_proposal_whose_trigger_no_longer_reads_is_refused_for_its_trigger() {
+    let approved = guard("echo one\n");
+    let shell_at_stop = approved.replace("hook-event: before-tool", "hook-event: stop");
+    let no_time = approved.replace("hook-timeout: 5", "hook-timeout: 0");
+    let stray = approved.replacen("hook-timeout: 5\n", "hook-timeout: 5\nhook-when: now\n", 1);
+    for broken in [shell_at_stop, no_time, stray] {
+        assert_eq!(
+            proposable(&approved, &broken),
+            Err(Unfit::HookTrigger),
+            "{broken}"
+        );
+    }
+}
+
+#[test]
+fn a_hook_trigger_line_gaining_a_hidden_character_is_refused() {
+    let approved = guard("echo one\n");
+    let hidden = approved.replace("[claude-code]", "[claude-code, codex\u{200b}]");
+    assert_ne!(proposable(&approved, &hidden), Ok(()));
 }
 
 #[test]

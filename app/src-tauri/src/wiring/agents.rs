@@ -14,6 +14,7 @@ pub const GLOBAL_FOLDER: &str = "Global";
 const SHARED_SKILLS_READERS: [&str; 5] = ["codex", "copilot", "gemini", "dsh", "cursor"];
 const GEMINI_RULES: &str = "tisty-rules.md";
 const GEMINI_MEMORY: &str = "GEMINI.md";
+const GEMINI_TISTY_MEMORY: &str = "tisty-memory.md";
 const CODEX_OVERRIDE: &str = "AGENTS.override.md";
 const TISTY_PLUGIN: &str = "tisty@";
 const JSON_AT_MOST: u64 = 4 * 1024 * 1024;
@@ -358,7 +359,9 @@ pub fn target_of(homes: &Homes, card: &Card) -> Option<(PathBuf, PathBuf)> {
                     .is_some_and(|rest| rest.starts_with('/'))
             });
             let override_md = one.id == "codex" && card.name == CODEX_OVERRIDE;
-            (main || in_dir || override_md).then(|| (root.clone(), under(&root, &card.name)))
+            let memory = one.id == "gemini" && card.name == GEMINI_TISTY_MEMORY;
+            (main || in_dir || override_md || memory)
+                .then(|| (root.clone(), under(&root, &card.name)))
         }
         Kind::Memory => {
             let fits = match one.id {
@@ -494,6 +497,13 @@ fn shared_rule_landings(homes: &Homes, card: &Card) -> Vec<Landing> {
                 ..landing(home.reader, root, at)
             })
         })
+        .collect()
+}
+
+pub fn lands_at(homes: &Homes, readers: &Readers, card: &Card) -> Vec<PathBuf> {
+    landings(homes, readers, card)
+        .into_iter()
+        .map(|one| one.at)
         .collect()
 }
 
@@ -1241,10 +1251,11 @@ pub fn lead_of(rules: &Target) -> Option<Lead> {
     }
     let file = rules.at.file_name()?.to_str()?;
     let legacy = file == GEMINI_RULES;
-    let shared = file
-        .strip_prefix(SHARED_GEMINI)
-        .and_then(rule_stem)
-        .is_some();
+    let shared = file == GEMINI_TISTY_MEMORY
+        || file
+            .strip_prefix(SHARED_GEMINI)
+            .and_then(rule_stem)
+            .is_some();
     if !legacy && !shared {
         return None;
     }

@@ -680,6 +680,32 @@ impl State {
         }
     }
 
+    pub(crate) fn draft_said(
+        &mut self,
+        event: &Event,
+        id: &crate::event::DraftId,
+        d: &crate::event::Draft,
+    ) {
+        match (&d.made, &d.settles) {
+            (Some(made), _) => {
+                let said = crate::model::Drafted {
+                    print: crate::agents::draft_print(made),
+                    made: made.clone(),
+                    at: event.timestamp,
+                    by: event.device.clone(),
+                    via: event.via.clone(),
+                };
+                self.drafts.insert(*id, said);
+            }
+            (None, Some(settles))
+                if self.drafts.get(id).is_some_and(|one| &one.print == settles) =>
+            {
+                self.drafts.remove(id);
+            }
+            _ => {}
+        }
+    }
+
     pub(crate) fn doc_said(&mut self, event: &Event, id: &DocId, d: &Said) {
         let agreed = self.agreed(event, d);
         let with_task_agreed = d.with_task_agreed && !self.assistants.contains(&event.device);

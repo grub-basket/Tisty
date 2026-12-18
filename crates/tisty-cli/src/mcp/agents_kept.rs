@@ -14,6 +14,9 @@ pub(super) fn proposed_or_left(
         return Ok(None);
     }
     let state = tisty_core::cache::project(&paths.store(), paths.cache()).map_err(super::hitch)?;
+    if super::drafting::asks(name, args) {
+        return super::drafting::drafted(paths, &state, args).map(Some);
+    }
     let mut named = documents_named(args).filter_map(|said| kept_in_agents(&state, said));
     if let Some((kept, exactly)) = named.next() {
         if exactly && super::proposing::takes(name, args) {
@@ -50,11 +53,12 @@ pub(super) fn folder_left_out(
 
 const PROPOSE: &str = "To change its text, propose it with `doc_edit`: `mode: \"rewrite\"` with \
                        `print` and full `content`, `mode: \"patch\"`, or `mode: \"append\"` at \
-                       its end (on a hook, only `rewrite` or `patch` inside its code block), and \
+                       its end (on a hook, `rewrite` or `patch` of its script or its trigger lines), and \
                        nothing else with them. The person approves or discards it \
                        on the document's card.";
-const TELL: &str = "Tell the person what you would change and why, and they make the change \
-                    from the document's card.";
+const TELL: &str = "To make a new rule, skill, hook or memory there, propose it with `doc_create` \
+                    and `agent`; to change one, `doc_edit` on it. The person places, approves and \
+                    applies it in the window; anything else, tell them and they do it from there.";
 
 fn document_kept(kept: &Kept) -> Refused {
     let title = kept.title.clone().unwrap_or_else(|| kept.file.clone());

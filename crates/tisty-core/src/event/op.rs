@@ -1,3 +1,4 @@
+use super::draft::{Draft, DraftId};
 use super::words::{Handing, Resolve};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -119,6 +120,7 @@ pub const KNOWN_OPS: &[&str] = &[
     "relay.show",
     "doc.gist",
     "doc.proposal",
+    "agent.draft",
 ];
 
 pub const RETIRED_OPS: &[&str] = &["share.doc", "share.version", "share.stop"];
@@ -337,6 +339,9 @@ pub enum Op {
     /// An assistant's change to an AGENTS document, kept apart from the text the person approved.
     #[serde(rename = "doc.proposal")]
     DocProposal { id: DocId, d: Proposal },
+    /// What an assistant proposes to make in AGENTS, kept outside it until the person approves it.
+    #[serde(rename = "agent.draft")]
+    AgentDraft { id: DraftId, d: Draft },
     #[serde(rename = "doc.lock")]
     DocLock { id: DocId },
     #[serde(rename = "doc.unlock")]
@@ -593,6 +598,7 @@ impl Op {
                 | Op::DocUncompacted { .. }
                 | Op::DocGist { .. }
                 | Op::DocProposal { .. }
+                | Op::AgentDraft { .. }
                 | Op::DocTongue { .. }
                 | Op::DocTrash { .. }
                 | Op::DocRestore { .. }
@@ -701,6 +707,7 @@ impl Op {
             | Op::ShareRevoked { .. }
             | Op::DiaryAgents { .. }
             | Op::RelayPass { .. }
+            | Op::AgentDraft { .. }
             | Op::RelayShow { .. } => self,
         }
     }
@@ -884,6 +891,7 @@ impl Op {
             | Op::ShareRevoked { .. }
             | Op::DiaryAgents { .. }
             | Op::RelayPass { .. }
+            | Op::AgentDraft { .. }
             | Op::RelayShow { .. } => None,
         }
     }

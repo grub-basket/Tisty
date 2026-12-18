@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type AgentDoc, type Place, type Said, touched } from "../agentDocs";
+import { type AgentDoc, type Place, type Said, tistyMemory, touched } from "../agentDocs";
 import { skillLacks, skillOf, withHeaderIn } from "../agentFronts";
 import { folderShown } from "../agentsSync";
 import { asLink } from "../copying";
@@ -290,7 +290,9 @@ export default function AgentCard({ card, shelf, body, onEarlier, onRewrite }: P
       aria-label={t("agentCard")}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Pill tone="text-hue-purple bg-hue-purple/10">{t(KIND[doc.kind])}</Pill>
+        <Pill tone="text-hue-purple bg-hue-purple/10">
+          {t(tistyMemory(doc) ? "agentMemory" : KIND[doc.kind])}
+        </Pill>
         {doc.kind !== "skill" && (
           <Pill tone={assistantPill(doc.level)}>
             {doc.named ?? t(doc.kind === "rule" ? "agentForAll" : "agentGlobal")}

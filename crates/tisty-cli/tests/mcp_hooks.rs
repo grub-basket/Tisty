@@ -127,7 +127,7 @@ fn every_write_tool_against_a_hook_is_refused_and_changes_nothing() {
     let cases: Vec<(&str, Value)> = vec![
         (
             "doc_edit",
-            json!({ "mode": "patch", "doc": link, "old": "hook-timeout: 5", "content": "hook-timeout: 500" }),
+            json!({ "mode": "patch", "doc": link, "old": "hook-timeout: 5", "content": "hook-timeout: 601" }),
         ),
         (
             "doc_edit",
@@ -217,6 +217,26 @@ fn a_rewrite_of_only_a_hooks_script_leaves_a_pending_proposal_and_runs_nothing()
 }
 
 #[test]
+fn a_rewrite_of_a_hooks_trigger_and_script_waits_as_one_proposal_and_runs_nothing() {
+    let served = Served::new();
+    let hook = served.hook.clone();
+    let (before, print) = (served.body(&hook), served.print());
+    let edited = before
+        .replace("hook-timeout: 5", "hook-timeout: 30")
+        .replace("[claude-code]", "[claude-code, codex]")
+        .replace("exit 0", "exit 2");
+    let text = served.proposes(
+        "doc_edit",
+        json!({ "mode": "rewrite", "doc": hook, "print": print, "content": edited }),
+    );
+    assert!(text.contains("approving runs nothing"), "{text}");
+    served.kept_whole(&before, &print);
+    let state = served.state();
+    assert_eq!(state.proposals.len(), 1);
+    assert_eq!(state.proposals.values().next().unwrap().body, edited);
+}
+
+#[test]
 fn a_patch_inside_a_hooks_code_block_is_proposed_the_same_way() {
     let served = Served::new();
     let hook = served.hook.clone();
@@ -249,13 +269,13 @@ fn a_patch_in_crlf_over_an_lf_hook_that_only_changes_the_script_is_accepted() {
 }
 
 #[test]
-fn an_append_or_a_front_or_trigger_change_on_a_hook_is_refused_and_writes_nothing() {
+fn an_append_a_front_change_or_a_trigger_no_hook_runs_with_is_refused_and_writes_nothing() {
     let served = Served::new();
     let hook = served.hook.clone();
     let print = served.print();
     let before = served.body(&hook);
     let retitled = before.replace("title: guard.sh", "title: other.sh");
-    let retriggered = before.replace("hook-timeout: 5", "hook-timeout: 500");
+    let retriggered = before.replace("hook-timeout: 5", "hook-timeout: 601");
     let cases: Vec<(Value, &str)> = vec![
         (
             json!({ "mode": "append", "doc": hook, "content": "echo more" }),
@@ -267,7 +287,7 @@ fn an_append_or_a_front_or_trigger_change_on_a_hook_is_refused_and_writes_nothin
         ),
         (
             json!({ "mode": "rewrite", "doc": hook, "print": print, "content": retriggered }),
-            "when it runs, for which assistants",
+            "a trigger no hook can run with",
         ),
     ];
     for (args, reason) in cases {

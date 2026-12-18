@@ -80,6 +80,8 @@ export interface Proposal {
   readonly against: "registered" | "approved" | null;
   /** On a hook, the script signals the proposal adds over what it is compared against; never a clean bill. */
   readonly signals: readonly Signal[];
+  /** On a hook whose trigger the proposal changes: its front lines before and after. */
+  readonly retimed?: readonly [string, string] | null;
 }
 
 export type Hand = "here" | "elsewhere" | "agent" | "earlier" | "outside";
@@ -221,3 +223,9 @@ export const fencedFile = (text: string, at: string): string => {
 
 export const touched = (place: Place): boolean =>
   place.said.state === "outside" || place.said.state === "both" || place.said.state === "unproven";
+
+const TISTY_MEMORY = /(^|\/)tisty-memory(\.instructions)?\.md$/;
+
+/** A rule in Tisty's own memory file for an agent: the card calls it a memory, the engine writes it as a rule. */
+export const tistyMemory = (doc: Pick<AgentDoc, "kind" | "name">): boolean =>
+  doc.kind === "rule" && TISTY_MEMORY.test(doc.name);

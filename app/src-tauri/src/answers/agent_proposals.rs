@@ -19,6 +19,8 @@ pub struct Proposal {
     against: Option<&'static str>,
     /// On a hook, the script signals the proposal adds over what it is compared against; never a clean bill.
     signals: Vec<Signal>,
+    /// On a hook whose trigger the proposal changes: when it ran and when it would run.
+    retimed: Option<(String, String)>,
 }
 
 fn id_of(session: &Session, file: &str) -> Option<tisty_core::model::DocId> {
@@ -50,7 +52,14 @@ pub(crate) fn proposal_of(session: &Session, file: &str, approved: &str) -> Opti
         lines,
         against,
         signals,
+        retimed: retimed(approved, &waiting.body),
     })
+}
+
+fn retimed(approved: &str, proposed: &str) -> Option<(String, String)> {
+    let trigger = |body: &str| Card::of(body)?.trigger.map(|one| one.lines());
+    let (was, now) = (trigger(approved)?, trigger(proposed)?);
+    (was != now).then_some((was, now))
 }
 
 fn is_hook(body: &str) -> bool {

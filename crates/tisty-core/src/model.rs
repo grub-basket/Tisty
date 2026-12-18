@@ -10,8 +10,9 @@ mod task;
 
 pub use date::DateSpec;
 pub use folder::{
-    AgentNote, Came, Compacted, DEEPEST, DEEPEST_BEFORE, DocId, FLAG_REASONS, FOLDER_NAME_AT_MOST,
-    Flagged, FlaggedIdea, Folder, FolderId, Kept, Proposed, reason_points_elsewhere,
+    AgentNote, Came, Compacted, DEEPEST, DEEPEST_BEFORE, DocId, Drafted, FLAG_REASONS,
+    FOLDER_NAME_AT_MOST, Flagged, FlaggedIdea, Folder, FolderId, Kept, Proposed,
+    reason_points_elsewhere,
 };
 pub use list::{FIRST, List, ListId, a_first_list_named, first_lists, sown, spoken};
 pub use repeat::{Cadence, From, Repeat, Unit};

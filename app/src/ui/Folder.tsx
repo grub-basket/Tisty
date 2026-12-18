@@ -17,6 +17,7 @@ import { led } from "../leading";
 import { fill, perCount, t } from "../locales";
 import { weighed } from "../previews";
 import { atRandom, type Recalled, useForgotten } from "../useForgotten";
+import AgentDrafts from "./AgentDrafts";
 import { useAgentsState, useSkillsRow } from "./AgentsMark";
 import AgentsRefresh from "./AgentsRefresh";
 import { FolderMark } from "./AssistantMark";
@@ -373,6 +374,8 @@ export default function Folder({
             !tistySkillsHere && t("folderHoldsNothing")
           )}
         </p>
+
+        <AgentDrafts active={isAgents} />
 
         {under.map((one) => {
           const closed = shut.has(one.id);

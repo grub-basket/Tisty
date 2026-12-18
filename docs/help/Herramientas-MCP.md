@@ -94,9 +94,13 @@ Un agente los lee como cualquier documento, con `workspace_search`, `workspace_r
 - **`doc_edit` (`rewrite`, `patch` y `append`)** sobre uno de ellos no lo escribe.
   - Guarda el cambio aparte, como una propuesta, y la respuesta lo dice.
   - Tú la apruebas o la descartas en su ficha ([[Una propuesta de tu agente|Carpeta-AGENTS#una-propuesta-de-tu-agente]]).
-  - Sobre una memoria, ni eso: se rechaza.
+  - Sobre la memoria propia del agente, ni eso: se rechaza.
+- **`doc_create` con `agent`** propone algo nuevo: una regla, una skill con sus archivos, un hook o una memoria, con el texto del archivo en `body`.
+  - No es un documento hasta que lo apruebas: espera en **Propuestas nuevas**, en la carpeta Agentes ([[Algo nuevo que te propone tu agente|Carpeta-AGENTS#algo-nuevo-que-te-propone-tu-agente]]).
+  - El agente solo sugiere para quién es (`for`, `assistant`); tú eliges en la ficha, y Tisty arma la línea `agent:` con tu elección.
+  - `workspace_read` con el id de la propuesta la devuelve con `approved: false` y `read_as`.
 - **`workspace_read`** de un documento con una propuesta trae `proposal`, con `approved: false`, para que el agente sepa que lo que lee no es lo que llega a tus agentes.
-- **Toda otra herramienta que los nombre se rechaza**, sin tocar nada. Son estas: `doc_create` dentro de `AGENTS`, `doc_edit` (`compact`, `restore`), `doc_edit_table`, `doc_organize` (incluido `create_folder` dentro de `AGENTS` o con ese nombre), `doc_annotate` (todas sus acciones: `archive`, `unarchive`, `flag`, `unflag`, `summarize`) y `file_transfer` (`attach`, `import_doc`). Vale igual cuando el documento llega por `doc`, `docs`, `parent`, `page_of`, `translation_of`, `after`, `before`, `order`, `instead`, `of`, `folder` o `inside`.
+- **Toda otra herramienta que los nombre se rechaza**, sin tocar nada. Son estas: `doc_create` dentro de `AGENTS` (sin `agent`), `doc_edit` (`compact`, `restore`), `doc_edit_table`, `doc_organize` (incluido `create_folder` dentro de `AGENTS` o con ese nombre), `doc_annotate` (todas sus acciones: `archive`, `unarchive`, `flag`, `unflag`, `summarize`) y `file_transfer` (`attach`, `import_doc`). Vale igual cuando el documento llega por `doc`, `docs`, `parent`, `page_of`, `translation_of`, `after`, `before`, `order`, `instead`, `of`, `folder` o `inside`.
 - **La línea `agent:`**, la que dice a qué archivo va una regla, no la pone ni la cambia ningún agente, en ningún documento de ninguna carpeta.
 - **Un documento de otro de tus equipos** el agente lo lee como datos.
   - La respuesta de `workspace_read` trae `of_computer`, de qué equipo es.
@@ -104,7 +108,7 @@ Un agente los lee como cualquier documento, con `workspace_search`, `workspace_r
   - No puede proponer sobre él. Sobre los documentos de este equipo propone como siempre.
   - No hay ninguna herramienta nueva.
 
-El rechazo le dice qué puede hacer en su lugar: proponer el cambio o contarte qué cambiaría.
+El rechazo siempre le dice cómo seguir: proponer el cambio, proponer algo nuevo o contarte qué cambiaría. Ninguna herramienta aplica, registra ni elige para quién es un archivo.
 
 ## Versiones anteriores de un documento
 

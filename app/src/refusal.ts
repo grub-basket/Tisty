@@ -401,6 +401,12 @@ const KNOWN = [
   "relayNotLeft",
   "relayNotCopied",
   "relayPassGone",
+  "agentDraftChanged",
+  "agentDraftUnfit",
+  "agentDraftWhomUnfit",
+  "agentDraftNoYes",
+  "agentDraftTaken",
+  "agentDraftForeign",
 ] as const;
 
 type Known = (typeof KNOWN)[number];

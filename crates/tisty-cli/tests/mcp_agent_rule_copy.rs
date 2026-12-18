@@ -83,12 +83,31 @@ fn no_tool_of_the_mcp_copies_or_adds_a_rule_to_the_rule_of_an_agent() {
         let schema = tool["inputSchema"]["properties"].as_object().unwrap();
         assert!(!name.contains("copy") && !name.contains("rule"), "{name}");
         for key in schema.keys() {
+            // `doc_create` takes `agent` to propose something new, never to copy into a rule.
+            let drafts = name == "doc_create" && key == "agent";
             assert!(
-                !["copy", "copy_to", "to_agent", "agent", "into"].contains(&key.as_str()),
+                drafts || !["copy", "copy_to", "to_agent", "agent", "into"].contains(&key.as_str()),
                 "{name} takes `{key}`"
             );
         }
+        if name == "doc_create" {
+            let drafted = schema["agent"]["properties"].as_object().unwrap();
+            for key in drafted.keys() {
+                assert!(
+                    !["copy", "copy_to", "to_agent", "into", "file", "doc"].contains(&key.as_str()),
+                    "doc_create's agent takes `{key}`"
+                );
+            }
+        }
     }
+    let drafted = served.call(
+        "doc_create",
+        json!({ "body": PASTED, "agent": { "kind": "rule", "name": "style", "for": "here", "assistant": "codex" } }),
+    );
+    assert!(
+        drafted.get("error").is_some() || drafted["result"]["isError"] == true,
+        "{drafted}"
+    );
     let said = served.call(
         "agent_rule_copy",
         json!({ "file": served.rule, "to": "codex" }),

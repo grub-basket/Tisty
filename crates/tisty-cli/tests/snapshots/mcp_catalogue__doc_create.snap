@@ -1,5 +1,6 @@
 ---
 source: crates/tisty-cli/tests/mcp_catalogue.rs
+assertion_line: 674
 expression: tool
 ---
 {
@@ -9,10 +10,112 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": false
   },
-  "description": "Create a doc for lasting reference (tasks use `task_create`); search first with `workspace_search` and update an existing subject in place. The first line is the title; `#tags` on their own line tag it; a leading `---` block sets properties. Refused if a doc shares the subject, unless `anyway`. Returns its ID, folder, `print` and a link for the person.",
+  "description": "Create a doc for lasting reference (tasks use `task_create`); search first with `workspace_search` and update an existing subject in place. The first line is the title; `#tags` on their own line tag it; a leading `---` block sets properties. Refused if a doc shares the subject, unless `anyway`. With `agent`, it proposes instead a new assistant's file for Agents (a rule, skill, hook or memory), `body` its text byte for byte: it waits for the person to choose for whom, approve and apply it, and no file is written before. Returns its ID, folder, `print` and a link for the person, or the proposal's id.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
+      "agent": {
+        "additionalProperties": false,
+        "description": "Propose a new assistant's file instead, with only `body`: what the person asked for, never on your own",
+        "properties": {
+          "assistant": {
+            "description": "rule: claude, copilot; memory: claude, copilot, gemini, codex, dsh; skill: global, claude, codex",
+            "type": "string"
+          },
+          "files": {
+            "description": "A skill's files besides SKILL.md (in `body`)",
+            "items": {
+              "properties": {
+                "content": {
+                  "description": "The file's whole text",
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Path inside the skill's folder, as `scripts/run.sh`",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "for": {
+            "description": "Your suggestion; the person chooses",
+            "enum": [
+              "here",
+              "global"
+            ],
+            "type": "string"
+          },
+          "hook": {
+            "description": "When a hook runs: tools only on before-tool or after-tool; timeout 1-600 s",
+            "properties": {
+              "agents": {
+                "description": "The assistants it runs for",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "event": {
+                "description": "When it runs",
+                "enum": [
+                  "start",
+                  "prompt",
+                  "before-tool",
+                  "after-tool",
+                  "stop"
+                ],
+                "type": "string"
+              },
+              "timeout": {
+                "description": "Seconds, 1 to 600",
+                "type": "integer"
+              },
+              "tools": {
+                "description": "Which tools it runs around",
+                "enum": [
+                  "any",
+                  "shell",
+                  "write",
+                  "mcp"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "event",
+              "tools",
+              "timeout",
+              "agents"
+            ],
+            "type": "object"
+          },
+          "kind": {
+            "description": "rule or memory: one assistant here; skill, hook: global or here",
+            "enum": [
+              "rule",
+              "skill",
+              "hook",
+              "memory"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Rule or skill: lowercase, digits, `-`; hook: its file name, .ps1/.sh/.py/.js; memory: none",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "for"
+        ],
+        "type": "object"
+      },
       "anyway": {
         "description": "Create it even though a doc already has this subject",
         "type": "boolean"

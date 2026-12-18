@@ -7,7 +7,7 @@ Aquí encuentras:
 - cómo guardar en Tisty las reglas, las skills y la memoria de tus agentes de IA, y cómo llegan a los archivos que lee cada uno;
 - qué hacer cuando un archivo cambia por fuera o en otro equipo;
 - cómo traer un archivo después, o quitar el de una regla que sacas;
-- cómo dejar de sincronizar u ocultarla, y cómo aprobar lo que tu agente te propone.
+- cómo dejar de sincronizar u ocultarla, y cómo aprobar lo que tu agente te propone: un cambio o algo nuevo.
 
 Uso más de un agente de IA.
 Cada uno lee sus reglas de un archivo distinto, en una carpeta distinta: `CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md`, `GEMINI.md`.
@@ -619,9 +619,11 @@ Cualquier otra herramienta que nombre esos documentos o la carpeta `AGENTS` se r
 
 - no puede moverlos, archivarlos ni marcarlos, ni proponer sobre una memoria;
 - no puede mover, renombrar ni archivar Agentes;
-- no puede agregar ni cambiar una línea `agent:` en ningún documento, de ninguna carpeta, ni con `doc_edit`, ni crear un documento nuevo con esa línea.
+- no puede agregar ni cambiar una línea `agent:` en ningún documento, de ninguna carpeta, ni con `doc_edit`.
 
-Si lo intenta, Tisty se lo rechaza sin tocar nada. Le dice cómo proponer el cambio, o que te cuente qué cambiaría.
+Si lo intenta, Tisty se lo rechaza sin tocar nada. Siempre le dice cómo seguir: proponer el cambio, proponer algo nuevo, o contarte qué cambiaría.
+
+Nunca aplica ni registra nada, y nunca decide para quién es un archivo: eso lo haces tú en la ficha.
 
 ## Una propuesta de tu agente
 
@@ -637,6 +639,29 @@ Cada botón actúa solo sobre lo que la ficha te mostró.
 Si el agente volvió a escribir mientras mirabas, Tisty te pide revisarla de nuevo.
 Si vuelve a escribir, su cambio va encima de su propia propuesta, así que hay una sola por documento.
 Y mientras una propuesta espera, lo que ya aprobaste sigue llegando a tus agentes.
+
+## Algo nuevo que te propone tu agente
+
+Tu agente también puede proponerte algo nuevo: una regla, una skill, un hook o una memoria.
+Lo hace solo cuando se lo pides. Hasta que lo apruebas, no es un documento: no aparece en Agentes ni llega a ningún archivo.
+
+**Un ejemplo.**
+Le pides a tu agente «crea una skill para abrir un PR».
+
+1. El agente se la propone a Tisty con `doc_create` y su campo `agent`. Tisty la guarda aparte y le responde que quedó esperando por ti.
+2. Abre la carpeta **Agentes**. Arriba aparece **Propuestas nuevas**, con un recuadro morado por cada una: «Un agente (Claude Code) propone crear la skill «abrir-pr»».
+3. Lee cada archivo entero. En **Para quién** eliges a quién es: este equipo o todos tus equipos y, según el tipo, qué agente. El agente solo sugiere; la opción sugerida lo dice.
+4. **Aprobar** crea el documento en Agentes, en la carpeta que corresponde. Queda en espera: no llega a ningún agente hasta que presionas **Aplicar aquí** en cada equipo. **Descartar** la quita y no crea nada.
+
+Lo que puede proponerte:
+
+- **Una regla nueva**, para Claude (`rules/<nombre>.md`) o Copilot (`instructions/<nombre>.instructions.md`) de este equipo. Codex y Gemini leen un solo archivo de reglas, así que ahí te propone el cambio a ese archivo.
+- **Una skill**, con su `SKILL.md` y sus archivos, para todos tus equipos o solo este.
+- **Un hook**: el script, cuándo corre, con qué herramientas, para qué agentes y cuántos segundos como máximo. La ficha muestra eso destacado, arriba del script. Aprobarlo no corre nada: corre solo donde lo registres.
+- **Una memoria** de este equipo. Para Claude, Copilot o Gemini, Tisty la escribe en un archivo suyo que el agente lee (`tisty-memory.md`). Codex y DeepSeek Harness leen un solo `AGENTS.md`: ahí la memoria llega como un cambio propuesto a ese documento, en una sección marcada y dentro de 32 KiB. Nunca va a la memoria que el agente maneja solo.
+
+Si ya hay un documento con el mismo destino, Tisty le pide al agente que te proponga el cambio sobre ese documento.
+Si en este equipo ya existe ese archivo y nunca lo trajiste, la ficha te lo dice y no deja aprobar: tráelo primero o elige otro **Para quién**.
 
 ## Más en la ayuda
 

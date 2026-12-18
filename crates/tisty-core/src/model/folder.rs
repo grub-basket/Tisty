@@ -108,6 +108,16 @@ pub struct Proposed {
     pub via: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Drafted {
+    pub made: crate::event::DraftMade,
+    pub print: String,
+    pub at: jiff::Timestamp,
+    pub by: crate::event::DeviceId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+}
+
 /// The proposal an approved text came from: shown while the approved text is still `print`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Came {

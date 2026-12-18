@@ -253,7 +253,7 @@ fn doc_tools() -> Vec<Value> {
             "name": "doc_create",
             "title": "Create a new document",
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
-            "description": "Create a doc for lasting reference (tasks use `task_create`); search first with `workspace_search` and update an existing subject in place. The first line is the title; `#tags` on their own line tag it; a leading `---` block sets properties. Refused if a doc shares the subject, unless `anyway`. Returns its ID, folder, `print` and a link for the person.",
+            "description": "Create a doc for lasting reference (tasks use `task_create`); search first with `workspace_search` and update an existing subject in place. The first line is the title; `#tags` on their own line tag it; a leading `---` block sets properties. Refused if a doc shares the subject, unless `anyway`. With `agent`, it proposes instead a new assistant's file for Agents (a rule, skill, hook or memory), `body` its text byte for byte: it waits for the person to choose for whom, approve and apply it, and no file is written before. Returns its ID, folder, `print` and a link for the person, or the proposal's id.",
             "inputSchema": shaped(json!({
                 "properties": {
                     "body": { "type": "string", "description": "Whole Markdown doc, title first (<=64,000 chars)" },
@@ -261,7 +261,21 @@ fn doc_tools() -> Vec<Value> {
                     "page_of": { "type": "string", "description": "Parent doc ID" },
                     "translation_of": { "type": "string", "description": "Doc ID this translates" },
                     "lang": { "type": "string", "description": "BCP-47 tag" },
-                    "anyway": { "type": "boolean", "description": "Create it even though a doc already has this subject" }
+                    "anyway": { "type": "boolean", "description": "Create it even though a doc already has this subject" },
+                    "agent": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Propose a new assistant's file instead, with only `body`: what the person asked for, never on your own",
+                        "properties": {
+                            "kind": { "type": "string", "enum": ["rule", "skill", "hook", "memory"], "description": "rule or memory: one assistant here; skill, hook: global or here" },
+                            "name": { "type": "string", "description": "Rule or skill: lowercase, digits, `-`; hook: its file name, .ps1/.sh/.py/.js; memory: none" },
+                            "for": { "type": "string", "enum": ["here", "global"], "description": "Your suggestion; the person chooses" },
+                            "assistant": { "type": "string", "description": "rule: claude, copilot; memory: claude, copilot, gemini, codex, dsh; skill: global, claude, codex" },
+                            "files": { "type": "array", "items": { "type": "object", "properties": { "path": { "type": "string", "description": "Path inside the skill's folder, as `scripts/run.sh`" }, "content": { "type": "string", "description": "The file's whole text" } }, "required": ["path", "content"] }, "description": "A skill's files besides SKILL.md (in `body`)" },
+                            "hook": { "type": "object", "properties": { "event": { "type": "string", "enum": ["start", "prompt", "before-tool", "after-tool", "stop"], "description": "When it runs" }, "tools": { "type": "string", "enum": ["any", "shell", "write", "mcp"], "description": "Which tools it runs around" }, "timeout": { "type": "integer", "description": "Seconds, 1 to 600" }, "agents": { "type": "array", "items": { "type": "string" }, "description": "The assistants it runs for" } }, "required": ["event", "tools", "timeout", "agents"], "description": "When a hook runs: tools only on before-tool or after-tool; timeout 1-600 s" }
+                        },
+                        "required": ["kind", "for"]
+                    }
                 },
                 "required": ["body"]
             }))

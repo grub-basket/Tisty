@@ -94,9 +94,13 @@ An agent reads them like any document, with `workspace_search`, `workspace_read`
 - **`doc_edit` (`rewrite`, `patch` and `append`)** on one of them does not write it.
   - It keeps the change apart, as a proposal, and the answer says so.
   - You approve or discard it on its card ([[A proposal from your agent|AGENTS-Folder#a-proposal-from-your-agent]]).
-  - On a memory, not even that: it is refused.
+  - On the agent's own memory, not even that: it is refused.
+- **`doc_create` with `agent`** proposes something new: a rule, a skill with its files, a hook or a memory, with the file's text in `body`.
+  - It is no document until you approve it: it waits under **New proposals** in the Agents folder ([[Something new your agent proposes|AGENTS-Folder#something-new-your-agent-proposes]]).
+  - The agent only suggests whom it is for (`for`, `assistant`); you choose on the card, and Tisty builds the `agent:` line from your choice.
+  - `workspace_read` with the proposal's id returns it with `approved: false` and `read_as`.
 - **`workspace_read`** of a document with a proposal brings `proposal`, with `approved: false`, so the agent knows what it reads is not what reaches your agents.
-- **Every other tool that names them is refused**, touching nothing. These are the ones: `doc_create` inside `AGENTS`, `doc_edit` (`compact`, `restore`), `doc_edit_table`, `doc_organize` (including `create_folder` inside `AGENTS` or named `AGENTS`), `doc_annotate` (every action: `archive`, `unarchive`, `flag`, `unflag`, `summarize`), and `file_transfer` (`attach`, `import_doc`). It holds the same when the document comes through `doc`, `docs`, `parent`, `page_of`, `translation_of`, `after`, `before`, `order`, `instead`, `of`, `folder`, or `inside`.
+- **Every other tool that names them is refused**, touching nothing. These are the ones: `doc_create` inside `AGENTS` (without `agent`), `doc_edit` (`compact`, `restore`), `doc_edit_table`, `doc_organize` (including `create_folder` inside `AGENTS` or named `AGENTS`), `doc_annotate` (every action: `archive`, `unarchive`, `flag`, `unflag`, `summarize`), and `file_transfer` (`attach`, `import_doc`). It holds the same when the document comes through `doc`, `docs`, `parent`, `page_of`, `translation_of`, `after`, `before`, `order`, `instead`, `of`, `folder`, or `inside`.
 - **The `agent:` line**, the one that says which file a rule goes to, is never set or changed by an agent, in any document of any folder.
 - **A document of another of your computers** the agent reads as data.
   - The `workspace_read` answer carries `of_computer`, which computer it belongs to.
@@ -104,7 +108,7 @@ An agent reads them like any document, with `workspace_search`, `workspace_read`
   - It cannot propose on it. On this computer's documents it proposes as always.
   - There is no new tool.
 
-The refusal tells it what it can do instead: propose the change or tell you what it would change.
+The refusal always tells it how to go on: propose the change, propose something new, or tell you what it would change. No tool applies, registers or chooses whom a file is for.
 
 ## A document's earlier versions
 
