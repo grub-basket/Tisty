@@ -48,7 +48,10 @@ fn a_valid_manifest_parses() {
         manifest.permissions[1].reach,
         Reach::Hosts(vec!["a.com".to_owned(), "b.com".to_owned()])
     );
-    assert_eq!(manifest.permissions[2].reach, Reach::Event("docs"));
+    assert_eq!(
+        manifest.permissions[2].reach,
+        Reach::Event("docs".to_owned())
+    );
 }
 
 #[test]

@@ -1,9 +1,14 @@
 pub mod api;
+pub mod health;
+pub mod install;
 pub mod manifest;
 pub mod package;
 pub mod permission;
+pub mod record;
+pub mod safe;
 pub mod theme;
 pub mod trust;
+pub mod update;
 
 use semver::Version;
 use tisty_share_proto::identity::Revocation;
@@ -77,6 +82,21 @@ pub enum Refusal {
         text: &'static str,
         surface: &'static str,
     },
+    #[error("{0} is risky or critical and its warning was not accepted")]
+    WarningUnread(String),
+    #[error("{0} is installed already: it changes through an update")]
+    AlreadyInstalled(String),
+    #[error("{0} was not declared as an optional permission within the ceiling")]
+    NotOffered(String),
+    #[error("the update is for {0}, not for the plugin installed")]
+    OtherPlugin(String),
+    #[error("the update's version {0} is not newer than the one installed")]
+    NotNewer(String),
+    #[error("the update comes from {incoming:?}, below the {installed:?} it was installed from")]
+    LowerProvenance {
+        installed: Provenance,
+        incoming: Provenance,
+    },
     #[error("{file} does not hold: {fault:?}")]
     Seal {
         file: &'static str,
@@ -94,6 +114,7 @@ pub enum Refusal {
 pub struct Admission {
     manifest: Manifest,
     provenance: Provenance,
+    print: String,
     offered: Vec<Permission>,
     withheld: Vec<Permission>,
 }
@@ -105,6 +126,18 @@ impl Admission {
 
     pub fn provenance(&self) -> Provenance {
         self.provenance
+    }
+
+    pub fn print(&self) -> &str {
+        &self.print
+    }
+
+    pub fn offered(&self) -> &[Permission] {
+        &self.offered
+    }
+
+    pub fn is_official(&self) -> bool {
+        RESERVED_IDS.contains(&self.manifest.id.as_str()) && self.provenance >= Provenance::Reviewed
     }
 
     pub fn required(&self) -> impl Iterator<Item = &Permission> {
@@ -148,6 +181,7 @@ pub fn admit(
     Ok(Admission {
         manifest,
         provenance,
+        print: package.print(),
         offered,
         withheld,
     })

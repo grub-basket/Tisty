@@ -10,13 +10,18 @@ pub fn served(said: &str) -> Result<Version, Refusal> {
     if !api.pre.is_empty() || !api.build.is_empty() {
         return Err(Refusal::ApiUnreadable(said.to_owned()));
     }
-    let Some(&(_, newest_minor)) = SERVED.iter().find(|(major, _)| *major == api.major) else {
-        return Err(Refusal::ApiMajor(api));
+    serves(&api, SERVED)?;
+    Ok(api)
+}
+
+pub fn serves(api: &Version, served: &[(u64, u64)]) -> Result<(), Refusal> {
+    let Some(&(_, newest_minor)) = served.iter().find(|(major, _)| *major == api.major) else {
+        return Err(Refusal::ApiMajor(api.clone()));
     };
     if api.minor > newest_minor {
-        return Err(Refusal::ApiAhead(api));
+        return Err(Refusal::ApiAhead(api.clone()));
     }
-    Ok(api)
+    Ok(())
 }
 
 #[cfg(test)]

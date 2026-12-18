@@ -1,0 +1,88 @@
+use semver::Version;
+use serde::{Deserialize, Serialize};
+
+use crate::manifest::{Permission, Reach};
+use crate::permission::rule_of;
+use crate::trust::Provenance;
+use crate::{RESERVED_IDS, Refusal, api};
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Grant {
+    pub id: String,
+    pub required: bool,
+    pub reach: Reach,
+}
+
+impl Grant {
+    pub fn of(permission: &Permission) -> Self {
+        Self {
+            id: permission.rule.id.to_owned(),
+            required: permission.required,
+            reach: permission.reach.clone(),
+        }
+    }
+
+    pub fn same_reach(&self, other: &Self) -> bool {
+        self.id == other.id && self.reach == other.reach
+    }
+}
+
+// Kept as text, so a plugin whose api or permissions Tisty stopped knowing still has a name to warn with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Installed {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub api: String,
+    pub print: String,
+    pub provenance: Provenance,
+    pub declared: Vec<Grant>,
+    pub granted: Vec<Grant>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Standing {
+    Ready,
+    Disabled(Refusal),
+}
+
+impl Installed {
+    pub fn is_official(&self) -> bool {
+        RESERVED_IDS.contains(&self.id.as_str()) && self.provenance >= Provenance::Reviewed
+    }
+
+    pub fn standing(&self, served: &[(u64, u64)]) -> Standing {
+        let Ok(api) = Version::parse(&self.api) else {
+            return Standing::Disabled(Refusal::ApiUnreadable(self.api.clone()));
+        };
+        match api::serves(&api, served) {
+            Ok(()) => Standing::Ready,
+            Err(why) => Standing::Disabled(why),
+        }
+    }
+
+    pub fn has_granted(&self, grant: &Grant) -> bool {
+        self.granted.iter().any(|one| one.same_reach(grant))
+    }
+
+    pub fn has_declared(&self, grant: &Grant) -> bool {
+        self.declared.iter().any(|one| one.same_reach(grant))
+    }
+
+    pub fn off(&self) -> Vec<&Grant> {
+        self.declared
+            .iter()
+            .filter(|one| !one.required && !self.has_granted(one) && self.within_ceiling(one))
+            .collect()
+    }
+
+    pub fn within_ceiling(&self, grant: &Grant) -> bool {
+        rule_of(&grant.id).is_some_and(|rule| self.provenance.allows(rule))
+    }
+}
+
+#[cfg(test)]
+#[path = "record_test.rs"]
+mod tests;

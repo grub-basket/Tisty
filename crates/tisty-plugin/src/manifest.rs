@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use semver::Version;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::api;
@@ -32,13 +32,14 @@ pub struct Permission {
     pub reach: Reach,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Reach {
     Everything,
     List(String),
     Folder(String),
     Hosts(Vec<String>),
-    Event(&'static str),
+    Event(String),
 }
 
 #[derive(Deserialize)]
@@ -183,7 +184,7 @@ fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
             .on
             .as_deref()
             .and_then(|on| EVENTS.iter().find(|one| **one == on))
-            .map(|on| Reach::Event(on))
+            .map(|on| Reach::Event((*on).to_owned()))
             .ok_or_else(|| unfitting("on")),
     }
 }
