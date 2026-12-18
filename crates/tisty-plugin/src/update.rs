@@ -51,6 +51,7 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
         provenance: incoming.provenance(),
         declared: manifest.permissions.iter().map(Grant::of).collect(),
         granted: kept,
+        guides: incoming.guides().clone(),
     };
     if asks.is_empty() {
         Ok(Update::Ready(record))

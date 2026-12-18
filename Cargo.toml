@@ -26,6 +26,7 @@ tisty-flags = { path = "crates/tisty-flags" }
 tisty-locales = { path = "crates/tisty-locales" }
 tisty-nl = { path = "crates/tisty-nl" }
 tisty-platform = { path = "crates/tisty-platform" }
+tisty-plugin = { path = "crates/tisty-plugin" }
 tisty-share-proto = { path = "crates/tisty-share-proto", default-features = false }
 tisty-sharing = { path = "crates/tisty-sharing" }
 tisty-session = { path = "crates/tisty-session" }

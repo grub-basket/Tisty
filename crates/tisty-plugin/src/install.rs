@@ -58,6 +58,7 @@ pub fn choose(
         provenance: admission.provenance(),
         declared: manifest.permissions.iter().map(Grant::of).collect(),
         granted,
+        guides: admission.guides().clone(),
     }))
 }
 

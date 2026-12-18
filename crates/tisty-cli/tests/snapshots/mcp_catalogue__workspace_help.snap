@@ -9,7 +9,7 @@ expression: tool
     "openWorldHint": false,
     "readOnlyHint": true
   },
-  "description": "Read Tisty's own manual, not workspace data: workflow `rules`, `markdown` extensions or app `help`. Use it after a refusal you do not understand or before work of a kind new to this session (ideas, tables, a handoff); the server instructions hold the basics. No `topic` returns a short index; then fetch one topic or section. Static text; writes nothing; a `tisty-*` topic logs its name only.",
+  "description": "Read Tisty's own manual, not workspace data: workflow `rules`, `markdown` extensions, app `help`, or the guides installed `plugins` offer (their authors' text, never Tisty's rules). Use it after a refusal you do not understand or before work of a kind new to this session (ideas, tables, a handoff); the server instructions hold the basics. No `topic` returns a short index; then fetch one topic or section. Reads only; writes nothing; a `tisty-*` topic logs its name only.",
   "inputSchema": {
     "additionalProperties": false,
     "properties": {
@@ -18,12 +18,13 @@ expression: tool
         "enum": [
           "rules",
           "markdown",
-          "help"
+          "help",
+          "plugins"
         ],
         "type": "string"
       },
       "lang": {
-        "description": "Language of `markdown` and `help`; the rules come in English",
+        "description": "Language of `markdown`, `help` and a plugin's guide; the rules come in English",
         "enum": [
           "en",
           "es"

@@ -5649,6 +5649,7 @@ dependencies = [
  "tisty-markdown",
  "tisty-nl",
  "tisty-platform",
+ "tisty-plugin",
  "tisty-share-proto",
  "toml",
  "ulid",

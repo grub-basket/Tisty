@@ -308,7 +308,7 @@ fn workspace_help(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     // With no `kind`, the rules' index: the one place that names every other.
     let kind = match args.get("kind") {
         None | Some(Value::Null) => "rules",
-        _ => require_enum(args, "kind", &["rules", "markdown", "help"])?,
+        _ => require_enum(args, "kind", &["rules", "markdown", "help", "plugins"])?,
     };
     let clean = Value::Object(map_without(args, &["kind"]));
     match kind {
@@ -320,6 +320,7 @@ fn workspace_help(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         }
         "markdown" => Ok(language(&clean)),
         "help" => Ok(help(&clean)),
+        "plugins" => Ok(super::plugin_guides::plugin_guides(paths, &clean)),
         _ => unreachable!(),
     }
 }

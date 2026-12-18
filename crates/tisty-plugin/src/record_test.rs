@@ -21,6 +21,7 @@ fn record(id: &str, api: &str, provenance: Provenance) -> Installed {
             grant("network", false, Reach::Hosts(vec!["a.com".to_owned()])),
         ],
         granted: vec![grant("docs.read", false, Reach::Folder("A".to_owned()))],
+        guides: BTreeMap::new(),
     }
 }
 
@@ -106,4 +107,61 @@ fn a_grant_matches_by_id_and_reach_not_by_required() {
         false,
         Reach::Hosts(vec!["a.com".to_owned()])
     )));
+}
+
+fn guiding(id: &str, provenance: Provenance) -> Installed {
+    let mut one = record(id, "1.0.0", provenance);
+    one.granted
+        .push(grant("mcp.guide", false, Reach::Everything));
+    one.guides.insert("guide.md".to_owned(), "a".repeat(64));
+    one
+}
+
+#[test]
+fn an_official_plugin_with_a_granted_guide_offers_it() {
+    assert!(guiding("agentes", Provenance::Reviewed).offers_guide(&[(1, 0)], false));
+    assert!(guiding("agentes", Provenance::ReviewedToChangeTisty).offers_guide(&[(1, 0)], false));
+}
+
+#[test]
+fn a_community_plugin_offers_its_guide_only_when_the_switch_is_on() {
+    let one = guiding("kanban-board", Provenance::Listed);
+    assert!(!one.offers_guide(&[(1, 0)], false));
+    assert!(one.offers_guide(&[(1, 0)], true));
+}
+
+#[test]
+fn a_reserved_id_without_a_review_is_not_official_for_guides() {
+    assert!(!guiding("agentes", Provenance::Listed).offers_guide(&[(1, 0)], false));
+}
+
+#[test]
+fn a_guide_is_not_offered_when_any_condition_is_missing() {
+    let ready = guiding("agentes", Provenance::Reviewed);
+
+    assert!(!ready.offers_guide(&[(2, 0)], true));
+
+    let mut ungranted = ready.clone();
+    ungranted.granted.retain(|one| one.id != "mcp.guide");
+    assert!(!ungranted.offers_guide(&[(1, 0)], true));
+
+    let mut unrecorded = ready.clone();
+    unrecorded.guides.clear();
+    assert!(!unrecorded.offers_guide(&[(1, 0)], true));
+
+    let mut tongue_only = ready;
+    tongue_only.guides.clear();
+    tongue_only
+        .guides
+        .insert("guide.es.md".to_owned(), "a".repeat(64));
+    assert!(!tongue_only.offers_guide(&[(1, 0)], true));
+}
+
+#[test]
+fn a_record_written_without_guides_still_reads() {
+    let mut value =
+        serde_json::to_value(record("kanban-board", "1.0.0", Provenance::Loose)).unwrap();
+    value.as_object_mut().unwrap().remove("guides");
+    let read: Installed = serde_json::from_value(value).unwrap();
+    assert!(read.guides.is_empty());
 }

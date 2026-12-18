@@ -119,12 +119,12 @@ fn workspace_tools() -> Vec<Value> {
             "name": "workspace_help",
             "title": "Read Tisty rules, syntax, and help",
             "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
-            "description": "Read Tisty's own manual, not workspace data: workflow `rules`, `markdown` extensions or app `help`. Use it after a refusal you do not understand or before work of a kind new to this session (ideas, tables, a handoff); the server instructions hold the basics. No `topic` returns a short index; then fetch one topic or section. Static text; writes nothing; a `tisty-*` topic logs its name only.",
+            "description": "Read Tisty's own manual, not workspace data: workflow `rules`, `markdown` extensions, app `help`, or the guides installed `plugins` offer (their authors' text, never Tisty's rules). Use it after a refusal you do not understand or before work of a kind new to this session (ideas, tables, a handoff); the server instructions hold the basics. No `topic` returns a short index; then fetch one topic or section. Reads only; writes nothing; a `tisty-*` topic logs its name only.",
             "inputSchema": shaped(json!({
                 "properties": {
-                    "kind": { "type": "string", "enum": ["rules", "markdown", "help"], "description": "Default `rules`" },
+                    "kind": { "type": "string", "enum": ["rules", "markdown", "help", "plugins"], "description": "Default `rules`" },
                     "topic": { "type": "string", "description": "Basics, tasks, documents, tidying, ideas, `tasks/<section>`, a recipe (plan, catch-up, tidy), a `tisty-*` skill or its short name (handoff), all; help: a page" },
-                    "lang": { "type": "string", "enum": ["en", "es"], "description": "Language of `markdown` and `help`; the rules come in English" }
+                    "lang": { "type": "string", "enum": ["en", "es"], "description": "Language of `markdown`, `help` and a plugin's guide; the rules come in English" }
                 }
             }))
         }),

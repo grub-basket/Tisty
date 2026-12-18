@@ -53,6 +53,7 @@ mod owning;
 mod papers;
 mod placed;
 mod placing;
+mod plugin_guides;
 mod pressing;
 mod prompts;
 mod proposing;

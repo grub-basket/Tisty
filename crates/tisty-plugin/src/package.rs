@@ -16,6 +16,7 @@ pub struct Package {
     manifest: Vec<u8>,
     review: Option<Vec<u8>>,
     listing: Option<Vec<u8>>,
+    guides: BTreeMap<String, Vec<u8>>,
 }
 
 impl Package {
@@ -27,7 +28,12 @@ impl Package {
             .iter()
             .map(|(path, bytes)| (path.clone(), sha256(bytes)))
             .collect();
-        Self::from_parts(files, manifest, review, listing)
+        let mut package = Self::from_parts(files, manifest, review, listing)?;
+        package.guides = contents
+            .into_iter()
+            .filter(|(path, _)| crate::guide::is_guide(path))
+            .collect();
+        Ok(package)
     }
 
     // For an installer that hashed each file as it read it: the manifest is checked against its own entry.
@@ -60,6 +66,7 @@ impl Package {
             manifest,
             review,
             listing,
+            guides: BTreeMap::new(),
         })
     }
 
@@ -77,6 +84,10 @@ impl Package {
 
     pub fn listing(&self) -> Option<&[u8]> {
         self.listing.as_deref()
+    }
+
+    pub fn guides(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.guides
     }
 
     pub fn print(&self) -> String {

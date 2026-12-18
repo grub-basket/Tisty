@@ -206,7 +206,7 @@ fn hosts(rule: &'static Rule, said: &[String]) -> Result<Reach, Refusal> {
 }
 
 // The id names its folder in `cache/addons/` and its origin in the `tisty-plugin` scheme.
-fn id_well_formed(id: &str) -> bool {
+pub fn id_well_formed(id: &str) -> bool {
     (3..=LONGEST_ID).contains(&id.len())
         && id.starts_with(|c: char| c.is_ascii_lowercase())
         && !id.ends_with('-')
@@ -226,7 +226,7 @@ fn text_well_formed(said: &str, longest: usize) -> bool {
 }
 
 // Shown in the install dialog: text that hides or reorders itself could pass for another plugin.
-fn hidden_or_reordering(c: char) -> bool {
+pub(crate) fn hidden_or_reordering(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 

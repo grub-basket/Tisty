@@ -18,6 +18,7 @@ path = "src/main.rs"
 tisty-core.workspace = true
 tisty-carrier.workspace = true
 tisty-platform.workspace = true
+tisty-plugin.workspace = true
 tisty-help = { workspace = true }
 # Without these, a document read `as` markdown would carry `[[names]]` and `:::details` no other tool reads.
 tisty-markdown = { workspace = true, features = ["refs", "details", "tables"] }

@@ -310,3 +310,183 @@ fn an_official_id_is_admitted_only_with_a_review() {
         );
     }
 }
+
+fn guided(id: &str, permissions: &str, extra: &[(&str, &[u8])], seal: Seal) -> Package {
+    let mut all = contents(id, permissions);
+    for (path, bytes) in extra {
+        all.insert((*path).to_owned(), bytes.to_vec());
+    }
+    let bare = Package::from_contents(all.clone()).unwrap();
+    let manifest = manifest::read(bare.manifest()).unwrap();
+    let at = Timestamp::from_second(1_000).unwrap();
+    match seal {
+        Seal::Listing => {
+            let certificate = root(5).certify(&share().public(), at);
+            let sealed = listed(&share(), &certificate, &manifest, &bare).unwrap();
+            all.insert(LISTING.to_owned(), serde_json::to_vec(&sealed).unwrap());
+        }
+        Seal::Review(level) => {
+            let certificate = root(1).certify(&share().public(), at);
+            let sealed = reviewed(&share(), &certificate, level, &manifest, &bare).unwrap();
+            all.insert(REVIEW.to_owned(), serde_json::to_vec(&sealed).unwrap());
+        }
+        _ => {}
+    }
+    Package::from_contents(all).unwrap()
+}
+
+fn admitted_guided(
+    id: &str,
+    permissions: &[String],
+    extra: &[(&str, &[u8])],
+    seal: Seal,
+) -> Result<Admission, Refusal> {
+    let package = guided(id, &permissions.join(","), extra, seal);
+    let (maker, directory) = (root(1).person().shown(), root(5).person().shown());
+    admit(
+        &package,
+        Roots {
+            maker: &maker,
+            directory: &directory,
+        },
+        &[],
+    )
+}
+
+fn bad_guide(file: &str, why: &'static str) -> Refusal {
+    Refusal::BadGuide {
+        file: file.to_owned(),
+        why,
+    }
+}
+
+#[test]
+fn asking_for_a_guide_without_a_guide_md_is_refused() {
+    assert_eq!(
+        admitted_guided(
+            "kanban-board",
+            &[one("mcp.guide", false)],
+            &[],
+            Seal::Listing
+        )
+        .map(|one| one.provenance()),
+        Err(Refusal::GuideMissing)
+    );
+}
+
+#[test]
+fn a_guide_md_without_asking_for_mcp_guide_is_refused() {
+    assert_eq!(
+        admitted_guided(
+            "kanban-board",
+            &[],
+            &[("guide.md", b"# Hi".as_slice())],
+            Seal::Listing
+        )
+        .map(|one| one.provenance()),
+        Err(Refusal::GuideUnasked)
+    );
+}
+
+#[test]
+fn only_a_tongue_guide_with_mcp_guide_is_missing_the_base_guide() {
+    assert_eq!(
+        admitted_guided(
+            "kanban-board",
+            &[one("mcp.guide", false)],
+            &[("guide.es.md", b"# Hola".as_slice())],
+            Seal::Listing
+        )
+        .map(|one| one.provenance()),
+        Err(Refusal::GuideMissing)
+    );
+}
+
+#[test]
+fn a_guide_with_a_hidden_character_is_refused() {
+    assert_eq!(
+        admitted_guided(
+            "kanban-board",
+            &[one("mcp.guide", false)],
+            &[("guide.md", "a\u{202e}b".as_bytes())],
+            Seal::Listing
+        )
+        .map(|one| one.provenance()),
+        Err(bad_guide("guide.md", "control or hidden characters"))
+    );
+}
+
+#[test]
+fn a_good_guide_is_kept_with_its_print_and_so_is_a_tongue_one() {
+    let admission = admitted_guided(
+        "kanban-board",
+        &[one("mcp.guide", false)],
+        &[
+            ("guide.md", b"# Hi".as_slice()),
+            ("guide.es.md", b"# Hola".as_slice()),
+        ],
+        Seal::Listing,
+    )
+    .unwrap();
+
+    let mut want = BTreeMap::new();
+    want.insert("guide.md".to_owned(), crate::package::sha256(b"# Hi"));
+    want.insert("guide.es.md".to_owned(), crate::package::sha256(b"# Hola"));
+    assert_eq!(admission.guides(), &want);
+}
+
+#[test]
+fn a_plugin_without_a_guide_holds_none() {
+    assert!(admitted(&[], Seal::None).unwrap().guides().is_empty());
+}
+
+#[test]
+fn mcp_guide_is_risky_so_a_loose_plugin_may_not_require_it_and_a_listed_one_may() {
+    let extra = [("guide.md", b"# Hi".as_slice())];
+    assert_eq!(
+        admitted_guided(
+            "kanban-board",
+            &[one("mcp.guide", true)],
+            &extra,
+            Seal::None
+        )
+        .map(|one| one.provenance()),
+        Err(over("mcp.guide", Class::Risky, Provenance::Loose))
+    );
+    assert_eq!(
+        admitted_guided(
+            "kanban-board",
+            &[one("mcp.guide", true)],
+            &extra,
+            Seal::Listing
+        )
+        .map(|one| one.provenance()),
+        Ok(Provenance::Listed)
+    );
+}
+
+#[test]
+fn a_package_built_from_parts_cannot_carry_a_guide() {
+    let manifest = manifest_bytes("kanban-board", &one("mcp.guide", false));
+    let mut files = BTreeMap::new();
+    files.insert(
+        "manifest.json".to_owned(),
+        crate::package::sha256(&manifest),
+    );
+    files.insert("guide.md".to_owned(), crate::package::sha256(b"# Hi"));
+    let package = Package::from_parts(files, manifest, None, None).unwrap();
+    let (maker, directory) = (root(1).person().shown(), root(5).person().shown());
+
+    assert_eq!(
+        admit(
+            &package,
+            Roots {
+                maker: &maker,
+                directory: &directory,
+            },
+            &[],
+        )
+        .map(|one| one.provenance()),
+        Err(bad_guide("guide.md", "not read with the package"))
+    );
+}

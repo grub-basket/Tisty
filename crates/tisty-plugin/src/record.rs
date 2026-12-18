@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
@@ -5,6 +7,11 @@ use crate::manifest::{Permission, Reach};
 use crate::permission::rule_of;
 use crate::trust::Provenance;
 use crate::{RESERVED_IDS, Refusal, api};
+
+// Under the cache: each package in `addons/<id>/`, and what the person approved apart, in `addon-records/<id>.json`,
+// so a package never brings its own approval.
+pub const PACKAGES: &str = "addons";
+pub const RECORDS: &str = "addon-records";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -40,6 +47,8 @@ pub struct Installed {
     pub provenance: Provenance,
     pub declared: Vec<Grant>,
     pub granted: Vec<Grant>,
+    #[serde(default)]
+    pub guides: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,6 +70,16 @@ impl Installed {
             Ok(()) => Standing::Ready,
             Err(why) => Standing::Disabled(why),
         }
+    }
+
+    pub fn offers_guide(&self, served: &[(u64, u64)], community_on: bool) -> bool {
+        self.standing(served) == Standing::Ready
+            && (self.is_official() || community_on)
+            && self
+                .granted
+                .iter()
+                .any(|one| one.id == crate::guide::PERMISSION)
+            && self.guides.contains_key(crate::guide::GUIDE)
     }
 
     pub fn has_granted(&self, grant: &Grant) -> bool {
