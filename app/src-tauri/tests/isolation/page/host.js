@@ -36,7 +36,14 @@ function finish() {
   if (finished) return
   finished = true
   const missing = Object.keys(frames).filter((name) => !(name in heard))
-  window.__TAURI_INTERNALS__.invoke('probe_done', { report: { frames: heard, missing, busyGap, busyEnded } })
+  window.__TAURI_INTERNALS__.invoke('probe_done', { report: {
+      frames: heard,
+      missing,
+      busyGap,
+      busyEnded,
+      windowRtc: typeof RTCPeerConnection,
+    },
+  })
 }
 
 // The longest the window's own clock stood still while a plugin frame spun its thread.

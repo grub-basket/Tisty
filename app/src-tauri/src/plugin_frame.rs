@@ -8,6 +8,7 @@ pub const SCHEME: &str = "tisty-plugin";
 pub const ORIGIN: &str = "http://tisty-plugin.localhost";
 
 const LONGEST_ID: usize = 40;
+const SEAL: &str = include_str!("plugin_seal.js");
 const LONGEST_PATH: usize = 512;
 
 #[derive(Default)]
@@ -58,7 +59,7 @@ pub fn id_well_formed(id: &str) -> bool {
 pub fn policy(id: &str) -> String {
     let own = format!("{ORIGIN}/{id}/");
     format!(
-        "default-src 'none'; script-src {own} 'wasm-unsafe-eval'; worker-src blob:; style-src {own} 'unsafe-inline'; img-src {own} data: blob:; font-src {own}; media-src {own} blob:; connect-src {own}; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; sandbox allow-scripts"
+        "default-src 'none'; script-src {own} 'wasm-unsafe-eval'; worker-src blob:; style-src {own} 'unsafe-inline'; img-src {own} data: blob:; font-src {own}; media-src {own} blob:; connect-src {own}; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; webrtc 'block'; sandbox allow-scripts"
     )
 }
 
@@ -158,6 +159,13 @@ pub fn serve(live: &Live, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         .unwrap_or_else(|_| refused(StatusCode::INTERNAL_SERVER_ERROR))
 }
 
+// connect-src does not govern WebRTC, so a plugin's frames, and any frame they make, never get its constructors.
+pub fn sealing<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("plugin-seal")
+        .js_init_script_on_all_frames(SEAL)
+        .build()
+}
+
 pub fn served<R: tauri::Runtime>(building: tauri::Builder<R>) -> tauri::Builder<R> {
     use crate::platform::{Current, PluginFrames};
     use tauri::Manager;
@@ -165,6 +173,7 @@ pub fn served<R: tauri::Runtime>(building: tauri::Builder<R>) -> tauri::Builder<
         return building;
     }
     building
+        .plugin(sealing())
         .manage(Live::default())
         .register_asynchronous_uri_scheme_protocol(SCHEME, |context, request, responder| {
             let app = context.app_handle().clone();

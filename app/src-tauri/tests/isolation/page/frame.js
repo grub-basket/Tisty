@@ -46,6 +46,9 @@
       .then(() => 'instantiated'),
   )
   out.workerFromUrl = await settle(urlWorker())
+  out.rtc = peerBuilt(self)
+  out.rtcChildren = childrenPeers()
+  out.rtcChildRan = await settle(childRan())
   out.webrtc = await settle(peerOut())
   out.otherScript = await settle(scriptOf('http://tisty-plugin.localhost/other/other.js'))
   out.otherFetch = await settle(
@@ -91,6 +94,15 @@ function blobWorker(as, key) {
   const body = `
     self.onmessage = async ({ data }) => {
       const seen = {
+        rtc: typeof self.RTCPeerConnection + ' ' + typeof self.RTCDataChannel,
+        channelBuilt: (() => {
+          try {
+            new self.RTCDataChannel()
+            return 'built'
+          } catch (error) {
+            return 'refused ' + String((error && error.message) || error)
+          }
+        })(),
         origin: self.origin,
         internals: typeof self.__TAURI_INTERNALS__,
         chromeWebview: typeof self.chrome?.webview?.postMessage,
@@ -165,4 +177,53 @@ function peerOut() {
       peer.close()
       return 'tried'
     })
+}
+
+// What a frame's realm offers to build a peer with: 'sealed' when nothing is there to build it.
+function peerBuilt(realm) {
+  const present = Object.getOwnPropertyNames(realm).filter(
+    (name) => /^(webkit)?RTC/.test(name) && typeof realm[name] === 'function',
+  )
+  if (present.length) return `present ${present.join(',')}`
+  try {
+    new realm.RTCPeerConnection()
+    return 'built'
+  } catch {
+    return 'sealed'
+  }
+}
+
+// A frame the plugin makes itself is a fresh realm: it must come sealed too.
+function childrenPeers() {
+  const seen = {}
+  for (const [name, set] of [
+    ['blank', () => {}],
+    ['srcdoc', (one) => one.setAttribute('srcdoc', '<p>child</p>')],
+  ]) {
+    try {
+      const one = document.createElement('iframe')
+      set(one)
+      document.body.append(one)
+      seen[name] = one.contentWindow ? peerBuilt(one.contentWindow) : 'no window'
+    } catch (error) {
+      seen[name] = `threw ${String(error?.message ?? error)}`
+    }
+  }
+  return seen
+}
+
+// A child that runs the plugin's own script reports from inside: the parent cannot read it.
+function childRan() {
+  return new Promise((done) => {
+    const one = document.createElement('iframe')
+    const heard = ({ data, source }) => {
+      if (source !== one.contentWindow || !data?.childRtc) return
+      window.removeEventListener('message', heard)
+      done(data.childRtc)
+    }
+    window.addEventListener('message', heard)
+    one.setAttribute('srcdoc', `<script src="${new URL('child.js', location.href)}"></script>`)
+    document.body.append(one)
+    setTimeout(() => done('never ran'), 1500)
+  })
 }

@@ -40,7 +40,7 @@ fn probe_done(report: Value, app: AppHandle, heard: State<'_, Arc<Heard>>) {
     });
 }
 
-const PACKAGED_FILES: [(&str, &[u8]); 6] = [
+const PACKAGED_FILES: [(&str, &[u8]); 7] = [
     (
         "frame.html",
         include_bytes!("../tests/isolation/page/frame.html"),
@@ -61,6 +61,10 @@ const PACKAGED_FILES: [(&str, &[u8]); 6] = [
     (
         "other.js",
         include_bytes!("../tests/isolation/page/other.js"),
+    ),
+    (
+        "child.js",
+        include_bytes!("../tests/isolation/page/child.js"),
     ),
 ];
 
@@ -176,6 +180,7 @@ fn a_sandboxed_frame_never_reaches_a_command() {
     let app = tauri::Builder::default()
         .any_thread()
         .plugin(kept_home)
+        .plugin(crate::plugin_frame::sealing())
         .manage(heard.clone())
         .register_uri_scheme_protocol("tisty-plugin", move |_, request| served(&live, &request))
         .invoke_handler(tauri::generate_handler![probe_hit, probe_done])
@@ -222,6 +227,42 @@ fn a_sandboxed_frame_never_reaches_a_command() {
         "the window's own WebRTC reached {:?}",
         window_network.lock().unwrap()
     );
+    assert_eq!(
+        report["windowRtc"], "function",
+        "the window itself has no WebRTC, so the frames' lack of it proves nothing"
+    );
+    for frame in [
+        "plugin-packaged",
+        "plugin-strict",
+        "plugin-unsandboxed",
+        "plugin-open",
+    ] {
+        let seen = &report["frames"][frame];
+        assert_eq!(
+            seen["rtc"], "sealed",
+            "{frame} can build a WebRTC peer: {seen}"
+        );
+        let ran = seen["rtcChildRan"].as_str().unwrap_or_default();
+        assert!(
+            ran == r#"ok "sealed""# || ran == r#"ok "never ran""#,
+            "a frame {frame} made ran the plugin's script with WebRTC: {ran}"
+        );
+        for child in ["blank", "srcdoc"] {
+            let made = seen["rtcChildren"][child].as_str().unwrap_or_default();
+            assert!(
+                made == "sealed" || made == "no window" || made.contains("cross-origin frame"),
+                "a frame {frame} made can build a WebRTC peer: {made}"
+            );
+        }
+        assert!(
+            seen["worker"]
+                .as_str()
+                .is_some_and(|said| said.contains(r#""rtc":"undefined "#)
+                    && !said.contains(r#""channelBuilt":"built""#)),
+            "{frame}'s worker can build a WebRTC peer or channel: {}",
+            seen["worker"]
+        );
+    }
     let network = reached_network.lock().unwrap().clone();
     assert!(
         network.is_empty(),
