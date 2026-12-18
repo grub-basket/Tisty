@@ -23,6 +23,8 @@ const SIGNED_ASKED: &str = "folio-limits-signed-asked";
 const PRESSED_EVERY: Duration = Duration::from_secs(60);
 const NOTE_AT_MOST: usize = 400;
 const NOTE_LINES_AT_MOST: usize = 6;
+const FLOOR: &[u8] = include_bytes!("folio_signed/limits.json");
+const FLOOR_SIGNATURE: &str = include_str!("folio_signed/limits.json.minisig");
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct FolioLimits {
@@ -152,17 +154,28 @@ pub fn kept(home: &Path) -> Option<FolioLimits> {
     policy::kept_at(&home.join(KEPT))
 }
 
+pub fn floor() -> FolioLimits {
+    read_under(FLOOR, FLOOR_SIGNATURE, &KEYS).unwrap_or_default()
+}
+
+// Until Folio's own arrive, the signed ones this Tisty was built with rule every upload.
+pub fn in_force(home: &Path) -> FolioLimits {
+    let floor = floor();
+    kept(home)
+        .filter(|one| one.serial >= floor.serial)
+        .unwrap_or(floor)
+}
+
 pub fn accepted(home: &Path, said: &[u8], signature: &str) -> Result<FolioLimits, Refused> {
     let limits = read_under(said, signature, &KEYS)?;
-    if let Some(kept) = kept(home)
-        && limits.serial < kept.serial
-    {
+    let held = kept(home).map_or(0, |one| one.serial).max(floor().serial);
+    if limits.serial < held {
         return Err(Refused::Behind {
-            kept: kept.serial,
+            kept: held,
             said: limits.serial,
         });
     }
-    // These limits only warn, and Folio applies its own, so a disk that will not keep them costs nothing here.
+    // A disk that will not keep them leaves the floor in force, and Folio still holds to its own.
     if let Ok(bytes) = serde_json::to_vec(&limits) {
         let _ = std::fs::create_dir_all(home);
         let _ = tisty_core::store::write_atomic(&home.join(KEPT), &bytes);

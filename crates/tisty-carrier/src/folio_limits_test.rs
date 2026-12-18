@@ -3,8 +3,8 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     ASKED, ASKED_EVERY, FolioLimits, FolioMaker, FolioNote, KEPT, LIMITS_URL, NOTE_AT_MOST,
-    NOTE_LINES_AT_MOST, SIGNATURE_KEPT, SIGNATURE_URL, SIGNED_KEPT, SharingNow, accepted, heed,
-    heed_now, kept, maker_root, read_under, sharing_now, uploads_halted,
+    NOTE_LINES_AT_MOST, SIGNATURE_KEPT, SIGNATURE_URL, SIGNED_KEPT, SharingNow, accepted, floor,
+    heed, heed_now, in_force, kept, maker_root, read_under, sharing_now, uploads_halted,
 };
 use crate::policy::{PAUSED_AT_MOST, READ_AT_MOST, Refused};
 
@@ -594,4 +594,43 @@ fn offline_with_no_signed_copy_the_kept_limits_still_answer_and_are_asked_for_on
         1,
         "a minute passes before it is asked for again"
     );
+}
+
+#[test]
+fn the_floor_is_the_signed_file_this_tisty_was_built_with() {
+    let floor = floor();
+    assert_eq!(floor.serial, 2);
+    assert_ne!(floor, FolioLimits::default());
+    assert_eq!(floor.upload_waits_minutes, Some(vec![1, 1, 1, 2, 4, 8, 15]));
+    assert_eq!(floor.shares_at_most, Some(2));
+}
+
+#[test]
+fn without_a_kept_file_the_floor_is_in_force() {
+    let home = tempfile::tempdir().unwrap();
+    assert_eq!(in_force(home.path()), floor());
+}
+
+#[test]
+fn a_kept_file_is_in_force_over_the_floor() {
+    let home = tempfile::tempdir().unwrap();
+    let mine = FolioLimits {
+        serial: 9,
+        shares_at_most: Some(5),
+        ..FolioLimits::default()
+    };
+    std::fs::write(home.path().join(KEPT), serde_json::to_vec(&mine).unwrap()).unwrap();
+    assert_eq!(in_force(home.path()), mine);
+}
+
+#[test]
+fn a_kept_file_below_the_floors_serial_is_not_in_force() {
+    let home = tempfile::tempdir().unwrap();
+    let old = FolioLimits {
+        serial: 1,
+        shares_at_most: Some(50),
+        ..FolioLimits::default()
+    };
+    std::fs::write(home.path().join(KEPT), serde_json::to_vec(&old).unwrap()).unwrap();
+    assert_eq!(in_force(home.path()), floor());
 }

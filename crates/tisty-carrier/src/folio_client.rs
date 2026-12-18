@@ -127,6 +127,8 @@ pub enum Stopped {
     Unreached,
     Garbled,
     Refused(Refused),
+    // Said by this Tisty's own gate before anything left, so nothing Folio holds is to be kept from it.
+    Gated(Refused),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -291,7 +293,7 @@ pub fn fetch_files(door: &dyn Door, id: &str, hash: &str) -> Result<Vec<u8>, Sto
     Ok(answered.body)
 }
 
-pub fn start(door: &dyn Door) -> Result<Start, Stopped> {
+pub(crate) fn start(door: &dyn Door) -> Result<Start, Stopped> {
     let asked = Asked {
         verb: Verb::Post,
         path: "/start".to_owned(),
@@ -306,7 +308,7 @@ pub fn start(door: &dyn Door) -> Result<Start, Stopped> {
     }
 }
 
-pub fn send_version(door: &dyn Door, version: &Version<'_>) -> Result<Stored, Stopped> {
+pub(crate) fn send_version(door: &dyn Door, version: &Version<'_>) -> Result<Stored, Stopped> {
     let mut headers = Vec::new();
     if let Some(hash) = version.files_hash {
         headers.push(("Folio-Files", hash.to_owned()));
@@ -336,7 +338,7 @@ pub fn send_version(door: &dyn Door, version: &Version<'_>) -> Result<Stored, St
     )
 }
 
-pub fn send_files(door: &dyn Door, id: &str, envelope: &[u8]) -> Result<(), Stopped> {
+pub(crate) fn send_files(door: &dyn Door, id: &str, envelope: &[u8]) -> Result<(), Stopped> {
     #[derive(Deserialize)]
     struct FilesStored {}
 
@@ -429,7 +431,12 @@ struct Permitted<'a> {
 }
 
 /// Who may edit changes only here, with the link to manage it: an upload never changes it (148).
-pub fn permit(door: &dyn Door, id: &str, admin: &str, permit: Option<&str>) -> Result<(), Stopped> {
+pub(crate) fn permit(
+    door: &dyn Door,
+    id: &str,
+    admin: &str,
+    permit: Option<&str>,
+) -> Result<(), Stopped> {
     let body = serde_json::to_vec(&Permitted { permit }).map_err(|_| Stopped::Garbled)?;
     let asked = Asked {
         verb: Verb::Put,

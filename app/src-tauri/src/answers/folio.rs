@@ -9,11 +9,13 @@ use tauri::Manager;
 use tisty_carrier::folio_client::{
     self, Answered, Asked, Claim, Door, First, Refused, Stopped, Taken, Verb, Version, Why,
 };
+use tisty_carrier::folio_gate::Folio;
 use tisty_carrier::folio_hosts;
 use tisty_carrier::folio_limits::{self, FolioLimits, SharingNow};
 use tisty_carrier::folio_terms::{self, Standing, Tongue, Unkept, Unsure};
 use tisty_carrier::folio_today;
 use tisty_carrier::policy;
+use tisty_carrier::share_provider::{Admission, Pass, ShareProvider};
 use tisty_carrier::{folio_pace, folio_reviewed};
 use tisty_core::Paths;
 use tisty_core::event::Signature;
@@ -108,7 +110,7 @@ pub(super) fn said(stopped: &Stopped) -> Refusal {
     match stopped {
         Stopped::Unreached => Refusal::of("folioUnreached"),
         Stopped::Garbled => Refusal::of("folioGarbled"),
-        Stopped::Refused(refused) => match refused {
+        Stopped::Refused(refused) | Stopped::Gated(refused) => match refused {
             Refused::SharesFull => Refusal::of("folioFull"),
             Refused::RoomFull {
                 held: Some(held),
@@ -272,22 +274,6 @@ pub(super) fn said_kept(
     said(stopped)
 }
 
-pub(super) fn network_free(home: &std::path::Path, now: u64) -> Answer<()> {
-    match folio_pace::held_until(home, folio_pace::NETWORK, now) {
-        Some(until) => Err(Refusal::about("folioQuota", (until * 1000).to_string())),
-        None => Ok(()),
-    }
-}
-
-pub(super) fn held_back_here(home: &std::path::Path, new_ones: usize) -> Answer<()> {
-    let now = policy::now();
-    network_free(home, now)?;
-    if new_ones > 0 && folio_today::full_now(home, now) {
-        return Err(Refusal::of("folioSharesToday"));
-    }
-    Ok(())
-}
-
 // The waits pace what reaches Folio, so a press stopped before that leaves them as they were.
 pub(super) fn press_given_back(
     refused: Refusal,
@@ -310,7 +296,7 @@ pub(super) fn press_given_back(
 
 // Folio holds both against the owner's key without saying whose, and an editor signs with their own.
 pub(super) fn said_to_whom(refused: Refusal, owning: bool, home: &std::path::Path) -> Refusal {
-    let limits = || folio_limits::kept(home);
+    let limits = || Some(folio_limits::in_force(home));
     match (refused.code, owning) {
         ("folioKeyBlocked", false) => Refusal::of("folioOwnerKeyBlocked"),
         ("notOneOwnDoc", false) => Refusal::of("folioEditTakenBack"),
@@ -577,6 +563,30 @@ fn shared_elsewhere(
         .collect()
 }
 
+pub(super) fn admission_to_share(
+    new_shares: usize,
+    shares_held: Option<u64>,
+    ttl_days: u64,
+    now: u64,
+) -> Admission<'static> {
+    Admission {
+        new_shares,
+        shares_held,
+        ttl_days: Some(ttl_days),
+        now,
+        ..Admission::default()
+    }
+}
+
+fn shares_held(app: &tauri::AppHandle, home: &Path, others: Vec<SharedElsewhere>) -> u64 {
+    let most = folio_limits::in_force(home).shares_at_most;
+    let others = match most {
+        Some(most) if others.len() as u64 >= most => still_shared(app, home, others),
+        _ => others,
+    };
+    others.len() as u64
+}
+
 // Only when the count would stop the person: a term that ran out frees its place without telling anyone.
 fn still_shared(
     app: &tauri::AppHandle,
@@ -689,10 +699,9 @@ pub async fn doc_share_look(
         let home = paths.private();
         // Heeded first: the limits are what name the maker the desk is set for.
         let limits = match folio_limits::heed(&home, crate::reaching::brought_from_folio) {
-            Some(Ok(limits)) => Some(limits),
-            _ => folio_limits::kept(&home),
-        }
-        .unwrap_or_default();
+            Some(Ok(limits)) => limits,
+            _ => folio_limits::in_force(&home),
+        };
         let desk = Desk {
             paths: &paths,
             state: &state,
@@ -851,6 +860,11 @@ where
 }
 
 type Keep<'a> = &'a dyn Fn(&[(String, Remembered)]) -> Answer<()>;
+
+pub(super) struct Sending<'a> {
+    pub(super) folio: &'a dyn ShareProvider,
+    pub(super) pass: &'a Pass,
+}
 type Starts = Arc<Mutex<BTreeMap<String, String>>>;
 type Trouble = Arc<Mutex<Option<Stopped>>>;
 
@@ -878,7 +892,7 @@ pub(super) fn keeping(
 }
 
 pub(super) fn delivered(
-    door: &dyn Door,
+    sending: &Sending<'_>,
     home: &std::path::Path,
     held_as: Option<&str>,
     keep: Keep<'_>,
@@ -886,7 +900,20 @@ pub(super) fn delivered(
     starts: &BTreeMap<String, String>,
     ttl_days: u64,
 ) -> Answer<()> {
-    for going in cited_first(sealed) {
+    let Sending { folio, pass } = *sending;
+    let going_out = cited_first(sealed);
+    // Folio asks again only for files it does not hold, so those of a document already shared are weighed when asked.
+    for going in &going_out {
+        let new_files = going
+            .sealed
+            .files
+            .as_deref()
+            .filter(|_| starts.contains_key(&going.id));
+        folio
+            .fits(pass, &going.sealed.main, new_files)
+            .map_err(|stopped| said(&stopped))?;
+    }
+    for going in going_out {
         let Some(entry) = sealed
             .remembering
             .iter()
@@ -903,7 +930,8 @@ pub(super) fn delivered(
                 .as_deref()
                 .and_then(|token| tisty_envelope::sealing::permit_shown(token).ok())
                 .ok_or_else(|| Refusal::of("folioGarbled"))?;
-            folio_client::permit(door, &going.id, admin, Some(&permit))
+            folio
+                .renew(pass, &going.id, admin, Some(&permit))
                 .map_err(|stopped| said_kept(&stopped, home, held_as))?;
         }
         let word = sealed.words.get(&going.id);
@@ -913,20 +941,21 @@ pub(super) fn delivered(
             ttl_days,
             anchor: sealed.anchors.get(&going.id).map(String::as_str),
         });
-        let stored = folio_client::send_version(
-            door,
-            &Version {
-                id: &going.id,
-                envelope: &going.sealed.main,
-                files_hash: going.sealed.files_hash.as_deref(),
-                first,
-                reviewed: word.map(|word| folio_client::Word {
-                    admin,
-                    said: &word.said,
-                }),
-            },
-        )
-        .map_err(|stopped| said_kept(&stopped, home, held_as))?;
+        let stored = folio
+            .send_version(
+                pass,
+                &Version {
+                    id: &going.id,
+                    envelope: &going.sealed.main,
+                    files_hash: going.sealed.files_hash.as_deref(),
+                    first,
+                    reviewed: word.map(|word| folio_client::Word {
+                        admin,
+                        said: &word.said,
+                    }),
+                },
+            )
+            .map_err(|stopped| said_kept(&stopped, home, held_as))?;
         if let Some(word) = word {
             folio_reviewed::saw(home, &going.id, word.seq);
         }
@@ -941,7 +970,8 @@ pub(super) fn delivered(
                 .files
                 .as_deref()
                 .ok_or_else(|| Refusal::of("folioGarbled"))?;
-            folio_client::send_files(door, &going.id, files)
+            folio
+                .send_files(pass, &going.id, files)
                 .map_err(|stopped| said_kept(&stopped, home, held_as))?;
         }
         keep(std::slice::from_ref(entry))?;
@@ -1076,6 +1106,7 @@ pub(super) async fn sealed_for_folio(
     editable: bool,
     terms: String,
     held_as: Option<&str>,
+    pass: &Pass,
 ) -> Answer<(tisty_sharing::Sealed, BTreeMap<String, String>)> {
     let home = held(session).paths.private();
     let languages_at_most = languages_top(&home);
@@ -1084,10 +1115,12 @@ pub(super) async fn sealed_for_folio(
     let trouble: Trouble = Arc::default();
     let (given, stopped) = (Arc::clone(&starts), Arc::clone(&trouble));
     let reaching = home.clone();
+    let pass = pass.clone();
     let sealed = sealed_by(app, session, asked, move |desk, asked| {
         let door =
             ToFolio::new(&reaching).map_err(|_| Unshared::Unread("no way to Folio".to_owned()))?;
-        let mint = || match folio_client::start(&door) {
+        let folio = Folio::new(&door, &reaching);
+        let mint = || match folio.start(&pass) {
             Ok(start) => {
                 if let Ok(mut held) = given.lock() {
                     held.insert(start.id.clone(), start.mac);
@@ -1180,19 +1213,36 @@ pub async fn doc_shared(
         signed_as,
         left_out,
     };
-    let new_ones = {
+    let (new_ones, top_new, others) = {
         let session = held(&session);
-        std::iter::once(&doc)
+        let new_ones = std::iter::once(&doc)
             .chain(&asked.cited)
             .filter(|one| !folio_holds(&session.state, **one))
-            .count()
+            .count();
+        let others: Vec<SharedElsewhere> =
+            shared_elsewhere(&session, tisty_sharing::remembered(&session.state))
+                .into_iter()
+                .filter(|one| one.doc != id)
+                .collect();
+        (new_ones, !folio_holds(&session.state, doc), others)
     };
-    held_back_here(&paths.private(), new_ones)?;
+    let pass = {
+        let (app, home) = (app.clone(), paths.private());
+        apart(move || {
+            let shares_held = top_new.then(|| shares_held(&app, &home, others));
+            let door = ToFolio::new(&home)?;
+            let asked = admission_to_share(new_ones, shares_held, ttl_days, policy::now());
+            Folio::new(&door, &home)
+                .admit(&asked)
+                .map_err(|stopped| said_to_whom(said(&stopped), true, &home))
+        })
+        .await?
+    };
     may_start(sharing_here(&session).await?)?;
     let checking = paths.clone();
     let terms = apart(move || may_upload(&checking, tongue).map(|agreed| agreed.version)).await?;
     let (mut sealed, starts) =
-        sealed_for_folio(&app, &session, asked, editable, terms, None).await?;
+        sealed_for_folio(&app, &session, asked, editable, terms, None, &pass).await?;
     let print = sealed.remembering.iter().find(|(at, _)| *at == file);
     if seen.is_some() && seen != print.and_then(|(_, one)| one.words_print.clone()) {
         return Err(Refusal::of("folioChanged"));
@@ -1212,7 +1262,12 @@ pub async fn doc_shared(
     let home = paths.private();
     apart(move || {
         let door = ToFolio::new(&home)?;
-        delivered(&door, &home, None, &keep, &sealed, &starts, ttl_days)
+        let folio = Folio::new(&door, &home);
+        let sending = Sending {
+            folio: &folio,
+            pass: &pass,
+        };
+        delivered(&sending, &home, None, &keep, &sealed, &starts, ttl_days)
             .map_err(|refused| said_to_whom(refused, true, &home))
             .map_err(|refused| delivered_or_asked_again(refused, &home, tongue))?;
         let not_kept = told_of_taken_back(&door, &home, &state, &device);
@@ -1221,6 +1276,11 @@ pub async fn doc_shared(
             .remembering
             .iter()
             .find(|(_, one)| one.held_by.is_none());
+        // Folio paces a document from its first version, so the next Sync waits here as it would there.
+        if let Some((_, one)) = top {
+            let limits = folio_limits::in_force(&home);
+            let _ = folio_pace::press(&home, &one.id, policy::now(), Some(&limits));
+        }
         let maker = folio_limits::maker(&home);
         let shelf = tisty_sharing::remembered(&state);
         top.and_then(|(_, one)| {

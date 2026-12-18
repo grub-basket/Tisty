@@ -1,13 +1,17 @@
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tisty_carrier::folio_client::{self, Door};
+use tisty_carrier::folio_gate::Folio;
 use tisty_carrier::folio_limits::{self, FolioMaker};
+use tisty_carrier::policy;
+use tisty_carrier::share_provider::{Admission, ShareProvider};
 use tisty_core::event::Signature;
 use tisty_envelope::sealing::{link_key, permit_shown};
 use tisty_sharing::{Remembered, Told};
 
-use super::folio::{Card, ToFolio, apart, full_card, keeping, kept_on, remembered_of};
+use super::folio::{
+    Card, Sending, ToFolio, apart, full_card, keeping, kept_on, remembered_of, said,
+};
 use super::folio_standing::{imitates_maker, print_of};
 use super::folio_sync::{Synced, doc_share_sync};
 use crate::{Answer, Refusal, Session, held};
@@ -155,19 +159,22 @@ pub(super) fn said_after_sending(told: Vec<Told>) -> Vec<Told> {
 }
 
 // Folio keeps the permit its owner last set, and this Tisty holds the token: its word puts them back in step (148).
-pub(super) fn permit_put_back(door: &dyn Door, was: &Remembered) -> bool {
+pub(super) fn permit_put_back(sending: &Sending<'_>, was: &Remembered) -> bool {
     let (Some(admin), Some(token)) = (was.admin_token.as_deref(), was.edit_token.as_deref()) else {
         return false;
     };
     let Ok(permit) = permit_shown(token) else {
         return false;
     };
-    folio_client::permit(door, &was.id, admin, Some(&permit)).is_ok()
+    sending
+        .folio
+        .renew(sending.pass, &was.id, admin, Some(&permit))
+        .is_ok()
 }
 
 // Retried once, and only by the owner: putting the permits back is the owner's word alone, in every language (148 and 166).
 pub(super) fn sent_or_put_back(
-    door: &dyn Door,
+    sending: &Sending<'_>,
     owned: &[Remembered],
     deliver: impl Fn() -> Answer<()>,
 ) -> Answer<()> {
@@ -175,7 +182,7 @@ pub(super) fn sent_or_put_back(
         Err(refused) if refused.code == "notOneOwnDoc" => {
             let put_back = owned
                 .iter()
-                .filter(|one| permit_put_back(door, one))
+                .filter(|one| permit_put_back(sending, one))
                 .count();
             match put_back {
                 0 => Err(refused),
@@ -188,7 +195,7 @@ pub(super) fn sent_or_put_back(
 
 // Every new token is kept before Folio hears of any: if anything stops halfway, the next Sync finishes the change.
 pub(super) fn renewed(
-    door: &dyn Door,
+    sending: &Sending<'_>,
     languages: Vec<(String, Remembered)>,
     keep: impl FnOnce(&[(String, Remembered)]) -> Answer<()>,
 ) -> Answer<Vec<(String, Remembered)>> {
@@ -213,7 +220,7 @@ pub(super) fn renewed(
     keep(&now)?;
     let told = now
         .iter()
-        .filter(|(_, one)| !permit_put_back(door, one))
+        .filter(|(_, one)| !permit_put_back(sending, one))
         .count();
     match told {
         0 => Ok(now),
@@ -278,7 +285,16 @@ pub async fn doc_share_edit_link_renewed(
     let keep = keeping(&app);
     apart(move || {
         let door = ToFolio::new(&home)?;
-        renewed(&door, languages, |now| keep(now)).map(|_| ())
+        let folio = Folio::new(&door, &home);
+        // Asked before any token turns, so a refusal leaves the link as it was.
+        let pass = folio
+            .admit(&Admission::renewal(policy::now()))
+            .map_err(|stopped| said(&stopped))?;
+        let sending = Sending {
+            folio: &folio,
+            pass: &pass,
+        };
+        renewed(&sending, languages, |now| keep(now)).map(|_| ())
     })
     .await?;
     doc_share_sync(app, session, id, None).await

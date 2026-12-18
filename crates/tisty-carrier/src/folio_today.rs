@@ -62,7 +62,15 @@ pub fn full_until(home: &Path, until: u64, now: u64) {
 }
 
 pub fn full_now(home: &Path, now: u64) -> bool {
-    kept(home, now).full_until.is_some()
+    full_till(home, now).is_some()
+}
+
+pub fn full_till(home: &Path, now: u64) -> Option<u64> {
+    kept(home, now).full_until
+}
+
+pub fn next_day(now: u64) -> u64 {
+    (now / DAY + 1) * DAY
 }
 
 #[cfg(test)]
