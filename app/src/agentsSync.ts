@@ -1,6 +1,49 @@
-import { invoke } from "@tauri-apps/api/core";
+import type { AgentsState } from "./api/linkedFiles";
+import {
+  agentRuleCopy,
+  agentsTistyRound,
+  agentsTistySkills,
+  agentsTistySkillsLeftover,
+  agentsTistySkillsTake,
+} from "./api/linkedFiles";
 import type { Filed, Folded } from "./core";
 import { fill, t } from "./locales";
+
+export {
+  type AgentRow,
+  type AgentsLook,
+  type AgentsState,
+  type AssistantSeen,
+  agentsBring,
+  agentsDrop,
+  agentsEmpty,
+  agentsKeep,
+  agentsLead,
+  agentsLook,
+  agentsLoose,
+  agentsMemoryWaiting,
+  agentsReach,
+  agentsRescan,
+  agentsRestore,
+  agentsRound,
+  agentsRows,
+  agentsState,
+  agentsTakeable,
+  agentsTurn,
+  type Both,
+  type Brought,
+  type CopyPlan,
+  type Dropped,
+  type FileSeen,
+  type Line,
+  type Loose,
+  newRuleForAll,
+  type Reach,
+  type Refused,
+  type Rounded,
+  ruleCopyPlan,
+  type Told,
+} from "./api/linkedFiles";
 
 /// The agents in the order Agents lists them, by level and by the name of their folder.
 export const ASSISTANTS: readonly (readonly [string, string])[] = [
@@ -20,122 +63,6 @@ export const AGENTS_RESCAN = "tisty:agents-rescan";
 /// «Look again»: the assistants are found anew and only what is new comes ticked.
 export const rescanAgents = () => window.dispatchEvent(new Event(AGENTS_RESCAN));
 export const AGENTS_NAME = "AGENTS";
-
-export interface FileSeen {
-  at: string;
-  name: string;
-  kind: "rule" | "skill" | "memory" | "hook";
-  skip: string | null;
-  held: boolean;
-}
-
-export interface AssistantSeen {
-  id: string;
-  name: string;
-  on: boolean;
-  files: FileSeen[];
-}
-
-export interface Loose {
-  at: string;
-  assistant: string;
-  changed: boolean;
-  /** Left by the person when deleting: never asked about unless they open it. */
-  stayed: boolean;
-}
-
-export interface Reach {
-  /** The files «take away too» removes, handed back as they are: nothing else goes. */
-  at: string[];
-  agents: string[];
-  changed: string[];
-  paused: string[];
-  rewritten: string[];
-}
-
-export interface Dropped {
-  gone: string[];
-  refused: { id: string; refusal: unknown }[];
-  untaken: { at: string; refusal: unknown }[];
-  unmarked: { at: string; refusal: unknown }[];
-}
-
-export interface AgentsLook {
-  folder: string | null;
-  docs: number;
-  changes: number;
-  vanished: number;
-  waiting: number;
-  unagreed: number;
-  proposed: number;
-  consented: boolean;
-  allOn: boolean;
-  asks: boolean;
-  assistants: AssistantSeen[];
-  both: Both[];
-  loose: Loose[];
-  unled: string[];
-}
-
-export interface Line {
-  side: "same" | "tisty" | "file";
-  text: string;
-}
-
-export interface Both {
-  at: string;
-  assistant: string;
-  composed: boolean;
-  lines: Line[];
-}
-
-export interface Told {
-  at: string;
-  assistant: string;
-  files: string[];
-  standing: string;
-}
-
-export interface Rounded {
-  told: Told[];
-  both: Both[];
-  loose: Loose[];
-  unled: string[];
-}
-
-export interface Refused {
-  at: string;
-  why: string;
-  reason: string;
-}
-
-export interface Brought {
-  made: number;
-  refused: Refused[];
-  round: Rounded;
-  syncs: boolean;
-}
-
-export interface AgentRow {
-  file: string;
-  /// Outside every computer's own folder, so it is for all of them.
-  everyone: boolean;
-  kind: "rule" | "skill" | "memory" | "hook";
-  level: string;
-  name: string;
-  label: string;
-  skill: string | null;
-}
-
-export interface AgentsState {
-  folder: string | null;
-  held: number;
-  consented: boolean;
-  allOn: boolean;
-  assistants: { id: string; name: string; on: boolean }[];
-}
-
-export const agentsState = (): Promise<AgentsState> => invoke("agents_state");
 
 /// Syncing needs the folder, this computer's yes and its switch on.
 export const agentsLit = (state: AgentsState): boolean =>
@@ -205,52 +132,15 @@ export const askAgents = () => window.dispatchEvent(new Event(AGENTS_FIRST));
 export const AGENTS_SYNC = "tisty:agents-sync";
 /// «Sync», from the folder's line, its menu or the settings card: at once where this computer said yes, else the first time.
 export const syncAgents = () => window.dispatchEvent(new Event(AGENTS_SYNC));
-
-export const agentsLook = (): Promise<AgentsLook> => invoke("agents_look");
-export const agentsRescan = (): Promise<AgentsLook> => invoke("agents_rescan");
-/// The rules and skills «look again» would tick, by path alone: null without this computer's yes.
-export const agentsMemoryWaiting = (): Promise<string[]> => invoke("agents_memory_waiting");
-export const agentsTakeable = (): Promise<string[] | null> => invoke("agents_takeable");
-export const agentsRows = (only?: string[]): Promise<AgentRow[]> =>
-  invoke("agents_rows", { only: only ?? null });
-/// «New rule» under Global › Rules › an agent: made in Global for all computers, or the one rules file it already has.
-export const newRuleForAll = (level: string): Promise<{ id: string; title: string }> =>
-  invoke("agent_rule_new", { level });
-export interface CopyPlan {
-  readonly path: string;
-  readonly adds: string;
-  readonly made: boolean;
-  readonly already: boolean;
-  readonly outside: boolean;
-}
-export const ruleCopyPlan = (file: string, to: string): Promise<CopyPlan> =>
-  invoke("agent_rule_copy_plan", { file, to });
 export const ruleCopy = async (
   file: string,
   to: string,
   seen: string,
 ): Promise<{ id: string; title: string }> => {
-  const made = await invoke<{ id: string; title: string }>("agent_rule_copy", { file, to, seen });
+  const made = await agentRuleCopy(file, to, seen);
   window.dispatchEvent(new Event(AGENTS_CHANGED));
   return made;
 };
-/// `sync` is null to keep the switch as it is, as «Bring another file» does.
-export const agentsBring = (chosen: string[], sync: boolean | null): Promise<Brought> =>
-  invoke("agents_bring", { chosen, sync });
-export const agentsKeep = (at: string, tisty: boolean): Promise<Rounded> =>
-  invoke("agents_keep", { at, tisty });
-export const agentsTurn = (assistant: string | null, on: boolean): Promise<Rounded> =>
-  invoke("agents_turn", { assistant, on });
-export const agentsRound = (): Promise<Rounded> => invoke("agents_round");
-export const agentsRestore = (): Promise<{ wrote: number; failed: number; round: Rounded }> =>
-  invoke("agents_restore");
-export const agentsEmpty = (): Promise<boolean> => invoke("agents_empty");
-export const agentsLoose = (at: string, away: boolean): Promise<Rounded> =>
-  invoke("agents_loose", { at, away });
-export const agentsLead = (): Promise<Rounded> => invoke("agents_lead");
-export const agentsReach = (ids: string[]): Promise<Reach> => invoke("agents_reach", { ids });
-export const agentsDrop = (ids: string[], away: boolean, at: string[]): Promise<Dropped> =>
-  invoke("agents_drop", { ids, away, at });
 export const AGENTS_STAYED = "tisty:agents-stayed";
 export const askAgentsStayed = () => window.dispatchEvent(new Event(AGENTS_STAYED));
 
@@ -284,22 +174,22 @@ if (typeof window !== "undefined")
     tistySkillsAsked = null;
   });
 export const tistySkills = (): Promise<TistySkills> => {
-  tistySkillsAsked ??= invoke<TistySkills>("agents_tisty_skills").finally(() => {
+  tistySkillsAsked ??= agentsTistySkills().finally(() => {
     tistySkillsAsked = null;
   });
   return tistySkillsAsked;
 };
 export const tistySkillsTake = (on: boolean): Promise<TistySkills> => {
   tistySkillsAsked = null;
-  return invoke("agents_tisty_skills_take", { on });
+  return agentsTistySkillsTake(on);
 };
 export const tistySkillsLeftover = (at: string): Promise<TistySkills> => {
   tistySkillsAsked = null;
-  return invoke("agents_tisty_skills_leftover", { at });
+  return agentsTistySkillsLeftover(at);
 };
 export const tistySkillsRound = (): Promise<TistySkills> => {
   tistySkillsAsked = null;
-  return invoke("agents_tisty_round");
+  return agentsTistyRound();
 };
 
 export const holdsTistySkills = (folder: Folded | null, folders: readonly Folded[]): boolean =>

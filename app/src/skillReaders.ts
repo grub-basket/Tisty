@@ -1,25 +1,22 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { AGENTS_CHANGED } from "./agentsSync";
+import {
+  agentsSkillReaderLet,
+  agentsSkillTheirs,
+  type SkillReader,
+  skillReaders,
+} from "./api/linkedFiles";
 
-export interface SkillReader {
-  id: string;
-  named: string;
-  folder: string;
-  said: "unasked" | "yes" | "notNow";
-  clashes: string[];
-}
-
-export const skillReaders = (): Promise<SkillReader[]> => invoke("agents_skill_readers");
+export { type SkillReader, skillReaders } from "./api/linkedFiles";
 
 export const letReader = async (id: string, yes: boolean): Promise<SkillReader[]> => {
-  const readers = await invoke<SkillReader[]>("agents_skill_reader_let", { id, yes });
+  const readers = await agentsSkillReaderLet(id, yes);
   window.dispatchEvent(new Event(AGENTS_CHANGED));
   return readers;
 };
 
 export const keepTheirs = async (at: string, keep: boolean): Promise<void> => {
-  await invoke("agents_skill_theirs", { at, keep });
+  await agentsSkillTheirs(at, keep);
   window.dispatchEvent(new Event(AGENTS_CHANGED));
 };
 

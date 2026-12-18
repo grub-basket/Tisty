@@ -1,5 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
-import { invokedText } from "./unpacked";
+import { docPlacedChecked, docPlacedNearEdit, docPlacedNearWhole } from "./api/documents";
 
 type Hash = readonly [number, number];
 
@@ -81,8 +80,7 @@ export const checkAfter = (was: Check, edit: Typed): Check => ({
   hash: unitsSummed(edit.insert, summed([edit.from, edit.to, edit.insert.length], was.hash)),
 });
 
-export const docPlaced = (body: string): Promise<string> =>
-  invokedText("doc_placed", { body, check: checkOf(body) });
+export const docPlaced = (body: string): Promise<string> => docPlacedChecked(body, checkOf(body));
 
 export type PlacedNear = {
   readonly count: number;
@@ -109,9 +107,5 @@ export const docPlacedNear = async (
   from: number,
   to: number,
 ): Promise<PlacedNear> =>
-  (await invoke<PlacedNear | null>("doc_placed_near", {
-    sent: { edit: { ...edit, was } },
-    now,
-    from,
-    to,
-  })) ?? invoke<PlacedNear>("doc_placed_near", { sent: { body }, now, from, to });
+  (await docPlacedNearEdit({ ...edit, was }, now, from, to)) ??
+  docPlacedNearWhole(body, now, from, to);

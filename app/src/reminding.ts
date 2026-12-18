@@ -1,16 +1,11 @@
-import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { taskWaiting, wakeDue } from "./api/tasks";
 import { caught } from "./broke";
 import { type Task, taskOf, type Waking } from "./core";
 import type { Chosen } from "./views";
 
-const taskWaiting = (): Promise<string | null> => invoke("task_waiting");
-const wakeDue = (): Promise<Waking | null> => invoke("wake_due");
-export const wakeAsked = (): Promise<void> => invoke("wake_asked");
-export const wakeDeclined = (): Promise<void> => invoke("wake_declined");
-export const urgentOffered = (): Promise<boolean> => invoke("urgent_offered");
-export const openNoticeSettings = (): Promise<void> => invoke("open_notice_settings");
+export { openNoticeSettings, urgentOffered, wakeAsked, wakeDeclined } from "./api/tasks";
 
 interface Seeing {
   setChosen: (chosen: Chosen) => void;

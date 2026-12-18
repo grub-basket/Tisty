@@ -1,15 +1,8 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
+import { docAtRandom, docsForgotten, type Forgotten } from "./api/documents";
 import type { Filed } from "./core";
 
-export interface Forgotten {
-  doc: string;
-  last: number;
-  lastOpenedHere: boolean;
-}
-
-export const docsForgotten = (): Promise<Forgotten[]> => invoke("docs_forgotten");
-export const docAtRandom = (): Promise<string | null> => invoke("doc_at_random");
+export { docAtRandom, docsForgotten, type Forgotten } from "./api/documents";
 
 export interface Recalled {
   doc: Filed;

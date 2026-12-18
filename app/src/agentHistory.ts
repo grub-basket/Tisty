@@ -1,24 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
-import type { Earlier, Shelf } from "./earlier";
+import type { Copy } from "./api/linkedFiles";
+import type { Earlier } from "./earlier";
 
-/** A copy of an agent's file Tisty kept on this computer before writing over it; its words are read apart. */
-export interface Copy {
-  readonly at: string;
-  readonly named: string;
-  readonly n: number;
-  readonly bytes: number;
-  readonly pinned: boolean;
-  readonly when?: string;
-}
-
-export interface AgentHistory extends Shelf {
-  copies: Copy[];
-}
+export { type AgentHistory, agentHistory, type Copy } from "./api/linkedFiles";
 
 export type Row = { kind: "version"; one: Earlier } | { kind: "copy"; one: Copy };
-
-export const agentHistory = (file: string): Promise<AgentHistory> =>
-  invoke("agent_history", { file });
 
 export const copyKey = (one: Copy): string => `copy:${one.n}:${one.at}`;
 

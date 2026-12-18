@@ -186,6 +186,15 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["notices"])
         self.assertFalse(scope["window"])
 
+    def test_the_count_of_calls_to_the_core_runs_the_window_without_rust(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            ["app/scripts/layers-apart.mjs", "app/scripts/layers-apart.test.mjs"],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["window"])
+        self.assertFalse(scope["rust"])
+
     def test_phone_window_runs_the_window_without_rust(self) -> None:
         scope, unclassified = ci_scope.classify(
             [

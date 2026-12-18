@@ -403,6 +403,10 @@ jobs:
       - run: npm test
       - name: Each window reaches only its own code
         run: node scripts/windows-apart.mjs
+      - name: The count of calls to the core does what its tests say
+        run: node --test scripts/layers-apart.test.mjs
+      - name: Only app/src/api/ calls the core
+        run: node scripts/layers-apart.mjs
       - name: The light viewer's own tests
         run: npm test -w tisty-light-viewer
       - name: The light viewer stays light, with no React, and the app has no Solid

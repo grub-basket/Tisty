@@ -1,9 +1,10 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { inAgents } from "./agentsSync";
+import type { Place } from "./api/documents";
+import { placesRuling } from "./api/documents";
 import type { Filed, Papers } from "./core";
 
-export type Place = "plain" | "ideas" | "diary" | "agents";
+export { docPlace, type Place, type Placed } from "./api/documents";
 export type Making = "doc" | "diagram" | "folder" | "import" | "parcel";
 
 export interface Rules {
@@ -30,7 +31,7 @@ let asking: Promise<void> | null = null;
 
 // The core says what each place takes; until it answers every place offers all, and the core still refuses.
 export const placesRules = (): Promise<void> => {
-  asking ??= invoke<Ruling>("places_rules")
+  asking ??= placesRuling()
     .then((said) => {
       ruling = said;
       for (const one of told) one();
@@ -62,11 +63,3 @@ export const placeOf = (doc: Filed, papers: Papers, board?: string | null): Plac
 
 export const folderPlace = (folder: string | null | undefined, papers: Papers): Place =>
   inAgents(folder, papers.folders) ? "agents" : "plain";
-
-/// `cards` is false in an agent's own file, which its agent reads as it stands.
-export interface Placed {
-  place: Place;
-  cards: boolean;
-}
-
-export const docPlace = (file: string): Promise<Placed> => invoke<Placed>("doc_place", { file });

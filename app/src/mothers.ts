@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+export { docsWithTask, type Mother, mothersOffered } from "./api/tasks";
 
 export interface WithTask {
   id: string;
@@ -16,13 +16,3 @@ declare module "./core" {
     goneWithTask?: boolean;
   }
 }
-
-export interface Mother {
-  id: string;
-  title: string;
-  holds?: string;
-}
-
-export const mothersOffered = (doc: string): Promise<Mother[]> =>
-  invoke("mothers_offered", { doc });
-export const docsWithTask = (id: string): Promise<string[]> => invoke("docs_with_task", { id });

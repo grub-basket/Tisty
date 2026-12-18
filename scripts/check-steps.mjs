@@ -5,6 +5,8 @@ export const steps = ({ quick, bash }) => [
   ["the window is linted", "npm", ["run", "lint"], "app"],
   ["the window builds", "npm", ["run", "build"], "app"],
   ["each window reaches only its own code", "node", ["scripts/windows-apart.mjs"], "app"],
+  ["the count of calls to the core does what its tests say", "node", ["--test", "scripts/layers-apart.test.mjs"], "app"],
+  ["only app/src/api/ calls the core", "node", ["scripts/layers-apart.mjs"], "app"],
   ["the light viewer stays light, with no React, and the app has no Solid", "node", ["scripts/light-viewer.mjs"], "app"],
   ["the documents are linted", "npm", ["run", "lint:md"]],
   ["the house rules hold", bash, ["scripts/rules.sh"]],

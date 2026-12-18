@@ -1,14 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
+import type { FolderAnswer } from "./api/documents";
 import type { Folded } from "./core";
 import { fill } from "./locales";
 import { sure } from "./sure";
 
-export type Contents = "up" | "into" | "drop";
-
-export interface FolderAnswer {
-  contents: Contents;
-  into?: string;
-}
+export { type Contents, type FolderAnswer, folderDropped } from "./api/documents";
 
 export interface FolderAsked {
   folder: Folded;
@@ -35,6 +30,3 @@ export const folderDropAsked = (asked: FolderAsked): Promise<FolderAnswer | null
     : sure(fill("dropFolderSure", asked.folder.name)).then((yes) =>
         yes ? { contents: "up" } : null,
       );
-
-export const folderDropped = (id: string, answer: FolderAnswer): Promise<void> =>
-  invoke("folder_drop", { id, contents: answer.contents, into: answer.into });

@@ -1,22 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
 import { laidIn } from "tisty-editor/read";
-import type { Doc, Filed } from "./core";
+import { docDated, docDress } from "./api/documents";
+import type { Filed } from "./core";
 import { locale } from "./locales";
 
-export const docTranslate = (id: string, lang: string, from?: string): Promise<Doc> =>
-  invoke("doc_translate", { id, lang, from });
-/// Joins a document to the languages of `of`, or with no `of` takes it out of its own.
-export const docTongue = (id: string, of?: string, lang?: string, ofLang?: string): Promise<void> =>
-  invoke("doc_tongue", { id, of, lang, ofLang });
-
-/// The paper of its other languages follows the one just changed, and the design when that is what changed.
-export const docDress = (
-  id: string,
-  paper: string,
-  sheets: boolean,
-  landscape: boolean,
-  design?: string,
-) => invoke<void>("doc_dress", { id, paper, sheets, landscape, design });
+export { docDated, docDress, docTongue, docTranslate } from "./api/documents";
 
 export const dressAll = (
   own: Filed | undefined,
@@ -29,10 +16,6 @@ export const dressAll = (
   const laid = laidIn(body);
   docDress(own.id, laid.paper ?? "a4", laid.sheets, laid.landscape, design).catch(failed);
 };
-
-/// The day a document speaks of is its subject's, so the other languages say the one just chosen.
-export const docDated = (id: string, date: string | null) =>
-  invoke<void>("doc_dated", { id, date });
 
 export const datedAll = (
   own: Filed | undefined,

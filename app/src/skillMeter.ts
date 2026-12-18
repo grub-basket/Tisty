@@ -1,6 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useSyncExternalStore } from "react";
 import { AGENTS_CHANGED } from "./agentsSync";
+import { agentSkillMeters, agentSkillUse, agentSkillUseSet } from "./api/linkedFiles";
 import { daysFrom, numbered } from "./format";
 import { lookSkillUse } from "./hookMeter";
 import { fill, locale, perCount, t } from "./locales";
@@ -37,10 +37,7 @@ const tell = (now: Measured) => {
 export const lookSkillMeters = (): Promise<void> => {
   if (asking) return asking;
   const since = written;
-  asking = Promise.all([
-    invoke<boolean>("agent_skill_use"),
-    invoke<SkillMeter[]>("agent_skill_meters"),
-  ])
+  asking = Promise.all([agentSkillUse(), agentSkillMeters()])
     .then(([on, meters]) => {
       if (since === written)
         tell({ on: on !== false, meters: Array.isArray(meters) ? meters : [] });
@@ -54,7 +51,7 @@ export const lookSkillMeters = (): Promise<void> => {
 };
 
 export const measureSkills = async (on: boolean): Promise<void> => {
-  await invoke("agent_skill_use_set", { on });
+  await agentSkillUseSet(on);
   written += 1;
   tell({ ...measured, on });
   void lookSkillUse(on);

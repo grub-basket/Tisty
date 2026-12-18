@@ -1,6 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useSyncExternalStore } from "react";
 import { AGENTS_CHANGED } from "./agentsSync";
+import { agentHookMeters, agentSkillUse } from "./api/linkedFiles";
 import { numbered, stamped } from "./format";
 import { TOOLS_WORD } from "./hookWords";
 import { type Counted, fill, locale, perCount, t, type Word } from "./locales";
@@ -201,7 +201,7 @@ let asking: Promise<void> | null = null;
 const told = new Set<() => void>();
 
 export const lookMeters = (): Promise<void> => {
-  asking ??= invoke<Meter[]>("agent_hook_meters")
+  asking ??= agentHookMeters()
     .then((now) => {
       meters = Array.isArray(now) ? now : [];
       for (const one of told) one();
@@ -336,7 +336,7 @@ export const lookSkillUse = (written?: boolean): Promise<void> => {
   }
   if (askingUse) return askingUse;
   const since = usedWritten;
-  askingUse = invoke<boolean>("agent_skill_use")
+  askingUse = agentSkillUse()
     .then((on) => {
       if (since === usedWritten) heardUse(on !== false);
     })

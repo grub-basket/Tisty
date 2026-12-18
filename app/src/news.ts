@@ -1,11 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
 import { inTongue, t } from "./locales";
 import news from "./news.json";
 
-export type Told = { title: string; said: string };
+export { newsSeen, newsWaiting } from "./api/app";
 
-export const newsWaiting = (): Promise<string[]> => invoke("news");
-export const newsSeen = (): Promise<void> => invoke("news_seen");
+export type Told = { title: string; said: string };
 
 const languages = (found: Record<string, unknown>): Record<string, Told[]> =>
   Object.fromEntries(Object.entries(found).filter(([, one]) => Array.isArray(one))) as Record<

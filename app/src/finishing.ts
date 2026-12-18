@@ -1,18 +1,13 @@
-import { invoke } from "@tauri-apps/api/core";
 import { finished } from "tisty-editor/read";
-
-interface Unfinished {
-  name: string;
-  html: string;
-}
+import { finishingAnswered, finishingAsked } from "./api/app";
 
 export const finishWhatIsAsked = async (): Promise<void> => {
   try {
-    const asked = await invoke<Unfinished[]>("finishing_asked");
+    const asked = await finishingAsked();
     const answers = [];
     for (const { name, html } of asked) answers.push({ name, ...(await finished(html)) });
-    await invoke("finishing_answered", { answers });
+    await finishingAnswered(answers);
   } catch {
-    await invoke("finishing_answered", { answers: null });
+    await finishingAnswered(null);
   }
 };

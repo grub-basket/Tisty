@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { type Settings, settings } from "./api/settings";
 
 type Tone = "filed" | "done" | "due";
 
@@ -38,8 +38,8 @@ function wake(): void {
 
 // The audio output opens on the first gesture, ahead of the first tick, and the sound setting is learnt once.
 export function prepare(): () => void {
-  invoke<{ quiet?: unknown } | undefined>("settings")
-    .then((kept) => Array.isArray(kept?.quiet) && heed(kept.quiet))
+  settings()
+    .then((kept: Settings | undefined) => Array.isArray(kept?.quiet) && heed(kept.quiet))
     .catch(() => {});
   const done = () => {
     window.removeEventListener("pointerdown", first, true);

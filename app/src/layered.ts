@@ -1,9 +1,23 @@
-import { invoke } from "@tauri-apps/api/core";
+import type { RecordKind, RecordStage, TaskRecord } from "./api/links";
 import type { LogEntry, Step, Task } from "./core";
 
-export type StepStage = "todo" | "doing" | "done" | "said" | "discarded";
-export type RecordKind = "pr" | "issue" | "pending";
-export type RecordStage = "open" | "failed" | "fixed" | "merged" | "solved" | "discarded";
+export {
+  type AheadStep,
+  type AheadWhy,
+  type FinishedLayer,
+  type Layers,
+  type LinkedPr,
+  type PartLayer,
+  type PreviousTurn,
+  type RecordKind,
+  type RecordStage,
+  type StateLayer,
+  type StepLayer,
+  type StepStage,
+  type TaskRecord,
+  type TurnsLayer,
+  taskLayers,
+} from "./api/links";
 
 export interface StepDropped {
   why: string;
@@ -13,22 +27,6 @@ export interface StepDropped {
 }
 
 export interface TaskMark {
-  at: string;
-  by: string;
-  via?: string;
-}
-
-export interface TaskRecord {
-  id: string;
-  step?: string;
-  kind: RecordKind;
-  title: string;
-  url?: string;
-  stage: RecordStage;
-  why?: string;
-  repo?: string;
-  branch?: string;
-  commit?: string;
   at: string;
   by: string;
   via?: string;
@@ -53,94 +51,6 @@ declare module "./core" {
   }
 }
 
-export interface StepLayer {
-  id: string;
-  stage: StepStage;
-  prs: number;
-  /// Its open branches with no pull request yet, told apart from `prs`.
-  branches?: number;
-  issues: number;
-  pending: number;
-  notes: number;
-  page?: { id: string; file: string };
-}
-
-export type AheadWhy = "failedPr" | "openIssue" | "important" | "doing" | "todo" | "sayDone";
-
-export interface AheadStep {
-  step?: string;
-  part?: string;
-  why: AheadWhy;
-}
-
-export interface PartLayer {
-  id: string;
-  title: string;
-  stage: StepStage;
-  done: number;
-  all: number;
-  failed: number;
-  issues: number;
-  pending?: number;
-  discarded?: number;
-  important: number;
-  alert: boolean;
-  forPerson: boolean;
-  waiting?: "saidDone" | "saidNotDoing";
-  prs: TaskRecord[];
-}
-
-export interface PreviousTurn {
-  id: string;
-  dropped: boolean;
-  closed?: string;
-  done: number;
-  of: number;
-  openPrs: number;
-  openBranches: number;
-  openIssues: number;
-}
-
-export interface TurnsLayer {
-  at: number;
-  of: number;
-  kept: number;
-  skipped: number;
-  dropped: number;
-  streak: number;
-  previous?: PreviousTurn;
-}
-
-export type StateLayer = { of: "earlier"; at?: string } | { of: "hidden" };
-
-export interface FinishedLayer {
-  dropped: boolean;
-  word?: string;
-  unticked: string[];
-  openPrs: number;
-  openBranches: number;
-  openIssues: number;
-}
-
-export interface LinkedPr {
-  url: string;
-  repo: string;
-  number: number;
-  label?: string;
-}
-
-export interface Layers {
-  steps: StepLayer[];
-  upNext?: AheadStep[];
-  closedWith?: string;
-  parts?: PartLayer[];
-  onParts?: string[];
-  turns?: TurnsLayer;
-  state?: StateLayer;
-  finished?: FinishedLayer;
-  linked?: LinkedPr[];
-}
-
 /// A closed task never gets the write that would migrate it, so it reads as a closed mother as it is.
 export const readsInLayers = (task: Task): boolean =>
   Boolean(task.layered) || task.status !== "open";
@@ -156,8 +66,6 @@ export const repoOf = (record: TaskRecord): string | null => {
 
 /// A pull request record with no link yet is a branch: nothing is published as a PR until its `url` comes.
 export const isBranch = (record: TaskRecord): boolean => record.kind === "pr" && !record.url;
-
-export const taskLayers = (id: string): Promise<Layers> => invoke("task_layers", { id });
 
 export const openStage = (stage: RecordStage): boolean =>
   stage !== "merged" && stage !== "solved" && stage !== "discarded";

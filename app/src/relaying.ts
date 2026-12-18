@@ -1,54 +1,30 @@
-import { invoke } from "@tauri-apps/api/core";
 import { ready } from "./agentsWelcome";
+import type { HandLine, RelayCard, RelayPlace, RelayRow, RowGit } from "./api/mcp";
 import type { Wired } from "./core";
 import { stamped } from "./format";
 import { fill, t } from "./locales";
 
-export type RelayPlace = { kind: "here" } | { kind: "named"; name: string } | { kind: "unknown" };
-export interface RelayRow {
-  task: string;
-  title: string;
-  list: string | null;
-  at: string;
-  client: string | null;
-  place: RelayPlace;
-  done: number;
-  all: number;
-  next: string | null;
-  stale: boolean;
-  git: RowGit | null;
-  /// Git holds changes not committed, or commits not pushed, for this task.
-  pending: boolean;
-  /// Touched more than a week ago: shown only after «Show older».
-  old: boolean;
-  /// Taken out by the person: shown last behind «Show older», with «Show again».
-  passed: boolean;
-}
-export interface RelayCard {
-  rows: RelayRow[];
-  older: number;
-}
-export interface RowGit {
-  branch: string | null;
-  uncommitted: number;
-  ahead: number;
-  upstream: "set" | "gone" | "none";
-  checked: string;
-  cut: string | null;
-}
-export interface HandLine {
-  folder: string;
-  branch: string | null;
-  main: boolean;
-  commands: string[];
-}
-export const relayCard = (older = false): Promise<RelayCard> => invoke("relay_card", { older });
-/// Takes a task out of Pick up on every computer, until an agent writes in it again.
-/// `seen` is the row's `at`: an agent writing after it brings the task back.
-export const relayPass = (task: string, seen: string): Promise<void> =>
-  invoke("relay_pass", { task, seen });
-/// Brings a task taken out of Pick up back, on every computer.
-export const relayShow = (task: string): Promise<void> => invoke("relay_show", { task });
+export {
+  type HandLine,
+  handOverRecord,
+  type RecordRow,
+  type RelayCard,
+  type Relaying,
+  type RelayPlace,
+  type RelayRow,
+  type RowGit,
+  relayCard,
+  relayCopy,
+  relayHandLines,
+  relayKept,
+  relayLeaveOut,
+  relayLetIn,
+  relayPass,
+  relaySend,
+  relayShow,
+  relayTurn,
+  relayWipeAll,
+} from "./api/mcp";
 /// What an answer from `relay_card` holds, read safely.
 export const cardOf = (got: unknown): RelayCard => {
   const card = got as Partial<RelayCard> | null;
@@ -57,51 +33,6 @@ export const cardOf = (got: unknown): RelayCard => {
     older: typeof card?.older === "number" ? card.older : 0,
   };
 };
-export const relayCopy = (task: string): Promise<string> => invoke("relay_copy", { task });
-export const handOverRecord = (): Promise<unknown> => invoke("relay_hand_over");
-export const relayHandLines = (): Promise<HandLine[] | null> => invoke("relay_hand_lines");
-
-export interface RecordRow {
-  computer: RelayPlace;
-  repo: string | null;
-  client: string | null;
-  task: string | null;
-  branch: string | null;
-  commit: string | null;
-  uncommitted: number;
-  ahead: number;
-  behind: number;
-  upstream: "set" | "gone" | "none";
-  checked: string;
-  last: string;
-  openTurn: boolean;
-  folder: string | null;
-  repoName: string | null;
-  travels: boolean;
-}
-
-export interface Relaying {
-  kept: {
-    on: boolean;
-    since: string | null;
-    here: RecordRow[];
-    elsewhere: RecordRow[];
-    pending: string[];
-    sends: string[];
-    leftOut: string[];
-  };
-  wipedBy: string | null;
-  wipeSent?: boolean;
-}
-
-export const relayKept = (): Promise<Relaying> => invoke("relay_kept");
-export const relayTurn = (on: boolean): Promise<Relaying> => invoke("relay_turn", { on });
-export const relaySend = (origins: string[]): Promise<Relaying> =>
-  invoke("relay_send", { origins });
-export const relayLeaveOut = (rule: string): Promise<Relaying> =>
-  invoke("relay_leave_out", { rule });
-export const relayLetIn = (rule: string): Promise<Relaying> => invoke("relay_let_in", { rule });
-export const relayWipeAll = (): Promise<Relaying> => invoke("relay_wipe_all");
 
 const SEEN = "tisty.relaySeen";
 /// 1.52's «Hide» mark; it stands for «seen» once, then goes.

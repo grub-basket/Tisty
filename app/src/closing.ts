@@ -1,6 +1,9 @@
-import { invoke } from "@tauri-apps/api/core";
+import { docsLeaving } from "./api/documents";
+import { taskOf } from "./api/tasks";
 import type { Task } from "./core";
 import { settled, settledFor } from "./saving";
+
+export { docBackToLibrary, docWithTaskAgreed } from "./api/documents";
 
 /** A document that would leave the library with the task being closed. */
 export interface Leaving {
@@ -43,10 +46,10 @@ const batches: Record<"done" | "dropped", Waiting[]> = { done: [], dropped: [] }
 // Closings that arrive in the same turn, as a whole board closing at once, are asked once.
 const asked = async (drop: boolean, waiting: Waiting[]): Promise<void> => {
   try {
-    const raw = await invoke<unknown>("docs_leaving", {
-      ids: waiting.map((one) => one.id),
+    const raw = await docsLeaving(
+      waiting.map((one) => one.id),
       drop,
-    });
+    );
     // A window without the answer, as a test's stand-in, asks nothing.
     const leaving: Leaving[] = Array.isArray(raw) ? raw : [];
     if (leaving.length && asker) for (const one of waiting) one.asking?.();
@@ -83,11 +86,6 @@ const answerFor = (id: string, drop: boolean, asking?: () => void): Promise<Answ
     }, 0);
   });
 
-export const docBackToLibrary = (doc: string): Promise<void> =>
-  invoke("doc_back_to_library", { doc });
-export const docWithTaskAgreed = (doc: string): Promise<void> =>
-  invoke("doc_with_task_agreed", { doc });
-
 /// Called off by the person, the task comes back as it was, still open.
 // A document leaving with the task is settled before it moves; other saves land behind the closing.
 export const closed = async (
@@ -98,7 +96,7 @@ export const closed = async (
 ): Promise<Task> => {
   await settledFor(id);
   const { staying, theirs } = await answerFor(id, drop, asking);
-  if (staying === null) return invoke<Task>("task_of", { id });
+  if (staying === null) return taskOf(id);
   // A page closed with the task settles on leaving, after the first wait.
   await (theirs ? settled() : settledFor(id, false));
   return closing(staying);

@@ -1,16 +1,8 @@
-import { invoke } from "@tauri-apps/api/core";
+import { agentsMoving, type Moving, type Scope } from "./api/linkedFiles";
 import { fill, t } from "./locales";
 import { sure } from "./sure";
 
-type Scope = { is: "everyone" } | { is: "mine" } | { is: "other"; name: string };
-type Here = "writes" | "keeps" | "asks" | "stops" | "unapproved" | "unread" | "untouched";
-
-export interface Moving {
-  from: Scope;
-  to: Scope;
-  docs: { title: string; file: string; here: Here }[];
-  older: string[];
-}
+export { agentsMoving, type Moving } from "./api/linkedFiles";
 
 const SHOWN = 6;
 
@@ -22,12 +14,6 @@ const HERE_SAID = {
   unapproved: "agentsMoveUnapproved",
   unread: "agentsMoveUnread",
 } as const;
-
-export const agentsMoving = (
-  kind: "doc" | "folder",
-  id: string,
-  to: string | undefined,
-): Promise<Moving | null> => invoke("agents_moving", { kind, id, to });
 
 const place = (scope: Scope): string => {
   if (scope.is === "everyone") return t("agentsMoveEveryone");

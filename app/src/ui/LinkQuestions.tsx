@@ -1,31 +1,14 @@
-import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  linkQuestionAnswered,
+  linkQuestionStanding,
+  type LinkParty as Party,
+  type LinkQuestion as Question,
+} from "../api/sharing";
 import { fill, perCount, t, type Word } from "../locales";
 import { tongueName } from "../tongues";
 import Modal from "./Modal";
-
-type Standing =
-  | { standing: "verified"; maker: string; domain?: string | null }
-  | { standing: "imitates" }
-  | { standing: "takenBack" }
-  | { standing: "checked"; domain: string }
-  | { standing: "plain" };
-
-type Party = { name: string; print: string | null } & Standing;
-
-type Question = { id: number } & (
-  | { kind: "look" }
-  | {
-      kind: "keep";
-      title: string;
-      owner: Party | null;
-      signer: Party;
-      doubtful: boolean;
-    }
-  | { kind: "failed"; code: string }
-  | { kind: "languagesLeft"; languages: string[] }
-);
 
 // The second press of a double click must not answer the question that opens under it.
 const READ_FOR_AT_LEAST_MS = 400;
@@ -150,7 +133,7 @@ export default function LinkQuestions() {
   const shownAt = useRef(0);
 
   const look = useCallback(() => {
-    invoke<Question | null>("link_question_standing")
+    linkQuestionStanding()
       .then((now) => {
         if (!now) return;
         shownAt.current = Date.now();
@@ -173,7 +156,7 @@ export default function LinkQuestions() {
     if (!asked || Date.now() - shownAt.current < READ_FOR_AT_LEAST_MS) return;
     setAsked(null);
     setLooking(yes && asked.kind === "look");
-    void invoke("link_question_answered", { id: asked.id, yes }).catch(() => {});
+    void linkQuestionAnswered(asked.id, yes).catch(() => {});
   };
 
   if (looking)

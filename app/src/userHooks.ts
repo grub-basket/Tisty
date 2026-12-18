@@ -1,17 +1,32 @@
-import { invoke } from "@tauri-apps/api/core";
+import type { HookEvent, HookTools } from "./api/linkedFiles";
 import { valuesIn, withField } from "./front";
-import type { Shadow } from "./wiredHooks";
 
-export type HookEvent = "start" | "prompt" | "before-tool" | "after-tool" | "stop";
-export type HookTools = "any" | "shell" | "write" | "mcp";
-export type HookState =
-  | "registered"
-  | "waiting"
-  | "changed"
-  | "notAgreed"
-  | "placedByAgent"
-  | "elsewhere"
-  | "away";
+export {
+  type AgentHook,
+  type DistroHook,
+  type DistroState,
+  type FoundHook,
+  type FoundUnfit,
+  type HookEvent,
+  type HookLook,
+  type HookState,
+  type HookTools,
+  hookBring,
+  hookLook,
+  hookLookWsl,
+  hookNew,
+  hookOriginals,
+  hookPutBack,
+  hookRegister,
+  hooksFound,
+  hookTakeOriginal,
+  hookTry,
+  hookUnregister,
+  type NewHook,
+  type Original,
+  type OriginalState,
+  type Tried,
+} from "./api/linkedFiles";
 
 export const HOOK_EVENTS: readonly HookEvent[] = [
   "start",
@@ -64,59 +79,6 @@ export const hookAgentNamed = (
   homes.find(([known]) => known === id)?.[1] ??
   (COPILOT_HOME.test(id) ? `${COPILOT_NAME} · ${id}` : id);
 
-export interface AgentHook {
-  readonly agent: string;
-  readonly name: string;
-  readonly at: string;
-  readonly takes: boolean;
-  readonly installed: boolean;
-  readonly sought?: string | null;
-  readonly present: boolean;
-  readonly here: boolean;
-  readonly apart: boolean;
-  readonly unread: boolean;
-  readonly trustedByHand: boolean;
-  readonly stuck: string | null;
-  readonly shadow?: Shadow | null;
-}
-
-export interface HookLook {
-  readonly file: string;
-  readonly name: string;
-  readonly script: string;
-  readonly event: HookEvent;
-  readonly tools: HookTools;
-  readonly timeout: number;
-  readonly agents: readonly string[];
-  readonly print: string;
-  readonly state: HookState;
-  readonly door: boolean;
-  readonly kept: boolean;
-  readonly here: readonly AgentHook[];
-  readonly distros: readonly DistroHook[];
-  /** The script type nothing on this computer runs, found by path alone. */
-  readonly missing: string | null;
-  /** The agent's proposal the approved text came from, while it is still that text. */
-  readonly came: { readonly via: string | null; readonly at: string } | null;
-}
-
-export type DistroState = "registered" | "waiting" | "changed";
-
-export interface DistroHook {
-  readonly name: string;
-  readonly state: DistroState;
-  /** The copy its yes names is still in the distro's folder, so the version registered there runs. */
-  readonly kept: boolean;
-}
-
-export interface Tried {
-  readonly code: number | null;
-  readonly said: string;
-  readonly timedOut: boolean;
-  readonly tookMs: number;
-  readonly missing: string | null;
-}
-
 export const HOOK_TIMEOUT = 10;
 export const HOOK_TIMEOUT_AT_MOST = 600;
 
@@ -161,15 +123,6 @@ export const withTrigger = (body: string, trigger: HookTrigger): string =>
     ] as const
   ).reduce((now, [key, value]) => withField(now, key, value), body);
 
-export interface NewHook {
-  readonly name: string;
-  readonly event: HookEvent;
-  readonly tools: HookTools;
-  readonly timeout: number;
-  readonly agents: readonly string[];
-  readonly everyone: boolean;
-}
-
 const NAME = /^[a-z0-9_][a-z0-9._-]{0,59}$/;
 
 export const hookNameFits = (stem: string): boolean => NAME.test(stem) && !stem.endsWith(".");
@@ -185,78 +138,6 @@ export const SHORT_ON_EVERY_TOOL = 5;
 export const shortOnEveryTool = (trigger: Pick<HookTrigger, "event" | "tools" | "timeout">) =>
   onTools(trigger.event) && trigger.tools === "any" && trigger.timeout < SHORT_ON_EVERY_TOOL;
 
-export const hookNew = (asked: NewHook): Promise<{ id: string; title: string }> =>
-  invoke("agent_hook_new", { asked });
-
-export const hookLook = (file: string): Promise<HookLook> => invoke("agent_hook_look", { file });
-
-export type FoundUnfit =
-  | "moment"
-  | "matcher"
-  | "narrower"
-  | "inline"
-  | "variable"
-  | "arguments"
-  | "extension"
-  | "missing"
-  | "outside"
-  | "tooBig"
-  | "notText"
-  | "secret"
-  | "nameBad"
-  | "nameTaken";
-
-/** A hook the person already has in an agent's own file, read as it is; nothing runs or changes. */
-export interface FoundHook {
-  readonly key: string;
-  readonly name: string;
-  readonly command: string;
-  readonly path: string | null;
-  readonly agents: readonly string[];
-  readonly files: readonly string[];
-  readonly event: HookEvent | null;
-  readonly tools: HookTools | null;
-  readonly timeout: number;
-  readonly unfit: FoundUnfit | null;
-  readonly matcher: string | null;
-  readonly fits: readonly string[];
-  readonly thirdParty: boolean;
-  readonly speaks: boolean;
-  readonly beside: boolean;
-}
-
-export const hooksFound = (): Promise<FoundHook[]> => invoke("agent_hooks_found");
-
-export const hookBring = (key: string): Promise<{ id: string; title: string }> =>
-  invoke("agent_hook_bring", { key });
-
-export type OriginalState =
-  | "offer"
-  | "waiting"
-  | "changed"
-  | "twice"
-  | "otherMoment"
-  | "scriptChanged"
-  | "speaks"
-  | "beside"
-  | "link"
-  | "taken"
-  | "putBack";
-
-/** An agent's own entry for a hook brought from it, and whether Tisty may take it out here. */
-export interface Original {
-  readonly agent: string;
-  readonly at: string;
-  readonly raw: string;
-  readonly print: string;
-  readonly script: string;
-  readonly state: OriginalState;
-  readonly codex: boolean;
-}
-
-export const hookOriginals = (file: string): Promise<Original[]> =>
-  invoke("agent_hook_originals", { file });
-
 // The entry is cut from its file mid-line: its first line lost the indent the others keep.
 export const entryShown = (raw: string): string => {
   const [first = "", ...rest] = raw.split(/\r?\n/);
@@ -269,26 +150,3 @@ export const entryShown = (raw: string): string => {
     ...rest.map((line) => (line.trim() === "" ? "" : line.slice(cut))),
   ].join("\n");
 };
-
-export const hookTakeOriginal = (file: string, agent: string, print: string): Promise<Original[]> =>
-  invoke("agent_hook_take_original", { file, agent, print });
-
-export const hookPutBack = (
-  file: string,
-  agent: string,
-  at: string,
-  again: boolean,
-): Promise<Original[]> => invoke("agent_hook_put_back", { file, agent, at, again });
-
-export const hookRegister = (file: string, print: string, distro?: string): Promise<HookLook> =>
-  invoke("agent_hook_register", { file, print, distro: distro ?? null });
-
-/** `back` is the person's answer about the entries Tisty took out of the agents for this hook: they go back first. */
-export const hookUnregister = (file: string, distro?: string, back = true): Promise<HookLook> =>
-  invoke("agent_hook_unregister", { file, distro: distro ?? null, back });
-
-export const hookTry = (file: string, print: string, distro?: string): Promise<Tried> =>
-  invoke("agent_hook_try", { file, print, distro: distro ?? null });
-
-export const hookLookWsl = (file: string, distro: string): Promise<AgentHook[]> =>
-  invoke("agent_hook_look_wsl", { file, distro });

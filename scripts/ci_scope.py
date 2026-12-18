@@ -345,7 +345,12 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         _mark(scope, "window")
         return True
 
-    if path in ("app/scripts/windows-apart.mjs", "app/scripts/light-viewer.mjs"):
+    if path in (
+        "app/scripts/windows-apart.mjs",
+        "app/scripts/light-viewer.mjs",
+        "app/scripts/layers-apart.mjs",
+        "app/scripts/layers-apart.test.mjs",
+    ):
         _mark(scope, "window")
         return True
 
