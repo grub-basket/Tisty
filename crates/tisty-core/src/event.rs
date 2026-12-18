@@ -2,6 +2,7 @@ mod draft;
 mod op;
 mod words;
 
+pub use crate::guarded::Guarding;
 pub use draft::{Draft, DraftFile, DraftHook, DraftId, DraftMade};
 pub use op::{
     ALIAS_AT_MOST, Body, DeviceKind, DocAdd, Edited, Filed, Flag, FolderAdd, Gist, Held, Idea,
@@ -155,6 +156,7 @@ impl Event {
             | Op::FolderDelete { id }
             | Op::FolderArchive { id }
             | Op::FolderUnarchive { id }
+            | Op::FolderGuard { id, .. }
             | Op::DocAdd { id, .. }
             | Op::DocMove { id, .. }
             | Op::DocTongue { id, .. }

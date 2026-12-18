@@ -538,6 +538,21 @@ impl Ledger {
     }
 }
 
+// The base every linked file is weighed against is the same book AGENTS kept, on disk as it was.
+impl crate::linked::Book for Ledger {
+    fn written(&self, at: &Path) -> Option<&str> {
+        Ledger::written(self, at)
+    }
+
+    fn settle(&mut self, at: &Path, bytes: &[u8]) {
+        Ledger::settle(self, at, bytes);
+    }
+
+    fn forget(&mut self, at: &Path) {
+        Ledger::forget(self, at);
+    }
+}
+
 // Tisty's own skills are taken by their one switch, so their keys never count as a document taken here.
 fn documents<'a>(files: impl IntoIterator<Item = &'a str>) -> impl Iterator<Item = String> {
     files

@@ -1,7 +1,7 @@
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
-use super::{Admitted, Kind, Ledger, Refused, kept, rendered};
-use crate::docs::{Move, READ_AT_MOST, moved};
+use super::{Admitted, Kind, Ledger, Refused, rendered};
+use crate::linked::Stand;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
@@ -186,36 +186,15 @@ fn blank(bytes: &[u8]) -> bool {
 
 // A link anywhere from the assistant's folder down would send the write into whatever it points at.
 fn linked(target: &Target) -> bool {
-    let stepped_out = target.at.components().any(|step| {
-        !matches!(
-            step,
-            Component::Normal(_) | Component::RootDir | Component::Prefix(_)
-        )
-    });
-    if stepped_out || !target.root.is_absolute() || !target.at.starts_with(&target.root) {
-        return true;
-    }
-    target
-        .at
-        .ancestors()
-        .take_while(|step| step.starts_with(&target.root))
-        .any(super::link)
+    crate::linked::escapes(&target.root, &target.at)
 }
 
 fn on_disk(at: &Path) -> Result<Option<Vec<u8>>, Refused> {
-    let meta = match std::fs::metadata(at) {
-        Ok(meta) => meta,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e.into()),
-    };
-    if meta.len() > READ_AT_MOST {
-        return Err(Refused::TooBig);
-    }
-    Ok(Some(std::fs::read(at)?))
+    crate::linked::on_disk(at).map_err(Refused::from)
 }
 
 fn printed(bytes: &[u8]) -> String {
-    crate::attach::printed(bytes)
+    crate::linked::printed(bytes)
 }
 
 pub fn standing(ledger: &Ledger, target: &Target) -> Standing {
@@ -302,24 +281,19 @@ fn weighed(ledger: &Ledger, target: &Target, wanted: &[u8], now: Option<Vec<u8>>
     if target.unproven && base != Some(here.as_str()) {
         return Standing::Unproven;
     }
-    let there = now.as_deref().map(printed);
-    if base.is_some() && now.is_none() {
-        return Standing::Outside {
+    match crate::linked::weigh(base, &here, now) {
+        Stand::UpToDate => Standing::UpToDate,
+        Stand::Agreed => Standing::Agreed,
+        Stand::Write => Standing::Write,
+        Stand::Gone => Standing::Outside {
             now: None,
             piece: None,
-        };
-    }
-    match moved(base, Some(&here), there.as_deref()) {
-        Move::Nothing if base == Some(here.as_str()) => Standing::UpToDate,
-        Move::Nothing => Standing::Agreed,
-        Move::Send => Standing::Write,
-        Move::Bring => Standing::Outside {
-            now: Some(now.unwrap_or_default()),
+        },
+        Stand::Outside { now } => Standing::Outside {
+            now: Some(now),
             piece: alone(target).map(|_| 0),
         },
-        Move::TheyDecide => Standing::Both {
-            now: now.unwrap_or_default(),
-        },
+        Stand::Both { now } => Standing::Both { now },
     }
 }
 
@@ -428,21 +402,9 @@ fn writable(ledger: &Ledger, target: &Target) -> Result<Vec<u8>, Refused> {
     Ok(wanted)
 }
 
+// AGENTS keeps its backups under its own folder of Tisty's data.
 fn written_over(data: &Path, at: &Path, bytes: &[u8], seen: Option<&Seen>) -> Result<(), Refused> {
-    let was = on_disk(at)?;
-    if seen.is_some_and(|seen| *seen != was.as_deref().map(printed)) {
-        return Err(Refused::Changed);
-    }
-    if let Some(was) = was
-        && was != bytes
-    {
-        kept::keep(data, at, &was)?;
-    }
-    if let Some(parent) = at.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    crate::store::write_atomic(at, bytes)?;
-    Ok(())
+    crate::linked::write_over(&super::folder(data), at, bytes, seen).map_err(Refused::from)
 }
 
 pub fn overwrite(data: &Path, ledger: &mut Ledger, target: &Target) -> Result<(), Refused> {
@@ -566,15 +528,7 @@ pub fn removed(data: &Path, ledger: &mut Ledger, target: &Target) -> Result<(), 
     if !target.pieces.is_empty() || target.held {
         return Err(Refused::Held);
     }
-    if linked(target) {
-        return Err(Refused::Linked);
-    }
-    if let Some(was) = on_disk(&target.at)? {
-        kept::keep(data, &target.at, &was)?;
-        std::fs::remove_file(&target.at)?;
-        emptied_up(target);
-    }
-    ledger.forget(&target.at);
+    crate::linked::remove(&super::folder(data), ledger, &target.root, &target.at)?;
     kept_ledger(data, ledger);
     Ok(())
 }
@@ -674,7 +628,7 @@ pub fn unshipped(data: &Path, ledger: &mut Ledger, target: &Target) -> Result<bo
             return Ok(false);
         }
         Some(now) => {
-            kept::keep(data, &target.at, &now)?;
+            super::kept::keep(data, &target.at, &now)?;
             std::fs::remove_file(&target.at)?;
             emptied_up(target);
             true
@@ -687,20 +641,8 @@ pub fn unshipped(data: &Path, ledger: &mut Ledger, target: &Target) -> Result<bo
 }
 
 // A skill's folder left with nothing in it would still be listed; the assistant's own folders, such as `rules`, stay.
-// Removing a link to a folder takes the link away whatever the folder holds, so a link stops the climb.
 fn emptied_up(target: &Target) {
-    if !target.root.is_absolute() {
-        return;
-    }
-    for up in target.at.ancestors().skip(1) {
-        let own = up == target.root || up.parent().is_none_or(|parent| parent == target.root);
-        if own || !up.starts_with(&target.root) || super::link(up) {
-            return;
-        }
-        if std::fs::remove_dir(up).is_err() {
-            return;
-        }
-    }
+    crate::linked::emptied_up(&target.root, &target.at);
 }
 
 pub fn bring(ledger: &Ledger, target: &Target, piece: usize) -> Result<String, Refused> {
@@ -742,7 +684,7 @@ pub fn restore(data: &Path, ledger: &Ledger, target: &Target, n: u64) -> Result<
     if linked(target) {
         return Err(Refused::Linked);
     }
-    let bytes = kept::read_kept(data, &target.at, n)?;
+    let bytes = super::kept::read_kept(data, &target.at, n)?;
     if blank(&bytes) {
         return Err(Refused::Empty);
     }

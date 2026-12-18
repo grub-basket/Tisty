@@ -17,8 +17,6 @@ mod standing;
 mod subs;
 mod trigger;
 
-use tisty_platform::{Current, Facts};
-
 pub use agreeing::{Agreeing, Approved, Hand, agreeing, hand};
 pub use builtin::{BUILTIN, Bundled, builtin, shipped, shipped_skills, skill_of, taught};
 pub use card::{
@@ -124,6 +122,19 @@ impl From<std::io::Error> for Refused {
     }
 }
 
+impl From<crate::linked::Fault> for Refused {
+    fn from(e: crate::linked::Fault) -> Self {
+        use crate::linked::Fault;
+        match e {
+            Fault::TooBig => Self::TooBig,
+            Fault::Linked => Self::Linked,
+            Fault::Changed => Self::Changed,
+            Fault::NoSuchBackup => Self::NoSuchBackup,
+            Fault::Io(why) => Self::Io(why),
+        }
+    }
+}
+
 impl From<crate::Error> for Refused {
     fn from(e: crate::Error) -> Self {
         Self::Io(e.to_string())
@@ -136,18 +147,7 @@ pub fn folder(data: &std::path::Path) -> std::path::PathBuf {
 }
 
 fn link(at: &std::path::Path) -> bool {
-    std::fs::symlink_metadata(at).is_ok_and(|meta| meta.file_type().is_symlink())
+    crate::linked::link(at)
 }
 
-/// One file's key the way its file system names it: Windows and macOS keep `Voice` and `voice` in one file.
-pub fn path_key(at: &std::path::Path) -> String {
-    let said = at.to_string_lossy();
-    match Current::NAMES_FOLD_CASE {
-        true => said.replace('\\', "/").to_lowercase(),
-        false => said.into_owned(),
-    }
-}
-
-pub fn same_file(one: &std::path::Path, other: &std::path::Path) -> bool {
-    path_key(one) == path_key(other)
-}
+pub use crate::linked::{path_key, same_file};

@@ -762,9 +762,7 @@ impl State {
     }
 
     fn agreed(&self, event: &Event, d: &Said) -> Option<String> {
-        (d.agreed && !self.assistants.contains(&event.device))
-            .then(|| d.print.clone())
-            .flatten()
+        crate::guarded::approved(self, event, d)
     }
 
     pub(crate) fn diary_let(&mut self, event: &Event, open: bool) {

@@ -461,6 +461,7 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
         Op::FolderDelete { .. }
         | Op::DocDelete { .. }
         | Op::DocPurge { .. }
+        | Op::FolderGuard { .. }
         | Op::DocProposal { .. } => None,
 
         Op::DocLock { .. }

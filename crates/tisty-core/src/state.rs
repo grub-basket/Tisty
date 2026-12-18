@@ -59,6 +59,8 @@ pub struct State {
     pub proposals: BTreeMap<DocId, crate::model::Proposed>,
     pub came: BTreeMap<DocId, crate::model::Came>,
     pub drafts: BTreeMap<crate::event::DraftId, crate::model::Drafted>,
+    /// Folders the person guarded in the log, besides AGENTS, which its name and icon guard.
+    pub guards: BTreeMap<FolderId, crate::guarded::Guarded>,
     pub(crate) fill: Fill,
     pub(crate) tombstones: BTreeSet<Ulid>,
 }
@@ -281,10 +283,10 @@ impl State {
                 self.heard.insert(event.device.clone(), at);
             }
         }
-        if crate::agents::unhooks(self, &event.op) {
+        if let Some(why) = crate::guarded::loosens(self, &event.op) {
             crate::witness::warn(
                 crate::witness::channel::AGENT,
-                "an event would have unhooked the AGENTS folder, and was let go",
+                why.said(),
                 &[("by", crate::witness::Fact::Id(event.device.0.clone()))],
             );
             return;
@@ -496,6 +498,7 @@ impl State {
             Op::DocSigned { id, d } => self.doc_signed(id, d),
             Op::FolderArchive { id } => self.shelf(*id, true),
             Op::FolderUnarchive { id } => self.shelf(*id, false),
+            Op::FolderGuard { id, d } => crate::guarded::declared(self, event, *id, d),
             Op::DocArchive { id } => {
                 let by_person = !self.assistants.contains(&event.device);
                 self.shelve(*id, true, by_person)

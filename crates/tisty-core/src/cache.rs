@@ -11,7 +11,7 @@ use crate::{
 
 /// Tied to the event schema: an older build then misses the cache and meets the version guard.
 /// Moved on when a cache already written may hold rows the log never had, so it is built again.
-const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 48;
+const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 49;
 
 pub struct Cache {
     db: Connection,
@@ -334,6 +334,8 @@ impl Cache {
             .meta("drafts")
             .and_then(|said| serde_json::from_str(&said).ok())
             .unwrap_or_default();
+        // Read back whole or not at all: a guard lost here would let the next write loosen its folder.
+        state.guards = serde_json::from_str(&self.meta("guards")?).ok()?;
         state.came = self
             .meta("came")
             .and_then(|said| serde_json::from_str(&said).ok())
@@ -527,7 +529,7 @@ impl Cache {
                 }
             }
             tx.execute(
-                "INSERT OR REPLACE INTO meta VALUES ('schema', ?), ('fingerprint', ?), ('signed', ?), ('signed_before', ?), ('devices', ?), ('keys', ?), ('dropped', ?), ('retired', ?), ('shed', ?), ('agents', ?), ('assistants', ?), ('forebears', ?), ('hosts', ?), ('named', ?), ('runs', ?), ('heard', ?), ('sealed_at', ?), ('sealed', ?), ('persons', ?), ('sharing', ?), ('sharing_stopped', ?), ('sharing_editors', ?), ('diary_open', ?), ('relay_passed', ?), ('came', ?), ('trash', ?), ('unhung', ?), ('drafts', ?)",
+                "INSERT OR REPLACE INTO meta VALUES ('schema', ?), ('fingerprint', ?), ('signed', ?), ('signed_before', ?), ('devices', ?), ('keys', ?), ('dropped', ?), ('retired', ?), ('shed', ?), ('agents', ?), ('assistants', ?), ('forebears', ?), ('hosts', ?), ('named', ?), ('runs', ?), ('heard', ?), ('sealed_at', ?), ('sealed', ?), ('persons', ?), ('sharing', ?), ('sharing_stopped', ?), ('sharing_editors', ?), ('diary_open', ?), ('relay_passed', ?), ('came', ?), ('trash', ?), ('unhung', ?), ('drafts', ?), ('guards', ?)",
                 rusqlite::params![
                     SCHEMA.to_string(),
                     fingerprint,
@@ -557,6 +559,7 @@ impl Cache {
                     serde_json::to_string(&state.trash).unwrap_or_default(),
                     serde_json::to_string(&state.unhung).unwrap_or_default(),
                     serde_json::to_string(&state.drafts).unwrap_or_default(),
+                    serde_json::to_string(&state.guards).unwrap_or_default(),
                 ],
             )?;
             match last {
@@ -597,6 +600,13 @@ impl Cache {
         self.db.execute(
             "INSERT OR REPLACE INTO meta VALUES ('drafts', ?)",
             [serde_json::to_string(&state.drafts).unwrap_or_default()],
+        )
+    }
+
+    fn guards_up(&self, state: &State) -> rusqlite::Result<usize> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO meta VALUES ('guards', ?)",
+            [serde_json::to_string(&state.guards).unwrap_or_default()],
         )
     }
 
@@ -1143,6 +1153,9 @@ fn reached(
         // Only a draft event moves the drafts: every other write skips the row.
         && (!events.iter().any(|event| matches!(event.op, crate::Op::AgentDraft { .. }))
             || cache.drafts_up(state).is_ok())
+        // Only a word to guard a folder moves the guards.
+        && (!events.iter().any(|event| matches!(event.op, crate::Op::FolderGuard { .. }))
+            || cache.guards_up(state).is_ok())
         // In the same transaction as the rows: a reader between the two would apply their tail again.
         && highest(events).is_none_or(|onward| cache.marked(&onward).is_ok());
     if !carried || cache.db.execute_batch("COMMIT").is_err() {
