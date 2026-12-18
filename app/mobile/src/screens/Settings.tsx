@@ -54,7 +54,7 @@ export const Settings = () => {
   const cantSync = unplugged || syncing || needs !== null;
   const reminders = remindersSaid(reminding);
 
-  // Android asks only from a tap, never on its own; once refused, it no longer asks at all.
+  // The phone asks only from a tap, never on its own; once refused, neither Android nor iOS asks again.
   const askable = Boolean(reminding && !reminding.shows && reminding.notifications === "prompt");
   const ask = async () => {
     if (!askable) return;

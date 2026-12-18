@@ -1,5 +1,6 @@
 //! Fills a WebDAV folder as a desktop would, so a phone has a real store to bring home.
-//! `cargo run -p tisty-mobile --example seed_webdav -- <address> <user> <password> <room> [tasks] [docs]`
+//! `cargo run -p tisty-mobile --example seed_webdav -- <address> <user> <password> <room> [tasks] [docs] [rings]`
+//! The first `rings` tasks ring two, four, six… minutes from now, to try the phone's reminders.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -7,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use tisty_carrier::{Cloud, Hitch, Round, Secrets, Tokens, Way};
 use tisty_core::config::Holds;
 use tisty_core::event::{DocAdd, Said, TaskAdd};
-use tisty_core::{Op, Paths};
+use tisty_core::{DateSpec, Op, Paths};
 use tisty_session::{Desk, Ledger};
 
 struct Kept(Mutex<BTreeMap<String, String>>);
@@ -61,18 +62,36 @@ fn doc_added(file: &str, body: &str, order: &str) -> Op {
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [address, user, password, room, rest @ ..] = args.as_slice() else {
-        return Err("usage: seed_webdav <address> <user> <password> <room> [tasks] [docs]".into());
+        return Err(
+            "usage: seed_webdav <address> <user> <password> <room> [tasks] [docs] [rings]".into(),
+        );
     };
     let count = |at: usize, or: usize| rest.get(at).and_then(|n| n.parse().ok()).unwrap_or(or);
-    let (tasks, docs) = (count(0, 300), count(1, 40));
+    let (tasks, docs, rings) = (count(0, 300), count(1, 40), count(2, 0));
+    let system = jiff::tz::TimeZone::system();
+    let (here, zone) = match system.iana_name() {
+        Some(name) => (system.clone(), name.to_string()),
+        None => (jiff::tz::TimeZone::UTC, "UTC".to_string()),
+    };
+    let now = jiff::Timestamp::now();
     let room = std::path::PathBuf::from(room);
     let paths = Paths::new(room.join("data"), room.join("config"));
     let mut ledger = Ledger::open(paths.clone()).map_err(|e| e.to_string())?;
 
     let adds = (0..tasks)
-        .map(|n| Op::TaskAdd {
-            id: ulid::Ulid::generate(),
-            d: TaskAdd::new(format!("seeded task {n:04}"), format!("a{n:04}")),
+        .map(|n| {
+            let mut d = TaskAdd::new(format!("seeded task {n:04}"), format!("a{n:04}"));
+            if n < rings {
+                let minutes = 2 * (i64::try_from(n).unwrap_or(0) + 1);
+                let at = (now + jiff::SignedDuration::from_mins(minutes))
+                    .to_zoned_datetime(here.clone())
+                    .datetime();
+                d.reminders = vec![DateSpec::fixed(at, zone.clone())];
+            }
+            Op::TaskAdd {
+                id: ulid::Ulid::generate(),
+                d,
+            }
         })
         .collect();
     ledger.commit_all(adds).map_err(|e| e.to_string())?;

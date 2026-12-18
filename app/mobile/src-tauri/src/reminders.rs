@@ -5,12 +5,15 @@ use tisty_session::booking::{self, Book, Booking, Ring};
 
 use crate::holding::Phone;
 
-// Android lets an app hold 500 alarms; the window's systems hold 64, and a month ahead rarely needs more.
+// iOS holds 64 pending notifications per app, and so do the window's systems; Android holds 500 alarms.
+// Both phones book the 64 nearest. The ones after wait for the next booking, which every write, round
+// or permission granted makes: on iOS that needs Tisty open again. A month ahead rarely holds more.
 const MOST: usize = 64;
 
-struct Android(AppHandle);
+/// The phone's own reminders: Android's alarms or iOS's notification center, as the plugin finds them.
+struct System(AppHandle);
 
-impl Android {
+impl System {
     fn alarms(&self) -> tauri::State<'_, Alarms<Wry>> {
         self.0.state::<Alarms<Wry>>()
     }
@@ -27,7 +30,7 @@ fn alarm_of(ring: &Ring) -> Alarm {
     }
 }
 
-impl Book for Android {
+impl Book for System {
     fn shows(&self) -> bool {
         self.alarms()
             .standing()
@@ -50,7 +53,7 @@ impl Book for Android {
 }
 
 pub fn managed(app: &AppHandle) {
-    app.manage(Booking::new(Some(Box::new(Android(app.clone()))), MOST));
+    app.manage(Booking::new(Some(Box::new(System(app.clone()))), MOST));
 }
 
 fn heading(language: &str) -> &'static str {

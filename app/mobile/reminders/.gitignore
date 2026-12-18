@@ -1,1 +1,4 @@
 /permissions/schemas
+/.tauri
+/ios/.build
+/ios/Package.resolved

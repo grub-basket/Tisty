@@ -155,6 +155,8 @@ class ClassifyTest(unittest.TestCase):
             [
                 "app/mobile/reminders/Cargo.toml",
                 "app/mobile/reminders/android/src/main/java/dev/rgdevment/tisty/reminders/Alarms.kt",
+                "app/mobile/reminders/ios/Package.swift",
+                "app/mobile/reminders/ios/Sources/TistyReminders/RemindersPlugin.swift",
             ],
             "pull_request",
         )
