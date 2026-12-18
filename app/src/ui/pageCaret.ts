@@ -381,7 +381,7 @@ export const caretOn = (writer: Writer) => {
   };
 
   const caretLaid = () => {
-    if (!writer.kept) return;
+    if (!writer.kept || hands.elsewhere?.()) return;
     const text = hands.text();
     const front = writer.kept.lead === undefined ? pastFront(text, writer.kept.at) : null;
     if (front !== null) writer.kept = { node: page.body, offset: -1, at: front };

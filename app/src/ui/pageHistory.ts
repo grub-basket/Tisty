@@ -147,8 +147,8 @@ export const historyOn = (writer: Writer, caret: Caret, laying: Laying) => {
     }
     const held = caret.chosen();
     const sheet = page.querySelector(".page");
-    const was =
-      held?.collapsed && sheet?.contains(held.startContainer) ? caret.caretSpan(drawn)?.from : null;
+    const kept = held?.collapsed && sheet?.contains(held.startContainer) && !hands.elsewhere?.();
+    const was = kept ? caret.caretSpan(drawn)?.from : null;
     writer.kept =
       was === null || was === undefined ? null : { node: page.body, offset: -1, at: moved(was) };
   };

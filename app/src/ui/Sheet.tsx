@@ -920,6 +920,7 @@ export default function Sheet(props: Readonly<Props>) {
     seat: () => seated.current,
     lost,
     translator: HOST,
+    elsewhere: () => tables.walking(),
   };
   // The page is drawn anew after every key, so its listeners stay and only the caret is laid again.
   const pageWritten = (shownPage: Document | null) => {

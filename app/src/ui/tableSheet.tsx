@@ -143,6 +143,7 @@ export const useTables = (
   menu: ReactNode;
   freshAt: (byte: number) => void;
   busy: () => boolean;
+  walking: () => boolean;
   whenIdle: (then: () => void) => void;
 } => {
   const views = useRef(new Map<number, Viewing>());
@@ -980,6 +981,7 @@ export const useTables = (
       born.current = byte;
     },
     busy,
+    walking: () => ahead.current !== null,
     // A cell left open is closed first, and what follows waits until its words are saved.
     whenIdle: (then) => {
       said.current.page()?.querySelector(".table-input")?.dispatchEvent(new FocusEvent("blur"));

@@ -194,6 +194,7 @@ export type Hands = {
   readonly headsOf?: Asking["headsOf"];
   readonly pasted?: (files: readonly File[]) => Promise<string>;
   readonly ours?: () => boolean;
+  readonly elsewhere?: () => boolean;
 };
 
 export type Pending = { readonly at: number; readonly marks: Marks };

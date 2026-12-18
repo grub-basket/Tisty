@@ -206,6 +206,7 @@ export const writtenOn = (page: Document, hands: Hands): PageWriting => {
   };
   const strayed = (event: KeyboardEvent) => {
     if (event.target !== page.body && event.target !== page.documentElement) return;
+    if (hands.elsewhere?.()) return;
     if (HELD_STILL.has(event.key) || event.isComposing) return;
     if (writer.kept && writer.kept.offset < 0) return;
     const at = caret.caretSpan()?.from ?? stood;

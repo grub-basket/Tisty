@@ -503,6 +503,119 @@ const shutEdges = Object.entries(SHUT_BLOCKS).flatMap(([shape, block]) => [
   }]),
 ]);
 
+const TABLED = "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |\n\nDespués.\n";
+const TABLED_IN_AN_ITEM = "# Tabla\n\n- uno\n\n  | a | b |\n  |---|---|\n  | 1 | 2 |\n  | 3 | 4 |\n\n- dos\n";
+const TABLED_IN_A_QUOTE = "# Tabla\n\n> cita\n>\n> | a | b |\n> |---|---|\n> | 1 | 2 |\n> | 3 | 4 |\n\nFin.\n";
+
+const CELL_PATIENCE_MS = 5000;
+
+const cellWatched = (frame) =>
+  frame.evaluate(() => {
+    const strays = [];
+    const sheet = document.querySelector(".page");
+    const seen = () => {
+      if (document.activeElement !== sheet) return;
+      const anchor = getSelection().anchorNode;
+      const holder = anchor?.nodeType === Node.TEXT_NODE ? anchor.parentElement : anchor;
+      if (holder?.closest?.("table")) return;
+      const line = holder && holder !== sheet ? holder.closest("p, li, h1, h2, h3, blockquote") ?? holder : null;
+      strays.push(line ? `the line ${JSON.stringify(line.textContent.trim().slice(0, 30))}` : "the page");
+    };
+    document.addEventListener("focusin", seen, true);
+    document.addEventListener("selectionchange", seen, true);
+    window.cellStrays = () => {
+      document.removeEventListener("focusin", seen, true);
+      document.removeEventListener("selectionchange", seen, true);
+      return [...new Set(strays)];
+    };
+  });
+
+const cellWalked = async (hands, { from, typed, keys, lands }) => {
+  const { page, frame, clickAt } = hands;
+  await clickAt(from);
+  await frame.waitForSelector(".table-input", { timeout: CELL_PATIENCE_MS });
+  await hands.typed(typed);
+  await cellWatched(frame);
+  for (const key of keys) {
+    if (key.length === 1) await page.keyboard.type(key);
+    else await page.keyboard.press(key);
+  }
+  const landed = await frame
+    .waitForFunction(
+      (words) => document.activeElement?.matches(".table-input") && document.activeElement.value === words,
+      lands,
+      { timeout: CELL_PATIENCE_MS },
+    )
+    .then(() => true, () => false);
+  const strays = await frame.evaluate(() => window.cellStrays());
+  const tell = (said) => page.evaluate((one) => window.engines.tell(one), said);
+  if (strays.length > 0) await tell(`left the table for ${strays.join(" and ")} before the next cell`);
+  if (!landed) {
+    const there = await frame.evaluate(() => {
+      const held = document.activeElement;
+      return held?.matches(".table-input") ? `a cell holding ${JSON.stringify(held.value)}` : held?.className || held?.nodeName;
+    });
+    await tell(`left the keys on ${there}, not on the cell holding ${JSON.stringify(lands)}`);
+  }
+};
+
+const cellsWalked = [
+  {
+    name: "tabInATableCellGoesStraightToTheNextCell",
+    doc: TABLED,
+    walk: { from: "1", typed: "x", keys: ["Tab"], lands: "2" },
+    want: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| x | 2 |\n| 3 | 4 |\n\nDespués.\n",
+  },
+  {
+    name: "shiftTabInATableCellGoesStraightToTheCellBefore",
+    doc: TABLED,
+    walk: { from: "2", typed: "y", keys: ["Shift+Tab"], lands: "1" },
+    want: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| 1 | y |\n| 3 | 4 |\n\nDespués.\n",
+  },
+  {
+    name: "tabInTheLastCellOfARowGoesStraightToTheNextRow",
+    doc: TABLED,
+    walk: { from: "2", typed: "y", keys: ["Tab"], lands: "3" },
+    want: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| 1 | y |\n| 3 | 4 |\n\nDespués.\n",
+  },
+  {
+    name: "tabInTheLastCellOfATableGoesStraightToANewRow",
+    doc: TABLED,
+    walk: { from: "4", typed: "z", keys: ["Tab"], lands: "" },
+    want: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | z |\n|  |  |\n\nDespués.\n",
+  },
+  {
+    name: "keysTypedAheadOfTheNextCellsStayInTheTable",
+    doc: TABLED,
+    walk: { from: "1", typed: "x", keys: ["Tab", "y", "Tab", "z"], lands: "z" },
+    want: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| x | y |\n| 3 | 4 |\n\nDespués.\n",
+  },
+  {
+    name: "tabInACellOfATableInAListItemGoesStraightToTheNextCell",
+    doc: TABLED_IN_AN_ITEM,
+    walk: { from: "1", typed: "x", keys: ["Tab"], lands: "2" },
+    want: "# Tabla\n\n- uno\n\n  | a | b |\n  |---|---|\n  | x | 2 |\n  | 3 | 4 |\n\n- dos\n",
+  },
+  {
+    name: "shiftTabInACellOfATableInAQuoteGoesStraightToTheCellBefore",
+    doc: TABLED_IN_A_QUOTE,
+    walk: { from: "3", typed: "w", keys: ["Shift+Tab"], lands: "2" },
+    want: "# Tabla\n\n> cita\n>\n> | a | b |\n> |---|---|\n> | 1 | 2 |\n> | w | 4 |\n\nFin.\n",
+  },
+].map(({ walk, ...one }) => ({ ...one, entry: "sheet.tsx", run: (hands) => cellWalked(hands, walk) }));
+
+cellsWalked.push({
+  name: "escapeInTheCellATabWentToLeavesTheNextLetterUnderTheTable",
+  doc: TABLED,
+  entry: "sheet.tsx",
+  run: async (hands) => {
+    await cellWalked(hands, { from: "1", typed: "x", keys: ["Tab"], lands: "2" });
+    await hands.press("Escape");
+    await hands.typed("Q");
+  },
+  want: "# Tabla\n\nAntes.\n\n| a | b |\n|---|---|\n| x | 2 |\n| 3 | 4 |\n\nQ\n\nDespués.\n",
+});
+
 export const CASES = [
   {
     name: "newPageTitleTyped",
@@ -2929,6 +3042,7 @@ export const CASES = [
   frontKept,
   ...wordsKept,
   lastPiece,
+  ...cellsWalked,
   {
     name: "secondRightPastANestedTableDrawnWholeWritesOnTheNextLine",
     doc: NESTED_TABLE,

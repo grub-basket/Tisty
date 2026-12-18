@@ -45,6 +45,10 @@ enum Asked {
         at: (usize, usize),
         edits: Vec<tisty_markdown::grid::Edit>,
     },
+    #[serde(rename = "table_written")]
+    TableWritten { body: String, at: (usize, usize) },
+    #[serde(rename = "table_canon")]
+    TableCanon { words: String, typed: String },
     #[serde(rename = "piece_in_place")]
     InPlace {
         text: String,
@@ -160,6 +164,15 @@ fn answer(held: &mut Option<Held>, asked: Asked) -> Value {
                 Ok(next) => json!(next),
                 Err(why) => json!({ "refused": why.word() }),
             }
+        }
+        Asked::TableWritten { body, at } => {
+            match tisty_markdown::grid::written(&body, at.0..at.1) {
+                Ok(written) => json!(written),
+                Err(why) => json!({ "refused": why.word() }),
+            }
+        }
+        Asked::TableCanon { words, typed } => {
+            json!(tisty_markdown::canon::canonical(&words, &typed))
         }
         Asked::InPlace {
             text,

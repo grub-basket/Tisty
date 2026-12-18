@@ -165,7 +165,7 @@ export const layingOn = (
   const rested = (now: string) => {
     clearTimeout(resting);
     unsaid = now;
-    resting = setTimeout(told, RESTED_MS);
+    resting = setTimeout(told, hands.elsewhere?.() ? 0 : RESTED_MS);
   };
 
   // A drawing waits until no composition is open, nor one just chained after the last that ended.

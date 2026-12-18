@@ -43,6 +43,7 @@ type Held = {
   kept: string[] | null;
   told: unknown[];
   onTable: (asked: TableWent) => void;
+  walking: () => boolean;
 };
 
 const Room = ({ held, turned }: { held: Held; turned: number }) => {
@@ -79,6 +80,7 @@ const Room = ({ held, turned }: { held: Held; turned: number }) => {
     turned,
   });
   held.onTable = tables.onTable;
+  held.walking = tables.walking;
   return <>{tables.menu}</>;
 };
 
@@ -98,6 +100,7 @@ const made = () => {
     fail: vi.fn(),
     told: [],
     onTable: () => {},
+    walking: () => false,
   };
   const view = render(<Room held={held} turned={1} />);
   const turn = (turned: number) => view.rerender(<Room held={held} turned={turned} />);
@@ -844,5 +847,73 @@ describe("a row's menu choice made after the page was redrawn with the table shi
     await settle();
 
     expect(core.edit.mock.calls[0][1]).toEqual([0, 120]);
+  });
+});
+
+describe("a cell on its way after a Tab that changed the one left", () => {
+  it("is walking from the Tab until the next cell opens", async () => {
+    const { held: room, page, turn } = made();
+    room.onTable(asked("cell", 0, 2));
+    await settle();
+    expect(room.walking()).toBe(false);
+    const saved = held<string>();
+    core.edit.mockReturnValueOnce(saved.asked);
+
+    leftBy(page, "10990", { key: "Tab" });
+    await settle();
+    expect(room.walking()).toBe(true);
+
+    saved.said.answer("next body");
+    await settle();
+    expect(room.walking()).toBe(true);
+    turn(2);
+    await settle();
+    expect(field(page)).not.toBeNull();
+    expect(room.walking()).toBe(false);
+  });
+
+  it("stops walking when Escape leaves the cell", async () => {
+    const { held: room, page } = made();
+    room.onTable(asked("cell", 0, 0));
+    await settle();
+
+    leftBy(page, "Tidal", { key: "Escape" });
+    await settle();
+
+    expect(room.walking()).toBe(false);
+  });
+
+  it("stops walking when the cell is left by a blur", async () => {
+    const { held: room, page } = made();
+    room.onTable(asked("cell", 0, 0));
+    await settle();
+
+    leftBy(page, "Tidal", "blur");
+    await settle();
+
+    expect(room.walking()).toBe(false);
+  });
+
+  it("stops walking when Shift+Tab leaves the first cell", async () => {
+    const { held: room, page } = made();
+    room.onTable(asked("cell", 0, 0));
+    await settle();
+    core.edit.mockReturnValueOnce(new Promise(() => {}));
+
+    leftBy(page, "Tidal", { key: "Tab", shiftKey: true });
+    await settle();
+
+    expect(room.walking()).toBe(false);
+  });
+
+  it("stops walking when Enter leaves the table from its last row", async () => {
+    const { held: room, page } = made();
+    room.onTable(asked("cell", 1, 2));
+    await settle();
+
+    leftBy(page, "10990", { key: "Enter" });
+    await settle();
+
+    expect(room.walking()).toBe(false);
   });
 });

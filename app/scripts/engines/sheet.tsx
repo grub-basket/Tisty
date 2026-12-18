@@ -5,7 +5,14 @@ import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { t } from "/src/locales";
 
-const BRIDGED = new Set(["doc_placed", "doc_drawn", "doc_placed_near", "table_edit"]);
+const BRIDGED = new Set([
+  "doc_placed",
+  "doc_drawn",
+  "doc_placed_near",
+  "table_edit",
+  "table_written",
+  "table_canon",
+]);
 const DRAWN = new Set(["doc_placed", "doc_drawn"]);
 
 const errors: string[] = [];
