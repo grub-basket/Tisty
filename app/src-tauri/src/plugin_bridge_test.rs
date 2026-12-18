@@ -623,6 +623,21 @@ fn a_ready_record_is_opened_and_closing_removes_it() {
 }
 
 #[test]
+fn keep_holds_only_what_it_was_last_given_and_ready() {
+    let approved = Approved::default();
+    let mut other = everything();
+    other.id = "other-board".to_owned();
+    approved.keep([everything()]);
+    approved.keep([other.clone()]);
+    assert!(approved.record("kanban-board").is_none());
+    assert_eq!(approved.record("other-board"), Some(other.clone()));
+    let mut stale = other;
+    stale.api = "2.0.0".to_owned();
+    approved.keep([stale]);
+    assert!(approved.record("other-board").is_none());
+}
+
+#[test]
 fn refusals_carry_their_code() {
     assert_eq!(Refused::Unknown.code(), "unknown");
     assert_eq!(Refused::Denied.code(), "denied");

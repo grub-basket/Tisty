@@ -256,3 +256,19 @@ fn a_plugin_never_reads_a_file_outside_its_folder() {
     ];
     assert!(read_without_leaving(dir.path(), &escape).is_none());
 }
+
+#[test]
+fn keeping_the_open_plugins_serves_those_alone() {
+    let (dir, live) = package();
+    live.keep([
+        ("other".to_owned(), dir.path().to_path_buf()),
+        ("Not-An-Id".to_owned(), dir.path().to_path_buf()),
+    ]);
+
+    assert_eq!(get(&live, "/demo/app.js").status(), StatusCode::NOT_FOUND);
+    assert_eq!(get(&live, "/other/app.js").status(), StatusCode::OK);
+    assert_eq!(
+        get(&live, "/Not-An-Id/app.js").status(),
+        StatusCode::NOT_FOUND
+    );
+}

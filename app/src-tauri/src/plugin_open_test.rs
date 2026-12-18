@@ -1,0 +1,210 @@
+use std::collections::BTreeMap;
+
+use tisty_plugin::manifest::Reach;
+use tisty_plugin::record::Grant;
+use tisty_plugin::trust::Provenance;
+
+use super::*;
+
+const VIEW_MANIFEST: &str = r#"{"id":"ID","name":"Kanban","version":"1.0.0","api":"1.0.0",
+    "permissions":[{"id":"ui.views","required":true}],
+    "contributes":{"views":[{"id":"board","title":"Board","icon":"kanban","entry":"board.html"}]}}"#;
+
+fn manifest_for(id: &str) -> Vec<u8> {
+    VIEW_MANIFEST.replace("ID", id).into_bytes()
+}
+
+fn grant(id: &str) -> Grant {
+    Grant {
+        id: id.to_owned(),
+        required: true,
+        reach: Reach::Everything,
+    }
+}
+
+fn files_of(id: &str) -> BTreeMap<String, Vec<u8>> {
+    BTreeMap::from([
+        ("manifest.json".to_owned(), manifest_for(id)),
+        ("board.html".to_owned(), b"<p>board</p>".to_vec()),
+    ])
+}
+
+fn record_for(id: &str, files: &BTreeMap<String, Vec<u8>>) -> Installed {
+    Installed {
+        id: id.to_owned(),
+        name: "Kanban".to_owned(),
+        version: "1.0.0".to_owned(),
+        api: "1.0.0".to_owned(),
+        print: Package::from_contents(files.clone()).unwrap().print(),
+        provenance: Provenance::Loose,
+        declared: vec![grant("ui.views")],
+        granted: vec![grant("ui.views")],
+        guides: BTreeMap::new(),
+    }
+}
+
+fn write_package(cache: &Path, id: &str, files: &BTreeMap<String, Vec<u8>>) {
+    let folder = cache.join(PACKAGES).join(id);
+    std::fs::create_dir_all(&folder).unwrap();
+    for (name, bytes) in files {
+        std::fs::write(folder.join(name), bytes).unwrap();
+    }
+}
+
+fn write_record(cache: &Path, stem: &str, record: &Installed) {
+    let folder = cache.join(RECORDS);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join(format!("{stem}.json")),
+        serde_json::to_vec(record).unwrap(),
+    )
+    .unwrap();
+}
+
+fn install(cache: &Path, id: &str) -> Installed {
+    let files = files_of(id);
+    write_package(cache, id, &files);
+    let record = record_for(id, &files);
+    write_record(cache, id, &record);
+    record
+}
+
+fn ids(cache: &Path) -> Vec<String> {
+    listed(cache).into_iter().map(|(_, one)| one.id).collect()
+}
+
+#[test]
+fn listed_returns_the_plugin_with_its_contributes_and_granted_ids() {
+    let tmp = tempfile::tempdir().unwrap();
+    let record = install(tmp.path(), "kanban-board");
+
+    let all = listed(tmp.path());
+
+    assert_eq!(all.len(), 1);
+    assert_eq!(all[0].0, record);
+    let expected = manifest::read(&manifest_for("kanban-board"))
+        .unwrap()
+        .contributes;
+    assert_eq!(all[0].1.contributes, expected);
+    assert_eq!(all[0].1.contributes.views.len(), 1);
+    assert_eq!(all[0].1.name, "Kanban");
+    assert_eq!(all[0].1.granted, vec!["ui.views".to_owned()]);
+}
+
+#[test]
+fn a_changed_file_leaves_the_plugin_out() {
+    let tmp = tempfile::tempdir().unwrap();
+    install(tmp.path(), "kanban-board");
+    let page = tmp.path().join(PACKAGES).join("kanban-board/board.html");
+    std::fs::write(page, b"<p>tampered</p>").unwrap();
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
+#[test]
+fn an_extra_file_leaves_the_plugin_out() {
+    let tmp = tempfile::tempdir().unwrap();
+    install(tmp.path(), "kanban-board");
+    let extra = tmp.path().join(PACKAGES).join("kanban-board/extra.js");
+    std::fs::write(extra, b"1").unwrap();
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
+#[test]
+fn a_record_whose_stem_differs_from_its_id_is_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let files = files_of("kanban-board");
+    write_package(tmp.path(), "kanban-board", &files);
+    write_record(tmp.path(), "other", &record_for("kanban-board", &files));
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
+#[test]
+fn a_malformed_id_is_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let files = files_of("Bad_Id");
+    write_package(tmp.path(), "Bad_Id", &files);
+    write_record(tmp.path(), "Bad_Id", &record_for("Bad_Id", &files));
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
+#[test]
+fn a_record_whose_api_is_not_served_is_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut record = install(tmp.path(), "kanban-board");
+    record.api = "9.0.0".to_owned();
+    write_record(tmp.path(), "kanban-board", &record);
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
+#[test]
+fn a_manifest_id_different_from_the_record_id_is_skipped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let files = files_of("another-one");
+    write_package(tmp.path(), "kanban-board", &files);
+    write_record(
+        tmp.path(),
+        "kanban-board",
+        &record_for("kanban-board", &files),
+    );
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
+#[test]
+fn a_grant_above_the_provenance_ceiling_is_dropped() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut record = install(tmp.path(), "kanban-board");
+    record.granted.push(grant("sync.round"));
+    write_record(tmp.path(), "kanban-board", &record);
+
+    let all = listed(tmp.path());
+
+    assert_eq!(all[0].1.granted, vec!["ui.views".to_owned()]);
+}
+
+#[test]
+fn results_are_sorted_by_id() {
+    let tmp = tempfile::tempdir().unwrap();
+    for id in ["zeta", "alpha", "mid"] {
+        install(tmp.path(), id);
+    }
+
+    assert_eq!(ids(tmp.path()), ["alpha", "mid", "zeta"]);
+}
+
+#[test]
+fn a_missing_records_folder_lists_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
+#[test]
+fn a_file_over_the_size_limit_leaves_the_plugin_out() {
+    let tmp = tempfile::tempdir().unwrap();
+    install(tmp.path(), "kanban-board");
+    let big = tmp.path().join(PACKAGES).join("kanban-board/big.bin");
+    let file = std::fs::File::create(big).unwrap();
+    file.set_len(LIMITS.file_bytes + 1).unwrap();
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
+#[test]
+fn a_folder_nested_too_deep_leaves_the_plugin_out() {
+    let tmp = tempfile::tempdir().unwrap();
+    install(tmp.path(), "kanban-board");
+    let mut deep = tmp.path().join(PACKAGES).join("kanban-board");
+    for _ in 0..=DEEPEST {
+        deep.push("d");
+    }
+    std::fs::create_dir_all(&deep).unwrap();
+    std::fs::write(deep.join("f.txt"), b"1").unwrap();
+
+    assert!(listed(tmp.path()).is_empty());
+}

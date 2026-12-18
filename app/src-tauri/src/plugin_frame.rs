@@ -29,6 +29,18 @@ impl Live {
         true
     }
 
+    #[cfg_attr(not(tisty_flag = "plugins"), allow(dead_code))]
+    pub fn keep(&self, open: impl IntoIterator<Item = (String, PathBuf)>) {
+        let fresh = open
+            .into_iter()
+            .filter(|(id, _)| id_well_formed(id))
+            .collect();
+        *self
+            .open
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = fresh;
+    }
+
     #[allow(dead_code)]
     pub fn close(&self, id: &str) {
         self.open

@@ -24,7 +24,17 @@ pub struct Approved {
 }
 
 impl Approved {
-    #[allow(dead_code)]
+    // What the window opened is all the bridge answers for: a plugin no longer listed is closed.
+    pub fn keep(&self, records: impl IntoIterator<Item = Installed>) {
+        let fresh = records
+            .into_iter()
+            .filter(|record| record.standing(SERVED) == Standing::Ready)
+            .map(|record| (record.id.clone(), record))
+            .collect();
+        *self.open.write().unwrap_or_else(PoisonError::into_inner) = fresh;
+    }
+
+    #[cfg(test)]
     pub fn open(&self, record: Installed) -> bool {
         if record.standing(SERVED) != Standing::Ready {
             return false;
@@ -36,7 +46,7 @@ impl Approved {
         true
     }
 
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn close(&self, id: &str) {
         self.open
             .write()
