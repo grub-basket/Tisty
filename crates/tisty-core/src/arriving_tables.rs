@@ -121,6 +121,7 @@ fn tabled(handlers: &dyn Handlers, element: &Element) -> Option<HandlerResult> {
         out.push_str("\n\n");
     }
     out.push_str(&drawn(&head, &body, &leans(&grid)));
+    out.push('\n');
     Some(out.into())
 }
 

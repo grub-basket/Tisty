@@ -378,3 +378,41 @@ fn a_formula_in_a_quote_or_a_list_item_is_read_in_its_place_by_the_page_or_by_or
         assert_eq!(said(Held::Diagram, at, 0), None, "{text}");
     }
 }
+
+#[test]
+fn a_display_formula_keeps_its_walls_on_their_own_lines_after_its_window_writes_it() {
+    use super::{Held, held_in, redrawn_in};
+    for (text, now, after) in [
+        ("$$\nx^2\n$$\n", "x^2 + C_0\n", "$$\nx^2 + C_0\n$$\n"),
+        ("$$\nx^2\n$$\n", "x^2 + C_0", "$$\nx^2 + C_0\n$$\n"),
+        ("$$\nx^2\n$$\n", "\nx^2 + C_0\n\n", "$$\nx^2 + C_0\n$$\n"),
+        ("$$x^2$$\n", "x^2 + 1", "$$x^2 + 1$$\n"),
+        ("Antes $x$ y\n", "y\n", "Antes $y$ y\n"),
+        ("> $$\n> x^2\n> $$\n", "x^3", "> $$\n> x^3\n> $$\n"),
+        (
+            "> $$\n> x^2\n> $$\n",
+            "\n> x^3\n> y\n> ",
+            "> $$\n> x^3\n> y\n> $$\n",
+        ),
+        (
+            "- a\n\n  $$\n  x^2\n  $$\n",
+            "\n  x^2\n  ",
+            "- a\n\n  $$\n  x^2\n  $$\n",
+        ),
+        (
+            "- a\n\n  $$\n  x^2\n  $$\n",
+            "x^3\ny",
+            "- a\n\n  $$\n  x^3\n  y\n  $$\n",
+        ),
+        ("$$\r\nx\r\n$$\r\n", "y\nz", "$$\r\ny\r\nz\r\n$$\r\n"),
+    ] {
+        let found = &held_in(text, Held::InlineFormula)[0];
+        let place = Place {
+            at: found.at.start,
+            nth: 0,
+        };
+        let (body, _) = redrawn_in(text, Held::InlineFormula, place, &found.source, now)
+            .unwrap_or_else(|why| panic!("{text:?}: {why:?}"));
+        assert_eq!(body, after, "{text:?} with {now:?}");
+    }
+}

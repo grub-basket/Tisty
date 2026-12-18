@@ -8,6 +8,12 @@ figure.code {
 figure.code:has(> .code-lang) {
   position: relative;
 }
+.page figure.code[data-at] > pre {
+  padding-top: 30px;
+}
+.page figure.code[data-at] > figcaption {
+  margin-bottom: -18px;
+}
 .code-lang {
   position: absolute;
   top: 5px;
@@ -84,6 +90,12 @@ figure.code figcaption {
   font-weight: 600;
 }
 @media print {
+  .page figure.code[data-at] > pre {
+    padding-top: 12px;
+  }
+  .page figure.code[data-at] > figcaption {
+    margin-bottom: 0;
+  }
   .code-lang {
     display: none;
   }

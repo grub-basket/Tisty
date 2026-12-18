@@ -40,6 +40,7 @@ mod rereading;
 mod shared;
 mod short;
 mod signed;
+mod spoken;
 mod standard;
 #[cfg(feature = "tables")]
 mod tables;

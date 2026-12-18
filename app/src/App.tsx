@@ -18,6 +18,7 @@ import DropUndo from "./ui/DropUndo";
 import { FocusSaid } from "./ui/Focusing";
 import FolderDropping from "./ui/FolderDropping";
 import HelpKey from "./ui/HelpKey";
+import KeepingMenu from "./ui/KeepingMenu";
 import Layers from "./ui/Layers";
 import LinkQuestions from "./ui/LinkQuestions";
 import Margins from "./ui/Margins";
@@ -183,6 +184,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
           <DropUndo />
           <Trash onChanged={papersChanged} onTrouble={setError} />
           <NewDocKey onNew={acts.newDoc} />
+          <KeepingMenu onOpen={() => choose({ named: "keeping" })} />
           <TextSizeKeys />
           <Calendars />
           <HelpKey

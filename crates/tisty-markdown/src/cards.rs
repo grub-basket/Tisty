@@ -250,24 +250,36 @@ fn link(
     Some((close, end + 1))
 }
 
-// Only the marks the page reads as marks leave: a bold, a pen or a strike drops its walls, so a cut never splits one.
 fn shown(line: &str) -> String {
     let doc = crate::read_with_maths(line);
     let text = doc.text();
     let mut marks = Vec::new();
-    walled(doc.blocks(), text, &mut marks);
+    let mut put = Vec::new();
+    walled(doc.blocks(), text, &mut marks, &mut put);
     if marks.is_empty() {
         return text.to_string();
     }
+    put.sort_by_key(|(at, _)| *at);
+    let mut put = put.into_iter().peekable();
     let whole = 0..text.len();
     let marks = Nearby::merged(marks);
-    outside(whole.clone(), marks.near(&whole))
-        .into_iter()
-        .map(|piece| &text[piece])
-        .collect()
+    let mut out = String::with_capacity(text.len());
+    for piece in outside(whole.clone(), marks.near(&whole)) {
+        while let Some((_, said)) = put.next_if(|(at, _)| *at < piece.start) {
+            out.push_str(&said);
+        }
+        out.push_str(&text[piece]);
+    }
+    put.for_each(|(_, said)| out.push_str(&said));
+    out
 }
 
-fn walled(blocks: &[Block], text: &str, marks: &mut Vec<Range<usize>>) {
+fn walled(
+    blocks: &[Block],
+    text: &str,
+    marks: &mut Vec<Range<usize>>,
+    put: &mut Vec<(usize, String)>,
+) {
     for block in blocks {
         let held = Nearby::merged(
             block
@@ -285,15 +297,23 @@ fn walled(blocks: &[Block], text: &str, marks: &mut Vec<Range<usize>>) {
             marks.extend(outside(span.at.clone(), held.near(&span.at)));
         }
         marks.extend(crate::inline::walls(&block.spans, text));
-        for span in block.spans.iter().filter(|one| one.mark == Mark::Math) {
+        for span in &block.spans {
             let said = &text[span.at.clone()];
-            let fence = said.len() - said.trim_start_matches('$').len();
-            if fence > 0 && said.len() >= fence * 2 {
-                marks.push(span.at.start..span.at.start + fence);
-                marks.push(span.at.end - fence..span.at.end);
+            let read = match span.mark {
+                Mark::Math => {
+                    let fence = said.len() - said.trim_start_matches('$').len();
+                    (fence > 0 && said.len() >= fence * 2)
+                        .then(|| crate::spoken::spoken(&said[fence..said.len() - fence]))
+                }
+                Mark::Code { celled } => Some(crate::inline::code_words(said, celled)),
+                _ => None,
+            };
+            if let Some(read) = read {
+                marks.push(span.at.clone());
+                put.push((span.at.start, read));
             }
         }
-        walled(&block.inner, text, marks);
+        walled(&block.inner, text, marks, put);
     }
 }
 

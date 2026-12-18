@@ -31,7 +31,7 @@ vi.mock("@tauri-apps/api/event", () => ({
   emitTo: () => Promise.resolve(),
 }));
 
-const closing: { heard: (() => Promise<void>) | null } = { heard: null };
+const closing: { heard: (() => Promise<void>) | null; closed: number } = { heard: null, closed: 0 };
 
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
@@ -39,7 +39,10 @@ vi.mock("@tauri-apps/api/window", () => ({
     show: () => Promise.resolve(),
     minimize: () => Promise.resolve(),
     toggleMaximize: () => Promise.resolve(),
-    close: () => Promise.resolve(),
+    close: () => {
+      closing.closed += 1;
+      return Promise.resolve();
+    },
     onCloseRequested: (heard: () => Promise<void>) => {
       closing.heard = heard;
       return Promise.resolve(() => {});
@@ -93,6 +96,18 @@ describe("the viewer", () => {
 
     expect(screen.queryByText("<p>hola</p>")).toBeNull();
     expect(screen.getByText(new RegExp(`${t("viewTablet")} · 820 px`))).toBeTruthy();
+  });
+
+  it("closes the window on Esc once its code is hidden, and only then", async () => {
+    closing.closed = 0;
+    render(<Viewing />);
+    await screen.findByRole("button", { name: t("viewPhone") });
+    await picked(t("viewCode"));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(closing.closed).toBe(0);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(closing.closed).toBe(1);
   });
 });
 

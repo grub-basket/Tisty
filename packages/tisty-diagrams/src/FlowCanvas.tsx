@@ -18,7 +18,7 @@ import { LANE_SIZES, laneAdded, regrouped } from "./flowlanes";
 import { sizeOf } from "./flowoutlines";
 import type { Shape } from "./flowshapes";
 import { looksOf } from "./flowstyles";
-import { nodeDuplicated, pickedRemoved } from "./flowtools";
+import { nodeDuplicated, pickedRemoved, uncovered } from "./flowtools";
 import type { Rect } from "./graphlayout";
 import { useSay } from "./handing";
 import { shapeName } from "./paletteshapes";
@@ -142,7 +142,7 @@ function Drawing({ editing, dark }: Readonly<{ editing: Flowing; dark: boolean }
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
-      <FlowPalette onAdd={(piece) => put(piece, middleOfPane())} onDrop={landed} />
+      <FlowPalette onAdd={(piece) => put(piece, uncovered(middleOfPane(), laid))} onDrop={landed} />
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys belong to the canvas inside */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={keyed}>
         <FlowToolbar

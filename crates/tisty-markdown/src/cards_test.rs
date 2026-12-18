@@ -405,7 +405,7 @@ fn a_blurb_reads_bold_and_highlight_without_their_marks() {
     let diary = "# Diciembre\n\n### Martes 1\n\n**2026-12-01 20:37** · Seed\n\n- **Family**: [Vista de cocina](tisty:task/01A) quedó `recetario-familiar` bloqueada";
     assert_eq!(
         blurb(diary),
-        "Martes 1 · 2026-12-01 20:37 · Seed · Family: Vista de cocina quedó `recetario-familiar` bloqueada"
+        "Martes 1 · 2026-12-01 20:37 · Seed · Family: Vista de cocina quedó recetario-familiar bloqueada"
     );
     let cut = format!(
         "t\n{} ==No quiero responder por el trabajo de otros.== fin",
@@ -538,4 +538,25 @@ fn a_blurb_never_cuts_a_long_line_though_it_reads_only_the_first_eight_kilobytes
     assert_eq!(blurb(&body).len(), 160);
     let tail = format!("# T\n\n{}\nlejos", "palabra\n".repeat(2000));
     assert!(!blurb(&tail).contains("lejos"));
+}
+
+#[test]
+fn a_blurb_reads_a_formula_as_its_symbols_and_not_its_commands() {
+    assert_eq!(
+        blurb("# Cinemática\n\nLa aceleración es $a = \\Delta v / \\Delta t$ siempre."),
+        "La aceleración es a = Δv / Δt siempre."
+    );
+    assert_eq!(
+        blurb("# Q\n\n$\\mathrm{H_2SO_4} \\rightarrow 2\\mathrm{H}^+$ y $x^{2}$"),
+        "H₂SO₄ → 2H⁺ y x²"
+    );
+    assert_eq!(blurb("# Q\n\n$\\frac{a}{b} \\le \\alpha$"), "a/b ≤ α");
+}
+
+#[test]
+fn a_blurb_reads_inline_code_without_its_backticks() {
+    assert_eq!(
+        blurb("# T\n\nCorre `npm test` y ``a ` b`` luego"),
+        "Corre npm test y a ` b luego"
+    );
 }

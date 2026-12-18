@@ -44,6 +44,10 @@ fn menu_heard(app: &AppHandle, event: &MenuEvent) {
     if event.id() == "leave" {
         crate::desktop::parting(app);
     }
+    if event.id() == "keeping" {
+        crate::tray::surface(app);
+        let _ = app.emit_to("main", "keeping", ());
+    }
     if event.id() == "help" {
         let _ = app.emit_to("main", "help", ());
     }
@@ -76,6 +80,13 @@ fn chosen_all(app: &AppHandle) {
 fn menued(app: &AppHandle, locale: &Option<String>) -> tauri::Result<Menu<Wry>> {
     let locale = crate::native::lang(locale.as_deref());
     let leave = MenuItem::with_id(app, "leave", worded(locale, "quit"), true, Some("Cmd+Q"))?;
+    let keeping = MenuItem::with_id(
+        app,
+        "keeping",
+        worded(locale, "settings"),
+        true,
+        Some("Cmd+,"),
+    )?;
     let whole = MenuItem::with_id(
         app,
         "whole",
@@ -89,6 +100,8 @@ fn menued(app: &AppHandle, locale: &Option<String>) -> tauri::Result<Menu<Wry>> 
         true,
         &[
             &PredefinedMenuItem::about(app, None, Some(AboutMetadata::default()))?,
+            &PredefinedMenuItem::separator(app)?,
+            &keeping,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::hide(app, None)?,
             &PredefinedMenuItem::hide_others(app, None)?,

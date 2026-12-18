@@ -568,3 +568,20 @@ fn an_html_column_that_could_be_words_stays_text() {
         "{out}"
     );
 }
+
+#[test]
+fn a_picture_right_after_a_table_lands_as_its_own_block_and_not_as_a_row() {
+    for after in [
+        r#"<img src="https://example.com/x.png" alt="x">"#,
+        r#"<p><img src="https://example.com/x.png" alt="x"></p>"#,
+        "texto suelto",
+    ] {
+        let body = landed(&format!(
+            "<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>{after}"
+        ));
+        let last_row = body.find("| 1 ").expect("the table");
+        let rest = &body[last_row..];
+        let gap = rest.find('\n').map(|at| &rest[at..]).unwrap_or_default();
+        assert!(gap.starts_with("\n\n"), "{after}: {body:?}");
+    }
+}

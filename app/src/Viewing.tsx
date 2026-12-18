@@ -118,10 +118,18 @@ function Piece({ shown, trouble }: { shown: Showing | null; trouble: string | nu
   const keys = useRef(acts);
   keys.current = acts;
   const escaping = useRef(() => {});
-  escaping.current = () => setCode(false);
+  escaping.current = () => {
+    if (menu) return;
+    if (code) setCode(false);
+    else acts.close();
+  };
   useEffect(() => {
     const heard = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return escaping.current();
+      if (e.key === "Escape") {
+        const at = e.target instanceof Element ? e.target : null;
+        const own = at?.closest("select, input") ?? null;
+        return e.defaultPrevented || e.isComposing || own ? undefined : escaping.current();
+      }
       if (!modKey(e)) return;
       const act = keysFor(keys.current, e);
       if (!act) return;

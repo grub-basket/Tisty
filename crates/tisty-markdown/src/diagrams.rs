@@ -206,7 +206,10 @@ pub fn redrawn_in(
     now: &str,
 ) -> Result<(String, Place), Unwritten> {
     let (place, chosen) = still_in(text, held, place, was).ok_or(Unwritten::Moved)?;
-    let now = held.as_read(now);
+    let now = match (held, &chosen.inside) {
+        (Held::InlineFormula, Some(inside)) => walled(&text[inside.clone()], &held.as_read(now)),
+        _ => held.as_read(now),
+    };
     let body = written_into(text, held, &chosen, &now);
     let (place, _) = still_in(&body, held, place, &now).ok_or(Unwritten::Unread)?;
     Ok((body, place))
@@ -231,6 +234,55 @@ pub fn at_place_in(text: &str, held: Held, place: Place) -> Option<(Place, Strin
         },
         one.source.clone(),
     ))
+}
+
+fn walled(was: &str, now: &str) -> String {
+    let (head, tail) = (walled_head(was), walled_tail(was));
+    if head.is_empty() && tail.is_empty() {
+        return now.to_string();
+    }
+    let lead = tail.trim_start_matches(['\r', '\n']);
+    let core = now.trim_start_matches('\n');
+    let core = match tail.is_empty() {
+        true => core.trim_end_matches('\n'),
+        false => core.trim_end_matches(|one: char| one == '>' || one.is_whitespace()),
+    };
+    let bare = |line: &str| -> String {
+        line.strip_prefix(lead)
+            .or_else(|| line.strip_prefix(lead.trim_end()))
+            .unwrap_or(line)
+            .to_string()
+    };
+    let core: Vec<String> = core.split('\n').map(bare).collect();
+    let ending = if tail.starts_with('\r') { "\r\n" } else { "\n" };
+    format!("{head}{}{tail}", core.join(&format!("{ending}{lead}")))
+}
+
+fn walled_head(was: &str) -> &str {
+    match was.find('\n') {
+        Some(at) if was[..at].trim().is_empty() => {
+            let rest = &was[at + 1..];
+            let lead = rest.len() - rest.trim_start_matches(['>', ' ']).len();
+            &was[..at + 1 + lead]
+        }
+        _ => "",
+    }
+}
+
+fn walled_tail(was: &str) -> &str {
+    match was.rfind('\n') {
+        Some(at)
+            if was[at + 1..]
+                .chars()
+                .all(|one| one == '>' || one.is_whitespace()) =>
+        {
+            match at > 0 && was.as_bytes()[at - 1] == b'\r' {
+                true => &was[at - 1..],
+                false => &was[at..],
+            }
+        }
+        _ => "",
+    }
 }
 
 pub fn as_read(now: &str) -> String {

@@ -54,6 +54,24 @@ export const pickedRemoved = (flow: Flow, picked: FlowPicked): FlowAltered | nul
 
 const OFFSET = 24;
 
+export const uncovered = (
+  middle: { readonly x: number; readonly y: number },
+  laid: ReadonlyMap<string, Rect>,
+): { readonly x: number; readonly y: number } => {
+  const rects = [...laid.values()];
+  const taken = (at: { readonly x: number; readonly y: number }) =>
+    rects.some(
+      (one) =>
+        Math.abs(one.x + one.wide / 2 - at.x) < OFFSET &&
+        Math.abs(one.y + one.tall / 2 - at.y) < OFFSET,
+    );
+  let spot = middle;
+  for (let tries = 0; tries < rects.length && taken(spot); tries += 1) {
+    spot = { x: spot.x + OFFSET, y: spot.y + OFFSET };
+  }
+  return spot;
+};
+
 /** A copy of a node just beside it, with its shape, its keys and its colours, in its group. */
 export const nodeDuplicated = (
   flow: Flow,
