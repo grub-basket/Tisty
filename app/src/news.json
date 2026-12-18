@@ -2873,5 +2873,79 @@
         "said": "le code imprimé passe à la ligne, les graphiques en secteurs et en barres se lisent bien avec le thème clair, un tableau large garde sa barre en vue et un diagramme Mermaid écrit sur une seule ligne n'est plus vide. Une tâche n'est dite faite que lorsque tout son travail l'est, et fermer une tâche qui a lâché ses parties ouvertes peut s'annuler avec ses parties."
       }
     ]
+  },
+  {
+    "version": "1.60.0",
+    "headline": {
+      "es": "Un editor más fino, una lista más ágil y agentes que te proponen antes de crear",
+      "en": "A finer editor, a quicker list and agents that propose before they make",
+      "fr": "Un éditeur plus fin, une liste plus vive et des agents qui proposent avant de créer"
+    },
+    "es": [
+      {
+        "title": "Escribir sin tropiezos",
+        "said": "Tab pasa de una celda a la siguiente sin salir de la tabla, y una fórmula, un diagrama o un widget que escribes se abre en su lugar, sin que se te escape una tecla. Al cerrar Configuración vuelves a donde escribías, y si un guardado falla, Tisty te lo dice en simple y sigue intentando solo."
+      },
+      {
+        "title": "En Mac, como en casa",
+        "said": "pegar como texto conserva sus líneas, Cmd+Shift+7 numera una lista, Control+T intercambia dos letras y Configuración… está en el menú de la app con Cmd+,. Lo que buscas en la página se ve marcado."
+      },
+      {
+        "title": "Más ágil con mucho",
+        "said": "una tarea que marcas se ve y suena hecha al instante, una lista con cientos de tareas se mueve sin pausas y una página larga ya no se frena al escribir. Con la ventana al frente, lo que cambias en otro equipo o escribe tu agente llega en segundos."
+      },
+      {
+        "title": "Tu agente propone, tú decides",
+        "said": "un agente puede proponerte una regla, una skill, un hook o una memoria. La lees entera en Propuestas nuevas, en tu carpeta de Agentes, eliges para quién es y solo existe si la apruebas. Llega a tus agentes cuando presionas Aplicar aquí en cada equipo, y un hook corre solo donde lo registras."
+      },
+      {
+        "title": "Actualizaciones y seguridad",
+        "said": "Tisty sigue encontrando sus versiones nuevas aunque cambie el lugar de donde salen, y confirma su firma antes de creerles. Leer un repositorio ya no puede ejecutar un programa escondido en él, y la vista previa de un enlace no puede usarse para entrar a tu red local."
+      }
+    ],
+    "en": [
+      {
+        "title": "Writing without stumbles",
+        "said": "Tab goes from one cell to the next without leaving the table, and a formula, diagram or widget you type opens in place without a key slipping out. Closing Settings brings you back where you were writing, and if a save fails, Tisty says so plainly and keeps trying on its own."
+      },
+      {
+        "title": "At home on a Mac",
+        "said": "paste as text keeps its lines, Cmd+Shift+7 numbers a list, Control+T swaps two letters and Settings… sits in the app menu with Cmd+,. What you search for on the page shows marked."
+      },
+      {
+        "title": "Quicker with a lot",
+        "said": "a task you tick looks and sounds done at once, a list with hundreds of tasks moves without pauses and a long page no longer slows down as you type. With the window in front, what you change on another computer or your agent writes arrives within seconds."
+      },
+      {
+        "title": "Your agent proposes, you decide",
+        "said": "an agent can propose a rule, a skill, a hook or a memory. You read it whole under New proposals, in your Agents folder, choose whom it is for, and it only exists once you approve it. It reaches your agents when you press Apply here on each computer, and a hook only runs where you register it."
+      },
+      {
+        "title": "Updates and safety",
+        "said": "Tisty keeps finding its new versions even if the place they come from changes, and checks their signature before trusting them. Reading a repository can no longer run a program hidden in it, and a link preview can no longer be used to get into your local network."
+      }
+    ],
+    "fr": [
+      {
+        "title": "Écrire sans accrocs",
+        "said": "Tab passe d'une cellule à la suivante sans quitter le tableau, et une formule, un diagramme ou un widget que tu tapes s'ouvre sur place, sans qu'une touche ne t'échappe. Fermer les Réglages te ramène là où tu écrivais, et si un enregistrement échoue, Tisty te le dit simplement et réessaie tout seul."
+      },
+      {
+        "title": "Sur Mac, comme chez toi",
+        "said": "coller en texte brut garde ses lignes, Cmd+Shift+7 numérote une liste, Control+T inverse deux lettres et Réglages… se trouve dans le menu de l'app avec Cmd+,. Ce que tu cherches dans la page s'affiche bien marqué."
+      },
+      {
+        "title": "Plus vif avec beaucoup",
+        "said": "une tâche que tu coches paraît et sonne faite tout de suite, une liste de centaines de tâches défile sans à-coups et une longue page ne ralentit plus quand tu tapes. Avec la fenêtre au premier plan, ce que tu changes sur un autre ordinateur ou ce qu'écrit ton agent arrive en quelques secondes."
+      },
+      {
+        "title": "Ton agent propose, tu décides",
+        "said": "un agent peut te proposer une règle, une skill, un hook ou une mémoire. Tu la lis en entier dans Nouvelles propositions, dans ton dossier Agents, tu choisis pour qui elle est, et elle n'existe que si tu l'approuves. Elle arrive à tes agents quand tu appuies sur Appliquer ici sur chaque ordinateur, et un hook ne tourne que là où tu l'enregistres."
+      },
+      {
+        "title": "Mises à jour et sécurité",
+        "said": "Tisty continue de trouver ses nouvelles versions même si l'endroit d'où elles viennent change, et vérifie leur signature avant de leur faire confiance. Lire un dépôt ne peut plus exécuter un programme caché dedans, et l'aperçu d'un lien ne peut plus servir à entrer dans ton réseau local."
+      }
+    ]
   }
 ]
