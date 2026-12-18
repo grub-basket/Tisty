@@ -1449,3 +1449,7 @@ mod ordering;
 #[cfg(test)]
 #[path = "lib_restored.rs"]
 mod restored;
+
+#[cfg(test)]
+#[path = "lib_isolation.rs"]
+mod isolation;
