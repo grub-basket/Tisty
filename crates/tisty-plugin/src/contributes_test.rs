@@ -502,3 +502,15 @@ fn a_record_written_before_contributions_reads_as_none() {
 
     assert!(read.is_empty());
 }
+
+#[test]
+fn the_probe_plugin_of_the_end_to_end_checks_reads() {
+    let read = crate::manifest::read(include_bytes!(
+        "../../../app/e2e/plugins/probe/manifest.json"
+    ))
+    .unwrap();
+
+    assert_eq!(read.contributes.commands.len(), 1);
+    assert_eq!(read.contributes.views.len(), 1);
+    assert_eq!(read.contributes.bars.len(), 2);
+}

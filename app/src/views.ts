@@ -3,6 +3,7 @@ import type { Axis } from "./archive";
 import type { List, Reading, View } from "./core";
 import { ahead, every, repeating, turnOf, unlisted } from "./examples";
 import { fill, t } from "./locales";
+import { openPlugins, viewOf } from "./plugins/host";
 import type { RowId, Shelf } from "./settingsRows";
 
 export type Named =
@@ -18,7 +19,8 @@ export type Named =
   | "weekly"
   | "pickup"
   | "help"
-  | "brainsty";
+  | "brainsty"
+  | "plugin";
 
 export type Tab =
   | "summary"
@@ -92,6 +94,8 @@ export interface Chosen {
   article?: string;
   heading?: string;
   from?: string;
+  plugin?: string;
+  view?: string;
 }
 
 export const A_COLUMN = 200;
@@ -150,6 +154,8 @@ export function title(chosen: Chosen, lists: List[]): string {
   if (chosen.tags?.length) {
     return chosen.tags.map((tag) => `#${tag}`).join(" ");
   }
+  if (chosen.named === "plugin")
+    return viewOf(openPlugins(), chosen.plugin, chosen.view)?.item.title ?? "";
   return t(chosen.named ?? "today");
 }
 
@@ -161,6 +167,7 @@ export function accepts(chosen: Chosen): boolean {
   if (chosen.named === "pickup") return false;
   if (chosen.named === "help") return false;
   if (chosen.named === "brainsty") return false;
+  if (chosen.named === "plugin") return false;
 
   if (chosen.named === "tags") return (chosen.tags?.length ?? 0) > 0;
   return true;

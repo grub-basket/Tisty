@@ -9,6 +9,7 @@ import { useRounds } from "../freshness";
 import { cameFrom as helpFrom } from "../guide/help";
 import { fill } from "../locales";
 import { BRAINSTY_PLUGIN } from "../officialPlugins";
+import PluginStage from "../plugins/PluginStage";
 import { saidPlainly } from "../refusal";
 import { afterMove } from "../relocation";
 import type { Article } from "../settingsPages";
@@ -148,6 +149,12 @@ export default function Stage() {
         setChosen(cameFrom ?? { named: "tasks" });
         if (chosen.besideTask) setSelected(chosen.besideTask);
       }}
+    />
+  ) : chosen.named === "plugin" ? (
+    <PluginStage
+      plugin={chosen.plugin}
+      view={chosen.view}
+      onGone={() => setChosen({ named: "tasks" })}
     />
   ) : chosen.named === "docs" && !chosen.doc && here !== undefined ? (
     <Folder

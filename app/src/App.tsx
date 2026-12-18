@@ -4,11 +4,13 @@ import { chosenWidth, railed, useBreadth } from "./breadth";
 import { docAway, docFile, type Filed, folderFile } from "./core";
 import { DeskActsProvider, DeskProvider, deskOf, useDeskActsHeld } from "./desk";
 import { deleteKey, hereChoices, NEW_DOC_KEY } from "./docMenus";
+import { PLUGINS } from "./featureFlags";
 import { useFilled, useFocused } from "./focusing";
 import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
 import { fill, t } from "./locales";
 import { AGENTS_PLUGIN, BRAINSTY_PLUGIN } from "./officialPlugins";
+import PluginHost from "./plugins/PluginHost";
 import { saidPlainly } from "./refusal";
 import { useTongue } from "./speaking";
 import AgentsDropping from "./ui/AgentsDropping";
@@ -181,6 +183,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
           <News />
           {AGENTS_PLUGIN && <AgentsKeeper />}
           {AGENTS_PLUGIN && <AgentsDropping />}
+          {PLUGINS && <PluginHost />}
           <FolderDropping folders={papers.folders} />
           <DropUndo />
           <Trash onChanged={papersChanged} onTrouble={setError} />

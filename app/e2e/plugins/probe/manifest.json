@@ -1,0 +1,21 @@
+{
+  "id": "probe-points",
+  "name": "Probe",
+  "version": "1.0.0",
+  "api": "1.0.0",
+  "description": "Uses every extension point once, for the end-to-end checks.",
+  "permissions": [
+    { "id": "ui.commands", "required": true },
+    { "id": "ui.views", "required": true },
+    { "id": "ui.bars", "required": true },
+    { "id": "docs.read", "required": false }
+  ],
+  "contributes": {
+    "commands": [{ "id": "count-docs", "title": "Count documents" }],
+    "views": [{ "id": "board", "title": "Probe board", "icon": "puzzle", "entry": "view.html" }],
+    "bars": [
+      { "id": "count-here", "title": "Count from this document", "where": "doc", "command": "count-docs" },
+      { "id": "count-task", "title": "Count from this task", "where": "tasks", "command": "count-docs" }
+    ]
+  }
+}

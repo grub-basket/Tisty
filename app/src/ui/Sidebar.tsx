@@ -5,6 +5,7 @@ import { cameFrom } from "../guide/help";
 import { useKnocking } from "../knocking";
 import type { KnownAgents } from "../knownAgents";
 import { t } from "../locales";
+import SidePluginViews from "../plugins/SidePluginViews";
 import { landedOn } from "../settingsRows";
 import type { Chosen, Lean } from "../views";
 import AgentsAmiss, { useUnheeded } from "./AgentsAmiss";
@@ -170,6 +171,7 @@ export default function Sidebar({
             pickup={pickup}
           />
           {onBrainsty && <SideBrainsty on={chosen.named === "brainsty"} onOpen={onBrainsty} />}
+          <SidePluginViews chosen={chosen} onChoose={onChoose} />
           <SideLibrary
             papers={papers}
             folds={folds}

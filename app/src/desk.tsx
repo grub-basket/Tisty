@@ -8,6 +8,7 @@ import { AGENTS, BRAINSTORM, DIARY, hideChoice } from "./hiding";
 import { layoutOf } from "./layout";
 import { type ListHands, listChoices } from "./listMenus";
 import { t } from "./locales";
+import { barChoices } from "./plugins/pluginChoices";
 import { saidPlainly } from "./refusal";
 import { taskChoices } from "./taskMenus";
 import type { Choice } from "./ui/Menu";
@@ -191,7 +192,10 @@ export function deskOf(state: State, data: Snapshot) {
     });
 
   const docMenu = (doc: Filed, at: { x: number; y: number }, first: Choice[] = []) => {
-    const own = docChoices(doc, hands, doc.file === board);
+    const own = [
+      ...docChoices(doc, hands, doc.file === board),
+      ...barChoices("doc", { doc: doc.id }, hands.failWith),
+    ];
     setMenu({
       at,
       on: doc.id,
@@ -224,7 +228,10 @@ export function deskOf(state: State, data: Snapshot) {
       at,
       on: task.id,
       label: t("taskDoings"),
-      choices: taskChoices(task, { noted, fail: (e) => setError(saidPlainly(e)) }),
+      choices: [
+        ...taskChoices(task, { noted, fail: (e) => setError(saidPlainly(e)) }),
+        ...barChoices("tasks", { task: task.id }, setError),
+      ],
     });
 
   const shown = found?.tasks ?? (chosen.named === "search" ? NOTHING : data.tasks);

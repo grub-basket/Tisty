@@ -7,6 +7,7 @@ import { capped } from "../format";
 import { AGENTS, agentsHidden, useHidden } from "../hiding";
 import { fill, t } from "../locales";
 import { AGENTS_PLUGIN } from "../officialPlugins";
+import SidePluginViews from "../plugins/SidePluginViews";
 import type { Chosen, Named } from "../views";
 import { useAgentsStage } from "./AgentsMark";
 import Glyph from "./Glyph";
@@ -132,6 +133,7 @@ export default function SideRail({
         );
       })}
       {onBrainsty && <SideBrainsty rail on={chosen.named === "brainsty"} onOpen={onBrainsty} />}
+      <SidePluginViews rail chosen={chosen} onChoose={onChoose} />
       <span aria-hidden="true" className="my-1.5 h-px w-6 shrink-0 bg-hair" />
       <button
         type="button"
