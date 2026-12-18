@@ -87,6 +87,7 @@ RUST_ISOLATED_CRATES = (
     "crates/tisty-webdav/",
     "crates/tisty-flags/",
     "crates/tisty-locales/",
+    "crates/tisty-plugin/",
 )
 
 PACE_CRATES = ("crates/tisty-gauge/",)

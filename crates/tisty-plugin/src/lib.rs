@@ -1,0 +1,140 @@
+pub mod api;
+pub mod manifest;
+pub mod package;
+pub mod permission;
+pub mod trust;
+
+use semver::Version;
+use tisty_share_proto::identity::Revocation;
+
+use crate::manifest::{Manifest, Permission};
+use crate::package::Package;
+use crate::permission::Class;
+use crate::trust::{Provenance, Roots, SealFault};
+
+// Ids of Tisty's own plugins: anyone else claiming one would pass for them.
+pub const RESERVED_IDS: &[&str] = &["tisty", "agentes", "cerebro"];
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum Refusal {
+    #[error("the package has no manifest.json, or it does not match its own entry")]
+    NoManifest,
+    #[error("the package names a path that cannot be a file under its folder: {0}")]
+    BadPath(String),
+    #[error("two paths of the package are the same file on Windows: {0}")]
+    SamePath(String),
+    #[error("the package's hash of {0} is not a sha256")]
+    BadHash(String),
+    #[error("the manifest cannot be read: {0}")]
+    Unreadable(String),
+    #[error("the id {0:?} is not 3 to 40 lowercase letters, digits and single dashes")]
+    BadId(String),
+    #[error("the name {0:?} is empty, too long or carries control characters")]
+    BadName(String),
+    #[error("the description is empty, too long or carries control characters")]
+    BadDescription,
+    #[error("the version {0:?} is not SemVer")]
+    BadVersion(String),
+    #[error("the api {0:?} is not a plain SemVer version")]
+    ApiUnreadable(String),
+    #[error("Tisty does not serve major {} of the api", .0.major)]
+    ApiMajor(Version),
+    #[error("the api {0} is newer than this Tisty")]
+    ApiAhead(Version),
+    #[error("Tisty has no permission called {0:?}")]
+    UnknownPermission(String),
+    #[error("{id} is declared {declared:?}, but Tisty holds it {}", class.name())]
+    WrongClass {
+        id: String,
+        declared: String,
+        class: Class,
+    },
+    #[error("the id {0:?} belongs to a plugin of Tisty and needs its review to install")]
+    ReservedId(String),
+    #[error("{0} can only be asked for as optional")]
+    MustBeOptional(String),
+    #[error("{id} does not take or is missing {field}")]
+    Unfitting { id: String, field: &'static str },
+    #[error("the host {0:?} is not a plain lowercase name, or it is repeated")]
+    BadHost(String),
+    #[error("{0} is asked for twice")]
+    Repeated(String),
+    #[error("{file} does not hold: {fault:?}")]
+    Seal {
+        file: &'static str,
+        fault: SealFault,
+    },
+    #[error("{id} is required and {} is above what a {provenance:?} plugin may ask for", class.name())]
+    OverCeiling {
+        id: String,
+        class: Class,
+        provenance: Provenance,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Admission {
+    manifest: Manifest,
+    provenance: Provenance,
+    offered: Vec<Permission>,
+    withheld: Vec<Permission>,
+}
+
+impl Admission {
+    pub fn manifest(&self) -> &Manifest {
+        &self.manifest
+    }
+
+    pub fn provenance(&self) -> Provenance {
+        self.provenance
+    }
+
+    pub fn required(&self) -> impl Iterator<Item = &Permission> {
+        self.offered.iter().filter(|one| one.required)
+    }
+
+    pub fn optional(&self) -> impl Iterator<Item = &Permission> {
+        self.offered.iter().filter(|one| !one.required)
+    }
+
+    pub fn withheld(&self) -> &[Permission] {
+        &self.withheld
+    }
+}
+
+pub fn admit(
+    package: &Package,
+    roots: Roots<'_>,
+    revoked: &[Revocation],
+) -> Result<Admission, Refusal> {
+    let manifest = manifest::read(package.manifest())?;
+    let provenance = trust::vouched(&manifest, package, roots, revoked)?;
+    if RESERVED_IDS.contains(&manifest.id.as_str()) && provenance < Provenance::Reviewed {
+        return Err(Refusal::ReservedId(manifest.id));
+    }
+    let mut offered = Vec::new();
+    let mut withheld = Vec::new();
+    for permission in &manifest.permissions {
+        if provenance.allows(permission.rule) {
+            offered.push(permission.clone());
+        } else if permission.required {
+            return Err(Refusal::OverCeiling {
+                id: permission.rule.id.to_owned(),
+                class: permission.rule.class,
+                provenance,
+            });
+        } else {
+            withheld.push(permission.clone());
+        }
+    }
+    Ok(Admission {
+        manifest,
+        provenance,
+        offered,
+        withheld,
+    })
+}
+
+#[cfg(test)]
+#[path = "lib_test.rs"]
+mod tests;

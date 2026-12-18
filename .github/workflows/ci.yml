@@ -1094,7 +1094,7 @@ jobs:
         run: |
           cargo llvm-cov nextest \
             -p tisty-core -p tisty-nl -p tisty-sync -p tisty-carrier -p tisty-google -p tisty-onedrive -p tisty-webdav \
-            -p tisty-cli -p tisty-share-proto -p tisty-envelope -p tisty-sharing -p tisty-platform -p tisty-gauge \
+            -p tisty-cli -p tisty-share-proto -p tisty-envelope -p tisty-sharing -p tisty-platform -p tisty-gauge -p tisty-plugin \
             --partition count:${{ matrix.part }} \
             --lcov --output-path lcov-rust-${{ matrix.index }}.info
 

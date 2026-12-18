@@ -89,7 +89,7 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["installer"])
 
     def test_isolated_crate_promotes_to_os_matrix_and_installer_on_every_event(self) -> None:
-        for crate in ("tisty-nl", "tisty-locales"):
+        for crate in ("tisty-nl", "tisty-locales", "tisty-plugin"):
             for event in ("pull_request", "push"):
                 scope, unclassified = ci_scope.classify([f"crates/{crate}/src/lib.rs"], event)
                 self.assertEqual(unclassified, [])
