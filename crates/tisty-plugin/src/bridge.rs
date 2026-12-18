@@ -8,6 +8,7 @@ pub enum Method {
     DocsList,
     DocsRead,
     LinksNetwork,
+    LinksCard,
 }
 
 pub const METHODS: &[(&str, Method)] = &[
@@ -16,6 +17,7 @@ pub const METHODS: &[(&str, Method)] = &[
     ("docs.list", Method::DocsList),
     ("docs.read", Method::DocsRead),
     ("links.network", Method::LinksNetwork),
+    ("links.card", Method::LinksCard),
 ];
 
 pub const LOCKED: &str = "docs.locked";
@@ -51,7 +53,7 @@ impl Method {
         match self {
             Self::TasksList | Self::TasksGet => "tasks.read",
             Self::DocsList | Self::DocsRead => "docs.read",
-            Self::LinksNetwork => "links.read",
+            Self::LinksNetwork | Self::LinksCard => "links.read",
         }
     }
 }

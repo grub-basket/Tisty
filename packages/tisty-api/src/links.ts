@@ -27,6 +27,81 @@ export interface Network {
   readonly alike?: readonly Guess[];
 }
 
+export interface Near {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly state?: string;
+}
+
+export interface UsedFile {
+  readonly file: string;
+  readonly shows?: string;
+}
+
+export interface Guessed extends Near {
+  readonly score: number;
+  readonly shared?: readonly string[];
+  readonly method: string;
+}
+
+export interface Section {
+  readonly title: string;
+  readonly level: number;
+  readonly lines: readonly [number, number];
+  readonly bytes: readonly [number, number];
+}
+
+export interface Decision {
+  readonly line: number;
+  readonly said: string;
+  readonly replaced?: boolean;
+}
+
+// A task's or document's card, naming only neighbours the plugin also reaches.
+export interface LinkCard {
+  readonly id: string;
+  readonly kind: string;
+  readonly title: string;
+  readonly folder?: string;
+  readonly list?: string;
+  readonly state: string;
+  readonly standing?: string;
+  readonly lang?: string;
+  readonly bytes?: number;
+  readonly lines?: number;
+  readonly words?: number;
+  readonly made?: string;
+  readonly wrote?: string;
+  readonly priority?: string;
+  readonly date?: string;
+  readonly deadline?: string;
+  readonly steps?: readonly [number, number];
+  readonly steps_said?: number;
+  readonly source?: string;
+  readonly links?: readonly string[];
+  readonly book?: Near;
+  readonly pages?: readonly Near[];
+  readonly languages?: readonly { readonly lang: string; readonly doc: string }[];
+  readonly part_of?: Near;
+  readonly parts?: readonly Near[];
+  readonly origin?: Near;
+  readonly born?: readonly Near[];
+  readonly ideas_from?: Near;
+  readonly ideas?: readonly Near[];
+  readonly tags?: readonly string[];
+  readonly files?: readonly UsedFile[];
+  readonly cites?: readonly Near[];
+  readonly mentions?: readonly Near[];
+  readonly cited_by?: readonly Near[];
+  readonly mentioned_by?: readonly Near[];
+  readonly guessed?: readonly Guessed[];
+  readonly decisions?: readonly Decision[];
+  readonly decisions_more?: number;
+  readonly sections?: readonly Section[];
+}
+
 export interface LinkMethods {
   "links.network": { args: { near?: string }; value: Network | null };
+  "links.card": { args: { id: string }; value: LinkCard | null };
 }

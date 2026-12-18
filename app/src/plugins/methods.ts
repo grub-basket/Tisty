@@ -9,6 +9,7 @@ export const READS = {
   "docs.list": "docs.read",
   "docs.read": "docs.read",
   "links.network": "links.read",
+  "links.card": "links.read",
 } as const;
 
 function refused(error: unknown): never {

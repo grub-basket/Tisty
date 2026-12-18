@@ -285,6 +285,7 @@ pub enum Planned {
     Task(TaskRead, Option<String>),
     Doc(DocCard, String),
     Network(Drawn),
+    Card(Sight, String),
 }
 
 // Decided under the session lock; the file itself is read once the lock is let go.
@@ -372,6 +373,14 @@ pub fn plan(
                 dates: brainsty::dates(state),
             }))
         }
+        Method::LinksCard => {
+            let id = text_arg(args, "id")?.ok_or(Refused::Invalid)?.to_owned();
+            let sight = sight(state, record);
+            if !sight.shows(&id) {
+                return Err(Refused::Denied);
+            }
+            Ok(Planned::Card(sight, id))
+        }
     }
 }
 
@@ -400,6 +409,12 @@ fn finished(planned: Planned, docs: &Path, brain: Option<&Paths>) -> Result<Valu
             json(&DocRead { card, body })
         }
         Planned::Network(asked) => drawn(asked, brain),
+        Planned::Card(sight, id) => {
+            let today = jiff::ZonedDateTime::now().date();
+            let card = brain
+                .and_then(|paths| brainsty::card_of(paths, &id, today, |one| sight.shows(one)));
+            json(&card)
+        }
     }
 }
 
