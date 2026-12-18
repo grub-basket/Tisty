@@ -10,6 +10,14 @@ use crate::{
     asking, dated_field, erasing, finding, held, herald, knocking, language, offering, recalled,
     refusal_code, repeated, tagged, tags_in_use, today, weighed, wiring, zone,
 };
+use tisty_core::api::documents::address;
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::links::refs;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::tasks::series;
+use tisty_core::api::tasks::shape;
+use tisty_core::api::tasks::story;
 
 #[tauri::command(async)]
 pub fn task_left(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Vec<Left>> {
@@ -38,9 +46,9 @@ pub(crate) fn left_by(session: &Session, id: tisty_core::TaskId) -> Answer<Vec<L
             // The window writes a document as `[title](tisty:doc/ID)`, which parses as a link.
             _ if one.target.starts_with("tisty:doc/") => {
                 // A reference names the document by its file or by its id, depending on who wrote it.
-                let named = tisty_core::refs::doc_aimed(&one.target).map(|(file, _)| file);
+                let named = refs::doc_aimed(&one.target).map(|(file, _)| file);
                 let held = named.and_then(|raw| named_doc(&session.state, raw));
-                let on_paper = held.and_then(|doc| tisty_core::docs::title_of(&docs, &doc.file));
+                let on_paper = held.and_then(|doc| docs::title_of(&docs, &doc.file));
                 Left {
                     kind: "doc",
                     label: on_paper
@@ -68,7 +76,7 @@ pub(crate) fn left_by(session: &Session, id: tisty_core::TaskId) -> Answer<Vec<L
                     bytes: None,
                 }
             }
-            tisty_core::refs::Kind::Doc => Left {
+            refs::Kind::Doc => Left {
                 kind: "named",
                 label: one.label.clone(),
                 away: false,
@@ -76,9 +84,7 @@ pub(crate) fn left_by(session: &Session, id: tisty_core::TaskId) -> Answer<Vec<L
                 target: one.target,
                 bytes: None,
             },
-            tisty_core::refs::Kind::Link
-                if tisty_core::attach::names_an_attachment(&one.target) =>
-            {
+            refs::Kind::Link if attach::names_an_attachment(&one.target) => {
                 let away = frees
                     .then(|| session.state.kept.get(finding::plain(&one.target)))
                     .flatten()
@@ -93,9 +99,8 @@ pub(crate) fn left_by(session: &Session, id: tisty_core::TaskId) -> Answer<Vec<L
                     bytes,
                 }
             }
-            tisty_core::refs::Kind::Link => Left {
-                kind: if one.target.starts_with("http")
-                    || tisty_core::address::doc_asked(&one.target).is_some()
+            refs::Kind::Link => Left {
+                kind: if one.target.starts_with("http") || address::doc_asked(&one.target).is_some()
                 {
                     "link"
                 } else {
@@ -158,23 +163,19 @@ pub(crate) fn referred(
         .map(str::to_string);
     let held_refs = task.references();
 
-    let (target, label, already) = if let Some(raw) = target.strip_prefix(tisty_core::refs::DOC) {
+    let (target, label, already) = if let Some(raw) = target.strip_prefix(refs::DOC) {
         let raw = raw.split('#').next().unwrap_or_default().trim();
         let doc = named_doc(&session.state, raw).ok_or_else(|| Refusal::of("noSuchDoc"))?;
         let label = label
-            .or_else(|| tisty_core::docs::title_of(&session.paths.docs(), &doc.file))
+            .or_else(|| docs::title_of(&session.paths.docs(), &doc.file))
             .filter(|one| !one.is_empty());
         // A document can be named by its id or by its file, so the same one is found either way.
         let already = held_refs.iter().any(|one| {
-            tisty_core::refs::doc_aimed(&one.target)
+            refs::doc_aimed(&one.target)
                 .and_then(|(file, _)| named_doc(&session.state, file))
                 .is_some_and(|held| held.id == doc.id)
         });
-        (
-            format!("{}{}", tisty_core::refs::DOC, doc.file),
-            label,
-            already,
-        )
+        (format!("{}{}", refs::DOC, doc.file), label, already)
     } else if target.starts_with(tisty_markdown::refs::TASK) {
         let other = aimed_task(target).ok_or_else(|| Refusal::of("notATaskId"))?;
         if other == id {
@@ -205,7 +206,8 @@ pub(crate) fn referred(
         return Ok(());
     }
 
-    let reads_back = |body: &str| matches!(tisty_core::refs::extract(body).as_slice(), [one] if one.target == target);
+    let reads_back =
+        |body: &str| matches!(refs::extract(body).as_slice(), [one] if one.target == target);
     let words = tisty_markdown::refs::labelled(label.as_deref().unwrap_or(&target));
     let body = [
         label.is_none().then(|| format!("<{target}>")),
@@ -225,13 +227,10 @@ pub(crate) fn referred(
 }
 
 #[tauri::command(async)]
-pub fn task_story(
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-) -> Answer<tisty_core::story::Story> {
+pub fn task_story(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<story::Story> {
     let id: tisty_core::TaskId = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let (log, ()) = unheld_log(&session, |_| ())?;
-    Ok(tisty_core::story::story(&log, id))
+    Ok(story::story(&log, id))
 }
 
 // The whole log takes tens of milliseconds to read, and the page being opened waits on the lock meanwhile.
@@ -256,30 +255,26 @@ pub(crate) fn unheld_log<T>(
 pub fn task_series(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
-) -> Answer<Option<tisty_core::series::Series>> {
+) -> Answer<Option<series::Series>> {
     let id: tisty_core::TaskId = id.parse().map_err(|_| Refusal::of("notATaskId"))?;
     let mut session = held(&session);
     session.reload()?;
-    Ok(tisty_core::series::series(&session.state, id))
+    Ok(series::series(&session.state, id))
 }
 
 #[tauri::command]
-pub fn routines(
-    session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<Vec<tisty_core::series::Series>> {
+pub fn routines(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<series::Series>> {
     let mut session = held(&session);
     session.reload()?;
-    Ok(tisty_core::series::routines(&session.state))
+    Ok(series::routines(&session.state))
 }
 
 #[tauri::command]
-pub fn archive_shape(
-    session: tauri::State<'_, Mutex<Session>>,
-) -> Answer<tisty_core::shape::Shape> {
+pub fn archive_shape(session: tauri::State<'_, Mutex<Session>>) -> Answer<shape::Shape> {
     let mut session = held(&session);
     session.reload()?;
     let now = jiff::ZonedDateTime::now();
-    Ok(tisty_core::shape::shape(
+    Ok(shape::shape(
         &session.state,
         18,
         &now.time_zone().clone(),
@@ -437,7 +432,7 @@ pub fn capture(
     };
     let _ = herald::told(
         &app,
-        tisty_core::herald::Happening::Filed {
+        tisty_core::api::tasks::herald::Happening::Filed {
             title: task.title.clone(),
         },
     );
@@ -466,7 +461,7 @@ pub(crate) fn filed(
     }
     let now = jiff::ZonedDateTime::now();
     let read = tisty_nl::parse(if verbatim { "" } else { text }, &now, spoken);
-    let mut draft: tisty_core::capture::Draft = read.clone().into();
+    let mut draft: tisty_core::api::tasks::capture::Draft = read.clone().into();
     if verbatim {
         draft.title = text.trim().to_string();
     }
@@ -476,7 +471,7 @@ pub(crate) fn filed(
             && let Some(list) = &view.list
         {
             let id = list.parse().map_err(|_| Refusal::of("notAListId"))?;
-            draft.filing = Some(tisty_core::capture::Filing::Kept(id));
+            draft.filing = Some(tisty_core::api::tasks::capture::Filing::Kept(id));
         }
         for name in &view.tags {
             if let Ok(tag) = Tag::written(name)
@@ -502,7 +497,7 @@ pub(crate) fn filed(
         .unwrap_or_default()
         .rooted(&session.state, &mut draft)?;
 
-    let plan = tisty_core::capture::plan(&session.state, draft)?;
+    let plan = tisty_core::api::tasks::capture::plan(&session.state, draft)?;
     let mut ops = match whole {
         Some(whole) => super::parts::with_whole(plan.ops, plan.task, whole),
         None => plan.ops,
@@ -991,7 +986,7 @@ pub fn door_due(session: tauri::State<'_, Mutex<Session>>) -> Answer<Option<Door
     let (open, asked) = {
         let session = held(&session);
         let open = session.seated_agent().is_some();
-        let knock = tisty_core::agent::knocked(&session.paths);
+        let knock = agent::knocked(&session.paths);
         if let Some(due) = knocking(open, knock, session.config.knock_heard) {
             return Ok(Some(due));
         }
@@ -1051,7 +1046,7 @@ pub struct Left {
 impl Edits {
     pub(crate) fn apply(
         &self,
-        draft: &mut tisty_core::capture::Draft,
+        draft: &mut tisty_core::api::tasks::capture::Draft,
         now: &jiff::ZonedDateTime,
         spoken: &str,
     ) -> Result<(), Refusal> {
@@ -1142,10 +1137,12 @@ impl Edits {
 pub fn task_step_dates(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
-) -> Answer<Vec<tisty_core::dated::Dated>> {
+) -> Answer<Vec<tisty_core::api::tasks::dated::Dated>> {
     let id = super::parts::task_id(&id)?;
     let (log, task) = unheld_log(&session, |session| session.state.tasks.get(&id).cloned())?;
-    Ok(task.map_or_else(Vec::new, |task| tisty_core::dated::dated(&log, &task)))
+    Ok(task.map_or_else(Vec::new, |task| {
+        tisty_core::api::tasks::dated::dated(&log, &task)
+    }))
 }
 
 #[cfg(test)]

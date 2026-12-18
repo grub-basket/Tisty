@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use jiff::Timestamp;
 use serde::Serialize;
-use tisty_core::relay::record::{self, Consent, Kept, Pace, Upkept};
+use tisty_core::api::tasks::relay::record::{self, Consent, Kept, Pace, Upkept};
 
 use super::relaying_retire::device;
 use crate::{Answer, Session, held};

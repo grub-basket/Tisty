@@ -2,11 +2,15 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use tisty_core::State;
+use tisty_core::api::tasks::mother::{self, StateOf, Waiting};
+use tisty_core::api::tasks::up_next::{Ahead, Level, Why};
 use tisty_core::model::{Record, RecordKind, StepStage, Task, TaskId};
-use tisty_core::mother::{self, StateOf, Waiting};
-use tisty_core::up_next::{Ahead, Level, Why};
 
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::record_link;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::api::tasks::up_next;
 
 /// What the window draws of a step beside its line: the stage the core reads, its open records and its page.
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -146,7 +150,7 @@ pub struct Layers {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub finished: Option<FinishedLayer>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub linked: Vec<tisty_core::record_link::LinkedPr>,
+    pub linked: Vec<record_link::LinkedPr>,
 }
 
 /// A branch with no pull request yet is never counted as an open pull request.
@@ -161,10 +165,10 @@ fn open_of(task: &Task, step: tisty_core::model::StepId, kind: RecordKind) -> us
 
 /// The core's order, cut as the window shows it: every important item and every step under way, then only the first not begun, or else the first part left to say done.
 fn up_next_of(state: &State, task: &Task) -> Vec<AheadStep> {
-    if tisty_core::up_next::up_next(state, task).is_none() {
+    if up_next::up_next(state, task).is_none() {
         return Vec::new();
     }
-    let line = tisty_core::up_next::line_of(state, task);
+    let line = up_next::line_of(state, task);
     let todo = line
         .iter()
         .position(|one| one.level() >= Level::Todo)
@@ -226,7 +230,7 @@ pub fn layers_of(state: &State, id: TaskId) -> Option<Layers> {
         turns: turns_of(state, task),
         state: state_of(state, task),
         finished: finished_of(task),
-        linked: tisty_core::record_link::linked_prs_beside_parts(state, task),
+        linked: record_link::linked_prs_beside_parts(state, task),
         ..Layers::default()
     })
 }
@@ -339,7 +343,7 @@ pub fn task_layers(session: tauri::State<'_, Mutex<Session>>, id: String) -> Ans
     // What the task's pages link to, «Notes» among them, is on disk, so it is read here.
     if let Some(task) = session.state.tasks.get(&id) {
         let docs = session.paths.docs();
-        layers.linked = tisty_core::record_link::linked_prs_in_pages(&session.state, &docs, task);
+        layers.linked = record_link::linked_prs_in_pages(&session.state, &docs, task);
     }
     if session
         .state
@@ -353,9 +357,9 @@ pub fn task_layers(session: tauri::State<'_, Mutex<Session>>, id: String) -> Ans
 }
 
 fn closed_with(state: &State, docs: &std::path::Path, id: TaskId) -> Option<String> {
-    let words = tisty_core::task_docs::of(state, tisty_core::task_docs::owner(state, id))?;
-    let page = tisty_core::docs::read(docs, &words.file).ok()?;
-    tisty_core::task_docs::closed_with(&page)
+    let words = task_docs::of(state, task_docs::owner(state, id))?;
+    let page = docs::read(docs, &words.file).ok()?;
+    task_docs::closed_with(&page)
 }
 
 #[cfg(test)]

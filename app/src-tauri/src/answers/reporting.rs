@@ -1,13 +1,17 @@
 use std::sync::Mutex;
 
+use tisty_core::api::tasks::view::{Filter, Scope};
 use tisty_core::bug_report;
-use tisty_core::view::{Filter, Scope};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_platform::{Folders, Identity};
 
 use crate::platform::Current;
 use crate::quick_keys::Bound;
 use crate::{Answer, Refusal, Session, blamed, held, report, today};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::history;
+use tisty_core::api::documents::trash;
 
 #[tauri::command(async)]
 pub fn rebuild(session: tauri::State<'_, Mutex<Session>>) -> Answer<()> {
@@ -40,7 +44,7 @@ pub fn checked(session: tauri::State<'_, Mutex<Session>>) -> Answer<Reviewed> {
 
     let kept = report::attachments(session.paths.data());
     let told = tisty_core::store::read_all(session.paths.store()).unwrap_or_default();
-    let arrived = tisty_core::attach::arrivals(&told);
+    let arrived = attach::arrivals(&told);
     let known = report::Known::of(&session.state);
     let mine = session.config.device_id.0.clone();
     let came = adrift
@@ -66,20 +70,20 @@ pub fn checked(session: tauri::State<'_, Mutex<Session>>) -> Answer<Reviewed> {
         astray: adrift.items,
         came,
         unread,
-        stranded: tisty_core::docs::strayed(
+        stranded: docs::strayed(
             &session.paths.docs(),
             &alive
                 .iter()
                 .cloned()
-                .chain(tisty_core::trash::files(&session.state).map(str::to_owned))
+                .chain(trash::files(&session.state).map(str::to_owned))
                 .collect::<Vec<_>>(),
         ),
-        missing: tisty_core::docs::missing(&session.paths.docs(), &alive)
+        missing: docs::missing(&session.paths.docs(), &alive)
             .into_iter()
             .filter_map(|file| {
                 let kept = session.state.docs.values().find(|one| one.file == file)?;
-                let title = tisty_core::history::back(session.paths.data(), &file)
-                    .map(|was| tisty_core::docs::titled(&was.body))
+                let title = history::back(session.paths.data(), &file)
+                    .map(|was| docs::titled(&was.body))
                     .unwrap_or_default();
                 Some(Gone {
                     file,
@@ -119,10 +123,10 @@ pub struct Reviewed {
     agrees: bool,
     loose: usize,
     loose_bytes: u64,
-    astray: Vec<tisty_core::attach::Astray>,
+    astray: Vec<attach::Astray>,
     came: std::collections::BTreeMap<String, report::Came>,
     unread: Option<String>,
-    stranded: Vec<tisty_core::docs::Stray>,
+    stranded: Vec<docs::Stray>,
     missing: Vec<Gone>,
     events: usize,
     machines: Vec<report::Machine>,

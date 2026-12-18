@@ -13,6 +13,8 @@ use crate::answers::papers::{cannot_read, unreadable};
 use crate::platform::{Current, Sight};
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::address;
+use tisty_core::api::documents::docs;
 
 const OPENS: [&str; 5] = ["md", "markdown", "txt", "ics", "ical"];
 
@@ -28,8 +30,8 @@ impl Stirred {
     pub fn of(file: &str, was: &str, body: &str) -> Self {
         Self {
             file: file.to_string(),
-            was: tisty_core::docs::print_of_text(was),
-            print: tisty_core::docs::print_of_text(body),
+            was: docs::print_of_text(was),
+            print: docs::print_of_text(body),
         }
     }
 }
@@ -302,7 +304,7 @@ pub fn asked_to_edit(said: &str, private: &str) -> Option<url::Url> {
 }
 
 pub fn task_link(id: &str) -> String {
-    tisty_core::address::of_task(id)
+    address::of_task(id)
 }
 
 // Any page can fire this address too, so all it ever does is open a task by its id.
@@ -365,7 +367,7 @@ pub fn task_waiting(views: tauri::State<'_, Views>) -> Option<String> {
 pub(crate) fn docs_named(argv: &[String]) -> Vec<String> {
     let mut named: Vec<String> = Vec::new();
     for one in argv.iter().skip(1) {
-        if let Some(file) = tisty_core::address::doc_asked(one)
+        if let Some(file) = address::doc_asked(one)
             && !named.iter().any(|known| known == file)
         {
             named.push(file.to_string());
@@ -481,7 +483,7 @@ pub fn doc_address(session: tauri::State<'_, Mutex<Session>>, file: String) -> A
         .state
         .papers()
         .find(|one| one.file == file)
-        .map(|kept| tisty_core::address::of_doc(&session.state, kept));
+        .map(|kept| address::of_doc(&session.state, kept));
     address.ok_or_else(|| Refusal::about("noSuchDoc", file))
 }
 
@@ -795,7 +797,7 @@ pub(crate) fn doc_body(app: &AppHandle, file: &str) -> Answer<String> {
 
 pub(crate) fn body_or(app: &AppHandle, file: &str, unread: &'static str) -> Answer<String> {
     let root = held(&*session_of(app)?).paths.docs();
-    tisty_core::docs::read_patiently(&root, file).map_err(|e| match e {
+    docs::read_patiently(&root, file).map_err(|e| match e {
         tisty_core::Error::DocumentTooBig { limit, .. } => {
             Refusal::about("documentTooBig", crate::weighed(limit))
         }

@@ -11,6 +11,8 @@ use super::storing::{
 use crate::reaching::GOOGLE;
 use crate::to_window::ToWindow;
 use crate::{Answer, Erasing, OneAtATime, Refusal, Session, elsewhere, held, said};
+use tisty_core::api::documents::attach;
+use tisty_core::api::syncing::moved;
 
 const PENDING: &str = "moving.json";
 const WAITED: std::time::Duration = std::time::Duration::from_secs(30);
@@ -249,7 +251,7 @@ pub async fn move_plan(app: tauri::AppHandle, toward: Toward) -> Answer<Plan> {
             .unwrap_or_default();
         let also = match (&ends.from, &ends.to) {
             (Some(from), Some(to)) if to.frees_space() => {
-                tisty_carrier::homing_up_to(&**from, &ends.here, tisty_core::attach::HELD_UP_TO)
+                tisty_carrier::homing_up_to(&**from, &ends.here, attach::HELD_UP_TO)
             }
             (_, Some(_)) => down,
             _ => tisty_carrier::Owed::default(),
@@ -655,9 +657,7 @@ pub(crate) fn emptied(
         ),
     }
     gone.map_err(|trouble| match trouble {
-        tisty_carrier::Trouble::NotThere(name) if name == tisty_core::moved::NAMED => {
-            Refusal::of("wipeUntold")
-        }
+        tisty_carrier::Trouble::NotThere(name) if name == moved::NAMED => Refusal::of("wipeUntold"),
         tisty_carrier::Trouble::NotNow(_) => Refusal::of("wipeStopped"),
         other => said(other),
     })

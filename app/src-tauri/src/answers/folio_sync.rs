@@ -34,6 +34,8 @@ use super::folio_standing::print_of;
 use super::papers::{Arrived, other_version_kept};
 use super::sharing::{doc_id, refused, the_maker_here, turned};
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::person;
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
@@ -331,7 +333,7 @@ pub(super) fn without_the_gone(shared: &Remembered, gone: &BTreeSet<String>) -> 
 
 fn owners_signer(session: &Session) -> Option<(ShareKey, Certificate)> {
     let device = session.config.device_id.clone();
-    tisty_core::person::signer(&session.paths, &session.state.persons, &device)
+    person::signer(&session.paths, &session.state.persons, &device)
 }
 
 // The owner never writes its word over a review a machine it revoked signed: that review is signed again first (166).
@@ -727,18 +729,18 @@ fn pages_differ(session: &Session, file: &str, theirs: &[String]) -> bool {
     let Some(kept) = session.state.docs.values().find(|one| one.file == file) else {
         return !theirs.is_empty();
     };
-    let body = tisty_core::docs::read(&root, file).unwrap_or_default();
+    let body = docs::read(&root, file).unwrap_or_default();
     let mine: Vec<String> = session
         .state
         .pages_read(kept.id, &body)
         .iter()
-        .filter_map(|page| tisty_core::docs::read(&root, &page.file).ok())
+        .filter_map(|page| docs::read(&root, &page.file).ok())
         .collect();
     mine.len() != theirs.len()
         || mine
             .iter()
             .zip(theirs)
-            .any(|(one, other)| !tisty_core::docs::unchanged(one, other))
+            .any(|(one, other)| !docs::unchanged(one, other))
 }
 
 /// The documents of this share whose permit the owner can put back, each once.
@@ -878,7 +880,7 @@ async fn other_version_brought(
         Some(made) => doc_of_file(&session, &made),
         None if pages_differ(&session, &file, &received.pages) => {
             let marked_copy = Received {
-                body: tisty_core::docs::marked(&received.body, marked),
+                body: docs::marked(&received.body, marked),
                 ..received.clone()
             };
             guests_kept(&mut session, &marked_copy, by.clone())?;

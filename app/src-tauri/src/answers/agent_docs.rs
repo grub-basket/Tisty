@@ -10,6 +10,8 @@ use crate::wiring::agents::{
     Homes, Placed, Stance, assistant, lead_of, sides, stance, stands, targets,
 };
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
 
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", tag = "state")]
@@ -226,7 +228,7 @@ fn against(target: &Target, standing: Option<&Standing>) -> Against {
     Against {
         lines: super::agents_sync::compared(&wanted, now),
         cut: super::agents_sync::too_long(&wanted) || super::agents_sync::too_long(now),
-        file_print: Some(tisty_core::attach::printed(now)),
+        file_print: Some(attach::printed(now)),
     }
 }
 
@@ -366,7 +368,7 @@ fn opened(
         .unwrap_or_default();
     Ok(Some(Opened {
         card,
-        print: tisty_core::docs::print_of_text(&body),
+        print: docs::print_of_text(&body),
         body,
         label,
         data,
@@ -448,7 +450,7 @@ pub(crate) fn rule_for_all(session: &Session, level: &str) -> Option<String> {
 }
 
 // An agent that reads one rules file has one for all at most: once it exists, «New rule» opens it.
-fn rule_of_all(session: &Session, level: &str) -> Option<tisty_core::docs::Doc> {
+fn rule_of_all(session: &Session, level: &str) -> Option<docs::Doc> {
     let main = crate::wiring::agents::single_rule(level)?;
     let address = format!("{level}/{}/{main}", agents::Kind::Rule.word());
     super::agents_sync::bodies(session)
@@ -456,14 +458,14 @@ fn rule_of_all(session: &Session, level: &str) -> Option<tisty_core::docs::Doc> 
         .find(|(_, body)| {
             Card::of(body).is_some_and(|card| card.computer.is_none() && card.address() == address)
         })
-        .map(|(id, body)| tisty_core::docs::Doc {
-            title: tisty_core::docs::titled(&body),
+        .map(|(id, body)| docs::Doc {
+            title: docs::titled(&body),
             id,
         })
 }
 
 /// «New rule» under Global › Rules › an agent: made in Global, approved as it starts, for all computers.
-pub(crate) fn rule_made(session: &mut Session, level: &str) -> Answer<tisty_core::docs::Doc> {
+pub(crate) fn rule_made(session: &mut Session, level: &str) -> Answer<docs::Doc> {
     let Some(seed) = rule_for_all(session, level) else {
         return rule_of_all(session, level).ok_or_else(|| Refusal::of("agentNoPlace"));
     };
@@ -502,7 +504,12 @@ pub(crate) fn global_made(session: &mut Session) -> Answer<tisty_core::model::Fo
         }
     };
     crate::folder_open(&session.state, global, true)?;
-    super::placing::may_make(session, Some(global), None, tisty_core::places::Making::Doc)?;
+    super::placing::may_make(
+        session,
+        Some(global),
+        None,
+        tisty_core::api::documents::places::Making::Doc,
+    )?;
     Ok(global)
 }
 
@@ -510,7 +517,7 @@ pub(crate) fn global_made(session: &mut Session) -> Answer<tisty_core::model::Fo
 pub fn agent_rule_new(
     session: tauri::State<'_, Mutex<Session>>,
     level: String,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let mut session = held(&session);
     match level == agents::GLOBAL {
         true => super::agent_rule_copy::global_rule_made(
@@ -627,9 +634,9 @@ pub(crate) fn agree(
     file: &str,
     print: &str,
 ) -> Answer<()> {
-    let body = tisty_core::docs::read(&session.paths.docs(), file)
+    let body = docs::read(&session.paths.docs(), file)
         .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?;
-    if tisty_core::docs::print_of_text(&body) != print {
+    if docs::print_of_text(&body) != print {
         return Err(Refusal::of("agentDocChanged"));
     }
     super::agents_homes::read_here(session, file)?;
@@ -859,14 +866,14 @@ fn now(at: &Path) -> Result<Vec<u8>, Refused> {
     if meta.file_type().is_symlink() {
         return Err(Refused::Linked);
     }
-    if meta.len() > tisty_core::docs::READ_AT_MOST {
+    if meta.len() > docs::READ_AT_MOST {
         return Err(Refused::TooBig);
     }
     Ok(std::fs::read(at)?)
 }
 
 fn still_reads(at: &Path, seen: &str) -> bool {
-    now(at).is_ok_and(|bytes| tisty_core::attach::printed(&bytes) == seen)
+    now(at).is_ok_and(|bytes| attach::printed(&bytes) == seen)
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -924,16 +931,16 @@ pub(crate) fn kept_in(
         by,
         seen,
     } = brought;
-    let was = tisty_core::docs::read(&session.paths.docs(), file)
+    let was = docs::read(&session.paths.docs(), file)
         .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?;
     // Words written after the card was drawn are never brought over unseen.
-    if seen.is_some_and(|seen| tisty_core::docs::print_of_text(&was) != seen) {
+    if seen.is_some_and(|seen| docs::print_of_text(&was) != seen) {
         return Err(Refusal::of("agentDocChanged"));
     }
     let body = agents::rendered(body)
         .and_then(|bytes| agents::brought(&was, &bytes))
         .unwrap_or_else(|_| body.to_string());
-    if tisty_core::docs::unchanged(&was, &body) {
+    if docs::unchanged(&was, &body) {
         return Err(Refusal::of("agentBringSame"));
     }
     let twins = crate::wiring::shared_skills::twins_of(

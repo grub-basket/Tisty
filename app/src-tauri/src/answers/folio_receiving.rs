@@ -5,7 +5,7 @@ use tisty_carrier::folio_client::{self, Door, Fetched};
 use tisty_carrier::{folio_domains, folio_limits, folio_reviewed};
 use tisty_contracts::{EnvelopeKind, Opening, Review, Served, Verdict};
 use tisty_core::Op;
-use tisty_core::attach::{self, Via};
+use tisty_core::api::documents::attach::{self, Via};
 use tisty_core::witness::{self, Fact, channel};
 use tisty_envelope::Translation;
 use tisty_envelope::reading::{self, Unopened};
@@ -18,6 +18,8 @@ use super::sharing::turned;
 use crate::to_window::ToWindow;
 use crate::viewing::{LinkQuestion, Views};
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::untouched;
 
 pub(super) fn guest_page(
     session: &mut Session,
@@ -203,7 +205,7 @@ fn guest_added(
     page_of: Option<tisty_core::model::DocId>,
 ) -> Answer<tisty_core::model::DocId> {
     // Only the guide Tisty sows speaks as Tisty; a name like it from Folio is kept as no name.
-    let by = by.filter(|one| !tisty_core::state::same_name(one, tisty_core::untouched::SOWN_BY));
+    let by = by.filter(|one| !tisty_core::state::same_name(one, untouched::SOWN_BY));
     let order = tisty_core::order::last_of(
         session
             .state
@@ -235,7 +237,7 @@ fn guest_added(
 }
 
 fn written(session: &Session, body: &str) -> Answer<String> {
-    tisty_core::docs::create(&session.paths.docs(), &session.config.device_id, body)
+    docs::create(&session.paths.docs(), &session.config.device_id, body)
         .map(|made| made.id)
         .map_err(|e| crate::or_behind(&e, Refusal::of("folioGarbled")))
 }

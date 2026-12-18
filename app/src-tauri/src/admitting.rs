@@ -14,6 +14,7 @@ use crate::handed::{
     Here, Knocking, NEW_FOR, Unreached, fits, here_now, named, now, seated, signer,
 };
 use crate::{Answer, Refusal, Session, elsewhere, held};
+use tisty_core::api::syncing::vouched;
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -314,7 +315,7 @@ fn vouch_for(session: &Mutex<Session>, ask: &Ask) -> Worked<()> {
     // Under the lock, as when a machine is confirmed by hand, so a round never rewrites the waiting list meanwhile.
     let session = held(session);
     let data = session.paths.data();
-    if !tisty_core::vouched::asked(data, &who, &tisty_core::signing::shown_of(&key)) {
+    if !vouched::asked(data, &who, &tisty_core::signing::shown_of(&key)) {
         return Err(trouble("the new computer's key could not be confirmed"));
     }
     tisty_carrier::turned::let_through(data, &ask.device);

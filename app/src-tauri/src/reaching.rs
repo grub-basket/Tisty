@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use tisty_carrier::{Cloud, Hitch, Reach, Secrets, Shared, Tokens, policy};
 use tisty_core::Paths;
+use tisty_core::api::documents::attach;
 use tisty_core::config::CloudAt;
 pub use tisty_core::config::{GOOGLE, ONEDRIVE, WEBDAV};
 use tisty_core::witness::{self, Fact, channel};
@@ -251,10 +252,7 @@ fn scope_of(at: &CloudAt) -> String {
     match at.provider.as_str() {
         GOOGLE => at.account.clone(),
         // A WebDAV account is a whole address, too long and too loose to name a file or a keychain entry.
-        WEBDAV => format!(
-            "{WEBDAV}-{}",
-            tisty_core::attach::printed(at.account.as_bytes())
-        ),
+        WEBDAV => format!("{WEBDAV}-{}", attach::printed(at.account.as_bytes())),
         other => format!("{other}-{}", at.account),
     }
 }

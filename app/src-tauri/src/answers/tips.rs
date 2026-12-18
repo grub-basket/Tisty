@@ -7,6 +7,9 @@ use tisty_core::state::State;
 
 use crate::quick_keys::{Bound, Door};
 use crate::{Answer, Session, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::links::brainstorm;
+use tisty_core::api::mcp::agent;
 
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -38,7 +41,7 @@ pub fn tip_due(
     facts.skills = skills;
     facts.quick_off = bound.held(Door::Task).is_none();
     if let Some((body, by_agent)) = sheet_read(&root, &sheets) {
-        facts.ideas = tisty_core::brainstorm::ideas(&body);
+        facts.ideas = brainstorm::ideas(&body);
         facts.ideas_by_agent = by_agent;
     }
     let session = held(&session);
@@ -72,7 +75,7 @@ fn sheets(state: &State) -> Vec<(String, bool)> {
 
 fn sheet_read(root: &Path, sheets: &[(String, bool)]) -> Option<(String, bool)> {
     sheets.iter().find_map(|(file, by_agent)| {
-        tisty_core::docs::read(root, file)
+        docs::read(root, file)
             .ok()
             .filter(|body| tisty_markdown::front::brainstorm(body))
             .map(|body| (body, *by_agent))
@@ -83,7 +86,7 @@ fn said(id: &'static str, facts: &Facts) -> Tip {
     let client = facts.via.as_deref().filter(|_| tips::is_skill(id));
     Tip {
         id,
-        agent: client.map(tisty_core::agent::client_named),
+        agent: client.map(agent::client_named),
         calling: client.map_or(Calling::Said, tips::calling),
     }
 }

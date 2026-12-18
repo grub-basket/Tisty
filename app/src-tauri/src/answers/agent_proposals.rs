@@ -1,10 +1,11 @@
 use tisty_core::agents::{Card, Kind, Ledger, Unfit, proposable};
+use tisty_core::api::mcp::hook_meter::Signal;
 use tisty_core::event::{Op, Proposal as Settled};
-use tisty_core::hook_meter::Signal;
 
 use super::agents_sync::{Line, compared};
 use super::hook_signals;
 use crate::{Answer, Refusal, Session};
+use tisty_core::api::documents::docs;
 
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -34,7 +35,7 @@ fn id_of(session: &Session, file: &str) -> Option<tisty_core::model::DocId> {
 
 pub(crate) fn proposal_of(session: &Session, file: &str, approved: &str) -> Option<Proposal> {
     let waiting = session.state.proposals.get(&id_of(session, file)?)?;
-    let print = tisty_core::docs::print_of_text(approved);
+    let print = docs::print_of_text(approved);
     let (lines, against, signals) = match is_hook(approved) {
         true => hook_read(session, file, approved, &waiting.body),
         false => (
@@ -95,9 +96,9 @@ fn hook_read(session: &Session, file: &str, approved: &str, proposed: &str) -> H
 pub(crate) fn approve(session: &mut Session, file: &str, print: &str, over: &str) -> Answer<()> {
     let id = id_of(session, file).ok_or_else(|| Refusal::of("agentNoCard"))?;
     let body = waiting(session, id, print)?.body.clone();
-    let now = tisty_core::docs::read(&session.paths.docs(), file)
+    let now = docs::read(&session.paths.docs(), file)
         .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?;
-    if tisty_core::docs::print_of_text(&now) != over {
+    if docs::print_of_text(&now) != over {
         return Err(Refusal::of("agentDocChanged"));
     }
     // Lines the comparison shows as approved must be so, or approving would take them in unread.

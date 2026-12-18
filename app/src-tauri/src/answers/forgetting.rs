@@ -1,8 +1,10 @@
 use std::sync::Mutex;
 
-use tisty_core::forgotten::{self, Forgotten};
+use tisty_core::api::documents::forgotten::{self, Forgotten};
 
 use crate::{Answer, Session, held};
+use tisty_core::api::links::brainstorm;
+use tisty_core::api::syncing::lately;
 
 #[tauri::command(async)]
 pub fn docs_forgotten(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Forgotten>> {
@@ -13,7 +15,7 @@ pub fn docs_forgotten(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<F
         &session.paths.docs(),
         &session.state,
         &opened,
-        tisty_core::lately::now(),
+        lately::now(),
     ))
 }
 
@@ -26,8 +28,8 @@ pub fn doc_at_random(session: tauri::State<'_, Mutex<Session>>) -> Answer<Option
         &session.paths.docs(),
         &session.state,
         &opened,
-        tisty_core::lately::now(),
-        tisty_core::brainstorm::roll(),
+        lately::now(),
+        brainstorm::roll(),
     );
     Ok(picked.map(|doc| doc.to_string()))
 }

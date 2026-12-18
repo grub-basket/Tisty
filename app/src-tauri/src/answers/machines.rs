@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::{Answer, Refusal, Session, blamed, held};
+use tisty_core::api::syncing::vouched;
 
 #[tauri::command]
 pub async fn remove_machine(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<()> {
@@ -64,7 +65,7 @@ pub fn confirm_machine_key(
     }
     // Written under the lock again, so two confirms or a round never rewrite the waiting list at once.
     let _held = held(&session);
-    if !tisty_core::vouched::confirm(paths.data(), &who, &key) {
+    if !vouched::confirm(paths.data(), &who, &key) {
         return Err(Refusal::of("keyNotConfirmed"));
     }
 

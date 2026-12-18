@@ -7,6 +7,7 @@ use tisty_core::agents::{self, Bundled, Ledger};
 use super::agents_sync::{Rounded, gated_with, refused, rounded, word};
 use crate::wiring::agents::{self as places, Homes, Placed};
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::attach;
 
 pub fn bundled_here() -> Vec<Bundled> {
     agents::shipped()
@@ -126,7 +127,7 @@ pub(crate) fn changed_now(ledger: &Ledger, at: &Path) -> bool {
         .is_ok_and(|meta| meta.is_file() && meta.len() <= READ_AT_MOST);
     !plain
         || std::fs::read(at).map_or(true, |now| {
-            ledger.written(at) != Some(tisty_core::attach::printed(&now).as_str())
+            ledger.written(at) != Some(attach::printed(&now).as_str())
         })
 }
 

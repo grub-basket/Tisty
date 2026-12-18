@@ -26,6 +26,8 @@ use tisty_sharing::{Carrying, Desk, Remembered, Told, Under, Unshared};
 use super::folio_editing::{Named, SignsAs, said_after_sending, signs_as, who_of};
 use super::sharing::{doc_id, refused, sealed_by, the_maker_among, the_maker_here, turned};
 use crate::{Answer, Refusal, Session, caught, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::mcp::agent;
 
 const TAKEN_BACK_TOLD: &str = "folio-taken-back-told";
 const PATIENCE: Duration = Duration::from_secs(120);
@@ -445,7 +447,7 @@ pub struct Secret {
 
 fn secrets_in(text: &str) -> Vec<Secret> {
     let over = headings_over(text);
-    tisty_core::agent::secrets_in(text.as_bytes())
+    agent::secrets_in(text.as_bytes())
         .into_iter()
         .map(|one| Secret {
             named: one.named,
@@ -468,12 +470,12 @@ pub(super) fn secrets_of_docs(
         let group = state.tongues_of(*doc);
         let members = if group.is_empty() { vec![kept] } else { group };
         for one in members {
-            let Ok(body) = tisty_core::docs::read(&root, &one.file) else {
+            let Ok(body) = docs::read(&root, &one.file) else {
                 continue;
             };
             all.extend(secrets_in(&body));
             for page in state.pages_read(one.id, &body) {
-                if let Ok(words) = tisty_core::docs::read(&root, &page.file) {
+                if let Ok(words) = docs::read(&root, &page.file) {
                     all.extend(secrets_in(&words));
                 }
             }

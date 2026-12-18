@@ -8,6 +8,7 @@ use zeroize::Zeroizing;
 
 use crate::handed::{Here, Knocking, Unreached, here_now, kept_for, named, opens};
 use crate::{Answer, Refusal, Session, elsewhere, held};
+use tisty_core::api::syncing::person;
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -22,7 +23,7 @@ fn heard(session: &Session) -> Vec<Heard> {
     let state = &session.state;
     // A clock once ahead would pin a machine in the future for good, so nothing reads later than now.
     let now = jiff::Timestamp::now().as_second();
-    let mut heard: Vec<Heard> = tisty_core::person::machines(state)
+    let mut heard: Vec<Heard> = person::machines(state)
         .into_iter()
         .filter(|device| *device != session.config.device_id)
         .filter_map(|device| {

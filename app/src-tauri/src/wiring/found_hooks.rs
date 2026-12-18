@@ -10,6 +10,7 @@ use super::hooks::Kind;
 use super::json;
 use super::places::Place;
 use super::user_hook_table::placed;
+use tisty_core::api::documents::attach;
 
 const COMMANDS: [&str; 5] = ["command", "exec", "bash", "powershell", "commandWindows"];
 const OWN_ROOT: &str = "tisty";
@@ -601,7 +602,7 @@ pub fn take_out(
     let [one] = located(kind, &was, wanted)
         .try_into()
         .map_err(|_| puzzling())?;
-    if tisty_core::attach::printed(one.raw.as_bytes()) != print {
+    if attach::printed(one.raw.as_bytes()) != print {
         return Err(puzzling());
     }
     let now = without(&was, &one).ok_or_else(puzzling)?;
@@ -628,7 +629,7 @@ pub fn put_back(
 /// What an entry says, whatever its indent: Tisty's own writes around it may lay the same entry out anew.
 pub fn print_said(raw: &str) -> String {
     let said = json::value(raw).map(|one| one.to_string());
-    tisty_core::attach::printed(said.as_deref().unwrap_or(raw).as_bytes())
+    attach::printed(said.as_deref().unwrap_or(raw).as_bytes())
 }
 
 pub fn is_linked(at: &Path) -> bool {

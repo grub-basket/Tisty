@@ -1,13 +1,18 @@
 use std::path::PathBuf;
 
 use tisty_core::Op;
+use tisty_core::api::documents::untouched::{GUIDE_HUE, GUIDE_ICON};
 use tisty_core::model::DocId;
-use tisty_core::untouched::{GUIDE_HUE, GUIDE_ICON};
 
 use super::settings::{
     ATTACHED, GUIDE_COVER, GUIDE_EN, GUIDE_ES, GUIDE_PAGES_EN, GUIDE_PAGES_ES, WRITTEN_BY,
 };
 use crate::{Answer, Refusal, Session};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::guide_seal;
+use tisty_core::api::documents::untouched;
+use tisty_core::api::links::refs;
 
 /// One language the guide ships in: its cover, and its pages behind the markers the cover names them by.
 pub struct Spoken {
@@ -43,7 +48,7 @@ pub fn sown(
     called: &str,
     by: &str,
     from: impl Fn(&str) -> Option<PathBuf>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let mut spoken: Vec<&Spoken> = SPOKEN.iter().collect();
     spoken.sort_by_key(|one| one.tongue != first);
     let (mut told_of, named) = pictured(session, &spoken, &from)?;
@@ -69,7 +74,7 @@ pub fn sown(
     });
     session.commit_all(told_of)?;
 
-    let mut covers: Vec<(DocId, tisty_core::docs::Doc)> = Vec::new();
+    let mut covers: Vec<(DocId, docs::Doc)> = Vec::new();
     for (one, shots) in spoken.iter().zip(&named) {
         covers.push(one_language(session, one, shots, folder, by)?);
     }
@@ -96,7 +101,7 @@ pub fn sown_beside(
     beside: DocId,
     by: &str,
     from: impl Fn(&str) -> Option<PathBuf>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let one = SPOKEN
         .iter()
         .find(|one| one.tongue == tongue)
@@ -138,13 +143,13 @@ fn pictured(
             else {
                 continue;
             };
-            let kept = tisty_core::attach::keep(&at, &data, tisty_core::attach::COPIED_IN_DOC)
+            let kept = attach::keep(&at, &data, attach::COPIED_IN_DOC)
                 .map_err(|e| crate::or_behind(&e, Refusal::about("cannotRead", e.to_string())))?;
             if !kept_at.contains(&kept.at) {
-                told_of.push(kept.told(tisty_core::attach::Via::Guide));
+                told_of.push(kept.told(attach::Via::Guide));
                 kept_at.push(kept.at.clone());
             }
-            let leaf = tisty_core::attach::leaf_of(&kept.at).unwrap_or(&kept.at);
+            let leaf = attach::leaf_of(&kept.at).unwrap_or(&kept.at);
             here.push((shot.to_string(), leaf.to_string()));
         }
         named.push(here);
@@ -161,11 +166,7 @@ pub fn spoken_again(session: &mut Session) {
             kept.by.as_deref() == Some(WRITTEN_BY)
                 && kept.guest
                 && kept.page_of.is_none()
-                && kept
-                    .title
-                    .as_deref()
-                    .and_then(tisty_core::untouched::guide_tongue)
-                    == Some(one.tongue)
+                && kept.title.as_deref().and_then(untouched::guide_tongue) == Some(one.tongue)
                 && !session.state.held_away(kept)
         });
         if let Some(kept) = found {
@@ -193,7 +194,7 @@ pub fn spoken_again(session: &mut Session) {
         && covers.iter().all(|(id, _)| saying(id));
     // Reading the whole log to know the store is new is paid only when an old guide is there.
     if !covers.iter().any(|(id, _)| unsaid(id)) && !apart
-        || tisty_core::untouched::untouched(&session.paths.store(), &root)
+        || untouched::untouched(&session.paths.store(), &root)
     {
         return;
     }
@@ -206,7 +207,7 @@ pub fn spoken_again(session: &mut Session) {
             continue;
         }
         let file = kept.file.clone();
-        let written = tisty_core::docs::amend(&root, &session.writer(), &file, |was| {
+        let written = docs::amend(&root, &session.writer(), &file, |was| {
             Some(tisty_markdown::front::with_field(was, "lang", tongue))
         });
         if let Ok(Some(body)) = written {
@@ -240,7 +241,7 @@ fn one_language(
     shots: &[(String, String)],
     folder: ulid::Ulid,
     by: &str,
-) -> Answer<(DocId, tisty_core::docs::Doc)> {
+) -> Answer<(DocId, docs::Doc)> {
     let root = session.paths.docs();
     let device = session.store.device().clone();
     let named = |text: String, known: &[(String, String)]| {
@@ -253,27 +254,27 @@ fn one_language(
     let mut leafed = Vec::new();
     for (marker, leaf) in one.leaves.iter().rev() {
         let leaf = named(pointed(leaf, shots), &known);
-        let made = tisty_core::docs::create(&root, &device, &leaf)
+        let made = docs::create(&root, &device, &leaf)
             .map_err(|e| crate::or_behind(&e, Refusal::about("cannotWrite", e.to_string())))?;
         known.push((
             format!("]({marker})"),
-            format!("]({}{})", tisty_core::refs::DOC, made.id),
+            format!("]({}{})", refs::DOC, made.id),
         ));
         leafed.push((made.id, leaf));
     }
     leafed.reverse();
     let body = named(pointed(one.told, shots), &known);
-    let made = tisty_core::docs::create(&root, &device, &body)
+    let made = docs::create(&root, &device, &body)
         .map_err(|e| crate::or_behind(&e, Refusal::about("cannotWrite", e.to_string())))?;
     // The cover is written last, so a page that names it is told where it is once it is there.
     let covered = [(
         format!("]({GUIDE_COVER})"),
-        format!("]({}{})", tisty_core::refs::DOC, made.id),
+        format!("]({}{})", refs::DOC, made.id),
     )];
     for (file, leaf) in &mut leafed {
         let told = named(leaf.clone(), &covered);
         if told != *leaf {
-            tisty_core::docs::write(&root, file, &told)
+            docs::write(&root, file, &told)
                 .map_err(|e| crate::or_behind(&e, Refusal::about("cannotWrite", e.to_string())))?;
             *leaf = told;
         }
@@ -316,7 +317,7 @@ fn one_language(
 
 pub fn signed_author(from: &impl Fn(&str) -> Option<PathBuf>) -> Option<String> {
     let guide = from("es")?.parent()?.to_path_buf();
-    tisty_core::guide_seal::author_of_guide(&guide, tisty_core::guide_seal::MAKER_ROOT)
+    guide_seal::author_of_guide(&guide, guide_seal::MAKER_ROOT)
 }
 
 fn a_cover(kept: &tisty_core::model::Kept) -> bool {
@@ -324,10 +325,7 @@ fn a_cover(kept: &tisty_core::model::Kept) -> bool {
 }
 
 // A guide its author signed is opened as it is, without reading the files it was sealed over.
-pub fn signed_guide_here(
-    session: &mut Session,
-    tongue: &str,
-) -> Answer<Option<tisty_core::docs::Doc>> {
+pub fn signed_guide_here(session: &mut Session, tongue: &str) -> Answer<Option<docs::Doc>> {
     let mut signed: Vec<&tisty_core::model::Kept> = session
         .state
         .docs
@@ -341,7 +339,7 @@ pub fn signed_guide_here(
         })
         .collect();
     signed.sort_by_key(|one| (one.archived, one.lang.as_deref() != Some(tongue)));
-    let Some(found) = signed.first().map(|one| tisty_core::docs::Doc {
+    let Some(found) = signed.first().map(|one| docs::Doc {
         id: one.file.clone(),
         title: one.title.clone().unwrap_or_default(),
     }) else {
@@ -359,7 +357,7 @@ fn the_guide_itself(session: &Session, kept: &tisty_core::model::Kept) -> bool {
         || kept
             .title
             .as_deref()
-            .and_then(tisty_core::untouched::guide_tongue)
+            .and_then(untouched::guide_tongue)
             .is_some()
 }
 
@@ -368,8 +366,8 @@ fn an_untouched_unsigned_guide(session: &Session, kept: &tisty_core::model::Kept
     a_cover(kept)
         && kept.by.as_deref() == Some(WRITTEN_BY)
         && the_guide_itself(session, kept)
-        && tisty_core::docs::read(&session.paths.docs(), &kept.file)
-            .is_ok_and(|body| tisty_core::untouched::reads_as_sown(kept, &body))
+        && docs::read(&session.paths.docs(), &kept.file)
+            .is_ok_and(|body| untouched::reads_as_sown(kept, &body))
 }
 
 pub fn signed_guide(
@@ -378,7 +376,7 @@ pub fn signed_guide(
     called: &str,
     author: &str,
     from: impl Fn(&str) -> Option<PathBuf>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let unsigned: Vec<Op> = session
         .state
         .docs

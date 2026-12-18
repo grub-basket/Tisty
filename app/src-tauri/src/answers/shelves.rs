@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use tisty_core::{List, Op, State};
 
 use crate::{Answer, Refusal, Session, folder_open, held, stop, tray};
+use tisty_core::api::documents::places;
 
 #[tauri::command]
 pub fn list_add(
@@ -199,7 +200,7 @@ pub fn folder_add(
             return Err(Refusal::of("noSuchFolder"));
         }
         folder_open(&session.state, at, true)?;
-        super::placing::may_make(&session, Some(at), None, tisty_core::places::Making::Folder)?;
+        super::placing::may_make(&session, Some(at), None, places::Making::Folder)?;
         if session.state.depth(Some(at)) >= tisty_core::model::DEEPEST {
             return Err(Refusal::of("tooDeep"));
         }

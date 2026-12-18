@@ -1,11 +1,12 @@
 use std::time::{Duration, Instant};
 
 use tisty_core::Paths;
-use tisty_core::links::{self, Refreshed, Round};
+use tisty_core::api::links::links::{self, Refreshed, Round};
 use tisty_core::witness::{self, channel};
 
 use crate::herald::Nudge;
 use crate::platform::{CommandReach, Current, Lifecycle};
+use tisty_core::api::syncing::stirring;
 
 const EVERY: Duration = Duration::from_secs(30);
 const LISTENS: Duration = Duration::from_secs(1);
@@ -18,13 +19,13 @@ pub(super) fn keep(paths: Paths, nudge: Nudge, moved: Nudge) {
     let weighing = paths.clone();
     std::thread::spawn(move || weigh(&weighing));
     std::thread::spawn(move || {
-        let mut heard = tisty_core::stirring::rung(&paths);
+        let mut heard = stirring::rung(&paths);
         let mut written = false;
         let mut last = Instant::now();
         kept(&paths, Round::Starting, &moved);
         loop {
             std::thread::sleep(LISTENS);
-            let bell = tisty_core::stirring::rung(&paths);
+            let bell = stirring::rung(&paths);
             written |= nudge.taken() || bell != heard;
             heard = bell;
             if let Some(round) = due(written, last.elapsed()) {

@@ -5,12 +5,17 @@ use tisty_core::{Op, Paths};
 
 use crate::to_window::ToWindow;
 use crate::{Answer, Packing, Refusal, Session, blamed, folder_open, held, signing, weighed};
+use tisty_core::api::documents::arriving;
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::beside;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::places;
+use tisty_core::api::syncing::parcel;
+use tisty_core::api::syncing::person;
+use tisty_core::api::syncing::signed_parcel;
 
 #[tauri::command(async)]
-pub fn doc_copy(
-    session: tauri::State<'_, Mutex<Session>>,
-    id: String,
-) -> Answer<tisty_core::docs::Doc> {
+pub fn doc_copy(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answer<docs::Doc> {
     let mut session = held(&session);
     let doc = id.parse().map_err(|_| Refusal::of("noSuchDoc"))?;
     super::placing::may_copy(&session, doc)?;
@@ -24,10 +29,10 @@ pub fn doc_export(
     into: String,
 ) -> Answer<Taken> {
     let mut session = held(&session);
-    if let Ok(body) = tisty_core::docs::read(&session.paths.docs(), &id) {
+    if let Ok(body) = docs::read(&session.paths.docs(), &id) {
         let _ = session.retell(&id, &body, None);
     }
-    let said = tisty_core::docs::read(&session.paths.docs(), &id).unwrap_or_default();
+    let said = docs::read(&session.paths.docs(), &id).unwrap_or_default();
     let pages: Vec<String> = session
         .state
         .docs
@@ -45,13 +50,13 @@ pub fn doc_export(
     let beside = session.dest();
     // A language leaves carrying the key of its group, so it finds the others when it comes back.
     let keyed = session.state.keyed(&id, &said);
-    tisty_core::docs::laid_out_from(
+    docs::laid_out_from(
         session.paths.data(),
         &id,
         &keyed,
         &pages,
         std::path::Path::new(&into),
-        &tisty_core::docs::TakenOut {
+        &docs::TakenOut {
             called: None,
             also: beside.as_deref(),
             shown: &|_| None,
@@ -143,7 +148,7 @@ fn landing(session: &Session, at: tisty_core::model::FolderId) -> Answer<()> {
         return Err(Refusal::of("noSuchFolder"));
     }
     folder_open(&session.state, at, true)?;
-    super::placing::may_make(session, Some(at), None, tisty_core::places::Making::Import)
+    super::placing::may_make(session, Some(at), None, places::Making::Import)
 }
 
 #[derive(serde::Serialize, Clone, Copy, Default)]
@@ -155,7 +160,7 @@ pub struct Left {
 #[derive(serde::Serialize)]
 pub struct Arrived {
     #[serde(flatten)]
-    doc: tisty_core::docs::Doc,
+    doc: docs::Doc,
     #[serde(flatten)]
     left: Left,
 }
@@ -165,7 +170,7 @@ pub(crate) fn arrived(
     session: &tauri::State<'_, Mutex<Session>>,
     from: &std::path::Path,
     folder: Option<tisty_core::model::FolderId>,
-) -> Answer<(tisty_core::docs::Doc, ulid::Ulid, Left)> {
+) -> Answer<(docs::Doc, ulid::Ulid, Left)> {
     arrived_as(session, from, folder, |raw| raw)
 }
 
@@ -174,7 +179,7 @@ pub(crate) fn arrived_as(
     from: &std::path::Path,
     folder: Option<tisty_core::model::FolderId>,
     turned: impl FnOnce(String) -> String,
-) -> Answer<(tisty_core::docs::Doc, ulid::Ulid, Left)> {
+) -> Answer<(docs::Doc, ulid::Ulid, Left)> {
     let (paths, own) = {
         let session = held(session);
         (session.paths.clone(), tistys_own(&session))
@@ -185,8 +190,8 @@ pub(crate) fn arrived_as(
     let near = room
         .as_ref()
         .map_or_else(|| from.to_path_buf(), |one| one.0.join("word.html"));
-    let titles = tisty_core::arriving::Titles::of(&tisty_core::docs::all(&paths.docs()));
-    let body = tisty_core::arriving::arrived_among(&raw, &titles).body;
+    let titles = arriving::Titles::of(&docs::all(&paths.docs()));
+    let body = arriving::arrived_among(&raw, &titles).body;
     let mut reach = |at: &std::path::Path| {
         let at = at
             .canonicalize()
@@ -196,15 +201,15 @@ pub(crate) fn arrived_as(
             false => Ok(at),
         }
     };
-    let (body, brought) = tisty_core::beside::brought(
+    let (body, brought) = beside::brought(
         &paths,
         &near,
         &body,
-        &mut tisty_core::beside::Way {
+        &mut beside::Way {
             reach: &mut reach,
             outside: "",
             notes: false,
-            came: tisty_core::attach::Via::Imported,
+            came: attach::Via::Imported,
         },
     );
     drop(room);
@@ -260,16 +265,16 @@ pub(crate) fn read_any(from: &std::path::Path) -> Answer<(String, Option<Room>)>
         .map(|one| one.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
     match kind.as_str() {
-        "html" | "htm" => Ok((tisty_core::arriving::from_html(&read_web_page(from)?), None)),
+        "html" | "htm" => Ok((arriving::from_html(&read_web_page(from)?), None)),
         "docx" => {
             let cannot = || Refusal::about("cannotRead", from.display().to_string());
             let weighs = std::fs::metadata(from).map_err(|_| cannot())?.len();
-            let most = tisty_core::arriving::WORD_AT_MOST;
+            let most = arriving::WORD_AT_MOST;
             if weighs > most {
                 return Err(Refusal::about("documentTooBig", weighed(most)));
             }
             let bytes = std::fs::read(from).map_err(|_| cannot())?;
-            let word = tisty_core::arriving::from_word(&bytes).ok_or_else(cannot)?;
+            let word = arriving::from_word(&bytes).ok_or_else(cannot)?;
             let room =
                 Room(std::env::temp_dir().join(format!("tisty-word-{}", ulid::Ulid::generate())));
             let media = room.0.join("media");
@@ -285,7 +290,7 @@ pub(crate) fn read_any(from: &std::path::Path) -> Answer<(String, Option<Room>)>
                     );
                 }
             }
-            Ok((tisty_core::arriving::from_html(&word.html), Some(room)))
+            Ok((arriving::from_html(&word.html), Some(room)))
         }
         _ => Ok((read_outside(from)?, None)),
     }
@@ -302,7 +307,7 @@ pub fn doc_from_html(html: String) -> Answer<String> {
             weighed(PASTED_AT_MOST as u64),
         ));
     }
-    let said = tisty_core::arriving::arrived(&tisty_core::arriving::from_pasted_html(&html)).body;
+    let said = arriving::arrived(&arriving::from_pasted_html(&html)).body;
     Ok(said.trim().to_string())
 }
 
@@ -311,15 +316,15 @@ pub fn doc_from_text(text: String) -> Answer<Option<String>> {
     if text.len() > PASTED_AT_MOST {
         return Ok(None);
     }
-    Ok(tisty_core::arriving::from_text(&text))
+    Ok(arriving::from_text(&text))
 }
 
 pub(crate) fn read_outside(from: &std::path::Path) -> Answer<String> {
-    outside_refused(from, tisty_core::docs::read_outside(from))
+    outside_refused(from, docs::read_outside(from))
 }
 
 fn read_web_page(from: &std::path::Path) -> Answer<String> {
-    outside_refused(from, tisty_core::docs::read_web_page_outside(from))
+    outside_refused(from, docs::read_web_page_outside(from))
 }
 
 fn outside_refused(from: &std::path::Path, read: tisty_core::Result<String>) -> Answer<String> {
@@ -335,7 +340,7 @@ pub(crate) fn imported(
     session: &mut Session,
     body: &str,
     folder: Option<tisty_core::model::FolderId>,
-) -> Answer<(tisty_core::docs::Doc, ulid::Ulid)> {
+) -> Answer<(docs::Doc, ulid::Ulid)> {
     let signed_as = signing(&session.state);
     imported_as(session, body, folder, false, signed_as)
 }
@@ -347,11 +352,11 @@ pub(crate) fn imported_as(
     folder: Option<tisty_core::model::FolderId>,
     guest: bool,
     by: Option<String>,
-) -> Answer<(tisty_core::docs::Doc, ulid::Ulid)> {
+) -> Answer<(docs::Doc, ulid::Ulid)> {
     if let Some(at) = folder {
         landing(session, at)?;
     }
-    let made = tisty_core::docs::create(&session.paths.docs(), &session.config.device_id, body)
+    let made = docs::create(&session.paths.docs(), &session.config.device_id, body)
         .map_err(|e| blamed(channel::WINDOW, "a document could not be imported", e))?;
 
     let order = tisty_core::order::last_of(
@@ -400,10 +405,7 @@ pub(crate) struct Afoot {
     whole: usize,
 }
 
-fn along_the_way(
-    app: &tauri::AppHandle,
-    stage: &'static str,
-) -> impl Fn(tisty_core::parcel::Step) + use<> {
+fn along_the_way(app: &tauri::AppHandle, stage: &'static str) -> impl Fn(parcel::Step) + use<> {
     let app = app.clone();
     let said = std::sync::atomic::AtomicU64::new(u64::MAX);
     move |step| {
@@ -430,7 +432,7 @@ fn standing(
 ) -> (Paths, tisty_core::State, Option<std::path::PathBuf>) {
     let mut session = held(session);
     for one in which {
-        if let Ok(body) = tisty_core::docs::read(&session.paths.docs(), one) {
+        if let Ok(body) = docs::read(&session.paths.docs(), one) {
             let _ = session.retell(one, &body, None);
         }
     }
@@ -458,20 +460,20 @@ pub async fn docs_pack(
     let telling = along_the_way(&app, "packing");
     let locking = along_the_way(&app, "locking");
     let sent = tauri::async_runtime::spawn_blocking(move || {
-        let signing = tisty_core::person::signer(&paths, &state.persons, &device);
+        let signing = person::signer(&paths, &state.persons, &device);
         let signer = signing
             .as_ref()
-            .map(|(key, certificate)| tisty_core::signed_parcel::Signer {
+            .map(|(key, certificate)| signed_parcel::Signer {
                 key,
                 certificate,
                 name: state.signed.alias.as_deref(),
             });
-        tisty_core::parcel::packed(
+        parcel::packed(
             &paths,
             &state,
             &asked,
             std::path::Path::new(&at),
-            &tisty_core::parcel::Along {
+            &parcel::Along {
                 also: beside.as_deref(),
                 say: Some(&telling),
                 then: Some(&locking),
@@ -535,17 +537,17 @@ pub async fn docs_unpack(
     let telling = along_the_way(&app, "landing");
     let opening = along_the_way(&app, "opening");
     let answer = match answer.as_deref() {
-        Some("mine") => Some(tisty_core::parcel::Answer::Mine),
-        Some("theirs") => Some(tisty_core::parcel::Answer::Theirs),
+        Some("mine") => Some(parcel::Answer::Mine),
+        Some("theirs") => Some(parcel::Answer::Theirs),
         _ => None,
     };
     let (landed, ops) = tauri::async_runtime::spawn_blocking(move || {
-        tisty_core::parcel::taken_answering(
+        parcel::taken_answering(
             &paths,
             &state,
             &device,
             std::path::Path::new(&at),
-            &tisty_core::parcel::Along {
+            &parcel::Along {
                 also: None,
                 say: Some(&telling),
                 then: Some(&opening),
@@ -584,7 +586,7 @@ pub async fn docs_unpack(
     if let Err(e) = held.commit_all(ops) {
         let papers = held.paths.docs();
         for file in files {
-            let _ = tisty_core::docs::remove(&papers, &file);
+            let _ = docs::remove(&papers, &file);
         }
         return Err(blamed(
             channel::WINDOW,

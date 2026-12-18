@@ -7,6 +7,8 @@ use tisty_core::model::{DateSpec, Status, Task, TaskId};
 use tisty_markdown::cards::{self, DocCard, Paper, Standing, Step, TaskCard, When, Words};
 
 use crate::{Answer, Session, caught, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::stages;
 
 #[derive(serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -59,7 +61,7 @@ impl Glimpses {
         {
             return said.clone();
         }
-        let said = tisty_core::docs::read(root, file)
+        let said = docs::read(root, file)
             .map(|body| cards::blurb(&body))
             .unwrap_or_default();
         if let Some(stamp) = stamp {
@@ -191,7 +193,7 @@ fn paper(state: &State, one: &Asked, seen: &Seen, pages: &[String]) -> Card {
 }
 
 fn written(root: &Path, file: &str) -> bool {
-    tisty_core::docs::resolve(root, file).is_ok_and(|at| at.is_file())
+    docs::resolve(root, file).is_ok_and(|at| at.is_file())
 }
 
 fn cited(state: &State, one: &Asked, seen: &Seen) -> TaskCard {
@@ -237,7 +239,7 @@ fn facts(state: &State, task: &Task, here: Option<&str>) -> cards::Task {
         date: task.date.as_ref().map(when),
         deadline: task.deadline.as_ref().map(when),
         closed: task.completed_at.map(|at| at.to_string()),
-        steps: tisty_core::stages::ordered(task)
+        steps: stages::ordered(task)
             .into_iter()
             .map(|step| Step {
                 id: step.id.to_string(),

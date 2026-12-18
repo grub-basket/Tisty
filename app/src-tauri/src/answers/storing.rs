@@ -9,6 +9,10 @@ use crate::{
     Answer, Carrying, Filter, OneAtATime, Refusal, Scope, Session, Settling, blamed, elsewhere,
     glimpse, held, report, room, said, said_carrying, session, show, today, within,
 };
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::tidy;
+use tisty_core::api::syncing::backup;
+use tisty_core::api::syncing::parcel;
 
 fn said_now_held(session: &tauri::State<'_, Mutex<Session>>, took_in: &[(String, String, u64)]) {
     if took_in.is_empty() {
@@ -305,7 +309,7 @@ pub async fn settle_in(
         (session.books_among(&arrived), session.writes())
     };
     let at = paths.clone();
-    let read = elsewhere(move || tisty_core::tidy::bodies_of(&at, &books)).await?;
+    let read = elsewhere(move || tidy::bodies_of(&at, &books)).await?;
     held(&session).settle_what_came(&read, since);
 
     let at = paths.clone();
@@ -405,7 +409,7 @@ pub fn sync_state(session: tauri::State<'_, Mutex<Session>>) -> Answer<Carrying>
         attachments: report::attachments(paths.data()).files,
         weight: report::carried(paths.data())
             + report::also_weighed(paths.data(), let_go.as_deref()),
-        carries: tisty_core::backup::AT_MOST,
+        carries: backup::AT_MOST,
         shared_was: config
             .once_shared()
             .and_then(|was| was.folder().map(|at| at.display().to_string())),
@@ -440,7 +444,7 @@ pub struct Told {
 
 #[tauri::command(async)]
 pub fn keepers() -> Vec<Offering> {
-    tisty_core::keepers::offers()
+    tisty_core::api::documents::keepers::offers()
         .into_iter()
         .map(|one| Offering {
             key: one.key.to_string(),
@@ -761,7 +765,7 @@ fn place_now(session: &Session) -> String {
         .config
         .sync
         .as_ref()
-        .map(tisty_core::moved::place_of)
+        .map(tisty_core::api::syncing::moved::place_of)
         .unwrap_or_default()
 }
 
@@ -908,7 +912,10 @@ pub(crate) async fn carried_round(
         .await?;
     }
     #[cfg(tisty_flag = "relay")]
-    super::relaying_record::tend(&mut held(session), tisty_core::relay::record::Pace::Hooks);
+    super::relaying_record::tend(
+        &mut held(session),
+        tisty_core::api::tasks::relay::record::Pace::Hooks,
+    );
     let (job, was_swept) = {
         let session = held(session);
         let job = session.sweeping(false);
@@ -917,8 +924,8 @@ pub(crate) async fn carried_round(
     };
     let at = paths.clone();
     let walked = elsewhere(move || {
-        tisty_core::parcel::swept(at.data());
-        tisty_core::attach::swept(at.data());
+        parcel::swept(at.data());
+        attach::swept(at.data());
         job.walk()
     })
     .await?;
@@ -928,7 +935,7 @@ pub(crate) async fn carried_round(
         (session.books_among(&done.arrived), session.writes())
     };
     let at = paths.clone();
-    let read = elsewhere(move || tisty_core::tidy::bodies_of(&at, &books)).await?;
+    let read = elsewhere(move || tidy::bodies_of(&at, &books)).await?;
 
     let seed = crate::identity::for_a_round(session).await;
     let mut session = held(session);
@@ -1002,7 +1009,7 @@ pub async fn back_up(
 
     let at = std::path::PathBuf::from(&into);
     let made = tauri::async_runtime::spawn_blocking(move || {
-        tisty_core::backup::write(&data, &at, &aside, also.as_deref())
+        backup::write(&data, &at, &aside, also.as_deref())
     })
     .await
     .map_err(|_| Refusal::of("internal"))?
@@ -1034,7 +1041,7 @@ pub fn retire_attachment(
     reference: String,
 ) -> Answer<()> {
     held(&session)
-        .retire(&[reference], tisty_core::attach::Retired::Unused)
+        .retire(&[reference], attach::Retired::Unused)
         .map(|_| ())
 }
 
@@ -1043,7 +1050,7 @@ pub fn retire_attachments(
     session: tauri::State<'_, Mutex<Session>>,
     references: Vec<String>,
 ) -> Answer<usize> {
-    held(&session).retire(&references, tisty_core::attach::Retired::Unused)
+    held(&session).retire(&references, attach::Retired::Unused)
 }
 
 #[tauri::command]
@@ -1076,7 +1083,7 @@ pub async fn restore(
     }
 
     let at = std::path::PathBuf::from(&from);
-    let done = tauri::async_runtime::spawn_blocking(move || tisty_core::backup::read(&paths, &at))
+    let done = tauri::async_runtime::spawn_blocking(move || backup::read(&paths, &at))
         .await
         .map_err(|_| Refusal::of("internal"))?
         .map_err(|e| match e {
@@ -1130,21 +1137,21 @@ pub fn revealed(session: tauri::State<'_, Mutex<Session>>, path: String) -> Answ
 
 fn told(at: &std::path::Path) -> Told {
     let into = room(at).display().to_string();
-    match tisty_core::keepers::keeper(at) {
-        tisty_core::keepers::Keeper::Cloud(key) => Told {
+    match tisty_core::api::documents::keepers::keeper(at) {
+        tisty_core::api::documents::keepers::Keeper::Cloud(key) => Told {
             keeper: "cloud".into(),
-            named: tisty_core::keepers::offers()
+            named: tisty_core::api::documents::keepers::offers()
                 .into_iter()
                 .find(|one| one.key == key)
                 .map(|one| one.named.to_string()),
             into,
         },
-        tisty_core::keepers::Keeper::Away => Told {
+        tisty_core::api::documents::keepers::Keeper::Away => Told {
             keeper: "away".into(),
             named: None,
             into,
         },
-        tisty_core::keepers::Keeper::Plain => Told {
+        tisty_core::api::documents::keepers::Keeper::Plain => Told {
             keeper: "plain".into(),
             named: None,
             into,

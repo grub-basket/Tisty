@@ -8,6 +8,7 @@ use super::agents::{Agent, agent_apart};
 use crate::wiring::Bringer;
 use crate::wiring::agents::Homes;
 use crate::{Answer, Refusal, Session, held, waking, wiring};
+use tisty_core::api::mcp::hook_ran;
 
 // The plugin's and the extension's records are agent files, so they are read only after this computer's yes to Agents, to Tisty's skills or to that agent's records.
 fn brought_here(session: &Mutex<Session>) -> BTreeSet<&'static str> {
@@ -53,7 +54,7 @@ pub(crate) fn unasked(mut seen: Vec<wiring::Seen>) -> Vec<wiring::Seen> {
 pub(crate) fn stamped(mut seen: Vec<wiring::Seen>, cache: &Path) -> Vec<wiring::Seen> {
     for one in seen.iter_mut().filter(|one| one.place.is_none()) {
         if let Some(hooks) = one.hooks.as_mut() {
-            hooks.ran = tisty_core::hook_ran::last(cache, &one.id);
+            hooks.ran = hook_ran::last(cache, &one.id);
         }
     }
     seen

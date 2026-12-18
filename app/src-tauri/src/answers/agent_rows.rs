@@ -6,6 +6,7 @@ use tisty_core::agents::{self, Shown};
 
 use super::agents_sync::{docs_in, root_of, tree};
 use crate::{Answer, Session, held};
+use tisty_core::api::documents::docs;
 
 #[derive(serde::Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -48,7 +49,7 @@ pub(crate) fn rows(docs: &Path, files: &[String], shared: &BTreeSet<String>) -> 
     files
         .iter()
         .filter_map(|file| {
-            let body = tisty_core::docs::read(docs, file).ok()?;
+            let body = docs::read(docs, file).ok()?;
             Some(Row {
                 file: file.clone(),
                 everyone: shared.contains(file),

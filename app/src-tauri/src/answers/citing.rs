@@ -1,11 +1,13 @@
 use std::sync::Mutex;
 
-use tisty_core::links::Citing;
+use tisty_core::api::links::links::Citing;
 use tisty_core::model::DocId;
 use tisty_markdown::Kind;
 
 use super::papers::{cannot_read, unreadable};
 use crate::{Answer, Refusal, Session, caught, elsewhere, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::links::links;
 
 const GLANCE_AT_MOST: usize = 1200;
 
@@ -37,7 +39,7 @@ pub async fn doc_cited_by(
         let mut headed = headed
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        tisty_core::links::cited_by(&paths, &id, &mut headed)
+        links::cited_by(&paths, &id, &mut headed)
     })
     .await
 }
@@ -76,7 +78,7 @@ fn body_of(session: &tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Str
             .map_or_else(|| id.clone(), |kept| kept.file.clone());
         (session.paths.docs(), file)
     };
-    tisty_core::docs::read_patiently(&root, &file).map_err(|e| match unreadable(&e) {
+    docs::read_patiently(&root, &file).map_err(|e| match unreadable(&e) {
         true => cannot_read(&e, id),
         false => Refusal::about("noSuchDoc", id),
     })
@@ -102,7 +104,7 @@ fn glanced(body: &str, at: Option<&str>) -> Glance {
     let said = text.get(from..to).unwrap_or_default().trim();
     let (said, more) = capped(said);
     Glance {
-        title: tisty_core::docs::titled(body),
+        title: docs::titled(body),
         heading,
         html: tisty_markdown::html(&tisty_markdown::read(said)),
         more,

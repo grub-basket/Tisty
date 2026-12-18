@@ -2,11 +2,14 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use tisty_core::Op;
-use tisty_core::attach::{canonical, leaf_of};
-use tisty_core::joining::{Candidate, keeper, relinked_all, shelved};
+use tisty_core::api::documents::attach::{canonical, leaf_of};
+use tisty_core::api::documents::joining::{Candidate, keeper, relinked_all, shelved};
 use tisty_core::witness::channel;
 
 use crate::{Answer, Refusal, Session, blamed, held};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::links::refs;
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,8 +63,8 @@ struct Read {
 fn read_all(root: &std::path::Path) -> (Vec<Read>, Option<String>) {
     let mut unread = None;
     let mut all = Vec::new();
-    for doc in tisty_core::docs::all(root) {
-        match tisty_core::docs::read(root, &doc.id) {
+    for doc in docs::all(root) {
+        match docs::read(root, &doc.id) {
             Ok(body) => all.push(Read {
                 id: doc.id,
                 title: doc.title,
@@ -90,7 +93,7 @@ fn namings(session: &Session, docs: &[Read]) -> BTreeMap<String, Naming> {
     };
     for doc in docs {
         let locked = session.state.bolted(&doc.id);
-        for one in tisty_core::refs::extract(&doc.body) {
+        for one in refs::extract(&doc.body) {
             let linked = Linked {
                 kind: "doc",
                 id: doc.id.clone(),
@@ -120,7 +123,7 @@ fn namings(session: &Session, docs: &[Read]) -> BTreeMap<String, Naming> {
 }
 
 fn since(data: &std::path::Path, at: &str) -> i64 {
-    tisty_core::attach::resolve(at, data)
+    attach::resolve(at, data)
         .ok()
         .and_then(|held| std::fs::metadata(held).ok()?.modified().ok())
         .and_then(|when| when.duration_since(std::time::UNIX_EPOCH).ok())
@@ -131,7 +134,7 @@ fn since(data: &std::path::Path, at: &str) -> i64 {
 pub fn twinned(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Pair>> {
     let paths = held(&session).paths.clone();
     // Hashing and reading go on without the session, which is held only to ask the tasks.
-    let groups = tisty_core::attach::twins(paths.data());
+    let groups = attach::twins(paths.data());
     if groups.is_empty() {
         return Ok(Vec::new());
     }
@@ -144,16 +147,16 @@ pub fn twinned(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Pair>> {
         );
         Vec::new()
     });
-    let arrived = tisty_core::attach::arrivals(&told);
+    let arrived = attach::arrivals(&told);
     Ok(seen(&held(&session), groups, &docs, unread, &arrived))
 }
 
 fn seen(
     session: &Session,
-    groups: Vec<tisty_core::attach::Twins>,
+    groups: Vec<attach::Twins>,
     docs: &[Read],
     unread: Option<String>,
-    arrived: &BTreeMap<String, tisty_core::attach::Arrival>,
+    arrived: &BTreeMap<String, attach::Arrival>,
 ) -> Vec<Pair> {
     let named = namings(session, docs);
     let mine = session.config.device_id.0.as_str();
@@ -195,7 +198,7 @@ fn seen(
 }
 
 fn names_any(body: &str, going: &[String]) -> bool {
-    tisty_core::refs::extract(body)
+    refs::extract(body)
         .iter()
         .any(|one| going.contains(&one.target))
 }
@@ -224,8 +227,8 @@ fn planned(session: &Session, go: &[String], going: &[(String, String)]) -> Answ
         read: Vec::new(),
         links: 0,
     };
-    for doc in tisty_core::docs::all(&root) {
-        let Ok(body) = tisty_core::docs::read(&root, &doc.id) else {
+    for doc in docs::all(&root) {
+        let Ok(body) = docs::read(&root, &doc.id) else {
             return Err(Refusal::about("retireUnread", doc.title));
         };
         let now = relinked_all(&body, going);
@@ -241,10 +244,10 @@ fn planned(session: &Session, go: &[String], going: &[(String, String)]) -> Answ
         if session.state.bolted(&doc.id) {
             return Err(Refusal::about("twinsLocked", doc.title));
         }
-        if tisty_core::docs::settled(&now).len() as u64 > tisty_core::docs::BODY_AT_MOST {
+        if docs::settled(&now).len() as u64 > docs::BODY_AT_MOST {
             return Err(Refusal::about("twinsDocTooLong", doc.title));
         }
-        let print = tisty_core::attach::printed(tisty_core::docs::settled(&body).as_bytes());
+        let print = attach::printed(docs::settled(&body).as_bytes());
         plan.links += moved;
         plan.docs.push((doc.id, doc.title, now, print));
     }
@@ -323,7 +326,7 @@ fn alike(
     go.dedup();
     let mut all = vec![keep.clone()];
     all.extend(go.iter().cloned());
-    let same = tisty_core::attach::same_bytes(data, &all)
+    let same = attach::same_bytes(data, &all)
         .ok()
         .flatten()
         .filter(|_| !go.is_empty())
@@ -378,17 +381,18 @@ fn joined(
     let hand = crate::signing(&session.state);
     for (id, title, body, print) in &plan.docs {
         // Written only over the body it was read from; no step back is kept, since it would name a copy in the bin.
-        let made = tisty_core::docs::rewrite_for_good(&root, &session.writer(), id, body, print)
-            .map_err(|e| match e {
+        let made = docs::rewrite_for_good(&root, &session.writer(), id, body, print).map_err(
+            |e| match e {
                 tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
                 e => blamed(
                     channel::ATTACH,
                     "a document could not be pointed at the copy that stays",
                     e,
                 ),
-            })?;
+            },
+        )?;
         // What went before stays pointed at the copy that stays: joining again finishes the rest.
-        let tisty_core::docs::Rewrite::Made { whole, .. } = made else {
+        let docs::Rewrite::Made { whole, .. } = made else {
             return Err(Refusal::about("twinsEdited", title.clone()));
         };
         // Left unminded, so an editor holding the old body is told the file moved under it.
@@ -408,20 +412,16 @@ fn joined(
     // One at a time, so a copy that cannot be set aside is told rather than failing the rest.
     let (went, left): (Vec<String>, Vec<String>) = go.into_iter().partition(|one| {
         session
-            .retire(
-                std::slice::from_ref(one),
-                tisty_core::attach::Retired::Joined,
-            )
+            .retire(std::slice::from_ref(one), attach::Retired::Joined)
             .is_ok()
     });
-    tisty_core::attach::joined_in_ledger(session.paths.data(), &keep, &went, &sha256, each)
-        .map_err(|e| {
-            blamed(
-                channel::ATTACH,
-                "the ledger could not name the copy that stays",
-                e,
-            )
-        })?;
+    attach::joined_in_ledger(session.paths.data(), &keep, &went, &sha256, each).map_err(|e| {
+        blamed(
+            channel::ATTACH,
+            "the ledger could not name the copy that stays",
+            e,
+        )
+    })?;
     Ok(Joined {
         freed: each * went.len() as u64,
         relinked: plan.links,

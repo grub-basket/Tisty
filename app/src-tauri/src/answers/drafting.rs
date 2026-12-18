@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::{Answer, Refusal, caught};
+use tisty_core::api::documents::docs;
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct KeptDraft {
@@ -49,7 +50,7 @@ fn named(key: &str) -> Answer<String> {
             false => Err(Refusal::of("notATaskId")),
         };
     }
-    match tisty_core::docs::well_formed(key) {
+    match docs::well_formed(key) {
         true => Ok(format!("doc-{key}.json")),
         false => Err(Refusal::of("noSuchDoc")),
     }

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::unvouched::{self, Unvouched, Vouch};
+use tisty_core::api::syncing::unvouched::{self, Unvouched, Vouch};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::{Answer, Session, blamed, elsewhere, held};

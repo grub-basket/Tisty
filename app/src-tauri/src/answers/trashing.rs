@@ -1,8 +1,9 @@
 use std::sync::Mutex;
 
-use tisty_core::trash::Trashed;
+use tisty_core::api::documents::trash::Trashed;
 
 use crate::{Answer, Session, held};
+use tisty_core::api::documents::trash;
 
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,10 +21,10 @@ pub struct Thrown {
 pub(crate) fn listed(session: &Session) -> Vec<Thrown> {
     let state = &session.state;
     let here = session.store.device();
-    tisty_core::trash::picked(state, jiff::Timestamp::now())
+    trash::picked(state, jiff::Timestamp::now())
         .into_iter()
         .map(|row| {
-            let along = tisty_core::trash::along(state, row.kept.id);
+            let along = trash::along(state, row.kept.id);
             let pages = along
                 .iter()
                 .filter(|one| one.kept.page_of.is_some())

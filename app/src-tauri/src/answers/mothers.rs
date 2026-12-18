@@ -4,11 +4,12 @@ use tisty_core::event::{DeviceId, Event, Said};
 use tisty_core::model::{DocId, Kept, Status, TaskId};
 use tisty_core::{Op, State};
 
-use tisty_core::task_docs::{WITH_KEY, owner};
+use tisty_core::api::tasks::task_docs::{WITH_KEY, owner};
 
 use super::agents_homes::kept_of;
 use super::parts::task_id;
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::docs;
 
 #[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -198,7 +199,7 @@ pub(crate) fn kept_back(
 fn line_taken_out(session: &mut Session, file: String) -> Answer<()> {
     let body = super::agents_homes::read(session, &file)?;
     let body = tisty_markdown::front::without_field(&body, WITH_KEY);
-    let alone = tisty_core::docs::hold(&session.paths.docs())
+    let alone = docs::hold(&session.paths.docs())
         .ok_or_else(|| super::papers::unwritten(tisty_core::Error::AlreadyRunning))?;
     super::papers::written_open(session, alone, file, body, Some(true), None)?;
     Ok(())

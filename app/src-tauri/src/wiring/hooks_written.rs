@@ -1,5 +1,5 @@
 use serde_json::Value;
-use tisty_core::hook_table::{
+use tisty_core::api::mcp::hook_table::{
     ALL, ANTIGRAVITY_BEFORE, ANTIGRAVITY_MCP, ANTIGRAVITY_WRITES, BEFORE, Entry, SHELL, SKILL,
     SKILL_MOMENTS, START, TYPED,
 };

@@ -10,6 +10,7 @@ use super::agents_homes::{self, Rooms, cannot, subfolders_made};
 use crate::wiring::agents::{self as places, ASSISTANTS, GLOBAL_FOLDER, Homes, Lead, Placed};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held, signing};
+use tisty_core::api::documents::history;
 
 // Past 2,000 lines a side the line matcher gives up, and every line would read as changed.
 const LINES_AT_MOST: usize = 2_000;
@@ -48,7 +49,7 @@ pub fn bodies(session: &Session) -> Vec<(String, String)> {
         .into_iter()
         .filter(|one| !session.state.held_away(one))
         .filter_map(|one| {
-            tisty_core::docs::read(&docs, &one.file)
+            tisty_core::api::documents::docs::read(&docs, &one.file)
                 .ok()
                 .map(|body| (one.file.clone(), body))
         })
@@ -67,7 +68,7 @@ pub(crate) fn untagged(session: &mut Session) {
         .collect();
     let docs = session.paths.docs();
     for file in tagged {
-        if let Ok(body) = tisty_core::docs::read(&docs, &file)
+        if let Ok(body) = tisty_core::api::documents::docs::read(&docs, &file)
             && Card::of(&body).is_some()
         {
             session.retell(&file, &body, None);
@@ -127,7 +128,7 @@ pub(crate) fn joined_here(session: &mut Session) -> Answer<()> {
 pub(crate) fn one_rules_file(
     session: &Session,
     folder: Option<FolderId>,
-) -> Option<tisty_core::docs::Doc> {
+) -> Option<tisty_core::api::documents::docs::Doc> {
     let spot = agents_homes::spot(&session.state, folder)?;
     let known = ASSISTANTS.iter().find(|known| known.name == spot.name)?;
     let main = places::single_rule(known.id)?;
@@ -136,8 +137,8 @@ pub(crate) fn one_rules_file(
         Card::of(body)
             .is_some_and(|card| card.address() == address && card.computer == spot.computer)
     })?;
-    Some(tisty_core::docs::Doc {
-        title: tisty_core::docs::titled(&body),
+    Some(tisty_core::api::documents::docs::Doc {
+        title: tisty_core::api::documents::docs::titled(&body),
         id: file,
     })
 }
@@ -309,9 +310,9 @@ fn uncarded_let_go(session: &mut Session) -> Answer<()> {
             if !held(kept) || state.held_away(kept) {
                 return None;
             }
-            let body = tisty_core::docs::read(&docs, &kept.file).ok()?;
-            let as_logged =
-                kept.print.as_deref() == Some(tisty_core::docs::print_of_text(&body).as_str());
+            let body = tisty_core::api::documents::docs::read(&docs, &kept.file).ok()?;
+            let as_logged = kept.print.as_deref()
+                == Some(tisty_core::api::documents::docs::print_of_text(&body).as_str());
             (as_logged && Card::of(&body).is_none()).then(|| Op::DocProposal {
                 id: *id,
                 d: tisty_core::event::Proposal {
@@ -1039,7 +1040,7 @@ pub fn filed(session: &mut Session, bodies: &[(Found, String)]) -> Answer<Vec<(S
     for (one, body) in bodies {
         let sub = rooms.of_assistant(&session.state, &one.assistant);
         let body = agents::meant_for(body, Some(&device)).unwrap_or_else(|| body.clone());
-        let kept = match tisty_core::docs::create(&docs, &device, &body) {
+        let kept = match tisty_core::api::documents::docs::create(&docs, &device, &body) {
             Ok(kept) => kept,
             Err(e) => return Err(undone(&docs, &made, e)),
         };
@@ -1072,7 +1073,7 @@ pub fn filed(session: &mut Session, bodies: &[(Found, String)]) -> Answer<Vec<(S
 // A file written for an import that did not land would sit in the store with nothing naming it.
 fn undone(docs: &Path, made: &[(String, PathBuf)], why: tisty_core::Error) -> Refusal {
     for (id, _) in made {
-        let _ = tisty_core::docs::remove(docs, id);
+        let _ = tisty_core::api::documents::docs::remove(docs, id);
     }
     cannot(why)
 }
@@ -1159,13 +1160,13 @@ pub(crate) fn rewritten_twins(
         return Ok(());
     };
     for twin in twins.iter().filter(|one| *one != file) {
-        let Ok(was) = tisty_core::docs::read(&session.paths.docs(), twin) else {
+        let Ok(was) = tisty_core::api::documents::docs::read(&session.paths.docs(), twin) else {
             continue;
         };
         let Ok(now) = agents::brought(&was, &bytes) else {
             continue;
         };
-        if !tisty_core::docs::unchanged(&was, &now) {
+        if !tisty_core::api::documents::docs::unchanged(&was, &now) {
             rewritten_by(session, twin, &now, via.clone())?;
         }
     }
@@ -1185,18 +1186,21 @@ pub(crate) fn rewritten_by(
     via: Option<String>,
 ) -> Answer<()> {
     let docs = session.paths.docs();
-    let at = tisty_core::docs::resolve(&docs, file).map_err(cannot)?;
-    let print = tisty_core::docs::print_of(&at)
+    let at = tisty_core::api::documents::docs::resolve(&docs, file).map_err(cannot)?;
+    let print = tisty_core::api::documents::docs::print_of(&at)
         .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?
         .unwrap_or_default();
-    let writer = tisty_core::history::Writer::now(session.paths.data(), via.clone());
-    let made = tisty_core::docs::rewrite(&docs, &writer, file, body, &print).map_err(cannot)?;
+    let writer = history::Writer::now(session.paths.data(), via.clone());
+    let made = tisty_core::api::documents::docs::rewrite(&docs, &writer, file, body, &print)
+        .map_err(cannot)?;
     match made {
-        tisty_core::docs::Rewrite::Made { .. } => {
+        tisty_core::api::documents::docs::Rewrite::Made { .. } => {
             session.retell_written(file, body, via);
             Ok(())
         }
-        tisty_core::docs::Rewrite::Moved => Err(Refusal::about("documentMoved", file.to_string())),
+        tisty_core::api::documents::docs::Rewrite::Moved => {
+            Err(Refusal::about("documentMoved", file.to_string()))
+        }
     }
 }
 

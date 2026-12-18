@@ -1,10 +1,10 @@
 use serde_json::Value;
 
-pub use tisty_core::hook_table::Kind;
+pub use tisty_core::api::mcp::hook_table::Kind;
 #[cfg(test)]
-use tisty_core::hook_table::PROSE_WRITTEN;
-use tisty_core::hook_table::SKILL_MOMENTS;
-pub(super) use tisty_core::hook_table::{BEFORE, HOOKS, SHELL};
+use tisty_core::api::mcp::hook_table::PROSE_WRITTEN;
+use tisty_core::api::mcp::hook_table::SKILL_MOMENTS;
+pub(super) use tisty_core::api::mcp::hook_table::{BEFORE, HOOKS, SHELL};
 
 use super::files::{self, Read};
 use super::hook_clients::Wired;

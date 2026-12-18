@@ -12,6 +12,7 @@ use tisty_share_proto::handing::{Ask, Handed, OneUse, SigningKey, handed};
 
 use crate::to_window::ToWindow;
 use crate::{Refusal, Session, held};
+use tisty_core::api::syncing::person;
 
 const KEY: &str = "key";
 const JOINED_FOR: i64 = 7 * 24 * 60 * 60;
@@ -395,9 +396,9 @@ pub(crate) fn voucher(session: &Mutex<Session>, here: &Here) -> Option<Voucher> 
 pub(crate) fn vouched_by(
     paths: &Paths,
     device: &DeviceId,
-    persons: &tisty_core::person::Persons,
+    persons: &person::Persons,
 ) -> Option<Voucher> {
-    let at = tisty_core::person::kept_at(paths, device)?;
+    let at = person::kept_at(paths, device)?;
     let bytes = zeroize::Zeroizing::new(std::fs::read(at).ok()?);
     let share = tisty_share_proto::identity::ShareKey::from_bytes(
         &<[u8; 32]>::try_from(bytes.as_slice()).ok()?,

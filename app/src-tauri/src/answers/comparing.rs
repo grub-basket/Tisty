@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use tisty_core::history::{self, Compared};
+use tisty_core::api::documents::history::{self, Compared};
 use tisty_core::witness::channel;
 
 use crate::{Answer, Refusal, Session, blamed, held};

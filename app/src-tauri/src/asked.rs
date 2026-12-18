@@ -136,12 +136,12 @@ pub(crate) fn dated_field(
 /// The window resolves a view against today; the shared one is handed the day.
 #[cfg(test)]
 pub(crate) trait Resolving {
-    fn resolve(self) -> Result<tisty_core::view::Filter, Refusal>;
+    fn resolve(self) -> Result<tisty_core::api::tasks::view::Filter, Refusal>;
 }
 
 #[cfg(test)]
 impl Resolving for View {
-    fn resolve(self) -> Result<tisty_core::view::Filter, Refusal> {
+    fn resolve(self) -> Result<tisty_core::api::tasks::view::Filter, Refusal> {
         self.resolve_on(crate::today())
     }
 }

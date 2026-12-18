@@ -4,6 +4,8 @@ use tisty_core::Op;
 use tisty_core::witness::channel;
 
 use crate::{Answer, Refusal, Session, blamed, held, signing};
+use tisty_core::api::documents::docs;
+use tisty_core::api::links::brainstorm;
 
 #[derive(Debug, serde::Serialize)]
 pub struct Jotted {
@@ -24,7 +26,7 @@ pub fn jot(
         &idea,
         &title,
         jiff::ZonedDateTime::now().datetime(),
-        tisty_core::brainstorm::roll(),
+        brainstorm::roll(),
     )
 }
 
@@ -67,9 +69,9 @@ pub fn pinned(session: &mut Session) -> Option<Pinned> {
         .docs
         .values()
         .find(|one| one.file == file)
-        .map_or(0, |kept| tisty_core::brainstorm::marked(kept, &body).len());
+        .map_or(0, |kept| brainstorm::marked(kept, &body).len());
     Some(Pinned {
-        ideas: tisty_core::brainstorm::ideas(&body),
+        ideas: brainstorm::ideas(&body),
         marked,
         file,
     })
@@ -114,7 +116,7 @@ pub fn idea_to_doc(
 
 pub fn filing(
     session: &mut Session,
-    alone: tisty_core::docs::Alone,
+    alone: docs::Alone,
     file: &str,
     idea: &str,
     heading: &str,
@@ -126,11 +128,11 @@ pub fn filing(
         return Err(Refusal::of("noSuchDoc"));
     }
     super::papers::writable(&session.state, file)?;
-    let whole = tisty_core::docs::append(
+    let whole = docs::append(
         &alone,
         &session.writer(),
         file,
-        &tisty_core::brainstorm::filed(idea, heading),
+        &brainstorm::filed(idea, heading),
     )
     .map_err(super::papers::unwritten)?;
     drop(alone);
@@ -141,7 +143,7 @@ pub fn filing(
 }
 
 fn found(session: &mut Session, whole: bool) -> Option<(String, String)> {
-    let kept = tisty_core::brainstorm::find(
+    let kept = brainstorm::find(
         &session.paths.docs(),
         &session.state,
         session.brainstorm.as_deref(),
@@ -154,7 +156,7 @@ fn found(session: &mut Session, whole: bool) -> Option<(String, String)> {
 
 pub fn jotting(
     session: &mut Session,
-    alone: tisty_core::docs::Alone,
+    alone: docs::Alone,
     idea: &str,
     title: &str,
     at: jiff::civil::DateTime,
@@ -163,27 +165,27 @@ pub fn jotting(
     if idea.trim().is_empty() {
         return Err(Refusal::of("untitled"));
     }
-    if idea.trim().chars().count() > tisty_core::brainstorm::IDEA_AT_MOST {
+    if idea.trim().chars().count() > brainstorm::IDEA_AT_MOST {
         return Err(Refusal::about(
             "ideaTooLong",
-            tisty_core::brainstorm::IDEA_AT_MOST.to_string(),
+            brainstorm::IDEA_AT_MOST.to_string(),
         ));
     }
     let (file, was, made) = match found(session, true) {
         Some((file, body)) => (file, body, false),
         None => {
             let file = made_anew(session, title)?;
-            (file, tisty_core::brainstorm::opening(title), true)
+            (file, brainstorm::opening(title), true)
         }
     };
     super::papers::writable(&session.state, &file)?;
     session.brainstorm = Some(file.clone());
-    let used = tisty_core::brainstorm::proposed_from(&session.state, &file);
-    let whole = tisty_core::docs::append(
+    let used = brainstorm::proposed_from(&session.state, &file);
+    let whole = docs::append(
         &alone,
         &session.writer(),
         &file,
-        &tisty_core::brainstorm::jotted_next(&was, &used, idea, at, roll),
+        &brainstorm::jotted_next(&was, &used, idea, at, roll),
     )
     .map_err(super::papers::unwritten)?;
     drop(alone);
@@ -194,8 +196,8 @@ pub fn jotting(
 }
 
 fn made_anew(session: &mut Session, title: &str) -> Answer<String> {
-    let body = tisty_core::brainstorm::opening(title);
-    let made = tisty_core::docs::create_by(
+    let body = brainstorm::opening(title);
+    let made = docs::create_by(
         &session.paths.docs(),
         &session.writer(),
         &session.config.device_id,

@@ -3,6 +3,21 @@ use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Event, Op, Paths, State, Store};
 
 use crate::{Answer, Refusal, blamed, folder_open, signing, stale, worded};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::dressing;
+use tisty_core::api::documents::history;
+use tisty_core::api::documents::tidy;
+use tisty_core::api::documents::tongues;
+use tisty_core::api::documents::trash;
+use tisty_core::api::links::links;
+use tisty_core::api::links::refs;
+use tisty_core::api::mcp::agent;
+use tisty_core::api::syncing::moving;
+use tisty_core::api::syncing::parcel;
+use tisty_core::api::tasks::paged;
+use tisty_core::api::tasks::step_pages;
+use tisty_core::api::tasks::task_docs;
 
 mod brain;
 
@@ -13,14 +28,14 @@ pub struct Session {
     pub state: std::sync::Arc<State>,
     pub store: Store,
     pub cache: Option<tisty_core::cache::Cache>,
-    pub corpus: tisty_core::docs::Corpus,
+    pub corpus: docs::Corpus,
     pub print: String,
     /// What each open document looked like when this window last read or wrote it.
     pub minded: std::collections::HashMap<String, String>,
     /// Each document put to the person, with how the other side and this one printed when asked.
     pub asked: std::collections::HashMap<String, (String, Option<String>)>,
     pub turns: crate::answers::turns::Turns,
-    pub written: tisty_core::paged::Told,
+    pub written: paged::Told,
     pub locale: Option<String>,
     pub brainstorm: Option<String>,
     /// The whole library was read once for an Ideas sheet; asking again only looks where one is named.
@@ -36,7 +51,7 @@ pub struct Session {
     stepped: std::collections::VecDeque<(u64, std::path::PathBuf, String, String)>,
     brain_nudge: crate::herald::Nudge,
     pub brain_moved: crate::herald::Nudge,
-    pub headed: std::sync::Arc<std::sync::Mutex<tisty_core::links::Headed>>,
+    pub headed: std::sync::Arc<std::sync::Mutex<links::Headed>>,
     /// A torn tail was set aside since the window last told the person, so it tells them once.
     pub set_aside: bool,
 }
@@ -47,12 +62,12 @@ pub use tisty_session::ledger::{Projected, projected};
 impl Session {
     pub fn open() -> tisty_core::Result<Self> {
         let settled = tisty_core::paths::settle_home();
-        if let Some(tisty_core::moving::Settled::Failed(why)) = settled {
+        if let Some(moving::Settled::Failed(why)) = settled {
             return Err(tisty_core::Error::StoreNotMoved(why));
         }
         let paths = Paths::resolve()?;
         tisty_core::witness::opens(&paths, tisty_core::witness::mark::WINDOW);
-        if settled == Some(tisty_core::moving::Settled::Moved) {
+        if settled == Some(moving::Settled::Moved) {
             tisty_core::witness::note(
                 tisty_core::witness::channel::STORE,
                 "this machine's store moved out of AppData, where the Store would delete it",
@@ -112,7 +127,7 @@ impl Session {
             state: std::sync::Arc::new(state),
             store,
             cache,
-            corpus: tisty_core::docs::Corpus::default(),
+            corpus: docs::Corpus::default(),
             brainstorm: None,
             brainstorm_looked: false,
             print,
@@ -149,7 +164,7 @@ impl Session {
             return;
         }
         let looks = match self.store.read_all() {
-            Ok(events) => tisty_core::dressing::dressed(&self.state, &events),
+            Ok(events) => dressing::dressed(&self.state, &events),
             Err(why) => {
                 witness::warn(
                     channel::CONFIG,
@@ -292,13 +307,13 @@ impl Session {
         let Ok(log) = self.log() else {
             return;
         };
-        let said = match tisty_core::agent::vouch(&config, &paths, &log) {
+        let said = match agent::vouch(&config, &paths, &log) {
             Some(key) => Some(tisty_core::Op::DeviceHost {
                 d: agent.clone(),
                 of: config.device_id.clone(),
                 p: Some(key),
             }),
-            None => tisty_core::agent::unhosted(&config, &self.state),
+            None => agent::unhosted(&config, &self.state),
         };
         if let Some(said) = said
             && let Err(why) = self.commit(said)
@@ -402,8 +417,8 @@ impl Session {
     }
 
     /// The person at the window: no assistant's client answers for what it writes.
-    pub fn writer(&self) -> tisty_core::history::Writer<'_> {
-        tisty_core::history::Writer::now(self.paths.data(), None)
+    pub fn writer(&self) -> history::Writer<'_> {
+        history::Writer::now(self.paths.data(), None)
     }
 
     pub fn alive(&self) -> Vec<String> {
@@ -415,9 +430,9 @@ impl Session {
     }
 
     pub fn mind(&mut self, id: &str) {
-        let now = tisty_core::docs::resolve(&self.paths.docs(), id)
+        let now = docs::resolve(&self.paths.docs(), id)
             .ok()
-            .and_then(|at| tisty_core::docs::print_of(&at).ok().flatten());
+            .and_then(|at| docs::print_of(&at).ok().flatten());
         match now {
             Some(print) => self.minded.insert(id.to_string(), print),
             None => self.minded.remove(id),
@@ -427,7 +442,7 @@ impl Session {
     /// The body itself, not the file: reading the disk again would mind what nobody here saw.
     pub fn mind_body(&mut self, id: &str, body: &str) {
         self.minded
-            .insert(id.to_string(), tisty_core::attach::printed(body.as_bytes()));
+            .insert(id.to_string(), attach::printed(body.as_bytes()));
     }
 
     /// `hand` is the alias to seal on the note, and only a write by the person has one: reading
@@ -496,9 +511,9 @@ impl Session {
     }
 
     pub fn moved(&self, id: &str) -> bool {
-        let now = tisty_core::docs::resolve(&self.paths.docs(), id)
+        let now = docs::resolve(&self.paths.docs(), id)
             .ok()
-            .and_then(|at| tisty_core::docs::print_of(&at).ok().flatten());
+            .and_then(|at| docs::print_of(&at).ok().flatten());
         stale(self.minded.get(id).map(String::as_str), now.as_deref())
     }
 
@@ -514,16 +529,15 @@ impl Session {
         let mut named = self.tasks_point_at();
         let docs = self.paths.docs();
         named.extend(
-            tisty_core::docs::referenced(&docs)
-                .map_err(|id| tisty_core::docs::title_of(&docs, &id).unwrap_or_default())?,
+            docs::referenced(&docs).map_err(|id| docs::title_of(&docs, &id).unwrap_or_default())?,
         );
         Ok(named)
     }
 
-    pub fn checked_adrift(&self) -> (tisty_core::attach::Loose, Option<String>) {
+    pub fn checked_adrift(&self) -> (attach::Loose, Option<String>) {
         match self.pointed_at() {
             Ok(held) => (self.adrift(&held), None),
-            Err(title) => (tisty_core::attach::Loose::default(), Some(title)),
+            Err(title) => (attach::Loose::default(), Some(title)),
         }
     }
 
@@ -536,20 +550,20 @@ impl Session {
             .collect()
     }
 
-    pub fn adrift(&self, held: &[String]) -> tisty_core::attach::Loose {
-        let mut found = tisty_core::attach::loose(self.paths.data(), held);
+    pub fn adrift(&self, held: &[String]) -> attach::Loose {
+        let mut found = attach::loose(self.paths.data(), held);
         let Some(dest) = self.shared_now() else {
             return found;
         };
         // The same file is in both places for anyone who syncs; counting it twice doubles the bill.
         let here: std::collections::BTreeSet<String> =
             found.items.iter().map(|one| one.at.clone()).collect();
-        for one in tisty_core::attach::loose(&dest, held).items {
+        for one in attach::loose(&dest, held).items {
             if here.contains(&one.at) {
                 continue;
             }
             found.bytes += one.bytes;
-            found.items.push(tisty_core::attach::Astray {
+            found.items.push(attach::Astray {
                 shared: true,
                 ..one
             });
@@ -557,11 +571,7 @@ impl Session {
         found
     }
 
-    pub fn retire(
-        &mut self,
-        references: &[String],
-        why: tisty_core::attach::Retired,
-    ) -> Answer<usize> {
+    pub fn retire(&mut self, references: &[String], why: attach::Retired) -> Answer<usize> {
         if references.is_empty() {
             return Ok(0);
         }
@@ -579,10 +589,8 @@ impl Session {
                 }
                 continue;
             }
-            let here = tisty_core::attach::resolve(reference, self.paths.data())
-                .is_ok_and(|at| at.is_file());
-            if here && let Err(e) = tisty_core::attach::set_aside(self.paths.data(), reference, now)
-            {
+            let here = attach::resolve(reference, self.paths.data()).is_ok_and(|at| at.is_file());
+            if here && let Err(e) = attach::set_aside(self.paths.data(), reference, now) {
                 witness::warn(
                     channel::ATTACH,
                     "an attachment could not be set aside",
@@ -616,7 +624,7 @@ impl Session {
             .map_err(|e| blamed(channel::ATTACH, "the retirement could not be written", e))?;
         // Asked for by name, so the shared folder's copy goes now; the cloud keeps it in its own bin.
         if let Some(dest) = self.swept_place() {
-            tisty_core::attach::sweep(&dest, &gone, &std::collections::BTreeSet::new());
+            attach::sweep(&dest, &gone, &std::collections::BTreeSet::new());
         }
         self.tidy_up(false);
         self.reproject().map_err(|e| {
@@ -629,7 +637,7 @@ impl Session {
         Ok(many)
     }
 
-    pub fn take_in(&mut self, file: &str) -> Answer<tisty_core::docs::Doc> {
+    pub fn take_in(&mut self, file: &str) -> Answer<docs::Doc> {
         let _ = self.reload();
         if self.state.docs.values().any(|one| one.file == file) {
             return Err(Refusal::of("alreadyKept"));
@@ -637,11 +645,10 @@ impl Session {
         if self.state.shed.contains(file) {
             return Err(Refusal::of("shedAlready"));
         }
-        if tisty_core::trash::holds_file(&self.state, file) {
+        if trash::holds_file(&self.state, file) {
             return Err(Refusal::of("inTrash"));
         }
-        let body = tisty_core::docs::read(&self.paths.docs(), file)
-            .map_err(|_| Refusal::of("noSuchDoc"))?;
+        let body = docs::read(&self.paths.docs(), file).map_err(|_| Refusal::of("noSuchDoc"))?;
 
         let order = tisty_core::order::last_of(
             self.state
@@ -650,11 +657,10 @@ impl Session {
                 .filter(|one| one.page_of.is_none() && one.folder.is_none())
                 .map(|one| one.order.as_str()),
         );
-        let owner = tisty_core::task_docs::owned(file)
-            .filter(|(task, _)| self.state.tasks.contains_key(task));
+        let owner = task_docs::owned(file).filter(|(task, _)| self.state.tasks.contains_key(task));
         // A step's page taken in early keeps the id and the place its own making gives it.
-        let step = tisty_core::step_pages::step_owned(file)
-            .and_then(|page| Some((page, page.step(&self.state)?)));
+        let step =
+            step_pages::step_owned(file).and_then(|page| Some((page, page.step(&self.state)?)));
         let id = match (owner, step) {
             (Some((_, id)), _) => id,
             (None, Some((page, _))) => page.id,
@@ -678,8 +684,8 @@ impl Session {
                 edited: None,
             },
         })?;
-        Ok(tisty_core::docs::Doc {
-            title: tisty_core::docs::titled(&body),
+        Ok(docs::Doc {
+            title: docs::titled(&body),
             id: file.to_string(),
         })
     }
@@ -687,39 +693,34 @@ impl Session {
     pub fn let_go_of(&mut self, file: &str) -> Answer<()> {
         let _ = self.reload();
         if self.state.docs.values().any(|one| one.file == file)
-            || tisty_core::trash::holds_file(&self.state, file)
+            || trash::holds_file(&self.state, file)
         {
             return Err(Refusal::of("stillKept"));
         }
-        tisty_core::docs::remove(&self.paths.docs(), file)
+        docs::remove(&self.paths.docs(), file)
             .map_err(|e| blamed(channel::WINDOW, "a stray document file would not go", e))?;
-        tisty_core::docs::forget_carried(self.paths.data(), file);
-        tisty_core::history::forget(self.paths.data(), file);
+        docs::forget_carried(self.paths.data(), file);
+        history::forget(self.paths.data(), file);
         self.corpus.forget(file);
         Ok(())
     }
 
-    pub fn copy_doc(&mut self, id: &str) -> Answer<tisty_core::docs::Doc> {
+    pub fn copy_doc(&mut self, id: &str) -> Answer<docs::Doc> {
         let copy = worded(crate::native::lang(self.locale.as_deref()), "copy");
         self.copy_doc_as(id, &|body| {
             // A copy is no translation, so it takes no key that would join it to the other languages,
             // nor the task the first goes with.
-            let body =
-                tisty_markdown::front::without_field(body, tisty_core::tongues::TRANSLATION_KEY);
-            let body = tisty_markdown::front::without_field(&body, tisty_core::task_docs::WITH_KEY);
+            let body = tisty_markdown::front::without_field(body, tongues::TRANSLATION_KEY);
+            let body = tisty_markdown::front::without_field(&body, task_docs::WITH_KEY);
             match body.trim().is_empty() {
                 true => body,
-                false => tisty_core::docs::marked(&body, &copy),
+                false => docs::marked(&body, &copy),
             }
         })
     }
 
     /// A copy of a document and its pages, its own words written as `told` says.
-    pub fn copy_doc_as(
-        &mut self,
-        id: &str,
-        told: &dyn Fn(&str) -> String,
-    ) -> Answer<tisty_core::docs::Doc> {
+    pub fn copy_doc_as(&mut self, id: &str, told: &dyn Fn(&str) -> String) -> Answer<docs::Doc> {
         let id = id.parse().map_err(|_| Refusal::of("noSuchDoc"))?;
         let kept = self
             .state
@@ -742,10 +743,9 @@ impl Session {
         }
 
         let root = self.paths.docs();
-        let body =
-            tisty_core::docs::read(&root, &kept.file).map_err(|_| Refusal::of("noSuchDoc"))?;
+        let body = docs::read(&root, &kept.file).map_err(|_| Refusal::of("noSuchDoc"))?;
         let body = told(&body);
-        let made = tisty_core::docs::create(&root, &self.config.device_id, &body)
+        let made = docs::create(&root, &self.config.device_id, &body)
             .map_err(|e| blamed(channel::WINDOW, "a document could not be copied", e))?;
 
         let order = tisty_core::order::last_of(
@@ -797,8 +797,8 @@ impl Session {
 
         let mut renamed: Vec<(String, String)> = Vec::new();
         for (page, was_away, (guest, signed_as)) in pages {
-            let body = tisty_core::docs::read(&root, &page).unwrap_or_default();
-            let leaf = tisty_core::docs::create(&root, &self.config.device_id, &body)
+            let body = docs::read(&root, &page).unwrap_or_default();
+            let leaf = docs::create(&root, &self.config.device_id, &body)
                 .map_err(|e| blamed(channel::WINDOW, "a page could not be copied", e))?;
             renamed.push((page.clone(), leaf.id.clone()));
             let order = tisty_core::order::last_of(
@@ -836,24 +836,24 @@ impl Session {
             let mine = |text: String| {
                 renamed.iter().fold(text, |text, (was, now)| {
                     text.replace(
-                        &format!("{}{was}", tisty_core::refs::DOC),
-                        &format!("{}{now}", tisty_core::refs::DOC),
+                        &format!("{}{was}", refs::DOC),
+                        &format!("{}{now}", refs::DOC),
                     )
                 })
             };
             // A copy whose links were not rewritten points at what it was copied from, which reads
             // as if the pages belonged to the other one.
             let mut astray = Vec::new();
-            if let Err(why) = tisty_core::docs::write(&root, &made.id, &mine(body)) {
+            if let Err(why) = docs::write(&root, &made.id, &mine(body)) {
                 astray.push(why.to_string());
             }
             for (_, now) in &renamed {
-                let Ok(body) = tisty_core::docs::read(&root, now) else {
+                let Ok(body) = docs::read(&root, now) else {
                     continue;
                 };
                 let told = mine(body.clone());
                 if told != body
-                    && let Err(why) = tisty_core::docs::write(&root, now, &told)
+                    && let Err(why) = docs::write(&root, now, &told)
                 {
                     astray.push(why.to_string());
                 }
@@ -922,7 +922,7 @@ impl Session {
     }
 
     pub fn empty_trash(&mut self) -> Answer<usize> {
-        let all: Vec<Op> = tisty_core::trash::thrown(&self.state)
+        let all: Vec<Op> = trash::thrown(&self.state)
             .into_iter()
             .map(|row| Op::DocPurge {
                 id: row.kept.id,
@@ -936,7 +936,7 @@ impl Session {
 
     /// With a cloud the trash is judged after a round, so a restore another machine made is heard first.
     pub fn purge_due(&mut self, now: jiff::Timestamp) {
-        let due = tisty_core::trash::due(&self.state, now, &self.config.device_id);
+        let due = trash::due(&self.state, now, &self.config.device_id);
         if let Err(e) = self.purge(due) {
             witness::warn(
                 channel::STORE,
@@ -957,7 +957,7 @@ impl Session {
                 _ => None,
             })
             .flat_map(|id| {
-                let along = tisty_core::trash::along(&self.state, id);
+                let along = trash::along(&self.state, id);
                 self.state
                     .trash
                     .get(&id)
@@ -970,7 +970,7 @@ impl Session {
         self.commit_all(ops)?;
         let gone: Vec<String> = files
             .into_iter()
-            .filter(|file| !tisty_core::trash::holds_file(&self.state, file))
+            .filter(|file| !trash::holds_file(&self.state, file))
             .collect();
         self.forget_files(&gone);
         Ok(())
@@ -1001,9 +1001,9 @@ impl Session {
 
     pub fn forget_files(&mut self, files: &[String]) {
         let root = self.paths.docs();
-        let mut said = tisty_core::docs::Carried::read(self.paths.data());
+        let mut said = docs::Carried::read(self.paths.data());
         for file in files {
-            if let Err(e) = tisty_core::docs::remove(&root, file) {
+            if let Err(e) = docs::remove(&root, file) {
                 witness::warn(
                     channel::WINDOW,
                     "a deleted document left its file behind, and it is swept at the next opening",
@@ -1024,8 +1024,8 @@ impl Session {
                 (None, None) => {}
             }
             said.forget(file);
-            tisty_core::docs::forget_carried(self.paths.data(), file);
-            tisty_core::history::forget(self.paths.data(), file);
+            docs::forget_carried(self.paths.data(), file);
+            history::forget(self.paths.data(), file);
             let _ = crate::answers::drafting::dropped_in(&self.paths.drafts(), file);
         }
         let _ = said.save(self.paths.data());
@@ -1047,7 +1047,7 @@ impl Session {
         if self.writes != since {
             return;
         }
-        let told = tisty_core::tidy::settling_what_came(&self.state, read);
+        let told = tidy::settling_what_came(&self.state, read);
         self.settled(told);
     }
 
@@ -1064,15 +1064,15 @@ impl Session {
     }
 
     pub fn tidy_up(&mut self, bin: bool) {
-        tisty_core::parcel::swept(self.paths.data());
-        tisty_core::attach::swept(self.paths.data());
-        tisty_core::history::pruned_when_due(
+        parcel::swept(self.paths.data());
+        attach::swept(self.paths.data());
+        history::pruned_when_due(
             self.paths.data(),
             self.config.history_days(),
             jiff::Timestamp::now(),
         );
         let dest = self.swept_place();
-        tisty_core::tidy::all_of_it(
+        tidy::all_of_it(
             &self.paths,
             &self.state,
             self.cache.as_ref(),
@@ -1081,8 +1081,8 @@ impl Session {
         );
     }
 
-    pub fn sweeping(&self, bin: bool) -> tisty_core::tidy::Sweeping {
-        tisty_core::tidy::Sweeping::of(
+    pub fn sweeping(&self, bin: bool) -> tidy::Sweeping {
+        tidy::Sweeping::of(
             &self.paths,
             &self.state,
             self.cache.as_ref(),
@@ -1091,7 +1091,7 @@ impl Session {
         )
     }
 
-    pub fn swept(&mut self, was: &tisty_core::tidy::Already, walked: tisty_core::tidy::Walked) {
+    pub fn swept(&mut self, was: &tidy::Already, walked: tidy::Walked) {
         let (_, done) = walked.with(&self.state);
         if &done != was
             && let Some(cache) = self.cache.as_ref()

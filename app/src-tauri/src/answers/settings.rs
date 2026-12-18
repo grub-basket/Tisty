@@ -1,6 +1,8 @@
 use std::sync::Mutex;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::untouched;
 
-pub const WRITTEN_BY: &str = tisty_core::untouched::SOWN_BY;
+pub const WRITTEN_BY: &str = untouched::SOWN_BY;
 
 pub const ATTACHED: &[&str] = &[
     "captura.png",
@@ -252,7 +254,7 @@ pub fn guide(
     app: tauri::AppHandle,
     session: tauri::State<'_, Mutex<Session>>,
     own: Option<bool>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let mut session = held(&session);
     let tongue = crate::native::lang(session.locale.as_deref());
     let called = tisty_core::i18n::t(tongue, "core.guideFolder");
@@ -286,12 +288,12 @@ pub fn guide(
     }
     let found = match (standing, own) {
         (Some((id, file, title)), Some(true)) => {
-            let here = guide_here_as(&session, &tisty_core::docs::titled(told))
+            let here = guide_here_as(&session, &docs::titled(told))
                 .or_else(|| in_their_tongue(&session, &file, tongue));
             match here {
                 Some(found) => Some(found),
                 // An older guide in another language gets this one beside it, as asking for it always did.
-                None if title != tisty_core::docs::titled(told) => {
+                None if title != docs::titled(told) => {
                     return super::guiding::sown_beside(
                         &mut session,
                         tongue,
@@ -304,13 +306,13 @@ pub fn guide(
             }
         }
         (Some((_, file, title)), _) => Some((file, title)),
-        (None, Some(true)) => guide_here_as(&session, &tisty_core::docs::titled(told)),
+        (None, Some(true)) => guide_here_as(&session, &docs::titled(told)),
         (None, _) => guide_already_here(&session),
     };
     if let Some((file, title)) = found {
         let taken = file.clone();
         session.keep(|config| config.guide = Some(taken))?;
-        return Ok(tisty_core::docs::Doc { id: file, title });
+        return Ok(docs::Doc { id: file, title });
     }
     super::guiding::sown(&mut session, tongue, called, WRITTEN_BY, reach)
 }
@@ -489,7 +491,7 @@ pub(crate) fn guide_here_as(session: &Session, title: &str) -> Option<(String, S
 pub fn guide_already_here(session: &Session) -> Option<(String, String)> {
     let named: Vec<String> = [GUIDE_ES, GUIDE_EN]
         .iter()
-        .map(|one| tisty_core::docs::titled(one))
+        .map(|one| docs::titled(one))
         .collect();
     session
         .state

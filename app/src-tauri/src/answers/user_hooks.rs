@@ -8,13 +8,16 @@ use tisty_core::agents::{
 
 use std::path::Path;
 
-use tisty_core::hook_meter::{self, Declared};
-use tisty_core::hook_runs::{self, Call, Calls};
+use tisty_core::api::mcp::hook_meter::{self, Declared};
+use tisty_core::api::mcp::hook_runs::{self, Call, Calls};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::{self, AgentHook, Hook};
 use crate::{Answer, Refusal, Session, held, wiring};
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::places;
+use tisty_core::api::mcp::hook_ran;
 
 const TRY_AS: &str = "tisty-try";
 
@@ -91,7 +94,7 @@ fn opened(session: &Session, file: &str) -> Answer<Opened> {
         .seen(file)
         .unwrap_or(Seen::Away);
     Ok(Opened {
-        print: tisty_core::docs::print_of_text(&body),
+        print: docs::print_of_text(&body),
         card,
         trigger,
         body,
@@ -296,7 +299,7 @@ pub struct NewHook {
     pub everyone: bool,
 }
 
-fn made(session: &mut Session, asked: &NewHook) -> Answer<tisty_core::docs::Doc> {
+fn made(session: &mut Session, asked: &NewHook) -> Answer<docs::Doc> {
     let trigger = Trigger {
         event: Event::read(&asked.event).ok_or_else(|| Refusal::of("agentHookUnread"))?,
         tools: Tools::read(&asked.tools).ok_or_else(|| Refusal::of("agentHookUnread"))?,
@@ -329,7 +332,7 @@ pub(super) fn mine_made(
             .map_err(|e| crate::or_behind(&e, Refusal::about("cannotWrite", e.to_string())))?;
     }
     crate::folder_open(&session.state, at, true)?;
-    super::placing::may_make(session, Some(at), None, tisty_core::places::Making::Doc)?;
+    super::placing::may_make(session, Some(at), None, places::Making::Doc)?;
     Ok(at)
 }
 
@@ -768,7 +771,7 @@ pub(crate) fn retired_in_distros(session: &Session, gate: &agents::Gate) {
 pub fn agent_hook_new(
     session: tauri::State<'_, Mutex<Session>>,
     asked: NewHook,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     made(&mut held(&session), &asked)
 }
 
@@ -972,8 +975,7 @@ pub(super) fn silent(
     yes.agents
         .iter()
         .filter(|agent| {
-            tisty_core::hook_ran::last(cache, agent)
-                .is_some_and(|last| last >= lately && last >= since)
+            hook_ran::last(cache, agent).is_some_and(|last| last >= lately && last >= since)
         })
         .filter(|agent| {
             !runs

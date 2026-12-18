@@ -3,11 +3,14 @@ use std::sync::Mutex;
 use tisty_core::witness::channel;
 
 use crate::{Answer, Refusal, Session, blamed, held};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::merge;
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Torn {
-    rifts: Vec<tisty_core::merge::Rift>,
+    rifts: Vec<merge::Rift>,
     print: String,
 }
 
@@ -17,13 +20,13 @@ fn three_bodies(
     here: &tisty_carrier::Here,
     id: &str,
 ) -> Option<(String, String, String)> {
-    let base = tisty_core::docs::read_carried(&here.data, id)?;
+    let base = docs::read_carried(&here.data, id)?;
     let (mine, theirs) = carrier.both_papers(here, id).ok()?;
     Some((base, mine, theirs))
 }
 
 fn print_of_three(base: &str, mine: &str, theirs: &str) -> String {
-    tisty_core::attach::printed(format!("{base}\u{0}{mine}\u{0}{theirs}").as_bytes())
+    attach::printed(format!("{base}\u{0}{mine}\u{0}{theirs}").as_bytes())
 }
 
 #[tauri::command(async)]
@@ -50,7 +53,7 @@ fn torn(session: &Mutex<Session>, id: &str) -> Answer<Torn> {
     };
     Ok(Torn {
         print: print_of_three(&base, &mine, &theirs),
-        rifts: tisty_core::merge::rifts(&base, &mine, &theirs),
+        rifts: merge::rifts(&base, &mine, &theirs),
     })
 }
 
@@ -70,10 +73,10 @@ pub fn still_at_odds(session: tauri::State<'_, Mutex<Session>>, ids: Vec<String>
 }
 
 fn settled(carrier: &tisty_carrier::Shared, docs: &std::path::Path, id: &str) -> bool {
-    let Ok(at) = tisty_core::docs::resolve(docs, id) else {
+    let Ok(at) = docs::resolve(docs, id) else {
         return false;
     };
-    let Ok(Some(mine)) = tisty_core::docs::print_of(&at) else {
+    let Ok(Some(mine)) = docs::print_of(&at) else {
         return false;
     };
     carrier.paper_print(id).is_some_and(|theirs| theirs == mine)
@@ -109,29 +112,27 @@ fn woven(session: &Mutex<Session>, id: &str, picks: &[String], print: &str) -> A
     if print_of_three(&base, &mine, &theirs) != print {
         return Err(Refusal::of("movedUnderfoot"));
     }
-    let picked: Vec<tisty_core::merge::Pick> = picks
+    let picked: Vec<merge::Pick> = picks
         .iter()
         .map(|one| match one.as_str() {
-            "mine" => tisty_core::merge::Pick::Mine,
-            "theirs" => tisty_core::merge::Pick::Theirs,
-            _ => tisty_core::merge::Pick::Both,
+            "mine" => merge::Pick::Mine,
+            "theirs" => merge::Pick::Theirs,
+            _ => merge::Pick::Both,
         })
         .collect();
-    let whole = tisty_core::merge::woven_with(&base, &mine, &theirs, &picked)
+    let whole = merge::woven_with(&base, &mine, &theirs, &picked)
         .ok_or_else(|| Refusal::of("cannotWeave"))?;
 
     let mut session = held(session);
     unlocked(&session, id)?;
     let papers = session.paths.docs();
-    let stood = tisty_core::docs::print_of_text(&mine);
+    let stood = docs::print_of_text(&mine);
     let made =
-        tisty_core::docs::rewrite(&papers, &session.writer(), id, &whole, &stood).map_err(|e| {
-            match e {
-                tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
-                e => blamed(channel::SYNC, "the woven body could not be written", e),
-            }
+        docs::rewrite(&papers, &session.writer(), id, &whole, &stood).map_err(|e| match e {
+            tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
+            e => blamed(channel::SYNC, "the woven body could not be written", e),
         })?;
-    if made == tisty_core::docs::Rewrite::Moved {
+    if made == docs::Rewrite::Moved {
         return Err(Refusal::of("movedUnderfoot"));
     }
     session.mind(id);

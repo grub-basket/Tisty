@@ -1,12 +1,13 @@
 use std::sync::Mutex;
 
-use tisty_core::capture::{Draft, Filing};
+use tisty_core::api::tasks::capture::{Draft, Filing};
 use tisty_core::event::TaskMove;
 use tisty_core::model::{Status, Task, TaskId};
 use tisty_core::{Op, State};
 
 use crate::{Answer, Refusal, Session, held};
 
+use tisty_core::api::tasks::capture;
 pub use tisty_session::photo::{Whole, wholes};
 
 #[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
@@ -59,7 +60,7 @@ pub fn part_added(state: &State, whole: TaskId, title: &str) -> Result<(TaskId, 
         filing: holder.list.map(Filing::Kept),
         ..Default::default()
     };
-    let plan = tisty_core::capture::plan(state, draft)?;
+    let plan = capture::plan(state, draft)?;
     Ok((plan.task, with_whole(plan.ops, plan.task, whole)))
 }
 

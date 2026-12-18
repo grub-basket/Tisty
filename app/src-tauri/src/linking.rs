@@ -2,6 +2,7 @@ use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 
 use crate::platform::{Current, Links};
 use crate::{Answer, Refusal};
+use tisty_core::api::documents::address;
 
 const SCHEME: &str = "linkunbound";
 
@@ -41,7 +42,7 @@ pub fn a_handler_is_there() -> bool {
 #[tauri::command]
 pub fn open_link(app: tauri::AppHandle, url: String) -> Answer<()> {
     let said = url.trim();
-    if let Some(doc) = tisty_core::address::doc_asked(said) {
+    if let Some(doc) = address::doc_asked(said) {
         crate::viewing::to_doc(&app, doc);
         return Ok(());
     }

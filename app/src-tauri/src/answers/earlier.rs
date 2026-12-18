@@ -3,10 +3,14 @@ use std::sync::Mutex;
 
 use tisty_core::model::DocId;
 use tisty_core::witness::channel;
-use tisty_core::{Event, Op, Task, history};
+use tisty_core::{Event, Op, Task, api::documents::history};
 
 use super::papers::{book_of, named_anew, one_step_back, writable};
 use crate::{Answer, Refusal, Session, blamed, caught, held, signing};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::stages;
+use tisty_core::api::tasks::task_docs;
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -118,10 +122,7 @@ pub fn doc_version(
 }
 
 fn page_of_task(session: &Session, id: &str) -> Answer<Option<Task>> {
-    let Some(task) = tisty_core::task_docs::behind(&session.state)
-        .get(id)
-        .copied()
-    else {
+    let Some(task) = task_docs::behind(&session.state).get(id).copied() else {
         return Ok(None);
     };
     match session.state.tasks.get(&task) {
@@ -131,9 +132,9 @@ fn page_of_task(session: &Session, id: &str) -> Answer<Option<Task>> {
 }
 
 /// A task's page comes back with its words alone: its boxes stay as the task has them, since the file's may be stale.
-pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<tisty_core::docs::Doc> {
+pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<docs::Doc> {
     // Only the task's own words hold its boxes: a step's page comes back like any document.
-    let task = match tisty_core::task_docs::owned(id) {
+    let task = match task_docs::owned(id) {
         Some(_) => {
             session.reload()?;
             page_of_task(session, id)?
@@ -143,16 +144,16 @@ pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<tisty_core
     writable(&session.state, id)?;
     super::agents_homes::read_here(session, id)?;
     let root = session.paths.docs();
-    let now = tisty_core::docs::read(&root, id)
+    let now = docs::read(&root, id)
         .map_err(|e| blamed(channel::WINDOW, "a document could not be read", e))?;
     let was = match &task {
-        Some(task) => tisty_core::stages::ticked(task, was),
-        None => tisty_core::task_docs::with_task_kept(&now, was),
+        Some(task) => stages::ticked(task, was),
+        None => task_docs::with_task_kept(&now, was),
     };
-    if tisty_core::docs::unchanged(&now, &was) {
+    if docs::unchanged(&now, &was) {
         return Err(Refusal::of("versionSame"));
     }
-    let print = tisty_core::attach::printed(now.as_bytes());
+    let print = attach::printed(now.as_bytes());
     let undone = session
         .state
         .docs
@@ -164,26 +165,24 @@ pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<tisty_core
                 .is_some_and(|done| done.undone_by(&now, &was))
         })
         .map(|one| one.id);
-    let made = tisty_core::docs::rewrite(&root, &session.writer(), id, &was, &print).map_err(
-        |e| match e {
-            tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
-            _ => blamed(channel::WINDOW, "a document could not be written", e),
-        },
-    )?;
+    let made = docs::rewrite(&root, &session.writer(), id, &was, &print).map_err(|e| match e {
+        tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
+        _ => blamed(channel::WINDOW, "a document could not be written", e),
+    })?;
     let whole = match made {
-        tisty_core::docs::Rewrite::Moved => return Err(Refusal::about("documentMoved", id)),
-        tisty_core::docs::Rewrite::Made { whole, .. } => whole,
+        docs::Rewrite::Moved => return Err(Refusal::about("documentMoved", id)),
+        docs::Rewrite::Made { whole, .. } => whole,
     };
-    session.mind_body(id, &tisty_core::docs::settled(&whole));
+    session.mind_body(id, &docs::settled(&whole));
     session.corpus.forget(id);
-    let title = tisty_core::docs::titled(&whole);
+    let title = docs::titled(&whole);
     let book = book_of(session, id, &title);
     let hand = signing(&session.state);
     session.retell_written(id, &whole, hand);
     let docs = session.paths.docs();
     named_anew(session, &docs, book, id, &title);
     if let Some(task) = &task {
-        let theirs = tisty_core::stages::ticked(task, &now);
+        let theirs = stages::ticked(task, &now);
         super::task_docs::reconciled_into(session, task, &theirs, &whole)?;
     }
     // The body is back already; a mark left standing is a lesser wrong than reporting the undo as failed.
@@ -196,13 +195,13 @@ pub fn put_back(session: &mut Session, id: &str, was: &str) -> Answer<tisty_core
             &[("why", tisty_core::witness::Fact::Why(e.to_string()))],
         );
     }
-    Ok(tisty_core::docs::Doc {
+    Ok(docs::Doc {
         title,
         id: id.to_string(),
     })
 }
 
-pub fn went_back(session: &mut Session, id: &str) -> Answer<tisty_core::docs::Doc> {
+pub fn went_back(session: &mut Session, id: &str) -> Answer<docs::Doc> {
     writable(&session.state, id)?;
     super::agents_homes::read_here(session, id)?;
     let Some(was) = one_step_back(session, id) else {
@@ -216,7 +215,7 @@ pub fn doc_back(
     session: tauri::State<'_, Mutex<Session>>,
     id: String,
     turn: Option<super::turns::Turn>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     caught("doc_back", || {
         super::turns::in_turn(
             &mut held(&session),
@@ -228,7 +227,7 @@ pub fn doc_back(
     })?
 }
 
-pub fn went_back_to(session: &mut Session, id: &str, print: &str) -> Answer<tisty_core::docs::Doc> {
+pub fn went_back_to(session: &mut Session, id: &str, print: &str) -> Answer<docs::Doc> {
     let was = read(session, id, print)?;
     put_back(session, id, &was)
 }
@@ -239,7 +238,7 @@ pub fn doc_back_to(
     id: String,
     print: String,
     turn: Option<super::turns::Turn>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     caught("doc_back_to", || {
         super::turns::in_turn(
             &mut held(&session),
@@ -251,11 +250,7 @@ pub fn doc_back_to(
     })?
 }
 
-pub fn emptied(
-    session: &Session,
-    door: &(impl tisty_core::docs::Door + ?Sized),
-    id: &str,
-) -> Answer<usize> {
+pub fn emptied(session: &Session, door: &(impl docs::Door + ?Sized), id: &str) -> Answer<usize> {
     history::empty(door, session.paths.data(), id).map_err(|e| match e {
         tisty_core::Error::AlreadyRunning => Refusal::of("documentBeingWritten"),
         _ => blamed(

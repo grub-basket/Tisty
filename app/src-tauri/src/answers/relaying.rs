@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 use std::sync::Mutex;
 
-use tisty_core::relay::record::{Recent, Upstream};
-use tisty_core::relay::{self, Computer, Here, Left};
+use tisty_core::api::tasks::relay::record::{Recent, Upstream};
+use tisty_core::api::tasks::relay::{self, Computer, Here, Left};
 use tisty_core::{Config, DeviceId, Event, Op, Paths, State, TaskId};
 
 use crate::to_window::ToWindow;
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::mcp::agent;
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -239,7 +240,7 @@ fn row(state: &State, here: Here, left: &Left, records: &[Recent], old: bool) ->
             .and_then(|id| state.lists.get(&id))
             .map(|list| list.name.clone()),
         at: left.at.to_string(),
-        client: left.via.as_deref().map(tisty_core::agent::client_named),
+        client: left.via.as_deref().map(agent::client_named),
         place: match here.computer(state, &left.by) {
             Computer::Here => Place::Here,
             Computer::Named(name) => Place::Named { name },

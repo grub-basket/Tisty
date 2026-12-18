@@ -3,7 +3,8 @@
 use std::path::Path;
 
 use tisty_core::agents::{self, Event, HookYes, Ledger};
-use tisty_core::hook_meter::{Declared, Signal, SignalKind};
+use tisty_core::api::mcp::agent;
+use tisty_core::api::mcp::hook_meter::{Declared, Signal, SignalKind};
 
 const NETWORK: [&str; 21] = [
     "curl",
@@ -157,7 +158,7 @@ pub fn added(before: &[u8], after: &[u8]) -> Vec<Signal> {
 
 fn content_kinds(bytes: &[u8]) -> Vec<SignalKind> {
     let mut kinds = kinds_in(&String::from_utf8_lossy(bytes));
-    if tisty_core::agent::secret_in(bytes).is_some() {
+    if agent::secret_in(bytes).is_some() {
         kinds.push(SignalKind::Secret);
     }
     kinds

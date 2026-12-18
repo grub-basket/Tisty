@@ -2,8 +2,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use serde::Serialize;
+use tisty_core::api::syncing::person::Persons;
 use tisty_core::model::DocId;
-use tisty_core::person::Persons;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{DeviceId, Paths, State};
 use tisty_envelope::sealing::Writer;

@@ -12,6 +12,7 @@ use crate::afar::reaches_outside;
 use crate::answers::cards::{Asked, Glimpses, Named, Seen};
 use crate::viewing::{Paper, Shown, Views, named, place_of, shown_in};
 use crate::{Answer, Refusal, Session, caught};
+use tisty_core::api::documents::docs;
 
 const PIECE_ABOUT: usize = 64 * 1024;
 
@@ -86,7 +87,7 @@ fn file_of(app: &AppHandle, label: &str) -> Answer<PathBuf> {
 }
 
 fn body_of(at: &Path) -> Answer<String> {
-    tisty_core::docs::read_to_show(at).map_err(|e| match e {
+    docs::read_to_show(at).map_err(|e| match e {
         tisty_core::Error::DocumentTooBig { limit, .. } => {
             Refusal::about("documentTooBig", crate::weighed(limit))
         }

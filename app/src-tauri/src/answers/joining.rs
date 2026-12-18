@@ -4,6 +4,8 @@ use tisty_core::witness::{self, Fact, channel};
 
 use super::storing::let_go_to;
 use crate::{Answer, OneAtATime, Refusal, Session, blamed, elsewhere, held, said};
+use tisty_core::api::documents::untouched;
+use tisty_core::api::syncing::backup;
 
 #[tauri::command]
 pub async fn join_them(
@@ -36,7 +38,7 @@ pub async fn join_them(
 
     let at = std::path::PathBuf::from(&into);
     let made = tauri::async_runtime::spawn_blocking(move || {
-        tisty_core::backup::reset_as(&paths, &at, &aside, None, let_in)
+        backup::reset_as(&paths, &at, &aside, None, let_in)
     })
     .await
     .map_err(|_| Refusal::of("internal"))?
@@ -86,22 +88,21 @@ pub async fn take_over(
     };
 
     let at = std::path::PathBuf::from(&into);
-    let made = tauri::async_runtime::spawn_blocking(move || {
-        tisty_core::backup::take_over(&dest, &ours, &at, &aside)
-    })
-    .await
-    .map_err(|_| Refusal::of("internal"))?
-    .map_err(|e| {
-        witness::error(
-            channel::BACKUP,
-            "the folder was left alone because its backup did not land",
-            &[("why", Fact::Why(e.to_string()))],
-        );
-        match e {
-            tisty_core::Error::TooBig => Refusal::of("tooBig"),
-            _ => Refusal::about("cannotWrite", into),
-        }
-    })?;
+    let made =
+        tauri::async_runtime::spawn_blocking(move || backup::take_over(&dest, &ours, &at, &aside))
+            .await
+            .map_err(|_| Refusal::of("internal"))?
+            .map_err(|e| {
+                witness::error(
+                    channel::BACKUP,
+                    "the folder was left alone because its backup did not land",
+                    &[("why", Fact::Why(e.to_string()))],
+                );
+                match e {
+                    tisty_core::Error::TooBig => Refusal::of("tooBig"),
+                    _ => Refusal::about("cannotWrite", into),
+                }
+            })?;
 
     held(&session).keep(|c| c.restored_at = None)?;
     Ok(made.bytes)
@@ -227,7 +228,7 @@ pub async fn merge_stores(
 
     let at = std::path::PathBuf::from(&into);
     let seam = tauri::async_runtime::spawn_blocking(move || -> Answer<tisty_carrier::Stitched> {
-        tisty_core::backup::write(&here.data, &at, &here.aside, also.as_deref()).map_err(|e| {
+        backup::write(&here.data, &at, &here.aside, also.as_deref()).map_err(|e| {
             witness::error(
                 channel::BACKUP,
                 "nothing was joined because the backup did not land",
@@ -289,7 +290,7 @@ pub(crate) fn may_adopt(
 pub(crate) fn new_here(paths: &tisty_core::Paths) -> bool {
     tisty_core::paths::profile().is_none()
         && tisty_core::store::inhabited(paths.store())
-        && tisty_core::untouched::untouched(&paths.store(), &paths.docs())
+        && untouched::untouched(&paths.store(), &paths.docs())
 }
 
 /// The place's history a round held apart will be taken without asking, if it will; read with the session let go of.
@@ -341,13 +342,13 @@ pub(crate) fn quietly_joined(
     if !new_here(paths) {
         return None;
     }
-    let into = tisty_core::backup::kept_before_joining(paths, jiff::Timestamp::now()).ok()?;
-    let landed = tisty_core::backup::write(paths.data(), &into, paths.cache(), None);
+    let into = backup::kept_before_joining(paths, jiff::Timestamp::now()).ok()?;
+    let landed = backup::write(paths.data(), &into, paths.cache(), None);
     // Asked again once the backup has landed: a command line or agent that wrote meanwhile is never reset away.
     if landed.is_ok() && !new_here(paths) {
         return None;
     }
-    match landed.and_then(|_| tisty_core::backup::set_aside(paths, let_in)) {
+    match landed.and_then(|_| backup::set_aside(paths, let_in)) {
         Ok(()) => {
             witness::note(
                 channel::SYNC,

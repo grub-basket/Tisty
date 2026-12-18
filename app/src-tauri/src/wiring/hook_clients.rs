@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
-use tisty_core::hook_table::{BEFORE, Entry};
+use tisty_core::api::mcp::hook_table::{BEFORE, Entry};
 
 use super::hooks::{Kind, windows};
 use super::places::Place;

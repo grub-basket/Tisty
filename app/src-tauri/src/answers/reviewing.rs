@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use jiff::civil::{Time, Weekday};
-use tisty_core::{Task, review};
+use tisty_core::{Task, api::tasks::review};
 
 use crate::{Answer, Refusal, Session, held};
 

@@ -4,6 +4,8 @@ use tisty_core::witness::channel;
 
 use super::papers::{book_of, held_alone, named_anew, renaming, unwritten, writable};
 use crate::{Answer, Refusal, Session, blamed, caught, signing};
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::merge;
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -65,7 +67,7 @@ pub(crate) fn weaving(
 
 pub(crate) fn merged(
     session: &mut Session,
-    alone: tisty_core::docs::Alone,
+    alone: docs::Alone,
     id: String,
     base: Option<&str>,
     mine: &str,
@@ -75,13 +77,12 @@ pub(crate) fn merged(
     super::agents_homes::read_here(session, &id)?;
     let root = session.paths.docs();
     for _ in 0..WEAVES_AT_MOST {
-        let theirs = tisty_core::docs::read(&root, &id).map_err(|e| match e.held_open() {
+        let theirs = docs::read(&root, &id).map_err(|e| match e.held_open() {
             true => Refusal::of("documentHeldOpen"),
             false => blamed(channel::WINDOW, "a document could not be read", e),
         })?;
-        let preferred =
-            || base.and_then(|base| tisty_core::merge::merged_preferring(base, mine, &theirs));
-        let whole = match base.and_then(|base| tisty_core::merge::merged(base, mine, &theirs)) {
+        let preferred = || base.and_then(|base| merge::merged_preferring(base, mine, &theirs));
+        let whole = match base.and_then(|base| merge::merged(base, mine, &theirs)) {
             Some(whole) => whole,
             None if !mine_stands => {
                 let preferred = preferred();
@@ -93,14 +94,13 @@ pub(crate) fn merged(
             None => preferred().map_or_else(|| mine.to_string(), |one| one.whole),
         };
         let whole = ended_as(&theirs, whole);
-        let seen = tisty_core::docs::print_of_text(&theirs);
+        let seen = docs::print_of_text(&theirs);
         let landed = match mine_stands {
             true => {
-                tisty_core::docs::rewrite(&alone, &session.writer(), &id, &whole, &seen)
-                    .map_err(unwritten)?
-                    != tisty_core::docs::Rewrite::Moved
+                docs::rewrite(&alone, &session.writer(), &id, &whole, &seen).map_err(unwritten)?
+                    != docs::Rewrite::Moved
             }
-            false => tisty_core::docs::write_over(&alone, &session.writer(), &id, &whole, &seen)
+            false => docs::write_over(&alone, &session.writer(), &id, &whole, &seen)
                 .map_err(unwritten)?,
         };
         if landed {
@@ -120,15 +120,15 @@ pub(crate) fn ended_as(theirs: &str, whole: String) -> String {
 
 fn told_woven(
     session: &mut Session,
-    alone: tisty_core::docs::Alone,
+    alone: docs::Alone,
     id: &str,
     whole: &str,
     seen: &str,
 ) -> Woven {
-    let body = tisty_core::docs::settled(whole);
+    let body = docs::settled(whole);
     session.mind_body(id, &body);
     session.corpus.forget(id);
-    let title = tisty_core::docs::titled(&body);
+    let title = docs::titled(&body);
     let book = book_of(session, id, &title);
     let renaming = renaming(alone, &book);
     let hand = signing(&session.state);
@@ -136,7 +136,7 @@ fn told_woven(
     if let Some(alone) = renaming {
         named_anew(session, &alone, book, id, &title);
     }
-    let print = tisty_core::docs::print_of_text(&body);
+    let print = docs::print_of_text(&body);
     Woven {
         body,
         print,

@@ -1,9 +1,11 @@
 use std::sync::Mutex;
 
+use tisty_core::api::documents::places::{Making, PLACES, Place, Places, Ruled, Rules};
 use tisty_core::model::{DocId, FolderId};
-use tisty_core::places::{Making, PLACES, Place, Places, Ruled, Rules};
 
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::links::brainstorm;
 
 fn refused(ruled: Ruled) -> Refusal {
     Refusal::of(ruled.0)
@@ -58,14 +60,13 @@ pub(crate) fn may_go(session: &Session, doc: DocId) -> Answer<()> {
     let sheet_like = session.state.docs.get(&doc).is_some_and(|kept| {
         kept.brainstorm
             || session.brainstorm.as_deref() == Some(kept.file.as_str())
-            || tisty_core::docs::read(&docs, &kept.file)
+            || docs::read(&docs, &kept.file)
                 .is_ok_and(|body| tisty_markdown::front::brainstorm(&body))
     });
     if !sheet_like {
         return Ok(());
     }
-    let sheet =
-        tisty_core::brainstorm::find(&docs, &session.state, session.brainstorm.as_deref(), true);
+    let sheet = brainstorm::find(&docs, &session.state, session.brainstorm.as_deref(), true);
     match sheet.is_some_and(|(one, _)| one.id == doc) {
         true => Place::Ideas.goes().map_err(refused),
         false => Ok(()),
@@ -103,7 +104,7 @@ fn lodged(session: &Session, places: &Places, doc: DocId, into: Place) -> Answer
         return Err(Refusal::of("noSuchDoc"));
     };
     let agents_own = into == Place::Agents
-        && tisty_core::docs::read(&session.paths.docs(), &kept.file)
+        && docs::read(&session.paths.docs(), &kept.file)
             .is_ok_and(|body| tisty_core::agents::Card::of(&body).is_some());
     places
         .may_lodge(state, kept, into, agents_own)
@@ -118,7 +119,7 @@ pub fn doc_new(
     page_of: Option<String>,
     existing: Option<bool>,
     making: Option<Making>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let folder = folder
         .map(|at| at.parse().map_err(|_| Refusal::of("noSuchFolder")))
         .transpose()?;
@@ -166,7 +167,7 @@ pub fn doc_place(session: tauri::State<'_, Mutex<Session>>, file: String) -> Ans
     };
     let place = places(&session).of_doc(&session.state, kept);
     let agents_own = place == Place::Agents
-        && tisty_core::docs::read(&session.paths.docs(), &kept.file)
+        && docs::read(&session.paths.docs(), &kept.file)
             .is_ok_and(|body| tisty_core::agents::Card::of(&body).is_some());
     Ok(Placed {
         place,

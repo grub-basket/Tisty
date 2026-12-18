@@ -1,6 +1,7 @@
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::Session;
+use tisty_core::api::documents::docs;
 
 /// A file's length and last write, taken before it is read: when they still match, nobody wrote it since.
 type Stamp = Option<(u64, std::time::SystemTime)>;
@@ -14,7 +15,7 @@ pub(super) struct Stamped {
 }
 
 fn stamp_of(docs: &std::path::Path, file: &str) -> Stamp {
-    let meta = std::fs::metadata(tisty_core::docs::resolve(docs, file).ok()?).ok()?;
+    let meta = std::fs::metadata(docs::resolve(docs, file).ok()?).ok()?;
     let written = meta.modified().ok()?;
     // A write within the same clock tick keeps the time, and maybe the length: a fresh time proves nothing.
     let settled = std::time::SystemTime::now()
@@ -24,7 +25,7 @@ fn stamp_of(docs: &std::path::Path, file: &str) -> Stamp {
 }
 
 fn said_of(docs: &std::path::Path, file: &str) -> Option<(String, tisty_core::event::Said)> {
-    let body = tisty_core::docs::read(docs, file).ok()?;
+    let body = docs::read(docs, file).ok()?;
     let said = tisty_core::event::Said::of(&body);
     Some((body, said))
 }

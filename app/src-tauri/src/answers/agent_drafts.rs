@@ -9,6 +9,7 @@ use super::agents_homes::Rooms;
 use super::agents_sync::{bodies, here, joined_here, root_of, round_now};
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::docs;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -260,7 +261,12 @@ fn placed_in(
             .map_err(|e| crate::or_behind(&e, Refusal::about("cannotWrite", e.to_string())))?;
     }
     crate::folder_open(&session.state, into, true)?;
-    super::placing::may_make(session, Some(into), None, tisty_core::places::Making::Doc)?;
+    super::placing::may_make(
+        session,
+        Some(into),
+        None,
+        tisty_core::api::documents::places::Making::Doc,
+    )?;
     Ok(into)
 }
 
@@ -270,7 +276,7 @@ pub(crate) fn approve(
     id: &str,
     print: &str,
     whom: &Whom,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let me = session.store.device().clone();
     let (id, drafted) = waiting(session, id, print)?;
     let drafted = drafted.clone();
@@ -307,7 +313,7 @@ pub fn agent_draft_approve(
     print: String,
     here_only: bool,
     assistant: Option<String>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let mut session = held(&session);
     session.reload()?;
     joined_here(&mut session)?;

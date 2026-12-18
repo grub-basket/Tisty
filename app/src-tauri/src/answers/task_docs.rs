@@ -6,6 +6,14 @@ use tisty_core::{Op, Task, TaskId};
 use super::papers::writable;
 use super::parts::{answered, task_id};
 use crate::{Answer, Refusal, Session, blamed, caught, held, signing};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::beside;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::merge;
+use tisty_core::api::tasks::paged;
+use tisty_core::api::tasks::stages;
+use tisty_core::api::tasks::task_docs;
+use tisty_core::api::tasks::task_front;
 
 #[derive(serde::Serialize)]
 pub struct Opened {
@@ -15,8 +23,8 @@ pub struct Opened {
 }
 
 fn file_of(session: &Session, id: TaskId) -> Option<String> {
-    let owner = tisty_core::task_docs::owner(&session.state, id);
-    tisty_core::task_docs::of(&session.state, owner).map(|one| one.file.clone())
+    let owner = task_docs::owner(&session.state, id);
+    task_docs::of(&session.state, owner).map(|one| one.file.clone())
 }
 
 fn known(session: &Session, id: TaskId) -> Result<(), Refusal> {
@@ -52,14 +60,12 @@ fn opening(session: &tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Opt
             // A task without a document reads as the one it would have, made only once it is written.
             None => {
                 let template = match task.is_open() {
-                    true => {
-                        tisty_core::task_docs::template(&task, session.config.locale.as_deref())
-                    }
+                    true => task_docs::template(&task, session.config.locale.as_deref()),
                     false => "",
                 };
                 return Ok(Some(Opened {
                     file: String::new(),
-                    body: tisty_core::task_docs::opened(&session.state, id, template),
+                    body: task_docs::opened(&session.state, id, template),
                     held: !task.is_open(),
                 }));
             }
@@ -69,7 +75,7 @@ fn opening(session: &tauri::State<'_, Mutex<Session>>, id: String) -> Answer<Opt
     let session = held(session);
     let task = answered(&session, id)?;
     Ok(Some(Opened {
-        body: tisty_core::stages::ticked(&task, &body),
+        body: stages::ticked(&task, &body),
         held: writable(&session.state, &file).is_err() || !task.is_open(),
         file,
     }))
@@ -100,14 +106,14 @@ pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>)
     let task = open_task(&session, id)?;
     let written = body.is_some();
     let first = body.unwrap_or_else(|| {
-        let template = tisty_core::task_docs::template(&task, session.config.locale.as_deref());
-        tisty_core::task_docs::opened(&session.state, id, template)
+        let template = task_docs::template(&task, session.config.locale.as_deref());
+        task_docs::opened(&session.state, id, template)
     });
-    let (made, created) = tisty_core::task_docs::made_with(
+    let (made, created) = task_docs::made_with(
         &session.paths.docs(),
         &session.writer(),
         &session.state,
-        tisty_core::task_docs::owner(&session.state, id),
+        task_docs::owner(&session.state, id),
         &first,
         signing(&session.state),
     )
@@ -123,7 +129,7 @@ pub(crate) fn making(session: &Mutex<Session>, id: String, body: Option<String>)
     }
     // Minded as made, so whatever an agent writes into it next is woven, not written over.
     if created {
-        session.mind_body(&file, &tisty_core::docs::settled(&first));
+        session.mind_body(&file, &docs::settled(&first));
     }
     Ok(file)
 }
@@ -164,18 +170,18 @@ fn settling(
         return Err(Refusal::about("documentMoved", file));
     }
     let renamed = renamed.unwrap_or_default();
-    let mut ops = tisty_core::stages::reconciled_with(&task, before.as_deref(), &now, &renamed);
+    let mut ops = stages::reconciled_with(&task, before.as_deref(), &now, &renamed);
     let at = jiff::Timestamp::now().as_second();
     if let Some(before) = &before {
-        let paged = tisty_core::paged::paged(task.id, before, &now);
-        ops.extend(tisty_core::paged::quieted(paged, &session.written, at));
+        let paged = paged::paged(task.id, before, &now);
+        ops.extend(paged::quieted(paged, &session.written, at));
     }
     if ops.is_empty() {
         return Ok(None);
     }
     let sent = ops.clone();
     session.commit_all(ops)?;
-    tisty_core::paged::told(&mut session.written, &sent, at);
+    paged::told(&mut session.written, &sent, at);
     answered(&session, id).map(Some)
 }
 
@@ -209,13 +215,13 @@ fn merging(
     writable(&session.state, &file)?;
     let root = session.paths.docs();
     for _ in 0..WEAVES_AT_MOST {
-        let raw = tisty_core::docs::read(&root, &file)
-            .map_err(|e| failed(e, "a task's page could not be read"))?;
-        let merged = match tisty_core::merge::merged(&base, &mine, &raw) {
+        let raw =
+            docs::read(&root, &file).map_err(|e| failed(e, "a task's page could not be read"))?;
+        let merged = match merge::merged(&base, &mine, &raw) {
             Some(merged) => merged,
             None if mine_stands => super::weaving::ended_as(
                 &raw,
-                tisty_core::merge::merged_preferring(&base, &mine, &raw)
+                merge::merged_preferring(&base, &mine, &raw)
                     .map_or_else(|| mine.clone(), |one| one.whole),
             ),
             None => {
@@ -227,16 +233,16 @@ fn merging(
                 return Ok(false);
             }
         };
-        let whole = tisty_core::stages::ticked(&task, &merged);
-        let theirs = tisty_core::stages::ticked(&task, &raw);
-        let changed = !tisty_core::docs::unchanged(&raw, &whole);
+        let whole = stages::ticked(&task, &merged);
+        let theirs = stages::ticked(&task, &raw);
+        let changed = !docs::unchanged(&raw, &whole);
         if changed {
-            let seen = tisty_core::docs::print_of_text(&raw);
+            let seen = docs::print_of_text(&raw);
             let writer = session.writer();
             let landed = match mine_stands {
-                true => tisty_core::docs::rewrite(&alone, &writer, &file, &whole, &seen)
-                    .map(|made| made != tisty_core::docs::Rewrite::Moved),
-                false => tisty_core::docs::write_over(&alone, &writer, &file, &whole, &seen),
+                true => docs::rewrite(&alone, &writer, &file, &whole, &seen)
+                    .map(|made| made != docs::Rewrite::Moved),
+                false => docs::write_over(&alone, &writer, &file, &whole, &seen),
             }
             .map_err(|e| failed(e, "a task's page could not be written"))?;
             if !landed {
@@ -249,7 +255,7 @@ fn merging(
             let hand = signing(&session.state);
             session.retell(&file, &whole, hand);
         }
-        session.mind_body(&file, &tisty_core::docs::settled(&whole));
+        session.mind_body(&file, &docs::settled(&whole));
         reconciled_into(&mut session, &task, &theirs, &whole)?;
         return Ok(true);
     }
@@ -272,14 +278,14 @@ pub(crate) fn reconciled_into(
     theirs: &str,
     whole: &str,
 ) -> Answer<()> {
-    let mut ops = tisty_core::stages::reconciled(task, Some(theirs), whole);
+    let mut ops = stages::reconciled(task, Some(theirs), whole);
     let at = jiff::Timestamp::now().as_second();
-    let paged = tisty_core::paged::paged(task.id, theirs, whole);
-    ops.extend(tisty_core::paged::quieted(paged, &session.written, at));
+    let paged = paged::paged(task.id, theirs, whole);
+    ops.extend(paged::quieted(paged, &session.written, at));
     if !ops.is_empty() {
         let sent = ops.clone();
         session.commit_all(ops)?;
-        tisty_core::paged::told(&mut session.written, &sent, at);
+        paged::told(&mut session.written, &sent, at);
     }
     Ok(())
 }
@@ -306,7 +312,7 @@ pub fn task_page_import(
     let tz = zone.iana_name().unwrap_or("UTC").to_string();
     let mut session = held(&session);
     session.reload()?;
-    let Some(id) = tisty_core::task_front::read(&raw, &tz).task else {
+    let Some(id) = task_front::read(&raw, &tz).task else {
         return Ok(None);
     };
     if !session.state.tasks.contains_key(&id) {
@@ -335,25 +341,24 @@ pub fn task_page_import(
             false => Ok(at),
         }
     };
-    let (body, brought) = tisty_core::beside::brought(
+    let (body, brought) = beside::brought(
         &session.paths,
         from,
         &raw,
-        &mut tisty_core::beside::Way {
+        &mut beside::Way {
             reach: &mut reach,
             outside: "",
             notes: false,
-            came: tisty_core::attach::Via::Imported,
+            came: attach::Via::Imported,
         },
     );
-    let file = tisty_core::task_front::read(&body, &tz)
+    let file = task_front::read(&body, &tz)
         .task
         .and_then(|id| file_of(&session, id).map(|file| (id, file)));
     let was = file
         .as_ref()
-        .and_then(|(_, file)| tisty_core::docs::read(&session.paths.docs(), file).ok());
-    let Some(taken) = tisty_core::task_front::taken_in(&session.state, &body, was.as_deref(), &tz)
-    else {
+        .and_then(|(_, file)| docs::read(&session.paths.docs(), file).ok());
+    let Some(taken) = task_front::taken_in(&session.state, &body, was.as_deref(), &tz) else {
         return Ok(None);
     };
     let id = taken.task;
@@ -363,11 +368,11 @@ pub fn task_page_import(
     if let Some(file) = &over {
         writable(&session.state, file)?;
     } else {
-        let (made, created) = tisty_core::task_docs::made_with(
+        let (made, created) = task_docs::made_with(
             &session.paths.docs(),
             &session.writer(),
             &session.state,
-            tisty_core::task_docs::owner(&session.state, id),
+            task_docs::owner(&session.state, id),
             &taken.body,
             signing(&session.state),
         )
@@ -382,9 +387,9 @@ pub fn task_page_import(
     }
     if let Some(file) = over {
         let root = session.paths.docs();
-        tisty_core::docs::write_by(&root, &session.writer(), &file, &taken.body)
+        docs::write_by(&root, &session.writer(), &file, &taken.body)
             .map_err(|e| blamed(channel::WINDOW, "a task's page could not be written", e))?;
-        session.mind_body(&file, &tisty_core::docs::settled(&taken.body));
+        session.mind_body(&file, &docs::settled(&taken.body));
         session.corpus.forget(&file);
         let hand = signing(&session.state);
         session.retell(&file, &taken.body, hand);
@@ -394,8 +399,8 @@ pub fn task_page_import(
 
 // An old copy would take away what the task and its page hold now, so the person says so first.
 fn behind(session: &Session, raw: &str, file: &str, tz: &str, anyway: bool) -> Answer<()> {
-    let was = tisty_core::docs::read(&session.paths.docs(), file).ok();
-    let takes = tisty_core::task_front::taken_in(&session.state, raw, was.as_deref(), tz)
+    let was = docs::read(&session.paths.docs(), file).ok();
+    let takes = task_front::taken_in(&session.state, raw, was.as_deref(), tz)
         .is_some_and(|taken| taken.takes_away);
     match (takes, anyway) {
         (true, false) => Err(Refusal::of("taskPageBehind")),

@@ -1,4 +1,7 @@
 use std::path::Path;
+use tisty_core::api::documents::attach;
+use tisty_core::api::syncing::backup;
+use tisty_core::api::syncing::vouched;
 
 pub fn installed(route: crate::update::Route, mounted: bool) -> &'static str {
     match route {
@@ -26,7 +29,7 @@ pub fn also_weighed(data: &Path, also: Option<&Path>) -> u64 {
                     .strip_prefix(from)
                     .ok()
                     .filter(|rest| !data.join(rest).exists())
-                    .filter(|rest| tisty_core::backup::carried_alone(from, &from.join(rest)))
+                    .filter(|rest| backup::carried_alone(from, &from.join(rest)))
                     .and_then(|_| one.metadata().ok())
                     .map(|m| m.len())
                     .unwrap_or(0),
@@ -57,12 +60,12 @@ fn weighed_if(root: &Path, keep: &dyn Fn(&Path) -> bool) -> u64 {
 
 // What is weighed is what a move or a backup carries, never whatever else shares the folder.
 pub fn carried(data: &Path) -> u64 {
-    tisty_core::backup::CARRIED
+    backup::CARRIED
         .iter()
         .map(|one| match *one {
-            "docs" | "attachments" => weighed_if(&data.join(one), &|at| {
-                tisty_core::backup::carried_alone(data, at)
-            }),
+            "docs" | "attachments" => {
+                weighed_if(&data.join(one), &|at| backup::carried_alone(data, at))
+            }
             _ => weighed(&data.join(one)),
         })
         .sum()
@@ -75,7 +78,7 @@ pub struct Held {
 
 pub fn attachments(root: &Path) -> Held {
     let mut held = Held { files: 0, bytes: 0 };
-    let Ok(files) = std::fs::read_dir(root.join(tisty_core::attach::SHED)) else {
+    let Ok(files) = std::fs::read_dir(root.join(attach::SHED)) else {
         return held;
     };
     for file in files.filter_map(|one| one.ok()) {
@@ -142,7 +145,7 @@ pub fn machines(
     dest: Option<&std::path::Path>,
 ) -> Vec<Machine> {
     let data = paths.data();
-    let stood = tisty_core::vouched::all_confirmed(data);
+    let stood = vouched::all_confirmed(data);
     let away = tisty_carrier::turned::of(data);
     // The log keeps the first key a machine published and never another, so for this machine the
     // claim can be years stale while the key on disk is what it actually signs with.
@@ -247,7 +250,7 @@ pub struct Came {
 }
 
 pub fn came_of(
-    arrived: &std::collections::BTreeMap<String, tisty_core::attach::Arrival>,
+    arrived: &std::collections::BTreeMap<String, attach::Arrival>,
     at: &str,
     known: &Known,
     mine: &str,

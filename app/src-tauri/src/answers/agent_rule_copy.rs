@@ -7,6 +7,7 @@ use super::agent_docs::{global_made, rule_for_all, rule_made};
 use super::agents_sync::{bodies, homes, joined_here, rewritten_by, round_now};
 use crate::wiring::agents::{self as places, Homes};
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::docs;
 
 pub const COPIED_TO: [&str; 3] = ["codex", "dsh", "copilot"];
 const GLOBAL_RULE: &str = "rule";
@@ -26,7 +27,7 @@ fn fresh_global_rule(session: &Session) -> Option<String> {
         .find(|name| !taken.contains(name))
 }
 
-pub(crate) fn global_rule_made(session: &mut Session, here: &str) -> Answer<tisty_core::docs::Doc> {
+pub(crate) fn global_rule_made(session: &mut Session, here: &str) -> Answer<docs::Doc> {
     let name = fresh_global_rule(session).ok_or_else(|| Refusal::of("agentNoPlace"))?;
     let seed = agents::doc_of(GLOBAL, Kind::Rule, &name, b"")
         .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?;
@@ -67,7 +68,7 @@ pub struct CopyPlan {
 
 fn rule_text(session: &Session, file: &str) -> Answer<(String, String)> {
     let cannot = |e: tisty_core::Error| Refusal::about("cannotWrite", e.to_string());
-    let body = tisty_core::docs::read(&session.paths.docs(), file).map_err(cannot)?;
+    let body = docs::read(&session.paths.docs(), file).map_err(cannot)?;
     let card = Card::of(&body)
         .filter(|card| card.level == GLOBAL && card.kind == Kind::Rule)
         .ok_or_else(|| Refusal::of("agentNoCard"))?;
@@ -129,7 +130,7 @@ pub(crate) fn copy_plan(
     let into = own_rule(session, to);
     let brought = into.is_some();
     let was = match &into {
-        Some(one) => tisty_core::docs::read(&session.paths.docs(), one)
+        Some(one) => docs::read(&session.paths.docs(), one)
             .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?,
         None => String::new(),
     };
@@ -157,7 +158,7 @@ pub(crate) fn rule_copied(
     file: &str,
     to: &str,
     seen: &str,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let plan = copy_plan(session, homes, file, to)?;
     if plan.adds != seen {
         return Err(Refusal::of("agentRuleMoved"));
@@ -173,15 +174,15 @@ pub(crate) fn rule_copied(
         Some(found) => found,
         None => rule_made(session, to)?.id,
     };
-    let was = tisty_core::docs::read(&session.paths.docs(), &into)
+    let was = docs::read(&session.paths.docs(), &into)
         .map_err(|e| Refusal::about("cannotWrite", e.to_string()))?;
     let now = match written_words(&was).trim().is_empty() {
         true => format!("{}\n{}\n", was.trim_end(), plan.adds),
         false => format!("{}\n\n{}\n", was.trim_end(), plan.adds),
     };
     rewritten_by(session, &into, &now, None)?;
-    Ok(tisty_core::docs::Doc {
-        title: tisty_core::docs::titled(&now),
+    Ok(docs::Doc {
+        title: docs::titled(&now),
         id: into,
     })
 }
@@ -202,7 +203,7 @@ pub fn agent_rule_copy(
     file: String,
     to: String,
     seen: String,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let homes = homes()?;
     let mut session = held(&session);
     joined_here(&mut session)?;

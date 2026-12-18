@@ -1,12 +1,14 @@
 use std::sync::Mutex;
 
+use tisty_core::api::tasks::ics::{self, Kind, Odd, Taken, Unread};
 use tisty_core::config::Calendar;
-use tisty_core::ics::{self, Kind, Odd, Taken, Unread};
 use tisty_core::model::Repeat;
 use tisty_core::{DateSpec, Op};
 
 use crate::platform::{Current, Links};
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::tasks::calendar;
+use tisty_core::api::tasks::capture;
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -115,13 +117,13 @@ pub fn ics_read(session: tauri::State<'_, Mutex<Session>>, path: String) -> Answ
     })
 }
 
-fn drafted(taken: Taken, list: Option<tisty_core::ListId>) -> tisty_core::capture::Draft {
-    tisty_core::capture::Draft {
+fn drafted(taken: Taken, list: Option<tisty_core::ListId>) -> capture::Draft {
+    capture::Draft {
         title: taken.title,
         date: taken.date,
         deadline: taken.deadline,
         priority: taken.priority,
-        filing: list.map(tisty_core::capture::Filing::Kept),
+        filing: list.map(capture::Filing::Kept),
         repeat: taken.repeat,
         source: taken.source,
         ..Default::default()
@@ -159,7 +161,7 @@ pub fn ics_take(
         }
         let (reminder, described) = (taken.reminder.clone(), taken.described.clone());
         // One entry the core turns down leaves the others to be taken.
-        let Ok(plan) = tisty_core::capture::plan(&session.state, drafted(taken, list)) else {
+        let Ok(plan) = capture::plan(&session.state, drafted(taken, list)) else {
             continue;
         };
         let mut ops = plan.ops;
@@ -212,14 +214,13 @@ pub fn save_to_calendar(
         .ok_or_else(|| Refusal::of("notATaskId"))?;
     let now = jiff::ZonedDateTime::now();
     let link = crate::viewing::task_link(&id.to_string());
-    let entry = tisty_core::calendar::entry(task, &link, &now)
-        .ok_or_else(|| Refusal::of("calendarUndated"))?;
+    let entry = calendar::entry(task, &link, &now).ok_or_else(|| Refusal::of("calendarUndated"))?;
     let kept_in = session.paths.cache().join("calendar");
     drop(session);
     match going {
-        Calendar::Google => opened(&tisty_core::calendar::google(&entry)),
-        Calendar::Outlook => opened(&tisty_core::calendar::outlook(&entry)),
-        Calendar::OutlookWork => opened(&tisty_core::calendar::outlook_work(&entry)),
+        Calendar::Google => opened(&calendar::google(&entry)),
+        Calendar::Outlook => opened(&calendar::outlook(&entry)),
+        Calendar::OutlookWork => opened(&calendar::outlook_work(&entry)),
         Calendar::Apple => handed(&kept_in, &entry, now.timestamp()),
     }?;
     Ok(true)
@@ -247,7 +248,7 @@ fn opened(page: &str) -> Answer<()> {
 
 fn handed(
     kept_in: &std::path::Path,
-    entry: &tisty_core::calendar::Entry,
+    entry: &calendar::Entry,
     stamp: jiff::Timestamp,
 ) -> Answer<()> {
     let at = kept_in.join(format!("{}.ics", entry.id));

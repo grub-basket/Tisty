@@ -13,6 +13,7 @@ use super::agents_sync::{bodies, here, homes, joined_here, rewritten_by, root_of
 use crate::wiring::agents::{self as places, Homes, Readers};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::documents::docs;
 
 const SKILL_FILE: &str = "SKILL.md";
 const WHOM: [&str; 3] = [GLOBAL, "claude", shared_skills::LEVEL];
@@ -154,7 +155,7 @@ pub(crate) fn skill_made(
     about: &str,
     level: &str,
     here: bool,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     if !WHOM.contains(&level) || !name_fits(name) {
         return Err(Refusal::of("agentSkillName"));
     }
@@ -186,7 +187,12 @@ pub(crate) fn skill_made(
                 })?;
             }
             crate::folder_open(&session.state, into, true)?;
-            super::placing::may_make(session, Some(into), None, tisty_core::places::Making::Doc)?;
+            super::placing::may_make(
+                session,
+                Some(into),
+                None,
+                tisty_core::api::documents::places::Making::Doc,
+            )?;
             let seed =
                 agents::meant_for(&seed, Some(&me)).ok_or_else(|| Refusal::of("agentSkillName"))?;
             (seed, into)
@@ -202,7 +208,7 @@ pub fn agents_skill_new(
     about: String,
     level: String,
     here: bool,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let mut session = held(&session);
     joined_here(&mut session)?;
     let made = skill_made(&mut session, &name, &about, &level, here)?;

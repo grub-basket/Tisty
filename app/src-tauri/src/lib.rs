@@ -59,6 +59,9 @@ mod weighing;
 mod wiring;
 
 use tauri::Manager;
+use tisty_core::api::mcp::skill_runs;
+use tisty_core::api::syncing::backup;
+use tisty_core::api::tasks::task_docs;
 
 #[cfg(test)]
 use asked::Resolving;
@@ -78,8 +81,8 @@ pub(crate) use weighing::weighed;
 
 use tisty_core::{
     Op, Reading, State, Task,
+    api::tasks::view::{Filter, Scope},
     event::TaskPatch,
-    view::{Filter, Scope},
     witness::{self, Fact, channel},
 };
 
@@ -255,7 +258,7 @@ pub struct DoorDue {
 
 fn knocking(
     open: bool,
-    knock: Option<tisty_core::agent::Knock>,
+    knock: Option<tisty_core::api::mcp::agent::Knock>,
     heard: Option<jiff::Timestamp>,
 ) -> Option<DoorDue> {
     let knock = knock.filter(|one| !open && heard.is_none_or(|heard| one.at > heard))?;
@@ -282,7 +285,7 @@ fn room(at: &std::path::Path) -> std::path::PathBuf {
     if tisty_carrier::considering(at).theirs().is_some() || at.join(tisty_carrier::STORE).is_dir() {
         return at.to_path_buf();
     }
-    tisty_core::keepers::suggested(at)
+    tisty_core::api::documents::keepers::suggested(at)
 }
 
 type Placing = (Option<ulid::Ulid>, Option<ulid::Ulid>, String);
@@ -322,13 +325,12 @@ fn erasing(session: &mut Session, id: tisty_core::TaskId) -> Answer<()> {
         Err(tisty_core::model::Stays::Routine) => return Err(Refusal::of("routineStays")),
         Err(tisty_core::model::Stays::Parts) => return Err(Refusal::of("partsStay")),
     }
-    let docs: Vec<(tisty_core::model::DocId, String)> =
-        tisty_core::task_docs::of(&session.state, id)
-            .into_iter()
-            .chain(tisty_core::task_docs::step_pages_of(&session.state, id))
-            .map(|one| (one.id, one.file.clone()))
-            .collect();
-    session.commit_all(tisty_core::task_docs::erased_with(&session.state, id))?;
+    let docs: Vec<(tisty_core::model::DocId, String)> = task_docs::of(&session.state, id)
+        .into_iter()
+        .chain(task_docs::step_pages_of(&session.state, id))
+        .map(|one| (one.id, one.file.clone()))
+        .collect();
+    session.commit_all(task_docs::erased_with(&session.state, id))?;
     let gone: Vec<String> = docs
         .into_iter()
         .filter(|(doc, _)| !session.state.docs.contains_key(doc))
@@ -656,7 +658,7 @@ pub(crate) fn opened(
 
     runs::began(&session.paths);
 
-    for at in tisty_core::backup::leftovers(session.paths.data()) {
+    for at in backup::leftovers(session.paths.data()) {
         if let Err(why) = std::fs::remove_dir_all(&at) {
             witness::warn(
                 channel::BACKUP,
@@ -672,7 +674,10 @@ pub(crate) fn opened(
 
     answers::agents::opened_by_default(&mut session);
     #[cfg(tisty_flag = "relay")]
-    answers::relaying_record::tend(&mut session, tisty_core::relay::record::Pace::Hooks);
+    answers::relaying_record::tend(
+        &mut session,
+        tisty_core::api::tasks::relay::record::Pace::Hooks,
+    );
     let paths = session.paths.clone();
     std::thread::spawn(move || Current.keep(paths));
     news::raise(
@@ -697,7 +702,7 @@ pub(crate) fn opened(
     let drawn_at = drawn::folder(session.paths.cache());
     let _ = std::fs::create_dir_all(&drawn_at);
     drawn::swept(session.paths.cache(), &attachments);
-    tisty_core::skill_runs::swept(session.paths.cache(), jiff::Timestamp::now());
+    skill_runs::swept(session.paths.cache(), jiff::Timestamp::now());
     app.asset_protocol_scope()
         .allow_directory(as_asked_for(&drawn_at), true)?;
     let pictured_at = answers::helping::folder(session.paths.cache());

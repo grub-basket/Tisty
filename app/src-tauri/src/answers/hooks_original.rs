@@ -10,6 +10,7 @@ use crate::wiring::hooks::Kind;
 use crate::wiring::places::Place;
 use crate::wiring::user_hooks::{self, AgentHook};
 use crate::{Answer, Refusal, Session, held, wiring};
+use tisty_core::api::documents::attach;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,7 +67,7 @@ fn moment_of(yes: Option<&HookYes>) -> Option<(Event, Tools)> {
 }
 
 fn on_disk(script: &str, print: &str) -> bool {
-    std::fs::read(script).is_ok_and(|bytes| tisty_core::attach::printed(&bytes) == print)
+    std::fs::read(script).is_ok_and(|bytes| attach::printed(&bytes) == print)
 }
 
 fn state_of(
@@ -141,7 +142,7 @@ fn originals_of(session: &Session, place: &Place, file: &str) -> Answer<Vec<Orig
             Original {
                 agent: from.agent.clone(),
                 at: from.at.clone(),
-                print: tisty_core::attach::printed(raw.as_bytes()),
+                print: attach::printed(raw.as_bytes()),
                 raw,
                 script: brought.script.clone(),
                 state,

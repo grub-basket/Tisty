@@ -5,6 +5,9 @@ use tisty_session::reading::unopened as refused;
 
 use crate::clocking::Clock;
 use crate::{Answer, Refusal, Session, Task, finding, held, herald, or_behind, show, weighed};
+use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::holes;
+use tisty_core::api::syncing::lately;
 
 // Two keepings at once can each miss the other and store one file twice, so one keeps at a time.
 #[derive(Default)]
@@ -22,7 +25,7 @@ pub(crate) fn kept_alone(
     root: &std::path::Path,
     ceiling: u64,
     name: &str,
-) -> Answer<tisty_core::attach::Kept> {
+) -> Answer<tisty_core::api::documents::attach::Kept> {
     let _alone = lock
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -69,7 +72,7 @@ fn shaped(
     shape: Option<&str>,
     root: &std::path::Path,
     ceiling: u64,
-) -> Answer<(tisty_core::attach::Kept, String)> {
+) -> Answer<(tisty_core::api::documents::attach::Kept, String)> {
     let Some(how) = shape else {
         return kept_alone(lock, source, root, ceiling, &name).map(|kept| (kept, name));
     };
@@ -134,8 +137,8 @@ fn kept_at(
     root: &std::path::Path,
     ceiling: u64,
     name: &str,
-) -> Answer<tisty_core::attach::Kept> {
-    tisty_core::attach::keep(source, root, ceiling).map_err(|e| {
+) -> Answer<tisty_core::api::documents::attach::Kept> {
+    tisty_core::api::documents::attach::keep(source, root, ceiling).map_err(|e| {
         witness::warn(channel::ATTACH, "the file could not be kept", &e.told());
         match e {
             tisty_core::Error::AttachmentTooBig { limit, .. } => {
@@ -146,8 +149,12 @@ fn kept_at(
     })
 }
 
-pub(crate) fn noted(session: &tauri::State<'_, Mutex<Session>>, kept: &tisty_core::attach::Kept) {
-    if let Err(e) = held(session).commit(kept.told(tisty_core::attach::Via::Window)) {
+pub(crate) fn noted(
+    session: &tauri::State<'_, Mutex<Session>>,
+    kept: &tisty_core::api::documents::attach::Kept,
+) {
+    if let Err(e) = held(session).commit(kept.told(tisty_core::api::documents::attach::Via::Window))
+    {
         witness::warn(
             channel::ATTACH,
             "what an attachment holds could not be written down",
@@ -202,7 +209,7 @@ pub fn complete(
     if task.status == tisty_core::Status::Done && rung != Some(true) {
         let _ = herald::told(
             &app,
-            tisty_core::herald::Happening::Done {
+            tisty_core::api::tasks::herald::Happening::Done {
                 title: task.title.clone(),
             },
         );
@@ -256,7 +263,7 @@ pub async fn attached(
 
 fn pointed_at(reference: String, at: finding::Where) -> Answer<String> {
     let found = finding::handed_over(&reference, &at)?;
-    tisty_core::lately::used(&at.reached, &reference);
+    lately::used(&at.reached, &reference);
     Ok(found.to_string_lossy().into_owned())
 }
 
@@ -279,7 +286,7 @@ pub async fn served(
 pub fn copied_out(reference: String, at: finding::Where, to: &str) -> Answer<()> {
     let found = finding::handed_over(&reference, &at)?;
     std::fs::copy(&found, to).map_err(|_| refused(&found, &reference))?;
-    tisty_core::lately::used(&at.reached, &reference);
+    lately::used(&at.reached, &reference);
     Ok(())
 }
 
@@ -300,7 +307,7 @@ pub async fn copied(
 pub fn kept_here(session: tauri::State<'_, Mutex<Session>>, reference: String) -> bool {
     let looking = finding::where_to(&session, &reference);
     finding::where_it_lies(&reference, &looking.data, looking.shared.as_deref())
-        .is_some_and(|at| !tisty_core::holes::a_hole(&at))
+        .is_some_and(|at| !holes::a_hole(&at))
 }
 
 #[tauri::command(async)]
@@ -317,7 +324,7 @@ pub fn weighs(session: tauri::State<'_, Mutex<Session>>, reference: String) -> A
 
 fn looked_up(reference: String, at: finding::Where) -> Answer<std::path::PathBuf> {
     let found = finding::handed_over(&reference, &at)?;
-    tisty_core::lately::used(&at.reached, &reference);
+    lately::used(&at.reached, &reference);
     Ok(found)
 }
 
@@ -426,5 +433,5 @@ mod tests;
 
 #[tauri::command]
 pub fn roomy() -> u64 {
-    tisty_core::docs::BODY_ROOMY
+    docs::BODY_ROOMY
 }

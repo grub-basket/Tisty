@@ -7,7 +7,7 @@ use serde::Serialize;
 use tisty_carrier::folio_client;
 use tisty_carrier::folio_reviewed::{self, Copy, Printed};
 use tisty_contracts::Review;
-use tisty_core::merge::{self, Changed};
+use tisty_core::api::documents::merge::{self, Changed};
 use tisty_envelope::Translation;
 use tisty_envelope::reviews::{self, Joining, Read, Signer};
 use tisty_sharing::{Languages, Remembered};
@@ -16,6 +16,7 @@ use super::folio::{ToFolio, apart, kept_on, remembered_of};
 use super::folio_receiving::{OTHER_LANGUAGES_AT_MOST, Opened, carried_map, opened_printed};
 use super::folio_sync::owned_ids;
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::syncing::person;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Proposal {
@@ -550,9 +551,8 @@ pub async fn doc_language_reviewed(
     let mut session = held(&session);
     let (file, now, _) = entry_here(&session, &id, &document)?;
     let device = session.config.device_id.clone();
-    let (key, certificate) =
-        tisty_core::person::signer(&session.paths, &session.state.persons, &device)
-            .ok_or_else(|| Refusal::of("noIdentityToSign"))?;
+    let (key, certificate) = person::signer(&session.paths, &session.state.persons, &device)
+        .ok_or_else(|| Refusal::of("noIdentityToSign"))?;
     let signer = Signer {
         key: &key,
         certificate: &certificate,

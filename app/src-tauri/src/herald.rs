@@ -1,10 +1,13 @@
 use tauri::Manager;
-use tisty_core::herald::{Channel, Due, Happening, Heralds, Told, Trouble};
+use tisty_core::api::tasks::herald::{Channel, Due, Happening, Heralds, Told, Trouble};
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Chimes, Current, Notices};
 use crate::surviving::survived;
 use crate::to_window::ToWindow;
+use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::stirring;
+use tisty_core::api::tasks::herald;
 
 pub struct Screen {
     app: tauri::AppHandle,
@@ -355,7 +358,7 @@ pub fn watch(
             ..Watching::default()
         };
         let mut since = jiff::Timestamp::now();
-        let mut heard = tisty_core::stirring::rung(&paths);
+        let mut heard = stirring::rung(&paths);
         let mut round = std::time::Instant::now();
         rebooked(&app, &mut watching, &paths);
         loop {
@@ -363,7 +366,7 @@ pub fn watch(
             if moved.taken() {
                 let _ = ToWindow::Brain.everywhere(&app);
             }
-            let bell = tisty_core::stirring::rung(&paths);
+            let bell = stirring::rung(&paths);
             let nudged = nudge.taken();
             if bell == heard && round.elapsed() < EVERY {
                 if nudged {
@@ -409,7 +412,7 @@ pub fn watch(
             let booking = app.try_state::<crate::booking::Booking>();
             let owed = unheld(owed, booking.as_deref(), now);
             let oldest = owed.iter().map(|one| one.at).min();
-            for what in tisty_core::herald::gathered(owed) {
+            for what in herald::gathered(owed) {
                 if told(&app, what).lost() {
                     kept = match (kept, oldest) {
                         (Some(had), Some(at)) => Some(had.min(at)),
@@ -492,21 +495,21 @@ impl Watching {
                 Err(_) => read = false,
             }
         }
-        let papers = tisty_core::docs::print(&paths.docs());
+        let papers = docs::print(&paths.docs());
         if papers != self.papers {
             let echo = self.alone && self.own.explains_papers(&self.papers, &papers);
             stirred = stirred || (self.looked && !echo);
             self.papers = papers;
         }
         self.looked = true;
-        let owed = tisty_core::herald::owed(&self.state, since, now, &jiff::tz::TimeZone::system());
+        let owed = herald::owed(&self.state, since, now, &jiff::tz::TimeZone::system());
         (owed, read, stirred)
     }
 
     #[cfg(tisty_flag = "relay")]
     fn relayed(&mut self, paths: &tisty_core::Paths) -> Vec<&'static str> {
-        let mark = tisty_core::relay::record::stirred(paths);
-        let far = tisty_core::relay::record::heard_far(paths);
+        let mark = tisty_core::api::tasks::relay::record::stirred(paths);
+        let far = tisty_core::api::tasks::relay::record::heard_far(paths);
         if !std::mem::replace(&mut self.relay_seen, true) {
             self.relayed = mark;
             self.relayed_far = far;
@@ -547,7 +550,7 @@ impl Watching {
 
     // The first reading is the window opening, so a first look left for the first bell would swallow that write.
     fn opened(&mut self, paths: &tisty_core::Paths) -> String {
-        self.papers = tisty_core::docs::print(&paths.docs());
+        self.papers = docs::print(&paths.docs());
         self.looked = true;
         tisty_core::cache::fingerprint(&paths.store())
     }

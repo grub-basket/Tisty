@@ -10,6 +10,9 @@ use super::agents_sync::{docs_in, gated, refused, rewritten, root_of, tree};
 use crate::wiring::agents::{self as places, GLOBAL_FOLDER, Homes};
 use crate::wiring::shared_skills;
 use crate::{Answer, Refusal, Session, signing};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::history;
 
 pub(crate) const SINCE: &str = "1.50.2";
 
@@ -128,7 +131,7 @@ fn committed(session: &mut Session, ops: Vec<Op>) -> Answer<()> {
 // An approval an earlier Tisty said of a document for one computer stands for words it may have rewritten.
 pub(crate) fn approved(kept: &Kept, body: &str) -> bool {
     let known = kept.agreed_knowing || Card::of(body).is_none_or(|card| card.computer.is_none());
-    known && kept.agreed.as_deref() == Some(tisty_core::docs::print_of_text(body).as_str())
+    known && kept.agreed.as_deref() == Some(docs::print_of_text(body).as_str())
 }
 
 pub(crate) fn of_another(session: &Session, file: &str) -> bool {
@@ -151,7 +154,7 @@ pub(crate) fn let_in(gate: &Gate, ledger: &mut Ledger) -> bool {
         .iter()
         .filter(|one| one.card().computer.is_some())
         .fold(false, |changed, one| {
-            let print = tisty_core::docs::print_of_text(one.body());
+            let print = docs::print_of_text(one.body());
             ledger.let_in(one.file(), &print) | changed
         })
 }
@@ -161,7 +164,7 @@ pub(crate) fn kept_of<'a>(session: &'a Session, file: &str) -> Option<&'a Kept> 
 }
 
 pub(crate) fn read(session: &Session, file: &str) -> Answer<String> {
-    tisty_core::docs::read(&session.paths.docs(), file).map_err(cannot)
+    docs::read(&session.paths.docs(), file).map_err(cannot)
 }
 
 // Changing whom it is for approves nothing: the words stay approved only if they were.
@@ -174,15 +177,15 @@ fn meant(session: &mut Session, file: &str, computer: Option<&DeviceId>) -> Answ
         rewritten(session, file, &fresh)?;
         return Ok(true);
     }
-    let writer = tisty_core::history::Writer::now(session.paths.data(), None);
-    let print = tisty_core::docs::print_of_text(&body);
+    let writer = history::Writer::now(session.paths.data(), None);
+    let print = docs::print_of_text(&body);
     let docs = session.paths.docs();
-    match tisty_core::docs::rewrite(&docs, &writer, file, &fresh, &print).map_err(cannot)? {
-        tisty_core::docs::Rewrite::Made { .. } => {
+    match docs::rewrite(&docs, &writer, file, &fresh, &print).map_err(cannot)? {
+        docs::Rewrite::Made { .. } => {
             session.retell(file, &fresh, None);
             Ok(false)
         }
-        tisty_core::docs::Rewrite::Moved => Err(Refusal::about("documentMoved", file.to_string())),
+        docs::Rewrite::Moved => Err(Refusal::about("documentMoved", file.to_string())),
     }
 }
 
@@ -503,11 +506,11 @@ fn global_rule(session: &Session, homes: &Homes, file: &str, at: &Path) -> bool 
 
 fn as_written(ledger: &Ledger, at: &Path) -> Option<Vec<u8>> {
     let meta = std::fs::symlink_metadata(at).ok()?;
-    if !meta.is_file() || meta.len() > tisty_core::docs::BODY_AT_MOST {
+    if !meta.is_file() || meta.len() > docs::BODY_AT_MOST {
         return None;
     }
     let bytes = std::fs::read(at).ok()?;
-    (ledger.written(at) == Some(tisty_core::attach::printed(&bytes).as_str())).then_some(bytes)
+    (ledger.written(at) == Some(attach::printed(&bytes).as_str())).then_some(bytes)
 }
 
 fn holds_whole(bytes: &[u8], part: &[u8]) -> bool {
@@ -558,7 +561,7 @@ fn same_words(session: &mut Session, file: &str, one: &Orphan) -> Answer<bool> {
     let Ok(fresh) = agents::brought(&body, &one.bytes) else {
         return Ok(false);
     };
-    if !tisty_core::docs::unchanged(&body, &fresh) {
+    if !docs::unchanged(&body, &fresh) {
         rewritten(session, file, &fresh)?;
     }
     Ok(true)
@@ -579,7 +582,7 @@ fn made_own(
     let mut rooms = Rooms::of(&session.state, root, me);
     let room = rooms.of_assistant(&session.state, one.level);
     let docs = session.paths.docs();
-    let made = tisty_core::docs::create(&docs, me, &body).map_err(cannot)?;
+    let made = docs::create(&docs, me, &body).map_err(cannot)?;
     let taken: Vec<String> = session
         .state
         .docs
@@ -602,7 +605,7 @@ fn made_own(
     match committed(session, ops) {
         Ok(()) => Ok(Some(made.id)),
         Err(e) => {
-            let _ = tisty_core::docs::remove(&docs, &made.id);
+            let _ = docs::remove(&docs, &made.id);
             Err(e)
         }
     }

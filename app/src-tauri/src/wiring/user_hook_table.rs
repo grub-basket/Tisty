@@ -1,6 +1,7 @@
 use tisty_core::agents::{Event, Tools};
 
 use super::hooks::Kind;
+use tisty_core::api::mcp::hook_table;
 
 pub struct Placed {
     pub event: &'static str,
@@ -124,7 +125,7 @@ fn tools_of(kind: Kind, tools: Tools) -> Option<&'static str> {
         (Kind::Copilot, Tools::Shell) => Some("^(bash|powershell)$"),
         (Kind::Copilot, Tools::Write) => Some("^(create|edit|apply_patch|str_replace_editor)$"),
         (Kind::Antigravity, Tools::Shell) => Some("^run_command$"),
-        (Kind::Antigravity, Tools::Write) => Some(tisty_core::hook_table::ANTIGRAVITY_WRITES),
+        (Kind::Antigravity, Tools::Write) => Some(hook_table::ANTIGRAVITY_WRITES),
         (Kind::Factory, Tools::Shell) => Some("^Execute$"),
         (Kind::Factory, Tools::Write) => Some("^(Create|Edit|ApplyPatch)$"),
         (Kind::Devin, Tools::Shell) => Some("^exec$"),

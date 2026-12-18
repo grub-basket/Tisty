@@ -3,6 +3,8 @@ use std::time::Instant;
 
 use super::papers::{Kept, book_of, named_anew, renaming, unwritten, writable};
 use crate::{Answer, Refusal, Session, held, signing};
+use tisty_core::api::documents::docs;
+use tisty_core::api::documents::history;
 
 pub(crate) fn saved(
     session: &Mutex<Session>,
@@ -49,15 +51,12 @@ pub(crate) fn saved(
 }
 
 enum Back {
-    Held(tisty_core::docs::Alone),
-    Again(Option<tisty_core::docs::Alone>),
+    Held(docs::Alone),
+    Again(Option<docs::Alone>),
 }
 
 // Never waited for with the documents' lock in hand: whoever holds the session may be waiting on that lock.
-fn taken_back(
-    session: &Mutex<Session>,
-    alone: tisty_core::docs::Alone,
-) -> (MutexGuard<'_, Session>, Back) {
+fn taken_back(session: &Mutex<Session>, alone: docs::Alone) -> (MutexGuard<'_, Session>, Back) {
     match session.try_lock() {
         Ok(now) => (now, Back::Held(alone)),
         Err(TryLockError::Poisoned(now)) => (now.into_inner(), Back::Held(alone)),
@@ -76,7 +75,7 @@ fn still_as_laid(root: &std::path::Path, id: &str, laid: &Laid) -> bool {
     match laid {
         Laid::Unchanged { .. } => true,
         Laid::Written { told, .. } => {
-            told.is_some() && tisty_core::docs::told_of(root, id).as_ref() == told.as_ref()
+            told.is_some() && docs::told_of(root, id).as_ref() == told.as_ref()
         }
     }
 }
@@ -84,11 +83,11 @@ fn still_as_laid(root: &std::path::Path, id: &str, laid: &Laid) -> bool {
 // The lock is waited for with the session free, and the session is never waited for with the lock in hand.
 pub(crate) fn held_alone(
     session: &Mutex<Session>,
-) -> Answer<(MutexGuard<'_, Session>, tisty_core::docs::Alone)> {
+) -> Answer<(MutexGuard<'_, Session>, docs::Alone)> {
     let root = held(session).paths.docs();
-    let until = Instant::now() + tisty_core::docs::LOCK_WAIT;
+    let until = Instant::now() + docs::LOCK_WAIT;
     loop {
-        let alone = tisty_core::docs::hold_by(&root, until)
+        let alone = docs::hold_by(&root, until)
             .ok_or_else(|| unwritten(tisty_core::Error::AlreadyRunning))?;
         match session.try_lock() {
             Ok(now) => return Ok((now, alone)),
@@ -96,7 +95,7 @@ pub(crate) fn held_alone(
             Err(TryLockError::WouldBlock) => drop(alone),
         }
         let now = held(session);
-        if let Some(alone) = tisty_core::docs::hold_by(&root, Instant::now()) {
+        if let Some(alone) = docs::hold_by(&root, Instant::now()) {
             return Ok((now, alone));
         }
     }
@@ -109,7 +108,7 @@ pub(crate) fn written_by_hand(
     anyway: Option<bool>,
     since: Option<String>,
 ) -> Answer<Kept> {
-    let alone = tisty_core::docs::hold(&session.paths.docs())
+    let alone = docs::hold(&session.paths.docs())
         .ok_or_else(|| unwritten(tisty_core::Error::AlreadyRunning))?;
     writable(&session.state, &id)?;
     written_open(session, alone, id, body, anyway, since)
@@ -118,7 +117,7 @@ pub(crate) fn written_by_hand(
 /// Written past a lock or an archive: only for a line Tisty itself takes out of a document.
 pub(crate) fn written_open(
     session: &mut Session,
-    alone: tisty_core::docs::Alone,
+    alone: docs::Alone,
     id: String,
     body: String,
     anyway: Option<bool>,
@@ -177,7 +176,7 @@ impl Laid {
     }
 
     fn kept(self, id: String, body: &str) -> Kept {
-        let title = tisty_core::docs::titled(body);
+        let title = docs::titled(body);
         match self {
             Laid::Unchanged { print } | Laid::Written { print, .. } => Kept { id, title, print },
         }
@@ -185,35 +184,35 @@ impl Laid {
 }
 
 fn laid_down(
-    alone: &tisty_core::docs::Alone,
+    alone: &docs::Alone,
     root: &std::path::Path,
     data: &std::path::Path,
     id: &str,
     body: &str,
     ready: Ready,
 ) -> Answer<Laid> {
-    let was = tisty_core::docs::read(root, id).ok();
+    let was = docs::read(root, id).ok();
     if let Some(was) = &was
-        && tisty_core::docs::unchanged(was, body)
+        && docs::unchanged(was, body)
     {
-        let print = tisty_core::docs::print_of_text(was);
+        let print = docs::print_of_text(was);
         return Ok(Laid::Unchanged { print });
     }
     let replaced = match ready.anyway {
         true => ready.built_on,
-        false => was.as_deref().map(tisty_core::docs::print_of_text),
+        false => was.as_deref().map(docs::print_of_text),
     };
-    let print = tisty_core::docs::print_of_text(body);
-    let by = tisty_core::history::Writer::now(data, None);
+    let print = docs::print_of_text(body);
+    let by = history::Writer::now(data, None);
     let wrote = match &ready.since {
-        Some(seen) => tisty_core::docs::write_over(alone, &by, id, body, seen),
-        None => tisty_core::docs::write_by(alone, &by, id, body).map(|()| true),
+        Some(seen) => docs::write_over(alone, &by, id, body, seen),
+        None => docs::write_by(alone, &by, id, body).map(|()| true),
     };
     if !wrote.map_err(unwritten)? {
         return Err(Refusal::about("documentMoved", id));
     }
     // Read with the documents' lock still held, so nobody else's write can be taken for this one.
-    let told = tisty_core::docs::told_of(root, id);
+    let told = docs::told_of(root, id);
     Ok(Laid::Written {
         replaced,
         print,
@@ -223,7 +222,7 @@ fn laid_down(
 
 fn settled_in(
     session: &mut Session,
-    alone: Option<tisty_core::docs::Alone>,
+    alone: Option<docs::Alone>,
     id: String,
     body: &str,
     laid: Laid,
@@ -231,9 +230,9 @@ fn settled_in(
     let Laid::Written { replaced, .. } = &laid else {
         return laid.kept(id, body);
     };
-    session.mind_body(&id, &tisty_core::docs::settled(body));
+    session.mind_body(&id, &docs::settled(body));
     session.corpus.forget(&id);
-    let title = tisty_core::docs::titled(body);
+    let title = docs::titled(body);
     let book = book_of(session, &id, &title);
     let renaming = alone.and_then(|alone| renaming(alone, &book));
     let hand = signing(&session.state);

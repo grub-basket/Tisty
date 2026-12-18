@@ -3,6 +3,8 @@ use std::sync::Mutex;
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::{Refusal, Session, elsewhere, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::syncing::backup;
 
 // Before the first carry, so a document another machine already turned arrives as these same bytes.
 pub(crate) async fn spoken(
@@ -14,8 +16,7 @@ pub(crate) async fn spoken(
         return Ok(());
     }
     let at = paths.clone();
-    let kept =
-        elsewhere(move || tisty_core::backup::before_a_change(&at, jiff::Timestamp::now())).await?;
+    let kept = elsewhere(move || backup::before_a_change(&at, jiff::Timestamp::now())).await?;
     if let Err(e) = kept {
         witness::warn(
             channel::BACKUP,
@@ -37,7 +38,7 @@ pub(crate) async fn spoken(
     );
     let mut session = held(session);
     for (file, _) in &spoke.docs {
-        let Ok(body) = tisty_core::docs::read(&paths.docs(), file) else {
+        let Ok(body) = docs::read(&paths.docs(), file) else {
             continue;
         };
         session.mind_body(file, &body);

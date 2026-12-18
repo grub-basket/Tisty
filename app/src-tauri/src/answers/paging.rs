@@ -4,6 +4,8 @@ use std::sync::Mutex;
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::{Answer, Session, caught, held};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::mending;
 
 const DRAWN_BY: &str = env!("CARGO_PKG_VERSION");
 const KEPT_AT_MOST: usize = 256;
@@ -188,8 +190,8 @@ pub fn note_drawn(body: String) -> Answer<String> {
 }
 
 #[tauri::command(async)]
-pub fn mends_in(body: String) -> Answer<Vec<tisty_core::mending::Mend>> {
-    caught("mends_in", || tisty_core::mending::mends(&body))
+pub fn mends_in(body: String) -> Answer<Vec<mending::Mend>> {
+    caught("mends_in", || mending::mends(&body))
 }
 
 const PATIENCE: std::time::Duration = std::time::Duration::from_secs(4);
@@ -334,10 +336,9 @@ pub fn paged(shelf: &Path, body: &str) -> String {
     if cfg!(debug_assertions) && !cfg!(test) {
         return drawn();
     }
-    let kept = shelf.join(DRAWN_BY).join(format!(
-        "{}.html",
-        tisty_core::attach::printed(body.as_bytes())
-    ));
+    let kept = shelf
+        .join(DRAWN_BY)
+        .join(format!("{}.html", attach::printed(body.as_bytes())));
     if let Ok(html) = std::fs::read_to_string(&kept) {
         touched(&kept);
         return html;

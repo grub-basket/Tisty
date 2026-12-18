@@ -1,7 +1,7 @@
 pub use tisty_session::summing::*;
 
 #[cfg(test)]
-pub fn asked_about() -> Vec<(&'static str, tisty_core::view::Filter)> {
+pub fn asked_about() -> Vec<(&'static str, tisty_core::api::tasks::view::Filter)> {
     tisty_session::summing::asked_about(crate::today())
 }
 

@@ -5,6 +5,8 @@ use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_core::{Op, State};
 
 use crate::{Answer, Refusal, Session, blamed, doc_out, held};
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::task_docs;
 use tisty_core::witness::channel;
 
 /// A copy of a document and its pages in another language, joined to it, ready to translate.
@@ -14,7 +16,7 @@ pub fn doc_translate(
     id: String,
     lang: String,
     from: Option<String>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     translated(&mut held(&session), &id, &lang, from)
 }
 
@@ -23,7 +25,7 @@ pub fn translated(
     id: &str,
     lang: &str,
     from: Option<String>,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let doc: DocId = id.parse().map_err(|_| Refusal::of("noSuchDoc"))?;
     let lang = language(lang)?;
     let kept = joinable(&session.state, doc)?;
@@ -37,9 +39,12 @@ pub fn translated(
     }
     let anchor = session.state.anchor_of(&kept);
     let made = session.copy_doc_as(id, &|body| {
-        let body = tisty_markdown::front::without_field(body, tisty_core::tongues::TRANSLATION_KEY);
+        let body = tisty_markdown::front::without_field(
+            body,
+            tisty_core::api::documents::tongues::TRANSLATION_KEY,
+        );
         // A language goes with the task its anchor names, so it names none of its own.
-        let body = tisty_markdown::front::without_field(&body, tisty_core::task_docs::WITH_KEY);
+        let body = tisty_markdown::front::without_field(&body, task_docs::WITH_KEY);
         tisty_markdown::front::with_field(&body, "lang", &lang)
     })?;
     let twin = session
@@ -109,13 +114,13 @@ pub fn tongued(
     let Some(file) = session.state.docs.get(&anchor).map(|one| one.file.clone()) else {
         return Ok(());
     };
-    let Ok(body) = tisty_core::docs::read(&session.paths.docs(), &file) else {
+    let Ok(body) = docs::read(&session.paths.docs(), &file) else {
         return Ok(());
     };
     let design = tisty_markdown::front::laid(&body).design;
     // The day a document speaks of is the group's too: the anchor's, or the one the joiner brings when the anchor has none.
     let date = date_in(&body);
-    let brought = tisty_core::docs::read(&session.paths.docs(), &kept.file)
+    let brought = docs::read(&session.paths.docs(), &kept.file)
         .ok()
         .and_then(|one| date_in(&one));
     match (date, brought) {
@@ -229,24 +234,23 @@ fn laid_on_the_others(
         if session.state.shut(other) || doc_out(&session.state, other).is_err() {
             continue;
         }
-        let written =
-            tisty_core::docs::amend(&session.paths.docs(), &session.writer(), &file, |was| {
-                let now = laid
-                    .iter()
-                    .fold(was.to_string(), |body, (key, value)| match value {
-                        _ if *key == "design" && theirs(&body) => body,
-                        Some(value) => tisty_markdown::front::with_field(&body, key, value),
-                        None => tisty_markdown::front::without_field(&body, key),
-                    });
-                (now != was).then_some(now)
-            })
-            .map_err(|e| {
-                blamed(
-                    channel::WINDOW,
-                    "a language's paper could not be written",
-                    e,
-                )
-            })?;
+        let written = docs::amend(&session.paths.docs(), &session.writer(), &file, |was| {
+            let now = laid
+                .iter()
+                .fold(was.to_string(), |body, (key, value)| match value {
+                    _ if *key == "design" && theirs(&body) => body,
+                    Some(value) => tisty_markdown::front::with_field(&body, key, value),
+                    None => tisty_markdown::front::without_field(&body, key),
+                });
+            (now != was).then_some(now)
+        })
+        .map_err(|e| {
+            blamed(
+                channel::WINDOW,
+                "a language's paper could not be written",
+                e,
+            )
+        })?;
         if let Some(body) = written {
             session.retell(&file, &body, None);
         }
@@ -368,7 +372,7 @@ fn said_of(state: &State, kept: &Kept, named: Option<String>) -> Answer<(String,
 }
 
 fn write_lang(session: &mut Session, kept: &Kept, lang: &str) -> Answer<()> {
-    let written = tisty_core::docs::amend(
+    let written = docs::amend(
         &session.paths.docs(),
         &session.writer(),
         &kept.file,

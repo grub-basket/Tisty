@@ -6,7 +6,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::Serialize;
 use tisty_core::event::DeviceId;
 use tisty_core::witness::{self, Fact, channel};
-use tisty_core::{Op, Paths, person};
+use tisty_core::{Op, Paths, api::syncing::person};
 use tisty_share_proto::cloud::CloudKey;
 use tisty_share_proto::identity::Person;
 use tisty_share_proto::phrase::{self, Words};
@@ -63,7 +63,10 @@ pub fn kept(
     Ok(own)
 }
 
-fn fitting(persons: tisty_core::person::Persons, here: DeviceId) -> impl Fn(&Seed) -> bool {
+fn fitting(
+    persons: tisty_core::api::syncing::person::Persons,
+    here: DeviceId,
+) -> impl Fn(&Seed) -> bool {
     move |seed| persons.names(&seed.root().person(), &here)
 }
 
@@ -132,7 +135,7 @@ fn keeps_ours(kept: Option<Person>, session: &Session) -> bool {
 type Asked = (
     Paths,
     BTreeSet<String>,
-    tisty_core::person::Persons,
+    tisty_core::api::syncing::person::Persons,
     DeviceId,
 );
 

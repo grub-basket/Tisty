@@ -5,6 +5,7 @@ use std::sync::Mutex;
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::{Answer, Refusal, Session, elsewhere, held};
+use tisty_core::api::documents::attach;
 
 const PATIENCE: std::time::Duration = std::time::Duration::from_secs(20);
 /// The largest picture in the help weighs under 4 MB.
@@ -55,7 +56,7 @@ fn kept_at(folder: &Path, url: &str) -> PathBuf {
         .map(|(_, kind)| kind.to_ascii_lowercase())
         .filter(|kind| kind.len() <= 4 && kind.chars().all(|one| one.is_ascii_alphanumeric()))
         .unwrap_or_else(|| "png".to_string());
-    let named = tisty_core::attach::printed(url.as_bytes());
+    let named = attach::printed(url.as_bytes());
     folder.join(format!("{}.{kind}", &named[..16]))
 }
 

@@ -2,10 +2,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tisty_core::local_git::{self, Chosen, Line, Reading};
+use tisty_core::api::mcp::local_git::{self, Chosen, Line, Reading};
 use tisty_platform::Facts;
 
 use crate::{Answer, Refusal, Session, held};
+use tisty_core::api::tasks::record_link;
 
 #[derive(Debug, Serialize)]
 #[serde(tag = "found", rename_all = "camelCase")]
@@ -139,7 +140,7 @@ pub fn standing_in(
     url: Option<&str>,
     deadline: std::time::Instant,
 ) -> Option<RecordStanding> {
-    let linked = url.and_then(tisty_core::record_link::read);
+    let linked = url.and_then(record_link::read);
     let repo = linked
         .as_ref()
         .and_then(|one| one.repo.clone())

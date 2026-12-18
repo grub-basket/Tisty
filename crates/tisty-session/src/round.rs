@@ -340,7 +340,7 @@ pub fn heeded(
     me: &tisty_core::DeviceId,
     place: &str,
 ) -> Option<Refusal> {
-    let word = tisty_core::moved::heeded(said, data, me, place)?;
+    let word = tisty_core::api::syncing::moved::heeded(said, data, me, place)?;
     Some(match tisty_core::config::bound(&word.to) {
         tisty_core::config::Bound::Cloud { provider, email } => {
             let shown = tisty_core::config::shown_of(provider);

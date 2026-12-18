@@ -10,6 +10,14 @@ use crate::{
     Answer, Refusal, Session, Task, blamed, caught, doc_out, elsewhere, folder_open, held, placed,
     reading_as, said, signing, stop, weighed,
 };
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::diary;
+use tisty_core::api::documents::forgotten;
+use tisty_core::api::documents::history;
+use tisty_core::api::documents::places;
+use tisty_core::api::documents::trash;
+use tisty_core::api::syncing::holes;
+use tisty_core::api::tasks::task_docs;
 
 #[tauri::command]
 pub fn doc_file(
@@ -132,8 +140,8 @@ pub fn doc_opened(
         let body = read_minded(&session, id.clone())?;
         tisty_core::opened::slow_document(began.elapsed(), body.len());
         let opened_file = held(&session).paths.opened_file();
-        tisty_core::forgotten::opened(&opened_file, &id);
-        let print = tisty_core::docs::print_of_text(&body);
+        forgotten::opened(&opened_file, &id);
+        let print = tisty_core::api::documents::docs::print_of_text(&body);
         Ok(Opened { body, print })
     })?
 }
@@ -273,7 +281,7 @@ pub fn doc_facts(session: tauri::State<'_, Mutex<Session>>, id: String) -> Answe
     let born = kept
         .and_then(|one| session.state.born_of(one))
         .map(str::to_string);
-    let at = tisty_core::docs::resolve(&root, &id)
+    let at = tisty_core::api::documents::docs::resolve(&root, &id)
         .map_err(|_| Refusal::about("noSuchDoc", id.clone()))?;
     let about = std::fs::metadata(&at).map_err(|_| Refusal::about("noSuchDoc", id))?;
     let wrote = kept
@@ -387,7 +395,8 @@ pub fn compacted_last(session: &Session, id: &str) -> bool {
         .find(|one| one.file == id)
         .and_then(|one| one.compacted.as_ref())
         .is_some_and(|done| {
-            tisty_core::docs::read(&session.paths.docs(), id).is_ok_and(|now| done.still_last(&now))
+            tisty_core::api::documents::docs::read(&session.paths.docs(), id)
+                .is_ok_and(|now| done.still_last(&now))
         })
 }
 
@@ -411,14 +420,14 @@ fn unmarked(
 
 #[tauri::command]
 pub fn spelled(said: String) -> String {
-    tisty_core::docs::spelled(&said)
+    tisty_core::api::documents::docs::spelled(&said)
 }
 
 #[tauri::command]
 pub fn doc_adopt(
     session: tauri::State<'_, Mutex<Session>>,
     file: String,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<tisty_core::api::documents::docs::Doc> {
     held(&session).take_in(&file)
 }
 
@@ -432,7 +441,7 @@ pub(crate) fn doc_made(
     folder: Option<tisty_core::model::FolderId>,
     page_of: Option<tisty_core::model::DocId>,
     existing: bool,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<tisty_core::api::documents::docs::Doc> {
     if let Some(at) = folder {
         if !session.state.folders.contains_key(&at) {
             return Err(Refusal::of("noSuchFolder"));
@@ -452,7 +461,7 @@ pub(crate) fn doc_made(
         None => None,
     };
     let folder = under.unwrap_or(folder);
-    super::placing::may_make(session, folder, page_of, tisty_core::places::Making::Doc)?;
+    super::placing::may_make(session, folder, page_of, places::Making::Doc)?;
     if existing
         && page_of.is_none()
         && let Some(kept) = super::agents_sync::one_rules_file(session, folder)
@@ -472,8 +481,8 @@ pub(crate) fn made_with(
     folder: Option<tisty_core::model::FolderId>,
     page_of: Option<tisty_core::model::DocId>,
     seed: &str,
-) -> Answer<tisty_core::docs::Doc> {
-    let made = tisty_core::docs::create_by(
+) -> Answer<tisty_core::api::documents::docs::Doc> {
+    let made = tisty_core::api::documents::docs::create_by(
         &session.paths.docs(),
         &session.writer(),
         &session.config.device_id,
@@ -583,7 +592,7 @@ pub fn doc_page(
     // The page takes a key of its own on the way in, and where it is read comes from the text, so
     // a book that already names it has to be settled from what it says or the two drift apart.
     if let Some(up) = over
-        && let Ok(body) = tisty_core::docs::read(&session.paths.docs(), &up)
+        && let Ok(body) = tisty_core::api::documents::docs::read(&session.paths.docs(), &up)
     {
         session.retell(&up, &body, None);
     }
@@ -689,10 +698,10 @@ pub(super) fn other_version_kept(
         .values()
         .find(|one| one.file == id)
         .map(|one| (one.folder, one.page_of, one.order.clone()));
-    let same_as_mine = tisty_core::docs::read(&session.paths.docs(), id)
-        .is_ok_and(|mine| tisty_core::docs::unchanged(&mine, &body));
+    let same_as_mine = tisty_core::api::documents::docs::read(&session.paths.docs(), id)
+        .is_ok_and(|mine| tisty_core::api::documents::docs::unchanged(&mine, &body));
     let body = match marked {
-        Some(said) => tisty_core::docs::marked(&body, said),
+        Some(said) => tisty_core::api::documents::docs::marked(&body, said),
         None => body,
     };
     let twin = match same_as_mine {
@@ -702,7 +711,7 @@ pub(super) fn other_version_kept(
     if let Some(twin) = twin {
         return Ok(twin);
     }
-    let made = tisty_core::docs::create_by(
+    let made = tisty_core::api::documents::docs::create_by(
         &session.paths.docs(),
         &session.writer(),
         &session.config.device_id,
@@ -758,7 +767,7 @@ fn kept_on_the_page(
     marked: Option<&str>,
 ) -> Answer<()> {
     let root = session.paths.docs();
-    let mine = tisty_core::docs::read(&root, id)
+    let mine = tisty_core::api::documents::docs::read(&root, id)
         .map_err(|e| blamed(channel::SYNC, "a task's page could not be read", e))?;
     let heading = marked
         .map(str::trim)
@@ -773,18 +782,18 @@ fn kept_on_the_page(
                     .unwrap_or_default()
             },
         );
-    let both = tisty_core::task_docs::kept_beside(&mine, theirs, &heading);
+    let both = task_docs::kept_beside(&mine, theirs, &heading);
     if both == mine {
         return Ok(());
     }
-    tisty_core::docs::write_by(&root, &session.writer(), id, &both)
+    tisty_core::api::documents::docs::write_by(&root, &session.writer(), id, &both)
         .map_err(|e| blamed(channel::SYNC, "the other version could not be kept", e))?;
     witness::note(
         channel::SYNC,
         "the other version was kept on the task's page",
         &[("at", Fact::Id(id.to_string()))],
     );
-    session.mind_body(id, &tisty_core::docs::settled(&both));
+    session.mind_body(id, &tisty_core::api::documents::docs::settled(&both));
     session.corpus.forget(id);
     let hand = signing(&session.state);
     session.retell(id, &both, hand);
@@ -793,7 +802,7 @@ fn kept_on_the_page(
 
 // Unsigned, as settling writes nothing new, yet another machine asks about a body no history answers for.
 fn told_as_settled(session: &mut Session, id: &str) {
-    if let Ok(body) = tisty_core::docs::read(&session.paths.docs(), id) {
+    if let Ok(body) = tisty_core::api::documents::docs::read(&session.paths.docs(), id) {
         session.retell(id, &body, None);
     }
 }
@@ -801,10 +810,10 @@ fn told_as_settled(session: &mut Session, id: &str) {
 fn twin_of(session: &Session, beside: Option<&crate::Placing>, body: &str) -> Option<String> {
     let (folder, page_of, _) = beside?;
     let docs = session.paths.docs();
-    let weighs = tisty_core::docs::settled(body).len() as u64;
+    let weighs = tisty_core::api::documents::docs::settled(body).len() as u64;
     // The size is read before any body, so a crowded folder costs one look per document.
     let alike = |file: &str| {
-        tisty_core::docs::resolve(&docs, file)
+        tisty_core::api::documents::docs::resolve(&docs, file)
             .ok()
             .and_then(|at| std::fs::metadata(at).ok())
             .is_some_and(|told| told.len() == weighs)
@@ -817,8 +826,8 @@ fn twin_of(session: &Session, beside: Option<&crate::Placing>, body: &str) -> Op
         .map(|one| one.file.clone())
         .filter(|file| alike(file))
         .find(|file| {
-            tisty_core::docs::read(&docs, file)
-                .is_ok_and(|kept| tisty_core::docs::unchanged(&kept, body))
+            tisty_core::api::documents::docs::read(&docs, file)
+                .is_ok_and(|kept| tisty_core::api::documents::docs::unchanged(&kept, body))
         })
 }
 
@@ -960,9 +969,9 @@ pub fn docs_catch_up(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Fi
         (held.paths.docs(), owing)
     };
 
-    let found: Vec<tisty_core::docs::Doc> = match owing.is_empty() {
+    let found: Vec<tisty_core::api::documents::docs::Doc> = match owing.is_empty() {
         true => Vec::new(),
-        false => tisty_core::docs::all(&root)
+        false => tisty_core::api::documents::docs::all(&root)
             .into_iter()
             .filter(|one| owing.contains(&one.id))
             .collect(),
@@ -971,10 +980,13 @@ pub fn docs_catch_up(session: tauri::State<'_, Mutex<Session>>) -> Answer<Vec<Fi
     for some in found.chunks(CATCHING_UP_AT_ONCE) {
         // Read the bodies before taking the session: five hundred files off a synced folder is a
         // second of disk, and nothing else can be asked of Tisty while the guard is held.
-        let read: Vec<(&tisty_core::docs::Doc, Option<tisty_core::event::Said>)> = some
+        let read: Vec<(
+            &tisty_core::api::documents::docs::Doc,
+            Option<tisty_core::event::Said>,
+        )> = some
             .iter()
             .map(|one| {
-                let said = tisty_core::docs::read(&root, &one.id)
+                let said = tisty_core::api::documents::docs::read(&root, &one.id)
                     .ok()
                     .map(|body| tisty_core::event::Said::of(&body));
                 (one, said)
@@ -1014,16 +1026,16 @@ pub fn docs(session: tauri::State<'_, Mutex<Session>>) -> Answer<Papers> {
     Ok(Papers {
         folders: hanging(&session.state, session.store.device(), None),
         docs: gathered(&session),
-        trashed: tisty_core::trash::picked(&session.state, jiff::Timestamp::now()).len(),
+        trashed: trash::picked(&session.state, jiff::Timestamp::now()).len(),
     })
 }
 
 fn gathered(session: &Session) -> Vec<Filed> {
-    let on_disk = tisty_core::docs::names(&session.paths.docs());
+    let on_disk = tisty_core::api::documents::docs::names(&session.paths.docs());
     let mut kept_in_order: Vec<&tisty_core::model::Kept> = session.state.papers().collect();
     kept_in_order.sort_by(|a, b| a.order.cmp(&b.order).then(a.id.cmp(&b.id)));
     let tongues = super::tongues::standing(&session.state);
-    let diaries = tisty_core::diary::books(&session.paths.docs(), &session.state);
+    let diaries = diary::books(&session.paths.docs(), &session.state);
     let apart = session.state.apart();
     let shelf = tisty_sharing::remembered(&session.state);
 
@@ -1067,7 +1079,7 @@ fn gathered(session: &Session) -> Vec<Filed> {
             lang: kept.lang.clone(),
             tongue: tongues.get(&kept.id).cloned(),
             tongue_apart: apart.contains(&kept.id),
-            diary: tisty_core::diary::within(&diaries, kept),
+            diary: diary::within(&diaries, kept),
             mothered: super::mothers::mothered(&session.state, kept),
         })
         .collect()
@@ -1100,17 +1112,17 @@ fn hanging(
 }
 
 pub fn one_step_back(session: &Session, id: &str) -> Option<String> {
-    let back = tisty_core::history::back(session.paths.data(), id)?;
-    let now = tisty_core::docs::read(&session.paths.docs(), id).ok()?;
-    if tisty_core::docs::unchanged(&now, &back.body) {
+    let back = history::back(session.paths.data(), id)?;
+    let now = tisty_core::api::documents::docs::read(&session.paths.docs(), id).ok()?;
+    if tisty_core::api::documents::docs::unchanged(&now, &back.body) {
         return None;
     }
-    let print = tisty_core::attach::printed(now.as_bytes());
+    let print = attach::printed(now.as_bytes());
     (back.left.as_deref() == Some(print.as_str())).then_some(back.body)
 }
 
 pub(crate) fn writable(state: &State, id: &str) -> Result<(), Refusal> {
-    if tisty_core::trash::holds_file(state, id) {
+    if trash::holds_file(state, id) {
         return Err(Refusal::of("inTrash"));
     }
     if state.shed.contains(id) && !state.docs.values().any(|one| one.file == id) {
@@ -1153,20 +1165,21 @@ pub fn doc_write(
 
 // Asked before the page's new heading is told, while the state still knows its old one.
 pub(crate) fn book_of(session: &Session, page: &str, title: &str) -> Option<String> {
-    tisty_core::docs::book_to_relabel(&session.state, page, title).map(|up| up.file.clone())
+    tisty_core::api::documents::docs::book_to_relabel(&session.state, page, title)
+        .map(|up| up.file.clone())
 }
 
 pub(crate) fn renaming(
-    alone: tisty_core::docs::Alone,
+    alone: tisty_core::api::documents::docs::Alone,
     book: &Option<String>,
-) -> Option<tisty_core::docs::Alone> {
+) -> Option<tisty_core::api::documents::docs::Alone> {
     book.is_some().then_some(alone)
 }
 
 // Left unminded on purpose: an editor holding the book's old body is then told it moved.
 pub(crate) fn named_anew(
     session: &mut Session,
-    door: &(impl tisty_core::docs::Door + ?Sized),
+    door: &(impl tisty_core::api::documents::docs::Door + ?Sized),
     book: Option<String>,
     page: &str,
     title: &str,
@@ -1174,7 +1187,8 @@ pub(crate) fn named_anew(
     let Some(up) = book else {
         return;
     };
-    if let Ok(Some(now)) = tisty_core::docs::relabel_page(door, &session.writer(), &up, page, title)
+    if let Ok(Some(now)) =
+        tisty_core::api::documents::docs::relabel_page(door, &session.writer(), &up, page, title)
     {
         session.corpus.forget(&up);
         let hand = signing(&session.state);
@@ -1210,7 +1224,7 @@ fn noted(session: &mut Session, file: &str, body: &str) {
     }
     let id = kept.id;
     let said = tisty_core::event::Said {
-        bytes: Some(tisty_core::docs::settled(body).len() as u64),
+        bytes: Some(tisty_core::api::documents::docs::settled(body).len() as u64),
         // Reading a document is not writing into it, whoever happens to be signing.
         by: None,
         ..told
@@ -1288,11 +1302,11 @@ fn tags_read_in(
     let read: Vec<_> = some
         .iter()
         .filter_map(|(id, file, was)| {
-            let at = tisty_core::docs::resolve(root, file).ok()?;
-            if tisty_core::holes::a_hole(&at) {
+            let at = tisty_core::api::documents::docs::resolve(root, file).ok()?;
+            if holes::a_hole(&at) {
                 return None;
             }
-            let body = tisty_core::docs::read(root, file).ok()?;
+            let body = tisty_core::api::documents::docs::read(root, file).ok()?;
             Some((*id, was, tisty_core::event::Said::of(&body).by(None)))
         })
         .collect();

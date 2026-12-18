@@ -68,7 +68,8 @@ pub fn hands(
         .filter(|one| !matches!(one.op, Op::DocGist { .. }))
     {
         let key = event.via.as_deref().map(|via| {
-            tisty_core::agent::client_id(via).map_or_else(|| via.to_lowercase(), str::to_string)
+            tisty_core::api::mcp::agent::client_id(via)
+                .map_or_else(|| via.to_lowercase(), str::to_string)
         });
         let told = tally.entry(key).or_default();
         if matches!(event.op, Op::TaskAdd { .. } | Op::DocAdd { .. }) {
@@ -95,7 +96,7 @@ pub fn hands(
             Assistant {
                 named: via
                     .as_deref()
-                    .map(tisty_core::agent::client_named)
+                    .map(tisty_core::api::mcp::agent::client_named)
                     .unwrap_or_default(),
                 wired: via.as_deref().and_then(|id| wired.get(id).copied()),
                 filed,
@@ -185,10 +186,10 @@ pub fn agent_turn(session: tauri::State<'_, Mutex<Session>>, on: bool) -> Answer
         // Kept before the turn, so a choice that could not be written never leaves the door to reopen on its own.
         session.keep(|c| c.door_chosen = Some(on))?;
         if on {
-            tisty_core::agent::register(&paths)
+            tisty_core::api::mcp::agent::register(&paths)
                 .map_err(|e| blamed(channel::STORE, "the agent could not be registered", e))?;
         } else {
-            tisty_core::agent::retire(&paths)
+            tisty_core::api::mcp::agent::retire(&paths)
                 .map_err(|e| blamed(channel::STORE, "the agent could not be retired", e))?;
         }
         session.config = Config::load(&session.paths.config_file())
@@ -204,7 +205,7 @@ pub fn agent_turn(session: tauri::State<'_, Mutex<Session>>, on: bool) -> Answer
 }
 
 pub fn opened_by_default(session: &mut Session) {
-    match tisty_core::agent::open_by_default(&session.paths) {
+    match tisty_core::api::mcp::agent::open_by_default(&session.paths) {
         Ok(Some(_)) => {
             if let Ok(Some(now)) = Config::load(&session.paths.config_file()) {
                 session.config = now;

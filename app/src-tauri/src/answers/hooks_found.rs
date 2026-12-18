@@ -2,12 +2,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use tisty_core::agents::{self, Card, Event, Tools, Trigger};
-use tisty_core::hook_table::ALL;
+use tisty_core::api::mcp::hook_table::ALL;
 
 use crate::wiring::found_hooks::{self, Entry, UNTIMED, Unfit};
 use crate::wiring::hooks::Kind;
 use crate::wiring::places::Place;
 use crate::{Answer, Refusal, Session, held, wiring};
+use tisty_core::api::documents::attach;
+use tisty_core::api::documents::docs;
+use tisty_core::api::mcp::agent;
 
 const SCRIPT_AT_MOST: u64 = 1024 * 1024;
 const KEY_CHARS: usize = 16;
@@ -129,7 +132,7 @@ fn script(path: &Path, home: &Path, taken: &[String]) -> Result<Script, &'static
         return Err("tooBig");
     }
     let bytes = std::fs::read(&at).map_err(|_| "missing")?;
-    if tisty_core::agent::secret_in(&bytes).is_some() {
+    if agent::secret_in(&bytes).is_some() {
         return Err("secret");
     }
     let text = String::from_utf8(bytes).map_err(|_| "notText")?;
@@ -179,7 +182,7 @@ pub(super) fn beside(text: &str) -> bool {
 }
 
 fn key_of(said: &str) -> String {
-    let print = tisty_core::attach::printed(said.as_bytes());
+    let print = attach::printed(said.as_bytes());
     print.get(..KEY_CHARS).unwrap_or(&print).to_string()
 }
 
@@ -286,7 +289,7 @@ fn found(place: &Place, taken: &[String]) -> Vec<FoundHook> {
     all
 }
 
-fn brought(session: &mut Session, place: &Place, key: &str) -> Answer<tisty_core::docs::Doc> {
+fn brought(session: &mut Session, place: &Place, key: &str) -> Answer<docs::Doc> {
     let one = found(place, &hook_names(session))
         .into_iter()
         .find(|one| one.key == key)
@@ -351,7 +354,7 @@ fn remembered(session: &Session, file: &str, found: &Script, one: &FoundHook) {
         file,
         agents::Brought {
             script: found.path.display().to_string(),
-            script_print: tisty_core::attach::printed(found.text.as_bytes()),
+            script_print: attach::printed(found.text.as_bytes()),
             from,
         },
     );
@@ -370,7 +373,7 @@ pub fn agent_hooks_found(session: tauri::State<'_, Mutex<Session>>) -> Vec<Found
 pub fn agent_hook_bring(
     session: tauri::State<'_, Mutex<Session>>,
     key: String,
-) -> Answer<tisty_core::docs::Doc> {
+) -> Answer<docs::Doc> {
     let place = wiring::hooks_place(None).map_err(super::wired::stuck)?;
     brought(&mut held(&session), &place, &key)
 }

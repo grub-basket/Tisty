@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Current, FileStamp};
+use tisty_core::api::documents::attach;
 
 /// Enough for every heavy file a shared folder holds, and a ceiling so a store that churns
 /// through them cannot grow this without end.
@@ -85,7 +86,7 @@ pub fn vouching_kept(asked: String, said: String) {
 /// The whole digest the log wrote down is what answers for a file when there is one; the name's
 /// few bits are all that is left for one no machine ever brought home.
 pub fn vouches(at: &std::path::Path, reference: &str, avowed: Option<&str>) -> Option<bool> {
-    let Some(leaf) = tisty_core::attach::leaf_of(reference) else {
+    let Some(leaf) = attach::leaf_of(reference) else {
         return Some(false);
     };
     let told = std::fs::metadata(at).ok()?;
@@ -102,12 +103,12 @@ pub fn vouches(at: &std::path::Path, reference: &str, avowed: Option<&str>) -> O
         None => {
             // Not while the lock is held: reading the file takes seconds, and every other window
             // command that touches an attachment would wait behind it.
-            let (sha256, _) = tisty_core::attach::hashed(at).ok()?;
+            let (sha256, _) = attach::hashed(at).ok()?;
             vouching_kept(asked, sha256.clone());
             sha256
         }
     };
-    Some(tisty_core::attach::vouched(leaf, &sha256) && avowed.is_none_or(|avowed| avowed == sha256))
+    Some(attach::vouched(leaf, &sha256) && avowed.is_none_or(|avowed| avowed == sha256))
 }
 
 pub(crate) fn nanos(when: std::io::Result<std::time::SystemTime>) -> u128 {

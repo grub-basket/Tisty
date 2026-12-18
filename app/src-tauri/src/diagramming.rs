@@ -7,6 +7,7 @@ use crate::answers::papers::{unwritten, writable};
 use crate::to_window::ToWindow;
 use crate::viewing::{self, Paper, Shown, Views};
 use crate::{Answer, Refusal, Session, held, signing};
+use tisty_core::api::documents::docs;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Drawn {
@@ -71,7 +72,7 @@ pub fn diagram_save(
         writable(&session.state, &file)?;
         let mut place = None;
         let mut before = String::new();
-        let body = tisty_core::docs::amend(&alone, &session.writer(), &file, |was| {
+        let body = docs::amend(&alone, &session.writer(), &file, |was| {
             before = was.to_string();
             diagrams::redrawn(was, drawn.place, &drawn.was, &now).map(|(body, now_at)| {
                 place = Some(now_at);
@@ -153,7 +154,7 @@ pub fn diagrams_everywhere(session: tauri::State<'_, Mutex<Session>>) -> Answer<
     Ok(papers
         .into_iter()
         .flat_map(|(file, title)| {
-            let body = tisty_core::docs::read(&root, &file).unwrap_or_default();
+            let body = docs::read(&root, &file).unwrap_or_default();
             found_in(&file, &title, &body)
         })
         .collect())

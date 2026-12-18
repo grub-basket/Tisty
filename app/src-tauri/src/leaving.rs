@@ -10,7 +10,9 @@ use crate::platform::{Current, Vault};
 use crate::reaching::Reaching;
 use crate::{Answer, Refusal, Session};
 
-use tisty_core::moved::OWED;
+use tisty_core::api::syncing::backup;
+use tisty_core::api::syncing::moved;
+use tisty_core::api::syncing::moved::OWED;
 
 const TOLD_AGAIN: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
@@ -32,7 +34,7 @@ pub fn same_place(was: &Sync, now: &Sync) -> bool {
 }
 
 pub fn backed_up(paths: &Paths) -> Answer<PathBuf> {
-    tisty_core::backup::before_a_change(paths, jiff::Timestamp::now()).map_err(|e| {
+    backup::before_a_change(paths, jiff::Timestamp::now()).map_err(|e| {
         witness::error(
             channel::BACKUP,
             "the way of syncing was left as it was, because tasks and documents could not be kept first",
@@ -94,14 +96,14 @@ pub fn word_for(
     chosen: &Sync,
 ) -> Option<String> {
     let key = tisty_core::signing::mine(paths, &config.device_id)?;
-    Some(tisty_core::moved::said(
+    Some(moved::said(
         &key,
-        tisty_core::moved::Leaving {
+        moved::Leaving {
             by: &config.device_id,
             to: &where_to(chosen),
             at: jiff::Timestamp::now().as_second().unsigned_abs(),
-            store: &tisty_core::moved::store_of(paths.data()),
-            place: &tisty_core::moved::place_of(left),
+            store: &moved::store_of(paths.data()),
+            place: &moved::place_of(left),
         },
     ))
 }

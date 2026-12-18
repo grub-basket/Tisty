@@ -1,9 +1,12 @@
 use std::sync::Mutex;
 
 use tisty_core::Task;
-use tisty_core::view::Scope;
+use tisty_core::api::tasks::view::Scope;
 
 use crate::{Answer, Session, answers, held, summing, today};
+use tisty_core::api::documents::docs;
+use tisty_core::api::tasks::pace;
+use tisty_core::api::tasks::standing;
 
 #[tauri::command(async)]
 pub fn search(
@@ -53,16 +56,16 @@ fn sought(session: &mut Session, query: &str, scope: Option<&str>) -> Found {
         .map(|one| (one.file.clone(), session.state.held_away(one)))
         .collect();
     let root = session.paths.docs();
-    let found = tisty_core::search::search(
+    let found = tisty_core::api::links::search::search(
         &session.state,
-        &mut tisty_core::search::Walked {
+        &mut tisty_core::api::links::search::Walked {
             root: &root,
             corpus: &mut session.corpus,
         },
-        &tisty_core::search::Asked {
+        &tisty_core::api::links::search::Asked {
             query,
             scope,
-            order: tisty_core::search::Order::Window,
+            order: tisty_core::api::links::search::Order::Window,
             papers_most: PAPERS_MOST,
             task_readable: &|_| true,
             doc_readable: &|id| listed.contains_key(id),
@@ -78,7 +81,7 @@ fn sought(session: &mut Session, query: &str, scope: Option<&str>) -> Found {
             archived: listed.get(&one.id).copied().unwrap_or(false),
             id: one.id,
             title: one.title,
-            line: tisty_core::docs::cut_around(one.line, &terms, tisty_core::docs::SAID_AT_MOST),
+            line: docs::cut_around(one.line, &terms, docs::SAID_AT_MOST),
         })
         .collect();
     let wholes = answers::parts::wholes(&session.state);
@@ -110,8 +113,8 @@ pub struct Found {
     papers: Vec<Paper>,
     total: usize,
     wholes: std::collections::BTreeMap<String, answers::parts::Whole>,
-    standings: std::collections::BTreeMap<String, tisty_core::standing::Standing>,
-    paces: std::collections::BTreeMap<String, tisty_core::pace::Paced>,
+    standings: std::collections::BTreeMap<String, standing::Standing>,
+    paces: std::collections::BTreeMap<String, pace::Paced>,
     held_up: std::collections::BTreeMap<String, bool>,
 }
 

@@ -8,6 +8,7 @@ use crate::diagramming::brought;
 use crate::to_window::ToWindow;
 use crate::viewing::{self, Paper, Shown, Views};
 use crate::{Answer, Refusal, Session, held, signing};
+use tisty_core::api::documents::docs;
 
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
@@ -104,7 +105,7 @@ pub fn piece_save(
         writable(&session.state, &file)?;
         let mut written = Err(Unwritten::Moved);
         let mut before = String::new();
-        let body = tisty_core::docs::amend(&alone, &session.writer(), &file, |was| {
+        let body = docs::amend(&alone, &session.writer(), &file, |was| {
             before = was.to_string();
             written = diagrams::redrawn_in(was, kind, place, &source, &now);
             written.as_ref().ok().map(|(body, _)| body.clone())

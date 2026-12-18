@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use tisty_core::relay::Computer;
-use tisty_core::relay::record::{self, Recent, Upstream};
+use tisty_core::api::tasks::relay::Computer;
+use tisty_core::api::tasks::relay::record::{self, Recent, Upstream};
 
 use crate::{Answer, Session, held};
 

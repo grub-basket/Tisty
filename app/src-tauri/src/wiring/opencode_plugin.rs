@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use serde_json::{Map, Value};
-use tisty_core::hook_table::{self, BEFORE, SHELL, SKILL, START, STOP, TOOL};
+use tisty_core::api::mcp::hook_table::{self, BEFORE, SHELL, SKILL, START, STOP, TOOL};
 
 use super::files::{self, Read};
 use super::hooks::{Hooks, Stray};
