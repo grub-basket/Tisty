@@ -7,7 +7,7 @@ import { stamped } from "../format";
 import type { KnownAgents } from "../knownAgents";
 import { fill, t } from "../locales";
 import { saidPlainly } from "../refusal";
-import { type Shelf, settingAt } from "../settingsRows";
+import { type Shelf, settingAt, shelfOffered } from "../settingsRows";
 import AgentsMending from "./AgentsMending";
 import AgentsRelay from "./AgentsRelay";
 import AgentsSettings from "./AgentsSettings";
@@ -50,13 +50,15 @@ export function useAgentsLook(known: KnownAgents, shown: boolean, fail: (word?: 
 const SHELF_PANEL = "agents-shelf";
 const shelfTab = (shelf: Shelf) => `agents-tab-${shelf}`;
 
-const SHELVES: [Shelf, Parameters<typeof t>[0]][] = [
-  ["door", "agentsTabDoor"],
-  ["wired", "agentsTabWired"],
-  ["folder", "agentsTabFolder"],
-  ["credit", "agentsTabCredit"],
-  ["can", "agentsTabCan"],
-];
+const SHELVES: [Shelf, Parameters<typeof t>[0]][] = (
+  [
+    ["door", "agentsTabDoor"],
+    ["wired", "agentsTabWired"],
+    ["folder", "agentsTabFolder"],
+    ["credit", "agentsTabCredit"],
+    ["can", "agentsTabCan"],
+  ] satisfies [Shelf, Parameters<typeof t>[0]][]
+).filter(([key]) => shelfOffered(key));
 
 const SHELF_KEYS = SHELVES.map(([key]) => key);
 
@@ -65,7 +67,9 @@ export default function Agents({
   sentAt,
   ...props
 }: Props & { sent?: Shelf; sentAt?: number }) {
-  const [picked, setPicked] = useState<Shelf | undefined>(sent);
+  const [picked, setPicked] = useState<Shelf | undefined>(
+    sent && shelfOffered(sent) ? sent : undefined,
+  );
   const [entered, setEntered] = useState<Shelf>();
   const [pressed, setPressed] = useState(false);
   const pick = (one: Shelf) => {
@@ -73,7 +77,7 @@ export default function Agents({
     setPressed(one === "wired");
   };
   useEffect(() => {
-    if (sent) setPicked(sent);
+    if (sent && shelfOffered(sent)) setPicked(sent);
   }, [sent, sentAt]);
   const open = props.known.agent?.on;
   useEffect(() => {

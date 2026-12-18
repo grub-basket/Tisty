@@ -6,7 +6,15 @@ import { heard, toldAside } from "../coming";
 import { credit } from "../crediting";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
 import { adopt, fill, perCount, t } from "../locales";
-import { ROW_IDS, ROWS, type Row, type RowId, type Shelf } from "../settingsRows";
+import {
+  offered,
+  ROW_IDS,
+  ROWS,
+  type Row,
+  type RowId,
+  type Shelf,
+  shelfOffered,
+} from "../settingsRows";
 import { useTongue } from "../speaking";
 import About from "../ui/About";
 import Choosing from "../ui/Choosing";
@@ -3678,13 +3686,15 @@ describe("letting an assistant file work here", () => {
       within(shelves)
         .getAllByRole("tab")
         .map((one) => one.textContent),
-    ).toEqual([
-      "Door",
-      "Connected",
-      "Agents folder",
-      "How its signature looks",
-      "What it can and cannot do",
-    ]);
+    ).toEqual(
+      [
+        "Door",
+        "Connected",
+        shelfOffered("folder") ? "Agents folder" : "",
+        "How its signature looks",
+        "What it can and cannot do",
+      ].filter(Boolean),
+    );
     expect(within(shelves).getByRole("tab", { name: "Door" }).getAttribute("aria-selected")).toBe(
       "true",
     );
@@ -3892,6 +3902,7 @@ describe("the settings search index", () => {
     ["credit", /^how its signature looks$/i],
     ["can", /^what it can and cannot do$/i],
   ] as const;
+  const DRAWN_SHELVES = SHELVES.filter(([shelf]) => shelfOffered(shelf));
   const PAGES: Tab[] = [
     "window",
     "notices",
@@ -3943,7 +3954,7 @@ describe("the settings search index", () => {
       await settle();
       if (tab !== "agents") seen.push(...drawn(tab));
       else
-        for (const [shelf, name] of SHELVES) {
+        for (const [shelf, name] of DRAWN_SHELVES) {
           await userEvent.click(screen.getByRole("tab", { name }));
           await settle();
           seen.push(...drawn(tab, shelf));
@@ -3962,7 +3973,9 @@ describe("the settings search index", () => {
     const clouded = await visit(["storage"]);
 
     const seen = new Set([...alone, ...synced, ...clouded, ...DRAWN_BY_THEIR_OWN_TESTS]);
-    const unseen = ROW_IDS.filter((id) => ROWS[id].page !== "about" && !seen.has(id));
+    const unseen = ROW_IDS.filter(
+      (id) => offered(id) && ROWS[id].page !== "about" && !seen.has(id),
+    );
     expect(unseen).toEqual([]);
   });
 
