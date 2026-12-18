@@ -23,6 +23,7 @@ mod each;
 mod ended;
 mod filed_said;
 mod gists;
+mod guards;
 mod guide;
 mod handed;
 mod handing;
@@ -119,7 +120,7 @@ use std::process::ExitCode;
 
 use serde_json::{Value, json};
 use tisty_core::{
-    Op, Paths, State, Store, Task,
+    Op, Paths, Pen, State, Store, Task,
     model::FOLDER_NAME_AT_MOST,
     order,
     witness::{self, Fact},
@@ -444,10 +445,9 @@ fn written_or_read(
     args: Value,
     taken: Option<&Takes>,
 ) -> Result<Value, Refused> {
-    if let Some(proposed) = agents_kept::proposed_or_left(paths, name, &args)? {
-        return Ok(proposed);
+    if let Some(said) = guards::ruled(paths, name, &args)? {
+        return Ok(said);
     }
-    diary::left_alone(paths, name, &args)?;
     match papers::task_pages::page_written(name, &args) {
         Some(file) => {
             let bears =
@@ -616,7 +616,7 @@ fn retold(state: &State, store: &mut Store, doc: &str, body: &str) -> Result<(),
     if told.is_empty() {
         return Ok(());
     }
-    store.append_batch(told).map(|_| ()).map_err(hitch)
+    store.write_batch(told).map(|_| ()).map_err(hitch)
 }
 
 fn moved(task: &Task) -> Refused {

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use tisty_core::Pen;
 
 use serde_json::{Map, Value, json};
 use tisty_core::model::{DocId, Kept};
@@ -153,7 +154,7 @@ pub(in crate::mcp) fn translation_written(
         return Ok(written);
     };
     // Already written, so a join that fails says so rather than inviting a second copy.
-    if let Err(why) = store.append_batch(state.joining(kept.id, up.id)) {
+    if let Err(why) = store.write_batch(state.joining(kept.id, up.id)) {
         return Err(Refused::Tool(format!(
             "{} was written, but it could not be joined to {} ({why}). Join it with `doc_organize` (`action: \"link_translation\"`); do not write it again.",
             doc_named(&state, &file),
@@ -180,7 +181,7 @@ pub(in crate::mcp) fn tongue_doc(paths: &Paths, args: &Value) -> Result<Value, R
     let Some(of) = text(args, "of") else {
         let ops = state.parting(kept.id);
         if !ops.is_empty() {
-            store.append_batch(ops).map_err(hitch)?;
+            store.write_batch(ops).map_err(hitch)?;
         }
         return Ok(told(
             format!(
@@ -237,7 +238,7 @@ pub(in crate::mcp) fn tongue_doc(paths: &Paths, args: &Value) -> Result<Value, R
     }
     let ops = state.joining(kept.id, up.id);
     if !ops.is_empty() {
-        store.append_batch(ops).map_err(hitch)?;
+        store.write_batch(ops).map_err(hitch)?;
     }
     Ok(told(
         format!(

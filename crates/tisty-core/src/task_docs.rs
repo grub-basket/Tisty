@@ -1,3 +1,4 @@
+use crate::Pen;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -449,7 +450,7 @@ fn written_on(
                 Op::DocAdd { d, .. } => d.file.clone(),
                 _ => return Ok(()),
             };
-            store.append(op)?;
+            store.write_one(op)?;
             state = State::replay(&store.read_all()?);
             (file, created)
         }
@@ -477,7 +478,7 @@ fn written_on(
         }
     }
     if !told.is_empty() {
-        store.append_batch(told)?;
+        store.write_batch(told)?;
     }
     Ok(())
 }

@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::model::{Kept, TaskId};
 use tisty_core::{Op, Paths, State, Store};
 
@@ -132,7 +133,7 @@ pub(super) fn compacted(
         None => Some(tisty_core::attach::printed(was.as_bytes())),
     };
     // The body is already rewritten, so a mark that fails to land must not read as a write that did not happen.
-    if let Err(e) = store.append(Op::DocCompacted { id, print, before }) {
+    if let Err(e) = store.write_one(Op::DocCompacted { id, print, before }) {
         tisty_core::witness::warn(
             tisty_core::witness::channel::DOOR,
             "a compaction was written but its mark could not be kept",
@@ -377,7 +378,7 @@ pub(in crate::mcp) fn released(
 ) -> Result<(), Refused> {
     if kept.compacted.is_some() && flag(args, "keep_compaction") {
         return store
-            .append(Op::DocUncompacted { id: kept.id })
+            .write_one(Op::DocUncompacted { id: kept.id })
             .map(|_| ())
             .map_err(hitch);
     }

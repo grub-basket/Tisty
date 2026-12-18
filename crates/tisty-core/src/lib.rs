@@ -1,3 +1,6 @@
+// Every write outside the store itself goes through `Pen`; tests keep the store's own calls.
+#![cfg_attr(not(test), deny(clippy::disallowed_methods))]
+
 pub mod address;
 pub mod agent;
 pub mod agents;
@@ -70,6 +73,7 @@ pub mod parcel;
 pub mod parting;
 mod parts;
 pub mod paths;
+pub mod pen;
 pub mod person;
 pub mod places;
 pub mod record_link;
@@ -126,6 +130,7 @@ pub use model::{
 
 pub use door::AGENTS_WIDER_FROM;
 pub use paths::Paths;
+pub use pen::Pen;
 pub use refs::Ref;
 pub use state::State;
 pub use store::Store;

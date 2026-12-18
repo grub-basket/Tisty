@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::event::{Op, TaskMove};
 use tisty_core::model::{ListId, Task, TaskId};
 use tisty_core::{Paths, State};
@@ -85,7 +86,7 @@ pub(super) fn move_task(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         ));
     }
     let written = store
-        .append_batch_unless(vec![Op::TaskMove { id, d: d.clone() }], |events| {
+        .write_unless(vec![Op::TaskMove { id, d: d.clone() }], |events| {
             let held = State::replay(events);
             let next_gone = d.part_of.flatten().is_some_and(|up| {
                 held.tasks

@@ -1,3 +1,6 @@
+// Every write goes through `tisty_core::Pen`; tests keep the store's own calls.
+#![cfg_attr(not(test), deny(clippy::disallowed_methods))]
+
 use std::sync::Mutex;
 
 mod admitting;

@@ -1,3 +1,4 @@
+use crate::Pen;
 use crate::closing::{THIS_TIME, held, said_in, summed, this_time};
 use crate::event::{LogAdd, Op};
 use crate::model::TaskId;
@@ -85,7 +86,7 @@ pub fn round_cleared(paths: &Paths, store: &mut Store, state: &State, id: TaskId
     }
     let ops = left_behind(state, id, &once);
     if !ops.is_empty()
-        && let Err(e) = store.append_batch(ops)
+        && let Err(e) = store.write_batch(ops)
     {
         crate::witness::warn(
             crate::witness::channel::STORE,

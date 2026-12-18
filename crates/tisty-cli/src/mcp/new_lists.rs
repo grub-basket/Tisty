@@ -1,4 +1,5 @@
 use serde_json::Value;
+use tisty_core::Pen;
 use tisty_core::event::{ListAdd, Op};
 use tisty_core::{Paths, State};
 use ulid::Ulid;
@@ -60,7 +61,7 @@ pub(super) fn made_if_asked(paths: &Paths, args: &Value) -> Result<Option<String
     }
     not_alike(&state, &name)?;
     store
-        .append(Op::ListAdd {
+        .write_one(Op::ListAdd {
             id: Ulid::generate(),
             d: ListAdd {
                 name: name.clone(),

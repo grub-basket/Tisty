@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
+use tisty_core::Pen;
 use tisty_core::State;
 use tisty_core::event::{Mark, Op, Restage, StepDrop, StepRef};
 use tisty_core::model::{RecordId, RecordStage, StepId, Task, TaskId};
@@ -421,7 +422,7 @@ fn written(
 ) -> Result<(), Refused> {
     let id: TaskId = task.id;
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             State::replay(events)
                 .tasks
                 .get(&id)

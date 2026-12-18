@@ -13,6 +13,8 @@ unsafe_code = "deny"
 [lints.clippy]
 all = { level = "deny", priority = -1 }
 too_many_lines = "deny"
+# Denied in its own code by an attribute at the crate root: only tests write the store directly.
+disallowed_methods = "allow"
 
 [lib]
 name = "tisty_mobile_lib"

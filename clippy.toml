@@ -1,1 +1,12 @@
 too-many-lines-threshold = 250
+
+# The window, the MCP and the phone write the log through `tisty_core::Pen` alone. Allowed in the
+# workspace and denied only in those crates' own code, so tests keep writing as they always did.
+disallowed-methods = [
+    { path = "tisty_core::store::Store::append", reason = "write through tisty_core::Pen" },
+    { path = "tisty_core::store::Store::append_batch", reason = "write through tisty_core::Pen" },
+    { path = "tisty_core::store::Store::append_batch_marked", reason = "write through tisty_core::Pen" },
+    { path = "tisty_core::store::Store::append_batch_tagged", reason = "write through tisty_core::Pen" },
+    { path = "tisty_core::store::Store::append_batch_unless", reason = "write through tisty_core::Pen" },
+    { path = "tisty_core::store::Store::append_event", reason = "write through tisty_core::Pen" },
+]

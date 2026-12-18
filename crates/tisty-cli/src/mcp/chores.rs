@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
+use tisty_core::Pen;
 
 use tisty_core::capture::{Draft, Rejected};
 use tisty_core::event::{Body, LogAdd, Op, StepAdd, StepRef, TaskPatch};
@@ -295,7 +296,7 @@ pub(super) fn proposed(
     let taken = source.clone();
     // Checked again under the lock: two agents reading one thread must not both get through.
     let written = store
-        .append_batch_unless(ops, move |events| {
+        .write_unless(ops, move |events| {
             if taken.is_none() && sourced.is_empty() {
                 return false;
             }
@@ -679,7 +680,7 @@ pub(super) fn remind(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     }
     all.sort_by_key(|one| one.at);
     store
-        .append(Op::TaskUpdate {
+        .write_one(Op::TaskUpdate {
             id,
             d: TaskPatch {
                 reminders: Some(all.clone()),
@@ -714,7 +715,7 @@ pub(super) fn describe(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     }
     let had = task.description.clone();
     let written = store
-        .append_batch_unless(
+        .write_unless(
             vec![Op::TaskDescribe {
                 id,
                 d: Body {
@@ -772,7 +773,7 @@ pub(super) fn plan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         order = order::after(&order);
     }
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             let held = State::replay(events);
             held.tasks
                 .get(&id)
@@ -816,7 +817,7 @@ pub(super) fn tick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             .collect();
         // Judged again under the lock: a step the person ticked meanwhile is not ticked twice.
         let written = store
-            .append_batch_unless(ops, |events| {
+            .write_unless(ops, |events| {
                 let held = State::replay(events);
                 held.tasks.get(&id).is_none_or(|now| {
                     !still_in_sight(now)
@@ -936,7 +937,7 @@ pub(super) fn untick(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             })
             .collect();
         let written = store
-            .append_batch_unless(ops, |events| {
+            .write_unless(ops, |events| {
                 let held = State::replay(events);
                 held.tasks.get(&id).is_none_or(|now| {
                     !still_in_sight(now)
@@ -1016,7 +1017,7 @@ pub(super) fn note(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             d: tisty_core::event::Mark::new(noted, true),
         });
     }
-    store.append_batch(ops).map_err(hitch)?;
+    store.write_batch(ops).map_err(hitch)?;
     let mut kept = json!({ "id": id.to_string(), "title": task.title, "note": noted.to_string() });
     if important {
         kept["important"] = json!(true);
@@ -1382,7 +1383,7 @@ fn worded(
         .map(|step| op(StepRef { step: *step }))
         .collect();
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             State::replay(events)
                 .tasks
                 .get(&id)

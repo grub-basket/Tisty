@@ -1,4 +1,5 @@
 use serde_json::Value;
+use tisty_core::Pen;
 use tisty_core::history::RestorePoint;
 use tisty_core::model::TaskId;
 use tisty_core::{Op, Paths, State, Store};
@@ -221,7 +222,7 @@ fn settled(paths: &Paths, id: TaskId, page: &PageWrite) -> Result<String, Refuse
     }
     let asked = ops.clone();
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             let held = State::replay(events);
             held.tasks
                 .get(&id)
@@ -310,7 +311,7 @@ fn step_written(
         return Ok(String::new());
     };
     let written = store
-        .append_batch_unless(vec![op], |events| {
+        .write_unless(vec![op], |events| {
             State::replay(events)
                 .tasks
                 .get(&id)

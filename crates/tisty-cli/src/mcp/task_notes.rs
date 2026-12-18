@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::model::{Task, TaskId};
 use tisty_core::{Paths, State, Store};
 
@@ -144,7 +145,7 @@ pub(super) fn noted_on_page(
     let noted = ulid::Ulid::generate();
     let d = tisty_core::event::LogAdd::new(noted, body.trim()).in_zone(zone);
     store
-        .append(tisty_core::Op::TaskLog { id, d })
+        .write_one(tisty_core::Op::TaskLog { id, d })
         .map_err(hitch)?;
     Ok(told(
         format!(

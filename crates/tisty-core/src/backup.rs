@@ -1,3 +1,4 @@
+use crate::Pen;
 use std::io::{Read, Seek};
 use std::path::{Component, Path, PathBuf};
 
@@ -427,7 +428,7 @@ fn said_goodbye(paths: &Paths, was: &crate::DeviceId, now: &crate::DeviceId) {
     }
     let told = crate::Store::open(paths.store(), now.clone())
         .map(|store| store.signing_with(crate::signing::mine(paths, now)))
-        .and_then(|mut store| store.append(crate::Op::DeviceRemove { d: was.clone() }));
+        .and_then(|mut store| store.write_one(crate::Op::DeviceRemove { d: was.clone() }));
     if let Err(e) = told {
         witness::warn(
             channel::BACKUP,

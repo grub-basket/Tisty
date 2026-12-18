@@ -1,3 +1,4 @@
+use tisty_core::Pen;
 use tisty_core::witness::{self, Fact, channel};
 use tisty_core::{Config, Event, Op, Paths, State, Store};
 
@@ -1126,7 +1127,7 @@ impl Session {
 
     pub fn commit(&mut self, op: Op) -> tisty_core::Result<()> {
         self.behind |= self.stale();
-        let event = self.store.append(op)?;
+        let event = self.store.write_one(op)?;
         self.writes += 1;
         self.stepped();
         std::sync::Arc::make_mut(&mut self.state).apply(&event);
@@ -1138,7 +1139,7 @@ impl Session {
 
     pub fn commit_all(&mut self, ops: Vec<Op>) -> tisty_core::Result<()> {
         self.behind |= self.stale();
-        let events = self.store.append_batch(ops)?;
+        let events = self.store.write_batch(ops)?;
         self.writes += 1;
         self.stepped();
         let state = std::sync::Arc::make_mut(&mut self.state);

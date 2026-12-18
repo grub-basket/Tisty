@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::model::{FLAG_REASONS, Kept, TaskId, reason_points_elsewhere};
 use tisty_core::{Op, State};
 
@@ -96,7 +97,7 @@ pub(in crate::mcp) fn flag_doc(paths: &tisty_core::Paths, args: &Value) -> Resul
         })
         .collect();
     if !ops.is_empty() {
-        store.append_batch(ops).map_err(hitch)?;
+        store.write_batch(ops).map_err(hitch)?;
     }
 
     let marked: Vec<String> = marking

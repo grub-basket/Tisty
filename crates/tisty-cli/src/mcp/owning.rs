@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::event::{Handing, LogAdd, Op, Resolve};
 use tisty_core::model::Task;
 use tisty_core::{Paths, State};
@@ -103,7 +104,7 @@ fn hand_over(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         },
     ];
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             let held = State::replay(events);
             held.tasks
                 .get(&id)
@@ -170,7 +171,7 @@ fn ask_to_take(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         },
     ];
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             let held = State::replay(events);
             held.tasks
                 .get(&id)
@@ -270,7 +271,7 @@ pub(super) fn withdraw(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     }
     ops.push(Op::TaskUnresolve { id });
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             let held = State::replay(events);
             held.tasks.get(&id).is_none_or(|now| {
                 !now.is_open() || now.resolved.as_ref().is_none_or(|w| !own_word(w, &me))

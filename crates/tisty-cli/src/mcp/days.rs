@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
+use tisty_core::Pen;
 use tisty_core::State;
 use tisty_core::event::{Op, TaskPatch};
 use tisty_core::model::DateSpec;
@@ -74,7 +75,7 @@ pub(super) fn reschedule(paths: &Paths, args: &Value) -> Result<Value, Refused> 
     let (had_on, had_owed) = (day_of(&task.date), day_of(&task.deadline));
     // Judged again under the lock: the person may have moved a day since it was read.
     let written = store
-        .append_batch_unless(vec![Op::TaskUpdate { id, d: patch }], |events| {
+        .write_unless(vec![Op::TaskUpdate { id, d: patch }], |events| {
             let held = State::replay(events);
             held.tasks.get(&id).is_none_or(|now| {
                 !still_in_sight(now)

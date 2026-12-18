@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::State;
 use tisty_core::model::DocId;
 
@@ -207,7 +208,7 @@ pub(in crate::mcp) fn page_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
         })
         .collect();
     let stayed = left_named(paths, &state, &moving, up);
-    store.append_batch(doing).map_err(hitch)?;
+    store.write_batch(doing).map_err(hitch)?;
     let put = what_was_put(paths, &state, &beside, up, &many, &moving)?;
 
     let over = match stayed.is_empty() {

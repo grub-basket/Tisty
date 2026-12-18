@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::agents::{self, Card, Making, Undrafted};
 use tisty_core::event::{DeviceId, Draft, DraftFile, DraftHook, DraftMade, Op};
 use tisty_core::{Paths, State};
@@ -63,7 +64,7 @@ pub(super) fn drafted(paths: &Paths, state: &State, args: &Value) -> Result<Valu
             taken: false,
         };
         store
-            .append(Op::AgentDraft {
+            .write_one(Op::AgentDraft {
                 id: *id,
                 d: settled,
             })
@@ -75,7 +76,7 @@ pub(super) fn drafted(paths: &Paths, state: &State, args: &Value) -> Result<Valu
         settles: None,
         taken: false,
     };
-    store.append(Op::AgentDraft { id, d }).map_err(hitch)?;
+    store.write_one(Op::AgentDraft { id, d }).map_err(hitch)?;
     Ok(answered(&made, &print, Some(id), alike.is_some()))
 }
 

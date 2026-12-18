@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::event::{Op, StepAdd, StepReorder};
 use tisty_core::model::{Step, StepId, Task, TaskId};
 use tisty_core::{Paths, State, order};
@@ -107,7 +108,7 @@ pub(super) fn plan_beside(paths: &Paths, args: &Value) -> Result<Option<Value>, 
         })
         .collect();
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             let held = State::replay(events);
             held.tasks.get(&id).is_none_or(|now| {
                 !still_in_sight(now) || now.resolved.is_some() || now.step(near).is_none()
@@ -171,7 +172,7 @@ pub(super) fn move_step(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     };
     let moving: (TaskId, StepId) = (id, step.id);
     let written = store
-        .append_batch_unless(
+        .write_unless(
             vec![Op::StepReorder {
                 id,
                 d: StepReorder {

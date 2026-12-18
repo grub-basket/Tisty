@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
+use tisty_core::Pen;
 use tisty_core::event::{Filed, Name, Op};
 use tisty_core::model::{DEEPEST, FOLDER_NAME_AT_MOST, FolderId};
 
@@ -46,7 +47,7 @@ pub(super) fn rename_folder(paths: &Paths, args: &Value) -> Result<Value, Refuse
         ));
     }
     store
-        .append(Op::FolderRename {
+        .write_one(Op::FolderRename {
             id,
             d: Name { name: name.clone() },
         })
@@ -96,7 +97,7 @@ pub(super) fn move_folder(paths: &Paths, args: &Value) -> Result<Value, Refused>
     }
     let order = tisty_core::order::last_of(state.under(under).iter().map(|one| one.order.as_str()));
     store
-        .append(Op::FolderMove {
+        .write_one(Op::FolderMove {
             id,
             d: Filed {
                 folder: Some(under),

@@ -1,3 +1,4 @@
+use crate::Pen;
 use ulid::Ulid;
 
 use crate::model::{DocId, StepId, TaskId};
@@ -288,7 +289,7 @@ fn on_step(
         });
     }
     let fresh = made.is_some();
-    let written = store.append_batch_unless(ops, |events| {
+    let written = store.write_unless(ops, |events| {
         let held = crate::State::replay(events);
         let gone = held
             .tasks

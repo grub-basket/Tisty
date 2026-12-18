@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
+use tisty_core::Pen;
 
 use tisty_core::State;
 use tisty_core::event::{LogEdit, Op, StepAdd, StepRef, StepText, TaskPatch};
@@ -33,7 +34,7 @@ pub(super) fn rename(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     }
     let had = task.title.clone();
     let written = store
-        .append_batch_unless(
+        .write_unless(
             vec![Op::TaskUpdate {
                 id,
                 d: TaskPatch {
@@ -83,7 +84,7 @@ pub(super) fn reword_step(paths: &Paths, args: &Value) -> Result<Value, Refused>
         ));
     }
     let written = store
-        .append_batch_unless(
+        .write_unless(
             vec![Op::StepText {
                 id,
                 d: StepText {
@@ -232,7 +233,7 @@ pub(super) fn unplan(paths: &Paths, args: &Value) -> Result<Value, Refused> {
     };
     let target = there.as_ref().map(|(one, _)| *one);
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             let held = State::replay(events);
             let gone = |one: TaskId| held.tasks.get(&one).is_none_or(unsteady);
             gone(id)
@@ -377,7 +378,7 @@ pub(super) fn reword_note(paths: &Paths, args: &Value) -> Result<Value, Refused>
         ));
     }
     let written = store
-        .append_batch_unless(
+        .write_unless(
             vec![Op::TaskLogEdit {
                 id,
                 d: LogEdit { entry, body },

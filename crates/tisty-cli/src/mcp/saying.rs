@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::event::{LogAdd, Op, Resolve};
 use tisty_core::{Paths, State};
 use ulid::Ulid;
@@ -149,7 +150,7 @@ fn spoken_for(paths: &Paths, args: &Value, drop: bool) -> Result<Value, Refused>
     // Judged again under the lock: the mark must not land beside a step the person just
     // unticked, nor on top of one another agent just left.
     let written = store
-        .append_batch_unless(
+        .write_unless(
             vec![
                 Op::TaskLog {
                     id,
@@ -586,7 +587,7 @@ pub(super) fn say_reopen(paths: &Paths, args: &Value) -> Result<Value, Refused> 
     let zone = jiff::tz::TimeZone::system();
     let entry = Ulid::generate();
     let written = store
-        .append_batch_unless(
+        .write_unless(
             vec![
                 Op::TaskLog {
                     id,

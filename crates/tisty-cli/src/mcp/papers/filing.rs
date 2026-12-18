@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 
 use super::{FOLDERS_AT_MOST, many_docs, pointed_at, said_docs};
 use tisty_core::{Op, Paths};
@@ -156,7 +157,7 @@ pub(in crate::mcp) fn archive_doc(paths: &Paths, args: &Value) -> Result<Value, 
             false => Op::DocUnarchive { id: kept.id },
         });
     }
-    store.append_batch(doing).map_err(hitch)?;
+    store.write_batch(doing).map_err(hitch)?;
 
     Ok(told(
         format!(
@@ -290,7 +291,7 @@ pub(in crate::mcp) fn file_doc(paths: &Paths, args: &Value) -> Result<Value, Ref
     }
 
     store
-        .append_batch(
+        .write_batch(
             moving
                 .iter()
                 .map(|(_, id, _)| Op::DocMove {
@@ -459,7 +460,7 @@ pub(in crate::mcp) fn folder(paths: &Paths, args: &Value) -> Result<Value, Refus
         }
         if icon.is_some() || color.is_some() {
             store
-                .append(Op::FolderLook {
+                .write_one(Op::FolderLook {
                     id: one.id,
                     d: tisty_core::event::Look {
                         icon: icon.map(Some),
@@ -488,7 +489,7 @@ pub(in crate::mcp) fn folder(paths: &Paths, args: &Value) -> Result<Value, Refus
     let order =
         tisty_core::order::last_of(state.under(parent).iter().map(|one| one.order.as_str()));
     store
-        .append(Op::FolderAdd {
+        .write_one(Op::FolderAdd {
             id,
             d: tisty_core::event::FolderAdd {
                 name: name.clone(),

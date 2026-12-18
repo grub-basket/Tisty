@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::event::Op;
 use tisty_core::model::{Flagged, Kept};
 use tisty_core::{Paths, State};
@@ -26,7 +27,7 @@ pub(super) fn unflag(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         ops.push(op);
         lifted.push(named);
     }
-    store.append_batch(ops).map_err(hitch)?;
+    store.write_batch(ops).map_err(hitch)?;
     Ok(told(
         format!(
             "Took the mark off {}: it reads as before, with nothing waiting on the person.",

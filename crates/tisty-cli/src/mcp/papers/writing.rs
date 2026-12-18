@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 
 use tisty_core::beside::{Carried, written_as_code};
 use tisty_core::{Op, Paths, State, Store};
@@ -134,9 +135,9 @@ pub(super) fn written_doc(
     let added = match imported {
         Some(mut ops) => {
             ops.push(add);
-            store.append_batch(ops).map(|_| ())
+            store.write_batch(ops).map(|_| ())
         }
-        None => store.append(add).map(|_| ()),
+        None => store.write_one(add).map(|_| ()),
     };
     if let Err(e) = added
         && !wrote(&mut store, id)
@@ -374,7 +375,7 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
         .compacted
         .as_ref()
         .is_some_and(|one| one.undone_by(&now, &was))
-        && let Err(e) = store.append(Op::DocUncompacted { id: kept.id })
+        && let Err(e) = store.write_one(Op::DocUncompacted { id: kept.id })
     {
         tisty_core::witness::warn(
             tisty_core::witness::channel::DOOR,
@@ -386,7 +387,7 @@ pub(in crate::mcp) fn restore_doc(paths: &Paths, args: &Value) -> Result<Value, 
         && !toggling
         && kept.compacted.is_none()
         && let Some(mark) = compaction_put_back(&store, kept.id, &was)
-        && let Err(e) = store.append(mark)
+        && let Err(e) = store.write_one(mark)
     {
         tisty_core::witness::warn(
             tisty_core::witness::channel::DOOR,

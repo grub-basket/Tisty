@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::brainstorm::{self, IDEA_AT_MOST};
 use tisty_core::event::{Flag, Idea};
 use tisty_core::model::Kept;
@@ -93,7 +94,7 @@ fn sheet_made(paths: &Paths, state: &State, store: &mut Store) -> Result<(), Ref
             edited: None,
         },
     };
-    if let Err(e) = store.append(add)
+    if let Err(e) = store.write_one(add)
         && !wrote(store, id)
     {
         let _ = tisty_core::docs::remove(&paths.docs(), &made.id);
@@ -723,7 +724,7 @@ pub(super) fn flag_ideas(
         })
         .collect();
     if !ops.is_empty() {
-        store.append_batch(ops).map_err(hitch)?;
+        store.write_batch(ops).map_err(hitch)?;
     }
     let quoted = |ideas: &[Idea]| {
         ideas

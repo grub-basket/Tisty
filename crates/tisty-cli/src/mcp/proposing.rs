@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::agents::{self, Unfit};
 use tisty_core::event::{Op, Proposal};
 use tisty_core::model::Kept;
@@ -153,7 +154,7 @@ pub(super) fn proposed(
     };
     if let Some(d) = said {
         store
-            .append(Op::DocProposal { id: kept.id, d })
+            .write_one(Op::DocProposal { id: kept.id, d })
             .map_err(hitch)?;
     }
     Ok(answered(

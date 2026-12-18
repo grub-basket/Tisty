@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::cache::Cache;
 use tisty_core::event::Gist;
 use tisty_core::model::{AgentNote, Kept};
@@ -72,7 +73,7 @@ pub(super) fn sum_up(paths: &Paths, args: &Value) -> Result<Value, Refused> {
         .is_some_and(|had| says_the_same(had, &said));
     if !again {
         store
-            .append(Op::DocGist {
+            .write_one(Op::DocGist {
                 id: kept.id,
                 d: said,
             })

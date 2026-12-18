@@ -126,6 +126,8 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 too_many_lines = "deny"
+# Denied only in the crates that must write through `tisty_core::Pen`, by an attribute at their root.
+disallowed_methods = "allow"
 
 # Turning a number into a key is meant to be slow, but only as slowly as the machine can
 # manage: unoptimised it takes tens of seconds, which no test run or debug build wants.

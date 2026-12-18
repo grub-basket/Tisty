@@ -1,4 +1,5 @@
 use serde_json::{Map, Value, json};
+use tisty_core::Pen;
 use tisty_core::event::{LogAdd, Op, TaskPatch};
 use tisty_core::model::{DateSpec, Priority, Tag, Task, TaskId};
 use tisty_core::{Paths, State};
@@ -370,7 +371,7 @@ impl Asked {
                 kept["was"] = Value::Object(was);
             }
             store
-                .append(Op::TaskUpdate { id, d: patch })
+                .write_one(Op::TaskUpdate { id, d: patch })
                 .map_err(hitch)?;
         }
         if let Some(lead) = self.lead {

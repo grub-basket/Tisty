@@ -1,3 +1,4 @@
+use crate::Pen;
 use crate::{
     Config, Result,
     event::{DeviceId, DeviceKind, Op},
@@ -39,7 +40,7 @@ pub fn register(paths: &Paths) -> Result<DeviceId> {
 
     crate::vouched::confirm(paths.data(), &who, &shown);
     let mut store = Store::open(paths.store(), who.clone())?.signing_with(Some(key));
-    store.append_batch(vec![
+    store.write_batch(vec![
         Op::DeviceJoin {
             d: who.clone(),
             k: Some(DeviceKind::Agent),
@@ -113,7 +114,7 @@ pub fn speak_for(paths: &Paths, config: &mut Config, key: String) -> Result<()> 
     let me = config.device_id.clone();
     let mut mine =
         Store::open(paths.store(), me.clone())?.signing_with(crate::signing::mine(paths, &me));
-    mine.append(Op::DeviceHost {
+    mine.write_one(Op::DeviceHost {
         d: who.clone(),
         of: me,
         p: Some(key),
@@ -231,7 +232,7 @@ pub fn retire(paths: &Paths) -> Result<Option<DeviceId>> {
 fn said_gone(paths: &Paths, config: &Config, who: DeviceId) -> Result<()> {
     let mut store = Store::open(paths.store(), config.device_id.clone())?
         .signing_with(crate::signing::mine(paths, &config.device_id));
-    store.append(Op::DeviceRemove { d: who })?;
+    store.write_one(Op::DeviceRemove { d: who })?;
     Ok(())
 }
 

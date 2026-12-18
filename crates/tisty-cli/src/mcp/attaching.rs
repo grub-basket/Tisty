@@ -1,5 +1,6 @@
 use serde_json::{Value, json};
 use tisty_core::Paths;
+use tisty_core::Pen;
 use tisty_core::State;
 use tisty_core::event::{LogAdd, Op};
 use tisty_core::model::TaskId;
@@ -152,11 +153,11 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
             let body = tisty_core::attach::journalled(&kept, &named, at, lang.get("attached-from"));
             let zone = jiff::tz::TimeZone::system();
             store
-                .append(kept.told(tisty_core::attach::Via::Assistant))
+                .write_one(kept.told(tisty_core::attach::Via::Assistant))
                 .map_err(hitch)?;
             let note = Ulid::generate();
             store
-                .append(Op::TaskLog {
+                .write_one(Op::TaskLog {
                     id,
                     d: LogAdd::new(note, body).in_zone(zone.iana_name().map(str::to_string)),
                 })
@@ -190,7 +191,7 @@ pub(super) fn attach(paths: &Paths, args: &Value) -> Result<Value, Refused> {
                 )),
                 other => hitch(other),
             })?;
-            if let Err(why) = store.append(kept.told(tisty_core::attach::Via::Assistant)) {
+            if let Err(why) = store.write_one(kept.told(tisty_core::attach::Via::Assistant)) {
                 tisty_core::witness::warn(
                     tisty_core::witness::channel::ATTACH,
                     "what an attachment holds could not be written down",

@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::event::{LogAdd, Op, RecordAdd, Restage};
 use tisty_core::model::{Record, RecordKind, RecordStage, StepId, StepStage, Task, TaskId};
 use tisty_core::record_link::{
@@ -271,7 +272,7 @@ fn fresh(
     let repo = add.repo.clone();
     let ops = vec![Op::TaskRecord { id, d: add }, note];
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             State::replay(events)
                 .tasks
                 .get(&id)
@@ -416,7 +417,7 @@ fn moved_on(
     };
     let ops = vec![moving, note];
     let written = store
-        .append_batch_unless(ops, |events| {
+        .write_unless(ops, |events| {
             State::replay(events)
                 .tasks
                 .get(&id)
@@ -540,7 +541,7 @@ fn after_closing(
     let id = task.id;
     let check = d.clone();
     let written = store
-        .append_batch_unless(vec![Op::RecordStage { id, d }], |events| {
+        .write_unless(vec![Op::RecordStage { id, d }], |events| {
             State::replay(events).tasks.get(&id).is_none_or(|now| {
                 now.is_open()
                     || !tisty_core::layered::ends_after_closing(

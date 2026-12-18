@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::model::{LogEntry, LogId, StepCount, Task, TaskId};
 use tisty_core::task_state::{STATE_AT_MOST, Since};
 use tisty_core::{Op, Paths, State};
@@ -223,7 +224,7 @@ fn written(
             },
         });
     }
-    store.append_batch(ops).map_err(|e| e.to_string())?;
+    store.write_batch(ops).map_err(|e| e.to_string())?;
     let made = page.is_none().then(|| {
         let (held, _) = opened(paths).ok()?;
         let owner = tisty_core::task_docs::owner(&held, id);

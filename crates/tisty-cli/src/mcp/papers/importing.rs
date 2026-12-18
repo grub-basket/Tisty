@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 
 use super::writing::{beside_the_file, said_of, where_it_lands, written_doc};
 
@@ -84,7 +85,7 @@ pub(in crate::mcp) fn import_doc(paths: &Paths, args: &Value) -> Result<Value, R
     let (whole, brought) = beside_the_file(paths, &at, &first);
     if let Some(id) = home {
         if !brought.told.is_empty() {
-            store.append_batch(brought.told).map_err(hitch)?;
+            store.write_batch(brought.told).map_err(hitch)?;
         }
         drop(store);
         return came_home(paths, id, &whole);
@@ -170,7 +171,7 @@ fn joined_by_key(paths: &Paths, written: &Value, body: &str) -> Result<(), Refus
     };
     if let Some(anchor) = state.keyed_to(body, id) {
         store
-            .append(tisty_core::Op::DocTongue {
+            .write_one(tisty_core::Op::DocTongue {
                 id,
                 d: tisty_core::event::Tongue { of: Some(anchor) },
             })
@@ -454,7 +455,7 @@ fn came_home(paths: &Paths, id: TaskId, body: &str) -> Result<Value, Refused> {
     if !ops.is_empty() {
         let asked = ops.clone();
         let written = store
-            .append_batch_unless(ops, |events| {
+            .write_unless(ops, |events| {
                 let held = tisty_core::State::replay(events);
                 held.tasks.get(&id).is_none_or(|now| {
                     !still_in_sight(now)

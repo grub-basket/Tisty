@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, OnceLock};
+use tisty_core::Pen;
 
 use serde_json::{Value, json};
 
@@ -204,7 +205,7 @@ pub(super) fn handed(paths: &Paths, task: TaskId, lead: bool) -> Result<String, 
     if changed {
         let (_, mut store) = super::opened(paths)?;
         store
-            .append(super::tending::lead_noted(
+            .write_one(super::tending::lead_noted(
                 task,
                 lead,
                 from.is_some() && lead,

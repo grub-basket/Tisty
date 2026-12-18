@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tisty_core::Pen;
 use tisty_core::diary::Opening;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State, Store, diary};
@@ -193,7 +194,7 @@ pub(super) fn written_on_day(
         }
     };
     if !opening.ops.is_empty() {
-        store.append_batch(opening.ops.clone()).map_err(hitch)?;
+        store.write_batch(opening.ops.clone()).map_err(hitch)?;
     }
     let state = State::replay(&store.read_all().map_err(hitch)?);
     let mut settled = true;
