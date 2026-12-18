@@ -9,6 +9,8 @@ export const steps = ({ quick, bash }) => [
   ["only app/src/api/ calls the core", "node", ["scripts/layers-apart.mjs"], "app"],
   ["the count of what the official plugins reach does what its tests say", "node", ["--test", "scripts/plugins-apart.test.mjs"], "app"],
   ["the official plugins reach the core through app/src/api/", "node", ["scripts/plugins-apart.mjs"], "app"],
+  ["the Agents parity harness does what its tests say", "node", ["--test", "scripts/agents-parity.test.mjs"], "app"],
+  ["the Agents parity list names every agents suite in the window", "node", ["scripts/agents-parity.mjs", "--check"], "app"],
   ["the light viewer stays light, with no React, and the app has no Solid", "node", ["scripts/light-viewer.mjs"], "app"],
   ["the documents are linted", "npm", ["run", "lint:md"]],
   ["the house rules hold", bash, ["scripts/rules.sh"]],

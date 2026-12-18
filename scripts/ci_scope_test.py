@@ -234,6 +234,19 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["window"])
         self.assertFalse(scope["rust"])
 
+    def test_the_agents_parity_list_runs_the_window_and_the_crates(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            [
+                "app/scripts/agents-parity.json",
+                "app/scripts/agents-parity.mjs",
+                "app/scripts/agents-parity.test.mjs",
+            ],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["window"])
+        self.assertTrue(scope["rust"])
+
     def test_phone_window_runs_the_window_without_rust(self) -> None:
         scope, unclassified = ci_scope.classify(
             [

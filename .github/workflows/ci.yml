@@ -211,6 +211,11 @@ jobs:
         env:
           TISTY_FLAGS: -brainsty_plugin,-agents_plugin
         run: cargo nextest run -p tisty-flags -p tisty-core
+      - name: The CLI's Agents suites still pass without the official plugins
+        if: needs.changes.outputs.rust == 'true'
+        env:
+          TISTY_FLAGS: -brainsty_plugin,-agents_plugin
+        run: node app/scripts/agents-parity.mjs --mode off --only rust --package tisty-cli
       - name: news.json parses and matches version rules
         if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.news_data == 'true'
         run: cargo test -p tisty-core --lib news
@@ -425,6 +430,10 @@ jobs:
         run: node --test scripts/plugins-apart.test.mjs
       - name: The official plugins reach the core through app/src/api/, and the core opens them only at their entries
         run: node scripts/plugins-apart.mjs
+      - name: The Agents parity harness does what its tests say
+        run: node --test scripts/agents-parity.test.mjs
+      - name: The Agents parity list names every agents suite in the window
+        run: node scripts/agents-parity.mjs --check
       - name: The light viewer's own tests
         run: npm test -w tisty-light-viewer
       - name: The light viewer stays light, with no React, and the app has no Solid
