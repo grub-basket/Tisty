@@ -1,8 +1,9 @@
 use std::collections::HashMap;
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+
+use crate::own_store::{self, OwnStore};
 
 const FOLDER: &str = "skill-runs";
 const LINES: &str = "jsonl";
@@ -55,41 +56,13 @@ pub fn kept(cache: &Path, run: &SkillRun) -> bool {
         return false;
     };
     line.push('\n');
-    let folder = cache.join(FOLDER);
-    if std::fs::create_dir_all(&folder).is_err() {
-        return false;
-    }
-    let at = folder.join(day_file(run.at));
-    let made = std::fs::OpenOptions::new()
-        .append(true)
-        .create_new(true)
-        .open(&at);
-    let opened = match made {
-        Ok(file) => {
-            let _ = crate::paths::ours_alone(&folder);
-            pruned(&folder, run.at);
-            Ok(file)
-        }
-        Err(_) => std::fs::OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(&at),
-    };
-    // One write per line, so uses kept at once never mix.
-    opened.is_ok_and(|mut file| file.write_all(line.as_bytes()).is_ok())
+    OwnStore::of(cache, FOLDER).appended(&day_file(run.at), line.as_bytes(), |folder| {
+        pruned(folder, run.at);
+    })
 }
 
 pub fn read(cache: &Path, since: jiff::Timestamp) -> Vec<SkillRun> {
-    let first = day_file(since);
-    let mut days: Vec<PathBuf> = std::fs::read_dir(cache.join(FOLDER))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|one| one.path())
-        .filter(|one| one.extension().is_some_and(|ext| ext == LINES))
-        .filter(|one| named_from(one, &first))
-        .collect();
-    days.sort();
+    let days = OwnStore::of(cache, FOLDER).files_from(LINES, &day_file(since));
     let mut runs: Vec<SkillRun> = days
         .iter()
         .filter_map(|day| std::fs::read_to_string(day).ok())
@@ -121,37 +94,22 @@ fn once_each(runs: Vec<SkillRun>) -> Vec<SkillRun> {
         .collect()
 }
 
-fn named_from(path: &Path, first: &str) -> bool {
-    path.file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name >= first)
-}
-
 fn day_file(at: jiff::Timestamp) -> String {
-    format!(
-        "{}.{LINES}",
-        at.to_zoned_datetime(jiff::tz::TimeZone::UTC)
-            .strftime("%Y-%m-%d")
-    )
+    own_store::day_file(at, LINES)
 }
 
 /// What is older than thirty days goes, even when nothing is measured and no new day file prunes it.
 pub fn swept(cache: &Path, now: jiff::Timestamp) {
-    pruned(&cache.join(FOLDER), now);
+    pruned(OwnStore::of(cache, FOLDER).folder(), now);
 }
 
 fn pruned(folder: &Path, now: jiff::Timestamp) {
     let Ok(oldest) = now.checked_sub(jiff::SignedDuration::from_hours(24 * KEPT_DAYS)) else {
         return;
     };
-    let oldest = day_file(oldest);
-    for one in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-        let path = one.path();
-        let old = path.extension().is_some_and(|ext| ext == LINES) && !named_from(&path, &oldest);
-        if old {
-            let _ = std::fs::remove_file(path);
-        }
-    }
+    OwnStore::at(folder.to_path_buf()).removed_before(&day_file(oldest), |path| {
+        path.extension().is_some_and(|ext| ext == LINES)
+    });
 }
 
 #[cfg(test)]

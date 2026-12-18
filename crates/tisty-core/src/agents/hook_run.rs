@@ -1,17 +1,17 @@
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::{Duration, Instant};
-use tisty_platform::{Current, Interpreters, Processes};
 
-pub use tisty_platform::on_path;
+use crate::platform;
+use crate::processes::{self, Started};
 
-const SAID_AT_MOST: usize = 64 * 1024;
-const POLL: Duration = Duration::from_millis(20);
-const SAID_AFTER: Duration = Duration::from_secs(1);
+pub use crate::platform::on_path;
+pub use crate::processes::{AFTER_END, Ran};
+#[cfg(test)]
+#[allow(unused_imports)]
+use crate::processes::{POLL, SAID_AT_MOST};
+
 pub const SLACK: Duration = Duration::from_secs(2);
-pub const AFTER_END: Duration = Duration::from_millis(800);
-const FELL_WITHIN: Duration = Duration::from_millis(700);
 pub const BLOCKS: i32 = 2;
 pub const EVENT_VAR: &str = "TISTY_HOOK_EVENT";
 pub const AGENT_VAR: &str = "TISTY_HOOK_AGENT";
@@ -19,14 +19,6 @@ const TIMED_OUT_IN_LINUX: i32 = 124;
 const NOT_FOUND_IN_LINUX: i32 = 127;
 const NONE_IN_LINUX: &str = "tisty: nothing in this distro runs";
 const IN_LINUX: &str = "p=$1; shift; command -v \"$p\" >/dev/null 2>&1 || { echo \"tisty: nothing in this distro runs $p\" >&2; exit 127; }; exec timeout -k 1 \"$@\"";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Ran {
-    pub code: Option<i32>,
-    pub said: String,
-    pub timed_out: bool,
-    pub took: Duration,
-}
 
 /// A hook's file name is the person's own words, so the log tells hooks apart by a short print.
 pub fn print_of(name: &str) -> String {
@@ -111,7 +103,7 @@ fn here_command(ext: &str, copy: &Path, asked: &Asked) -> Result<Command, NotRun
 }
 
 fn linux_command(ext: &str, linux: &Linux, file: &str, asked: &Asked) -> Result<Command, NotRun> {
-    let wsl = Current.wsl().ok_or(NotRun::NoInterpreter(ext_word(ext)))?;
+    let wsl = platform::wsl().ok_or(NotRun::NoInterpreter(ext_word(ext)))?;
     let (program, args) = linux_interpreter(ext).ok_or(NotRun::NoInterpreter(ext_word(ext)))?;
     // Rounded up, so the cut on this side always comes first and the time is never shortened.
     let seconds = asked
@@ -150,81 +142,28 @@ fn linux_interpreter(ext: &str) -> Option<(&'static str, &'static [&'static str]
 }
 
 // The time counts from when the run was asked: finding the interpreter and copying the script spend it too.
-fn started(mut command: Command, asked: &Asked, asked_at: Instant) -> Result<Ran, NotRun> {
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped());
-    Current.alone(&mut command);
-    let began = Instant::now();
-    let mut child = command.spawn().map_err(|e| NotRun::Io(e.to_string()))?;
-    if let Some(mut into) = child.stdin.take() {
-        let heard = asked.heard.clone();
-        std::thread::spawn(move || {
-            let _ = into.write_all(&heard);
-        });
-    }
-    let kept = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let (tell, ended) = std::sync::mpsc::channel::<()>();
-    if let Some(from) = child.stderr.take() {
-        let into = std::sync::Arc::clone(&kept);
-        std::thread::spawn(move || {
-            let mut from = from.take(SAID_AT_MOST as u64);
-            let mut chunk = [0u8; 4096];
-            while let Ok(read @ 1..) = from.read(&mut chunk) {
-                if let Ok(mut said) = into.lock() {
-                    said.extend_from_slice(&chunk[..read]);
-                }
-            }
-            let _ = tell.send(());
-        });
-    }
-    let mut timed_out = false;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            // The agent reads until every holder of its pipe is gone, so the tree must end before Tisty answers.
-            Ok(None) if asked_at.elapsed() >= asked.timeout => {
-                timed_out = true;
-                let (felled, done) = std::sync::mpsc::channel::<()>();
-                std::thread::spawn(move || {
-                    let mut child = child;
-                    Current.felled(&mut child);
-                    let _ = felled.send(());
-                });
-                let _ = done.recv_timeout(FELL_WITHIN);
-                break None;
-            }
-            Ok(None) => std::thread::sleep(POLL),
-            Err(_) => break None,
-        }
-    };
-    // Something the script left running may hold its stderr open; a stopped script's is never read.
-    if !timed_out {
-        let left = asked.timeout.saturating_sub(asked_at.elapsed()) + AFTER_END;
-        let _ = ended.recv_timeout(SAID_AFTER.min(left));
-    }
-    let said = kept.lock().map(|said| said.clone()).unwrap_or_default();
-    Ok(Ran {
-        code: status.and_then(|it| it.code()),
-        said: String::from_utf8_lossy(&said).trim().to_string(),
-        timed_out,
-        took: began.elapsed(),
+fn started(command: Command, asked: &Asked, asked_at: Instant) -> Result<Ran, NotRun> {
+    processes::run(Started {
+        command,
+        heard: asked.heard.clone(),
+        timeout: asked.timeout,
+        asked_at,
     })
+    .map_err(|e| NotRun::Io(e.to_string()))
 }
 
 pub fn interpreter(ext: &str) -> Result<(PathBuf, Vec<String>), NotRun> {
     let words = |all: &[&str]| all.iter().map(|one| (*one).to_string()).collect();
     match ext {
-        "ps1" => Current.powershell().map(|at| {
+        "ps1" => platform::powershell().map(|at| {
             let mut args: Vec<String> = words(&["-NoProfile", "-NonInteractive"]);
-            args.extend(words(Current::POWERSHELL_ARGS));
+            args.extend(words(platform::POWERSHELL_ARGS));
             args.push("-File".to_string());
             (at, args)
         }),
-        "sh" => Current.bash().map(|at| (at, Vec::new())),
-        "py" => Current.python(),
-        "js" => on_path("node").map(|at| (at, Vec::new())),
+        "sh" => platform::bash().map(|at| (at, Vec::new())),
+        "py" => platform::python(),
+        "js" => platform::node().map(|at| (at, Vec::new())),
         _ => None,
     }
     .ok_or(NotRun::NoInterpreter(ext_word(ext)))

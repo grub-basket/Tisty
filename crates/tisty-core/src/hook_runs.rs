@@ -1,8 +1,11 @@
+#[cfg(test)]
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+
+use crate::own_store::{self, OwnStore};
 
 mod calls;
 mod columns;
@@ -153,7 +156,7 @@ pub struct Open {
 
 // Left as `cut-by-agent` before the script starts: if the agent kills Tisty, it is the only trace.
 pub fn begin(cache: &Path, run: &Run) -> Option<Open> {
-    let folder = cache.join(FOLDER).join(OPEN);
+    let folder = store(cache).folder().join(OPEN);
     std::fs::create_dir_all(&folder).ok()?;
     let at = folder.join(format!("{}.json", bounded(&run.id, NAME_AT_MOST)));
     let said = serde_json::to_vec(run).ok()?;
@@ -170,33 +173,18 @@ pub fn end(cache: &Path, open: Option<Open>, run: &Run) {
     }
 }
 
+fn store(cache: &Path) -> OwnStore {
+    OwnStore::of(cache, FOLDER)
+}
+
 pub fn kept(cache: &Path, run: &Run) -> bool {
     let Ok(mut line) = serde_json::to_string(run) else {
         return false;
     };
     line.push('\n');
-    let folder = cache.join(FOLDER);
-    if std::fs::create_dir_all(&folder).is_err() {
-        return false;
-    }
-    let at = folder.join(day_file(run.at));
-    let made = std::fs::OpenOptions::new()
-        .append(true)
-        .create_new(true)
-        .open(&at);
-    let opened = match made {
-        Ok(file) => {
-            let _ = crate::paths::ours_alone(&folder);
-            pruned(&folder, run.at);
-            Ok(file)
-        }
-        Err(_) => std::fs::OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(&at),
-    };
-    // One write per line, so calls kept at once never mix.
-    opened.is_ok_and(|mut file| file.write_all(line.as_bytes()).is_ok())
+    store(cache).appended(&day_file(run.at), line.as_bytes(), |folder| {
+        pruned(folder, run.at);
+    })
 }
 
 pub fn swept(cache: &Path, now: jiff::Timestamp) {
@@ -213,17 +201,7 @@ pub fn swept(cache: &Path, now: jiff::Timestamp) {
 }
 
 fn day_files(cache: &Path, since: jiff::Timestamp) -> Vec<PathBuf> {
-    let first = day_file(since);
-    let mut days: Vec<PathBuf> = std::fs::read_dir(cache.join(FOLDER))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|one| one.path())
-        .filter(|one| one.extension().is_some_and(|ext| ext == LINES))
-        .filter(|one| named_from(one, &first))
-        .collect();
-    days.sort();
-    days
+    store(cache).files_from(LINES, &day_file(since))
 }
 
 fn overdue_open(cache: &Path, now: jiff::Timestamp) -> impl Iterator<Item = Run> {
@@ -350,14 +328,8 @@ fn keep_columns(day: &Path, bytes: &[u8]) {
     }
 }
 
-fn named_from(path: &Path, first: &str) -> bool {
-    path.file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name >= first)
-}
-
 fn open_runs(cache: &Path) -> Vec<(PathBuf, Run)> {
-    std::fs::read_dir(cache.join(FOLDER).join(OPEN))
+    std::fs::read_dir(store(cache).folder().join(OPEN))
         .into_iter()
         .flatten()
         .flatten()
@@ -372,29 +344,20 @@ fn open_runs(cache: &Path) -> Vec<(PathBuf, Run)> {
 }
 
 fn day_file(at: jiff::Timestamp) -> String {
-    format!(
-        "{}.{LINES}",
-        at.to_zoned_datetime(jiff::tz::TimeZone::UTC)
-            .strftime("%Y-%m-%d")
-    )
+    own_store::day_file(at, LINES)
 }
 
 fn pruned(folder: &Path, now: jiff::Timestamp) {
     let Ok(oldest) = now.checked_sub(jiff::SignedDuration::from_hours(24 * KEPT_DAYS)) else {
         return;
     };
-    let oldest = day_file(oldest);
-    for one in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-        let path = one.path();
+    OwnStore::at(folder.to_path_buf()).removed_before(&day_file(oldest), |path| {
         let dated = path
             .file_name()
             .and_then(|name| name.to_str())
             .is_some_and(|name| name.starts_with(|first: char| first.is_ascii_digit()));
-        let old = dated && path.is_file() && !named_from(&path, &oldest);
-        if old {
-            let _ = std::fs::remove_file(path);
-        }
-    }
+        dated && path.is_file()
+    });
 }
 
 #[cfg(test)]
