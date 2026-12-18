@@ -17,6 +17,7 @@ semver.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tisty-share-proto.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 jiff.workspace = true

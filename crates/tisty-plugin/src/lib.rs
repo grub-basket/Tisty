@@ -1,4 +1,5 @@
 pub mod api;
+pub mod archive;
 pub mod guide;
 pub mod health;
 pub mod install;
@@ -26,6 +27,12 @@ pub const RESERVED_IDS: &[&str] = &["tisty", "agentes", "cerebro"];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
+    #[error("the .zip cannot be read: {0}")]
+    ArchiveUnreadable(String),
+    #[error("the .zip holds a link, {0}, and a plugin carries only files")]
+    ArchiveLink(String),
+    #[error("the .zip is past the {0} limit")]
+    ArchiveTooBig(&'static str),
     #[error("the package has no manifest.json, or it does not match its own entry")]
     NoManifest,
     #[error("the package names a path that cannot be a file under its folder: {0}")]

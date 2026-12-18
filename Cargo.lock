@@ -5952,6 +5952,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tisty-core",
  "tisty-share-proto",
+ "zip",
 ]
 
 [[package]]
