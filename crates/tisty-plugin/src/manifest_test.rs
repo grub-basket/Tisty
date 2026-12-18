@@ -381,3 +381,27 @@ fn network_twice_with_different_hosts_is_refused() {
         Err(Refusal::Repeated("network".to_owned()))
     );
 }
+
+fn reach_of(permission: &str) -> Reach {
+    perms(permission).unwrap().permissions.remove(0).reach
+}
+
+#[test]
+fn the_folder_named_diary_on_docs_read_reads_as_the_diary_reach() {
+    assert_eq!(
+        reach_of(r#"{"id":"docs.read","required":true,"folder":"diary"}"#),
+        Reach::Diary
+    );
+}
+
+#[test]
+fn any_other_folder_on_docs_read_stays_a_folder_reach() {
+    assert_eq!(
+        reach_of(r#"{"id":"docs.read","required":true,"folder":"Diary"}"#),
+        Reach::Folder("Diary".to_owned())
+    );
+    assert_eq!(
+        reach_of(r#"{"id":"docs.read","required":true,"folder":"work"}"#),
+        Reach::Folder("work".to_owned())
+    );
+}

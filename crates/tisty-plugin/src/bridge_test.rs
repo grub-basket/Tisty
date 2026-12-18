@@ -82,7 +82,8 @@ fn a_grant_for_everything_reaches_any_task_and_any_doc() {
         "docs.read",
         Target::Doc {
             folders: &[],
-            held_back: false
+            held_back: false,
+            diary: false
         }
     ));
 }
@@ -117,7 +118,8 @@ fn a_grant_for_a_folder_reaches_a_doc_anywhere_under_it() {
         "docs.read",
         Target::Doc {
             folders: &chain,
-            held_back: false
+            held_back: false,
+            diary: false
         }
     ));
 }
@@ -131,7 +133,8 @@ fn a_grant_for_a_folder_does_not_reach_a_doc_outside_it() {
         "docs.read",
         Target::Doc {
             folders: &chain,
-            held_back: false
+            held_back: false,
+            diary: false
         }
     ));
     assert!(!reaches(
@@ -139,7 +142,8 @@ fn a_grant_for_a_folder_does_not_reach_a_doc_outside_it() {
         "docs.read",
         Target::Doc {
             folders: &[],
-            held_back: false
+            held_back: false,
+            diary: false
         }
     ));
 }
@@ -159,7 +163,8 @@ fn a_folder_grant_never_reaches_a_task_nor_a_list_grant_a_doc() {
         "docs.read",
         Target::Doc {
             folders: &chain,
-            held_back: false
+            held_back: false,
+            diary: false
         }
     ));
 }
@@ -178,6 +183,7 @@ fn a_held_back_doc_needs_the_locked_grant_besides_its_reach() {
     let held = Target::Doc {
         folders: &chain,
         held_back: true,
+        diary: false,
     };
     let without = holding(vec![grant("docs.read", Reach::Everything)]);
     assert!(!reaches(&without, "docs.read", held));
@@ -197,7 +203,8 @@ fn the_locked_grant_alone_reaches_nothing() {
         "docs.read",
         Target::Doc {
             folders: &chain,
-            held_back: true
+            held_back: true,
+            diary: false
         }
     ));
 }
@@ -214,7 +221,8 @@ fn the_locked_grant_does_not_widen_the_reach_of_the_folder() {
         "docs.read",
         Target::Doc {
             folders: &chain,
-            held_back: true
+            held_back: true,
+            diary: false
         }
     ));
 }
@@ -269,4 +277,73 @@ fn only_a_locked_grant_unlocks() {
         Reach::Everything
     )])));
     assert!(!unlocks(&holding(Vec::new())));
+}
+
+fn diary_doc(chain: &[String]) -> Target<'_> {
+    Target::Doc {
+        folders: chain,
+        held_back: false,
+        diary: true,
+    }
+}
+
+#[test]
+fn a_grant_for_everything_does_not_reach_a_diary_doc() {
+    let one = holding(vec![grant("docs.read", Reach::Everything)]);
+    assert!(!reaches(&one, "docs.read", diary_doc(&[])));
+}
+
+#[test]
+fn a_grant_for_a_folder_holding_the_diary_does_not_reach_it() {
+    let one = holding(vec![grant("docs.read", Reach::Folder("A".to_owned()))]);
+    let chain = folders(&["A"]);
+    assert!(!reaches(&one, "docs.read", diary_doc(&chain)));
+}
+
+#[test]
+fn a_grant_for_the_diary_reaches_a_diary_doc_wherever_it_sits() {
+    let one = holding(vec![grant("docs.read", Reach::Diary)]);
+    let chain = folders(&["B", "A"]);
+    assert!(reaches(&one, "docs.read", diary_doc(&chain)));
+    assert!(reaches(&one, "docs.read", diary_doc(&[])));
+}
+
+#[test]
+fn a_grant_for_the_diary_reaches_no_doc_outside_it_and_no_task() {
+    let one = holding(vec![
+        grant("docs.read", Reach::Diary),
+        grant("tasks.read", Reach::Diary),
+    ]);
+    let chain = folders(&["A"]);
+    assert!(!reaches(
+        &one,
+        "docs.read",
+        Target::Doc {
+            folders: &chain,
+            held_back: false,
+            diary: false
+        }
+    ));
+    assert!(!reaches(&one, "tasks.read", Target::Task { list: None }));
+    assert!(!reaches(
+        &one,
+        "tasks.read",
+        Target::Task { list: Some("A") }
+    ));
+}
+
+#[test]
+fn a_held_back_diary_doc_needs_the_locked_grant_besides_the_diary_reach() {
+    let held = Target::Doc {
+        folders: &[],
+        held_back: true,
+        diary: true,
+    };
+    let without = holding(vec![grant("docs.read", Reach::Diary)]);
+    assert!(!reaches(&without, "docs.read", held));
+    let with = holding(vec![
+        grant("docs.read", Reach::Diary),
+        grant(LOCKED, Reach::Everything),
+    ]);
+    assert!(reaches(&with, "docs.read", held));
 }

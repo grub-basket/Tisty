@@ -862,3 +862,152 @@ fn a_real_network_never_shows_a_node_outside_the_reach_and_keeps_the_tag_of_one_
     assert!(!named.contains(&outside.to_string().as_str()));
     assert!(!named.contains(&plans.as_str()));
 }
+
+fn diary_book(state: &mut State, docs: &Path, folder: Option<Ulid>) -> Ulid {
+    let id = Ulid::generate();
+    let file = format!("dev_a-{}", state.docs.len() + 1);
+    std::fs::write(docs.join(format!("{file}.md")), "book").unwrap();
+    let d = DocAdd {
+        step_of: None,
+        wrote: None,
+        guest: false,
+        sown: false,
+        made: None,
+        by: None,
+        said: Some(tisty_core::event::Said {
+            diary: true,
+            ..Default::default()
+        }),
+        file,
+        order: "a0".into(),
+        folder,
+        page_of: None,
+        task_of: None,
+        edited: None,
+    };
+    apply(state, Op::DocAdd { id, d });
+    id
+}
+
+fn diary_only() -> Installed {
+    holding(vec![grant("docs.read", Reach::Diary)])
+}
+
+#[test]
+fn the_diary_is_out_of_docs_read_for_everything_in_list_read_and_sight() {
+    let tmp = room();
+    let mut state = State::default();
+    let ordinary = doc(&mut state, tmp.path(), "plain", None);
+    let book = diary_book(&mut state, tmp.path(), None);
+    let page = doc_with(&mut state, tmp.path(), "month", None, Some(book), None);
+
+    let listed = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsList,
+        json!({}),
+    )
+    .unwrap();
+    assert_eq!(ids(&listed), vec![ordinary.to_string()]);
+    for hidden in [book, page] {
+        assert_eq!(
+            ask(
+                &state,
+                tmp.path(),
+                &everything(),
+                Method::DocsRead,
+                json!({"id": hidden.to_string()})
+            ),
+            Err(Refused::Denied)
+        );
+    }
+    let seen = sight(&state, &everything());
+    assert!(seen.shows(&seen_file(&state, ordinary)));
+    assert!(!seen.shows(&seen_file(&state, book)));
+    assert!(!seen.shows(&seen_file(&state, page)));
+}
+
+#[test]
+fn the_diary_reach_brings_only_the_diary_book_and_its_pages() {
+    let tmp = room();
+    let mut state = State::default();
+    let ordinary = doc(&mut state, tmp.path(), "plain", None);
+    let book = diary_book(&mut state, tmp.path(), None);
+    let page = doc_with(&mut state, tmp.path(), "month", None, Some(book), None);
+
+    let listed = ask(
+        &state,
+        tmp.path(),
+        &diary_only(),
+        Method::DocsList,
+        json!({}),
+    )
+    .unwrap();
+    assert_eq!(
+        ids(&listed),
+        sorted(vec![book.to_string(), page.to_string()])
+    );
+    for shown in [book, page] {
+        assert!(
+            ask(
+                &state,
+                tmp.path(),
+                &diary_only(),
+                Method::DocsRead,
+                json!({"id": shown.to_string()})
+            )
+            .is_ok()
+        );
+    }
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &diary_only(),
+            Method::DocsRead,
+            json!({"id": ordinary.to_string()})
+        ),
+        Err(Refused::Denied)
+    );
+    let seen = sight(&state, &diary_only());
+    assert!(seen.shows(&seen_file(&state, book)));
+    assert!(seen.shows(&seen_file(&state, page)));
+    assert!(!seen.shows(&seen_file(&state, ordinary)));
+}
+
+#[test]
+fn a_folder_reach_of_the_folder_holding_the_diary_does_not_see_it() {
+    let tmp = room();
+    let mut state = State::default();
+    let shelf = folder(&mut state, None);
+    let ordinary = doc(&mut state, tmp.path(), "plain", Some(shelf));
+    let book = diary_book(&mut state, tmp.path(), Some(shelf));
+    let page = doc_with(
+        &mut state,
+        tmp.path(),
+        "month",
+        Some(shelf),
+        Some(book),
+        None,
+    );
+    let by_folder = holding(vec![grant("docs.read", Reach::Folder(shelf.to_string()))]);
+
+    let listed = ask(&state, tmp.path(), &by_folder, Method::DocsList, json!({})).unwrap();
+    assert_eq!(ids(&listed), vec![ordinary.to_string()]);
+    for hidden in [book, page] {
+        assert_eq!(
+            ask(
+                &state,
+                tmp.path(),
+                &by_folder,
+                Method::DocsRead,
+                json!({"id": hidden.to_string()})
+            ),
+            Err(Refused::Denied)
+        );
+    }
+    let seen = sight(&state, &by_folder);
+    assert!(!seen.shows(&seen_file(&state, book)));
+    assert!(!seen.shows(&seen_file(&state, page)));
+}

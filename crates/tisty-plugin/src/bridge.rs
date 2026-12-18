@@ -64,12 +64,16 @@ pub enum Target<'a> {
     Doc {
         folders: &'a [String],
         held_back: bool,
+        diary: bool,
     },
 }
 
 // Judged on what was loaded, never on what the call said: a task read by id answers for the list it is in.
 pub fn reaches(record: &Installed, permission: &str, target: Target<'_>) -> bool {
+    // The diary is reached only by its own reach: no wider one, the root included, holds it.
     let covers = |reach: &Reach| match (reach, target) {
+        (Reach::Diary, Target::Doc { diary, .. }) => diary,
+        (_, Target::Doc { diary: true, .. }) => false,
         (Reach::Everything, _) => true,
         (Reach::List(list), Target::Task { list: Some(at) }) => list == at,
         (Reach::Folder(folder), Target::Doc { folders, .. }) => folders.contains(folder),

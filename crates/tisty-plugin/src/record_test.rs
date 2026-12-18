@@ -165,3 +165,15 @@ fn a_record_written_without_guides_still_reads() {
     let read: Installed = serde_json::from_value(value).unwrap();
     assert!(read.guides.is_empty());
 }
+
+#[test]
+fn the_diary_reach_serializes_in_lowercase_and_reads_back() {
+    assert_eq!(serde_json::to_string(&Reach::Diary).unwrap(), r#""diary""#);
+    assert_eq!(
+        serde_json::from_str::<Reach>(r#""diary""#).unwrap(),
+        Reach::Diary
+    );
+    let one = grant("docs.read", true, Reach::Diary);
+    let back: Grant = serde_json::from_str(&serde_json::to_string(&one).unwrap()).unwrap();
+    assert_eq!(back, one);
+}

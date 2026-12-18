@@ -14,6 +14,7 @@ const LONGEST_NAME: usize = 60;
 const LONGEST_DESCRIPTION: usize = 300;
 const LONGEST_PLACE: usize = 200;
 const LONGEST_HOST: usize = 253;
+pub const DIARY: &str = "diary";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
@@ -40,6 +41,7 @@ pub enum Reach {
     Everything,
     List(String),
     Folder(String),
+    Diary,
     Hosts(Vec<String>),
     Event(String),
 }
@@ -181,6 +183,7 @@ fn reach(rule: &'static Rule, said: &SaidPermission) -> Result<Reach, Refusal> {
         },
         Narrowing::OptionalFolder => match &said.folder {
             None => Ok(Reach::Everything),
+            Some(folder) if folder == DIARY => Ok(Reach::Diary),
             Some(folder) if text_well_formed(folder, LONGEST_PLACE) => {
                 Ok(Reach::Folder(folder.clone()))
             }
