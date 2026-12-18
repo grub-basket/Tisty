@@ -490,3 +490,50 @@ fn a_package_built_from_parts_cannot_carry_a_guide() {
         Err(bad_guide("guide.md", "not read with the package"))
     );
 }
+
+const OPENING: &str = r#"{"id":"kanban-board","name":"Kanban","version":"1.0.0","api":"1.0.0",
+    "permissions":[{"id":"ui.commands","required":true},{"id":"ui.views","required":true}],
+    "contributes":{"commands":[{"id":"go","title":"Go"}],
+    "views":[{"id":"board","title":"Board","icon":"kanban","entry":"ui/board.html"}]}}"#;
+
+fn admitted_opening(pages: &[&str]) -> Result<Admission, Refusal> {
+    let mut all = BTreeMap::new();
+    all.insert("manifest.json".to_owned(), OPENING.as_bytes().to_vec());
+    for page in pages {
+        all.insert((*page).to_owned(), b"<html></html>".to_vec());
+    }
+    let package = Package::from_contents(all).unwrap();
+    let (maker, directory) = (root(1).person().shown(), root(5).person().shown());
+    admit(
+        &package,
+        Roots {
+            maker: &maker,
+            directory: &directory,
+        },
+        &[],
+    )
+}
+
+#[test]
+fn an_entry_the_manifest_opens_and_the_package_lacks_is_refused() {
+    assert_eq!(
+        admitted_opening(&["ui/board.html"]).map(|one| one.provenance()),
+        Err(Refusal::EntryMissing("index.html".to_owned()))
+    );
+    assert_eq!(
+        admitted_opening(&["index.html"]).map(|one| one.provenance()),
+        Err(Refusal::EntryMissing("ui/board.html".to_owned()))
+    );
+    assert_eq!(
+        admitted_opening(&[]).map(|one| one.provenance()),
+        Err(Refusal::EntryMissing("index.html".to_owned()))
+    );
+}
+
+#[test]
+fn a_package_with_every_entry_the_manifest_opens_is_admitted() {
+    let admission = admitted_opening(&["index.html", "ui/board.html"]).unwrap();
+
+    assert_eq!(admission.provenance(), Provenance::Loose);
+    assert_eq!(ids(admission.offered.iter()), ["ui.commands", "ui.views"]);
+}

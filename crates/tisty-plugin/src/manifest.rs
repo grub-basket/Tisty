@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Refusal;
 use crate::api;
+use crate::contributes::{self, Contributes, SaidContributes};
 use crate::permission::{Class, EVENTS, Narrowing, Rule, rule_of};
 use crate::theme::{self, SaidTheme, Theme};
 
@@ -23,6 +24,7 @@ pub struct Manifest {
     pub description: Option<String>,
     pub permissions: Vec<Permission>,
     pub theme: Option<Theme>,
+    pub contributes: Contributes,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,6 +57,8 @@ struct Said {
     permissions: Vec<SaidPermission>,
     #[serde(default)]
     theme: Option<SaidTheme>,
+    #[serde(default)]
+    contributes: Option<SaidContributes>,
 }
 
 #[derive(Deserialize)]
@@ -105,6 +109,8 @@ pub fn read(bytes: &[u8]) -> Result<Manifest, Refusal> {
         permissions.push(permission);
     }
     let theme = said.theme.map(theme::read).transpose()?;
+    let contributes =
+        contributes::read(said.contributes.unwrap_or_default(), &said.id, &permissions)?;
     Ok(Manifest {
         id: said.id,
         name: said.name,
@@ -113,6 +119,7 @@ pub fn read(bytes: &[u8]) -> Result<Manifest, Refusal> {
         description: said.description,
         permissions,
         theme,
+        contributes,
     })
 }
 

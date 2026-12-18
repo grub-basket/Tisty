@@ -220,7 +220,7 @@ fn the_locked_grant_does_not_widen_the_reach_of_the_folder() {
 }
 
 #[test]
-fn every_permission_below_critical_is_served_locked_or_not_yet() {
+fn every_permission_below_critical_has_a_place() {
     let served: Vec<&str> = METHODS
         .iter()
         .map(|(_, method)| method.permission())
@@ -229,7 +229,12 @@ fn every_permission_below_critical_is_served_locked_or_not_yet() {
         .iter()
         .filter(|rule| rule.class != Class::Critical)
         .map(|rule| rule.id)
-        .filter(|id| !served.contains(id) && *id != LOCKED && !NOT_YET.contains(id))
+        .filter(|id| {
+            !served.contains(id)
+                && *id != LOCKED
+                && !NOT_YET.contains(id)
+                && !IN_WINDOW.contains(id)
+        })
         .collect();
     assert!(missing.is_empty(), "left without a place: {missing:?}");
 }
@@ -241,6 +246,7 @@ fn nothing_served_or_waiting_is_missing_from_the_table() {
         .iter()
         .map(|(_, method)| method.permission())
         .chain(NOT_YET.iter().copied())
+        .chain(IN_WINDOW.iter().copied())
         .chain([LOCKED])
         .filter(|id| !known(id))
         .collect();

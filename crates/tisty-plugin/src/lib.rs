@@ -1,6 +1,7 @@
 pub mod api;
 pub mod archive;
 pub mod bridge;
+pub mod contributes;
 pub mod guide;
 pub mod health;
 pub mod install;
@@ -127,6 +128,21 @@ pub enum Refusal {
     GuideUnasked,
     #[error("{file} cannot be a guide: {why}")]
     BadGuide { file: String, why: &'static str },
+    #[error("the plugin adds {kind} and does not ask for {permission}")]
+    ContributionUnasked {
+        kind: &'static str,
+        permission: &'static str,
+    },
+    #[error("the plugin adds more than {most} {kind}")]
+    TooManyContributions { kind: &'static str, most: usize },
+    #[error("{key} of its {kind} cannot be added: {why}")]
+    BadContribution {
+        kind: &'static str,
+        key: String,
+        why: &'static str,
+    },
+    #[error("the package has no {0}, which its manifest opens")]
+    EntryMissing(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,6 +204,14 @@ pub fn admit(
         return Err(Refusal::ReservedId(manifest.id));
     }
     let guides = guides(&manifest, package)?;
+    if let Some(missing) = manifest
+        .contributes
+        .entries()
+        .into_iter()
+        .find(|entry| !package.files().contains_key(*entry))
+    {
+        return Err(Refusal::EntryMissing(missing.to_owned()));
+    }
     let mut offered = Vec::new();
     let mut withheld = Vec::new();
     for permission in &manifest.permissions {

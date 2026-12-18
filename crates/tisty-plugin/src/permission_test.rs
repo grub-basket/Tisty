@@ -54,3 +54,14 @@ fn a_word_that_is_not_a_class_name_reads_as_none() {
     assert_eq!(Class::named("opcional"), None);
     assert_eq!(Class::named("Minimal"), None);
 }
+
+#[test]
+fn the_four_ui_permissions_are_minimal_and_take_no_narrowing() {
+    for id in ["ui.commands", "ui.views", "ui.bars", "ui.blocks"] {
+        let rule = rule_of(id).unwrap_or_else(|| panic!("{id} is not in the table"));
+        assert_eq!(rule.class, Class::Minimal, "{id}");
+        assert_eq!(rule.narrowing, Narrowing::Nothing, "{id}");
+        assert!(!rule.optional_only, "{id}");
+        assert!(!rule.changes_tisty, "{id}");
+    }
+}
