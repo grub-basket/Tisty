@@ -1488,3 +1488,13 @@ fn a_paragraph_holding_only_a_no_break_space_is_drawn_as_a_blank_line_with_its_p
     assert!(!html(&read("uno &nbsp; dos")).contains("blank"));
     assert_eq!(BLANK, "&nbsp;");
 }
+
+#[test]
+fn a_plugin_language_reaches_the_page_whole() {
+    let page = html(&read("```probe-points:chart\nsales 3\n```"));
+
+    assert!(
+        page.contains("class=\"language-probe-points:chart\""),
+        "{page}"
+    );
+}

@@ -23,9 +23,10 @@ export function mountPlugin(
   into: HTMLElement,
   plugin: { id: string; entry?: string },
   wiring: Wiring,
+  lookFrom: HTMLElement = document.documentElement,
 ): PluginFrame {
   const address = pluginAddress(plugin.id, plugin.entry);
-  const frame = document.createElement("iframe");
+  const frame = into.ownerDocument.createElement("iframe");
   frame.setAttribute("sandbox", "allow-scripts");
   frame.setAttribute("allow", "");
   frame.referrerPolicy = "no-referrer";
@@ -45,7 +46,7 @@ export function mountPlugin(
   // A plugin that does not answer a change of look keeps the one it had; it is told again at the next.
   unwatch = onLook((look) => {
     if (!bridge.stopped) void bridge.call(LOOK_METHOD, look, LOOK_TIMEOUT_MS).catch(() => {});
-  });
+  }, lookFrom);
 
   let loads = 0;
   frame.addEventListener("load", () => {
@@ -53,7 +54,7 @@ export function mountPlugin(
     // A later load means the frame navigated: it never gets another port, and the first one carries only this plugin's grants.
     if (loads > 1) return mounted?.stop();
     // A frame held to scripts alone has an opaque origin, so "*" is the only target that reaches it; the hello carries only the look and its port.
-    const hello = { tisty: BRIDGE_VERSION, kind: "hello", look: lookNow() };
+    const hello = { tisty: BRIDGE_VERSION, kind: "hello", look: lookNow(lookFrom) };
     frame.contentWindow?.postMessage(hello, "*", [channel.port2]); // NOSONAR
   });
 

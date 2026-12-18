@@ -22,29 +22,35 @@ export const LOOK_METHOD = "look";
 export const LOOK_TIMEOUT_MS = 2_000;
 
 export function lookNow(root: HTMLElement = document.documentElement): Look {
-  const style = getComputedStyle(root);
+  const style = (root.ownerDocument.defaultView ?? window).getComputedStyle(root);
   const theme = Object.fromEntries(
     THEME_TOKENS.map((token) => [token, style.getPropertyValue(`--tisty-${token}`).trim()]),
   ) as Record<ThemeToken, string>;
-  return { theme, dark: root.dataset.theme === "dark", language: locale() };
+  const dark = root.dataset.theme === "dark" || root.classList.contains("dark");
+  return { theme, dark, language: locale() };
 }
 
 // A theme reaches the window as an attribute on the root or a style in the head, so both are watched.
-export function onLook(hear: (look: Look) => void): () => void {
-  let last = JSON.stringify(lookNow());
+export function onLook(
+  hear: (look: Look) => void,
+  root: HTMLElement = document.documentElement,
+): () => void {
+  let last = JSON.stringify(lookNow(root));
   const changed = () => {
-    const now = lookNow();
+    const now = lookNow(root);
     const said = JSON.stringify(now);
     if (said === last) return;
     last = said;
     hear(now);
   };
-  const watching = new MutationObserver(changed);
-  watching.observe(document.documentElement, {
+  const View = root.ownerDocument.defaultView?.MutationObserver ?? MutationObserver;
+  const watching = new View(changed);
+  watching.observe(root, {
     attributes: true,
     attributeFilter: ["data-theme", "style", "class", "lang"],
   });
-  watching.observe(document.head, { childList: true, subtree: true, characterData: true });
+  const head = root.ownerDocument.head;
+  if (head) watching.observe(head, { childList: true, subtree: true, characterData: true });
   const leave = onTongue(changed);
   return () => {
     watching.disconnect();

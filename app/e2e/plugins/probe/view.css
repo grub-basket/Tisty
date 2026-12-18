@@ -1,3 +1,6 @@
 body { font: 14px system-ui, sans-serif; margin: 24px; background: var(--bg, #fff); color: var(--ink, #2b2b2b); }
 h1 { font-size: 18px; margin: 0 0 8px; color: var(--accent, inherit); }
 button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line, #ccc); background: var(--panel, #fafafa); color: var(--ink, inherit); }
+body.block { margin: 8px 12px; }
+body.block p { margin: 0 0 4px; color: var(--faint, #888); font-size: 12px; }
+body.block pre { margin: 0; color: var(--ink, inherit); }

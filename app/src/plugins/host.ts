@@ -5,6 +5,7 @@ import type {
   Contributes,
   OpenPlugin,
   PluginBarItem,
+  PluginBlock,
   PluginView,
 } from "tisty-api";
 import type { Grants } from "./bridge";
@@ -50,6 +51,9 @@ export const barOf = (plugins: readonly OpenPlugin[], where: BarPlace): Shown<Pl
       .bars.filter((one) => one.where === where)
       .map((item) => ({ plugin, item })),
   );
+
+export const blocksOf = (plugins: readonly OpenPlugin[]): Shown<PluginBlock>[] =>
+  plugins.flatMap((plugin) => offered(plugin).blocks.map((item) => ({ plugin, item })));
 
 export const viewsOf = (plugins: readonly OpenPlugin[]): Shown<PluginView>[] =>
   plugins.flatMap((plugin) => offered(plugin).views.map((item) => ({ plugin, item })));

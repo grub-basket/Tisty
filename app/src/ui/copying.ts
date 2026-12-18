@@ -1,6 +1,7 @@
 import { sourceOf } from "tisty-editor/read";
 import { widgetSourceOf } from "tisty-sheet";
 import { copiedHtml } from "../core";
+import { blockSourceOf } from "../plugins/blocks";
 import { TISTY_MARKDOWN } from "./clipboarding";
 
 /** Words copied from a page in each face another app may take. */
@@ -134,7 +135,7 @@ const ELEMENT = 1;
 const TEXT = 3;
 
 // A drawing carries no words of its own: what it was written from is found on the page and kept beside its copy.
-const DRAWN = "figure.diagram, figure.widget";
+const DRAWN = "figure.diagram, figure.widget, figure.plugin-block";
 
 type Written = { readonly tongue: string; readonly source: string };
 
@@ -142,10 +143,12 @@ const writtenFrom = new WeakMap<Element, Written>();
 
 const drawnSources = new WeakSet<Element>();
 
-const writtenOf = (drawn: Element): Written =>
-  drawn.matches("figure.diagram")
-    ? { tongue: "mermaid", source: sourceOf(drawn) }
-    : { tongue: "widget", source: widgetSourceOf(drawn) ?? "" };
+const writtenOf = (drawn: Element): Written => {
+  if (drawn.matches("figure.diagram")) return { tongue: "mermaid", source: sourceOf(drawn) };
+  const block = blockSourceOf(drawn);
+  if (block) return { tongue: block.language, source: block.source };
+  return { tongue: "widget", source: widgetSourceOf(drawn) ?? "" };
+};
 
 const drawnIn = (one: Node): Element[] => {
   if (one.nodeType !== ELEMENT && one.nodeType !== 11) return [];

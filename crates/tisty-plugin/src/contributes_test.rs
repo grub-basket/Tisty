@@ -513,4 +513,5 @@ fn the_probe_plugin_of_the_end_to_end_checks_reads() {
     assert_eq!(read.contributes.commands.len(), 1);
     assert_eq!(read.contributes.views.len(), 1);
     assert_eq!(read.contributes.bars.len(), 2);
+    assert_eq!(read.contributes.blocks.len(), 1);
 }

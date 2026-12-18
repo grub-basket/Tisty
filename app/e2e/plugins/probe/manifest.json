@@ -9,6 +9,7 @@
     { "id": "ui.views", "required": true },
     { "id": "ui.bars", "required": true },
     { "id": "ui.open", "required": true },
+    { "id": "ui.blocks", "required": true },
     { "id": "tasks.read", "required": false },
     { "id": "docs.read", "required": false }
   ],
@@ -18,6 +19,7 @@
     "bars": [
       { "id": "count-here", "title": "Count from this document", "where": "doc", "command": "count-docs" },
       { "id": "count-task", "title": "Count from this task", "where": "tasks", "command": "count-docs" }
-    ]
+    ],
+    "blocks": [{ "language": "probe-points:chart", "title": "Probe chart", "entry": "block.html" }]
   }
 }

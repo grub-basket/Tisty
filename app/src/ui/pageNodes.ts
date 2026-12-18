@@ -23,7 +23,8 @@ const roomBeside = (box: Element) => {
 
 const LINE_PIECE = `${SOLID_PIECE}:not(br)`;
 
-export const DRAWN_BLOCK = "figure.diagram[data-at], figure.widget[data-at], div[data-at]";
+export const DRAWN_BLOCK =
+  "figure.diagram[data-at], figure.widget[data-at], figure.plugin-block[data-at], div[data-at]";
 
 const BREAKS = `br, ul[data-at], ol[data-at], blockquote[data-at], figure.code[data-at], ${DRAWN_BLOCK}`;
 

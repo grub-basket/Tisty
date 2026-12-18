@@ -72,7 +72,8 @@ export type TableWent = {
 export type Shot = { readonly src: string; readonly kept: string | null; readonly alt: string };
 
 // What a click leaves alone, and so no picture inside it is one to look at.
-const UNTOUCHED = "summary, figure.widget, .media, .col-grip, .picture-away, .table-input";
+const UNTOUCHED =
+  "summary, figure.widget, figure.plugin-block, .media, .col-grip, .picture-away, .table-input";
 
 const SHOTS = ".page img[src], .page figure.diagram.drawn";
 
