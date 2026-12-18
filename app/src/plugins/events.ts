@@ -45,7 +45,7 @@ export function openHall(
   const wantsChanged = () => {
     const kinds = new Set<EventKind>();
     for (const line of lines.values()) for (const kind of line.listener.hears) kinds.add(kind);
-    const now = [...kinds].sort().join(",");
+    const now = [...kinds].sort((a, b) => a.localeCompare(b)).join(",");
     if (now === wanted) return;
     wanted = now;
     onWants?.(kinds);

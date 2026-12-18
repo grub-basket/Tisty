@@ -52,11 +52,9 @@ export function mountPlugin(
     loads += 1;
     // A later load means the frame navigated: it never gets another port, and the first one carries only this plugin's grants.
     if (loads > 1) return mounted?.stop();
-    frame.contentWindow?.postMessage(
-      { tisty: BRIDGE_VERSION, kind: "hello", look: lookNow() },
-      "*",
-      [channel.port2],
-    );
+    // A sandboxed frame's origin is opaque, so "*" is the only target that reaches it; the hello carries only the look and its port.
+    const hello = { tisty: BRIDGE_VERSION, kind: "hello", look: lookNow() };
+    frame.contentWindow?.postMessage(hello, "*", [channel.port2]); // NOSONAR
   });
 
   frame.src = address;
