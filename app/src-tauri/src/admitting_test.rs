@@ -777,3 +777,15 @@ fn an_ask_that_proves_an_invite_already_spent_on_another_ask_is_taken_down() {
 
     assert_eq!(ask_up_there(&two), None);
 }
+
+#[cfg(not(tisty_flag = "phone"))]
+#[test]
+fn with_the_phone_flag_off_no_qr_is_minted_for_a_phone() {
+    assert_eq!(phones_join().unwrap_err().code, "admitNotNow");
+}
+
+#[cfg(tisty_flag = "phone")]
+#[test]
+fn with_the_phone_flag_on_a_qr_is_minted_for_a_phone() {
+    assert!(phones_join().is_ok());
+}

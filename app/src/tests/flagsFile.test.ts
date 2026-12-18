@@ -21,6 +21,8 @@ describe("features.toml in the window", () => {
     );
     expect(file.some(([name]) => name === "relay")).toBe(true);
     expect(__TISTY_FLAG_RELAY__).toBe(Object.fromEntries(file).relay);
+    expect(file.some(([name]) => name === "phone")).toBe(true);
+    expect(__TISTY_FLAG_PHONE__).toBe(Object.fromEntries(file).phone);
   });
 
   it("turns on only the flags the file holds", () => {

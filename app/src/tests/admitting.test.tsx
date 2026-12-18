@@ -5,6 +5,12 @@ import type { Invited } from "../admitting";
 import type { Admitted, Newcomer } from "../core";
 import { LetMeIn, LetThemIn } from "../ui/Admitting";
 
+// The QR is off in `features.toml` until the phone app is out; these tests hold how it works once turned on.
+vi.mock("../featureFlags", async (real) => ({
+  ...(await real<typeof import("../featureFlags")>()),
+  PHONE_JOINING: true,
+}));
+
 const CODE = "48210 93755 12880 63349";
 
 const ipc = vi.hoisted(() => ({

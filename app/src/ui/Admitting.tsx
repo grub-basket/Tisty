@@ -16,6 +16,7 @@ import {
   type Invited,
   type Newcomer,
 } from "../admitting";
+import { PHONE_JOINING } from "../featureFlags";
 import { fill, t } from "../locales";
 import { doorShut, saidPlainly } from "../refusal";
 import Modal from "./Modal";
@@ -431,8 +432,10 @@ export function LetThemIn({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title={t("admitLetIn")} wide onClose={onClose}>
-      {!letting && <Phone />}
-      {!letting && <p className="mb-2 text-[12.5px] font-semibold">{t("admitOtherComputer")}</p>}
+      {!letting && PHONE_JOINING && <Phone />}
+      {!letting && PHONE_JOINING && (
+        <p className="mb-2 text-[12.5px] font-semibold">{t("admitOtherComputer")}</p>
+      )}
       {body()}
       <Trouble text={trouble} />
       <div className="mt-4 flex justify-end">

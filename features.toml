@@ -6,3 +6,7 @@
 # Pick up and Relay: session records, git reads at session start, records sent to your other computers, the Pick up view and Settings › Agents › Relay.
 # Off because there is no clear rule for when a task needs relay, and neither git nor the end-of-turn hook is a reliable signal for it.
 relay = false
+
+# Joining a phone: the QR in Settings › Security › Let a new computer in, and the command that mints it.
+# Off because the phone app is not released yet; the phone's own code still builds and is tested.
+phone = false

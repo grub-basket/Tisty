@@ -110,11 +110,11 @@ jobs:
         if: matrix.part != 'clippy'
         shell: bash
         run: node scripts/leftover-stores.mjs "$TEMP"
-      # features.toml keeps relay off in every shipped build; TISTY_FLAGS turns it on here so it does not rot while off.
-      - name: The relay flag still builds
+      # features.toml keeps relay and phone off in every shipped build; TISTY_FLAGS turns them on here so they do not rot while off.
+      - name: The relay and phone flags still build
         if: matrix.part == 'clippy'
         env:
-          TISTY_FLAGS: relay
+          TISTY_FLAGS: relay,phone
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
 
   # A macOS runner can keep a pull request waiting for hours, so macOS runs on main and by hand, and the release requires it.
@@ -147,14 +147,14 @@ jobs:
       - name: The contracts hold in Rust too
         run: cargo test --manifest-path contracts/dist/rust/Cargo.toml
       - run: cargo nextest run --workspace --no-tests=pass
-      - name: The relay flag still builds
+      - name: The relay and phone flags still build
         env:
-          TISTY_FLAGS: relay
+          TISTY_FLAGS: relay,phone
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
-      - name: The relay flag still passes its GUI tests
+      - name: The relay and phone flags still pass their GUI tests
         env:
-          TISTY_FLAGS: relay
-        run: cargo nextest run -p tisty-gui -E 'test(/relay/)'
+          TISTY_FLAGS: relay,phone
+        run: cargo nextest run -p tisty-gui -E 'test(/relay/) | test(/phone/)'
 
   # The crates take a Linux branch of their own; news.json and locales run targeted checks here without GTK or macOS/Windows.
   crates-on-linux:

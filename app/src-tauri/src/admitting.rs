@@ -634,8 +634,18 @@ pub async fn admitting_refuse(app: AppHandle, device: String) -> Answer<()> {
     .await
 }
 
+// `phone` in `features.toml` stays off until the phone app is out: with no QR minted, no proof can let a phone in.
+fn phones_join() -> Worked<()> {
+    if cfg!(tisty_flag = "phone") {
+        Ok(())
+    } else {
+        Err(Refusal::of("admitNotNow"))
+    }
+}
+
 #[tauri::command(async)]
 pub async fn admitting_invite(app: AppHandle) -> Answer<Invitation> {
+    phones_join()?;
     off_the_lock(&app, invite).await
 }
 
