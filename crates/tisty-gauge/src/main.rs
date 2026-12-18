@@ -90,8 +90,8 @@ fn measured(args: &Args) -> Result<ExitCode, String> {
     let budgets: Budgets =
         serde_json::from_str(&std::fs::read_to_string(&file).map_err(|e| e.to_string())?)
             .map_err(|e| format!("{file}: {e}"))?;
-    let lines = budgets.weigh(&measured, &runner);
-    let summary = budget::summary(&lines, &runner);
+    let weighed = budgets.weigh(&measured, &runner);
+    let summary = budget::summary(&weighed, &runner);
     println!("{summary}");
     if let Some(at) = args.value("--summary") {
         let mut was = std::fs::read_to_string(&at).unwrap_or_default();
@@ -101,7 +101,7 @@ fn measured(args: &Args) -> Result<ExitCode, String> {
     let base =
         serde_json::to_string_pretty(&budgets.base_for(&measured)).map_err(|e| e.to_string())?;
     println!("the times for runners.{runner} in {file}, measured here:\n{base}");
-    let failed = budget::failed(&lines);
+    let failed = budget::failed(&weighed.lines);
     if failed.is_empty() || args.has("--measure") {
         return Ok(ExitCode::SUCCESS);
     }

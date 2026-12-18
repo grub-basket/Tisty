@@ -28,6 +28,17 @@
       "why": "an agent's change crosses like the person's"
     }
   },
+  "pace": {
+    "lines": [
+      "open 1000 open",
+      "read again after an agent wrote 1000 open",
+      "snapshot 1000 open",
+      "sync: a tick on one machine: the round that brings: whole",
+      "sync: an agent writes on one machine: the round that brings: whole"
+    ],
+    "most": 1.6,
+    "why": "ubuntu-24.04 runners come in machines up to 1.45 times slower; the median of these five lines, each on its own path, over their bases says which one ran, so three paths must slow together to move it, and each runner time is held to its base times that, from 1 to most"
+  },
   "runners": {
     "ubuntu24": {
       "back to the window after an agent wrote 100 open": 5.02,
