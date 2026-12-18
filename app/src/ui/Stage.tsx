@@ -4,9 +4,11 @@ import { taskStepMarked } from "../citing";
 import { discard, patch, sow } from "../core";
 import { seeing, useDesk } from "../desk";
 import { PICK_UP_AND_RELAY } from "../featureFlags";
+import { AGENTS_HUE } from "../folders";
 import { useRounds } from "../freshness";
 import { cameFrom as helpFrom } from "../guide/help";
 import { fill } from "../locales";
+import { BRAINSTY_PLUGIN } from "../officialPlugins";
 import { saidPlainly } from "../refusal";
 import { afterMove } from "../relocation";
 import type { Article } from "../settingsPages";
@@ -18,7 +20,6 @@ import { title } from "../views";
 import About from "./About";
 import Board from "./Board";
 import BrainstyView, { openedHere } from "./BrainstyView";
-import { AGENTS_HUE } from "./brainsty/looks";
 import Detail from "./Detail";
 import Docs from "./Docs";
 import Folder from "./Folder";
@@ -135,7 +136,7 @@ export default function Stage() {
       heading={chosen.heading}
       from={chosen.from}
     />
-  ) : chosen.named === "brainsty" ? (
+  ) : chosen.named === "brainsty" && BRAINSTY_PLUGIN ? (
     <BrainstyView
       near={chosen.near}
       groups={groups}

@@ -226,9 +226,12 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         _mark(scope, "rust_fmt")
         return True
 
+    if path == "features.toml":
+        _mark(scope, "rust", "rust_fmt", "rust_os", "installer", "guide_journey", "window")
+        return True
+
     if path in (
         "rust-toolchain.toml",
-        "features.toml",
         "clippy.toml",
         ".config/nextest.toml",
         ".cargo/config.toml",
@@ -351,6 +354,8 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         "app/scripts/light-viewer.mjs",
         "app/scripts/layers-apart.mjs",
         "app/scripts/layers-apart.test.mjs",
+        "app/scripts/plugins-apart.mjs",
+        "app/scripts/plugins-apart.test.mjs",
     ):
         _mark(scope, "window")
         return True

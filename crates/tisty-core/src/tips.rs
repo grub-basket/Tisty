@@ -140,7 +140,7 @@ fn wanted(id: &str, facts: &Facts, at_home: bool) -> bool {
         "quick-capture" => !facts.quick_off && facts.person_task_days >= 4,
         "natural" => facts.person_tasks >= 10 && facts.person_dated < 2,
         "palette" => at_home && facts.papers >= 20,
-        "brainsty" => at_home && facts.papers >= 15,
+        "brainsty" => cfg!(tisty_flag = "brainsty_plugin") && at_home && facts.papers >= 15,
         _ => false,
     }
 }

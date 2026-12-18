@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { taskOf } from "../api/tasks";
 import { brainNetwork, type Group, type Network, type Neuron, OPENED } from "../brainsty";
-import { taskOf } from "../core";
 import { type Desk, seeing } from "../desk";
 import { numbered } from "../format";
 import { fill, t } from "../locales";

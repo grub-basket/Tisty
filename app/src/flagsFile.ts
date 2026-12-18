@@ -41,16 +41,17 @@ export function parseFlags(text: string): Flags {
   return flags;
 }
 
+// `name` turns a flag on and `-name` turns it off, as `crates/tisty-flags` reads it.
 export function turnedOn(flags: Flags, wanted: string | undefined): Flags {
-  const names = (wanted ?? "")
-    .split(",")
-    .map((one) => one.trim())
-    .filter((one) => one !== "");
-  for (const name of names) {
-    if (!flags.some(([one]) => one === name))
+  const asked = new Map<string, boolean>();
+  for (const one of (wanted ?? "").split(",").map((said) => said.trim())) {
+    if (one === "") continue;
+    const name = one.startsWith("-") ? one.slice(1).trim() : one;
+    if (!flags.some(([known]) => known === name))
       throw new Error(`${OVERRIDE} names \`${name}\`, which features.toml does not hold`);
+    asked.set(name, !one.startsWith("-"));
   }
-  return flags.map(([name, on]) => [name, on || names.includes(name)]);
+  return flags.map(([name, on]) => [name, asked.get(name) ?? on]);
 }
 
 export function defines(flags: Flags): Record<string, string> {

@@ -3,6 +3,8 @@ import { DEEPEST, type Folded } from "./core";
 import { t } from "./locales";
 import type { Choice } from "./ui/Menu";
 
+export const AGENTS_HUE = "coral";
+
 export function deep(folders: Folded[], at: string | null | undefined): number {
   let steps = 0;
   const seen = new Set<string>();

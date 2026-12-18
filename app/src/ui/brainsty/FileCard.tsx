@@ -1,8 +1,7 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { ending, family, KINDS } from "tisty-editor/read";
+import { convertFileSrc, opened, shownInFolder } from "../../api/attachments";
 import { brainFile, type FileFacts, type Neuron } from "../../brainsty";
-import { opened, shownInFolder } from "../../core";
 import { dayOf, weigh } from "../../format";
 import { serve } from "../../inUse";
 import { t, type Word } from "../../locales";

@@ -1,4 +1,4 @@
-import { taskAddress } from "./brainsty";
+import { taskAddress } from "./api/tasks";
 import { copied, docAddress, docPlain, docRead } from "./core";
 import { taskLink } from "./markdown";
 import { settled } from "./saving";

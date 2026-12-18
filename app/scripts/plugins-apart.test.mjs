@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { amiss, amissInside, insidesIn, pastApiIn, pluginOf } from "./plugins-apart.mjs";
+
+test("a relative import of the core counts one", () => {
+  assert.equal(pastApiIn(`import { invoke } from "../core";`), 1);
+  assert.equal(pastApiIn(`import { x } from "./core";`), 1);
+  assert.equal(pastApiIn(`import { x } from "../../core";`), 1);
+});
+
+test("an import of the Tauri API counts one", () => {
+  assert.equal(pastApiIn(`import { invoke } from "@tauri-apps/api/core";`), 1);
+  assert.equal(pastApiIn(`import { open } from "@tauri-apps/plugin-dialog";`), 1);
+});
+
+test("an import of the api layer or of a library counts zero", () => {
+  assert.equal(pastApiIn(`import { list } from "../api/tasks";`), 0);
+  assert.equal(pastApiIn(`import { useState } from "react";`), 0);
+  assert.equal(pastApiIn(`export const x = 1;`), 0);
+});
+
+test("a dynamic import of the core counts one", () => {
+  assert.equal(pastApiIn(`const core = await import("../core");`), 1);
+  assert.equal(pastApiIn(`const core = await import('@tauri-apps/api/core');`), 1);
+});
+
+test("several imports add up", () => {
+  assert.equal(
+    pastApiIn(`import { a } from "../core";\nimport { b } from "@tauri-apps/api/event";\nimport c from "react";`),
+    2,
+  );
+});
+
+test("a file name that only starts with core counts zero", () => {
+  assert.equal(pastApiIn(`import { x } from "../coreish";`), 0);
+});
+
+test("the files of Brainsty belong to it", () => {
+  assert.equal(pluginOf("brainsty.ts"), "brainsty");
+  assert.equal(pluginOf("ui/brainsty/looks.ts"), "brainsty");
+  assert.equal(pluginOf("ui/BrainstyView.tsx"), "brainsty");
+  assert.equal(pluginOf("ui/SideBrainsty.tsx"), "brainsty");
+  assert.equal(pluginOf("ui/brainstyLoaded.ts"), "brainsty");
+});
+
+test("the files of Agents belong to it", () => {
+  assert.equal(pluginOf("agentsSync.ts"), "agents");
+  assert.equal(pluginOf("ui/Agents.tsx"), "agents");
+  assert.equal(pluginOf("ui/HomeSkills.tsx"), "agents");
+  assert.equal(pluginOf("ui/UserHooks.tsx"), "agents");
+});
+
+test("connecting an agent and Tisty's own skills stay in the core", () => {
+  assert.equal(pluginOf("knownAgents.ts"), undefined);
+  assert.equal(pluginOf("agentsWelcome.ts"), undefined);
+  assert.equal(pluginOf("ui/WelcomeAgents.tsx"), undefined);
+  assert.equal(pluginOf("ui/TistySkills.tsx"), undefined);
+});
+
+test("a file of the core belongs to no plugin", () => {
+  assert.equal(pluginOf("App.tsx"), undefined);
+  assert.equal(pluginOf("ui/Stage.tsx"), undefined);
+  assert.equal(pluginOf("api/tasks.ts"), undefined);
+});
+
+const at = fileURLToPath(new URL("../src/ui/Docs.tsx", import.meta.url));
+const known = new Set(["ui/BrainstyView.tsx", "ui/SideBrainsty.tsx", "ui/brainsty/looks.ts", "ui/Stage.tsx"]);
+const exists = (path) => known.has(path);
+
+test("an import of an entry point counts zero", () => {
+  assert.equal(insidesIn(`import BrainstyView from "./BrainstyView";`, at, exists), 0);
+  assert.equal(insidesIn(`import SideBrainsty from "./SideBrainsty";`, at, exists), 0);
+});
+
+test("an import of the insides of a plugin counts one", () => {
+  assert.equal(insidesIn(`import { AGENTS_HUE } from "./brainsty/looks";`, at, exists), 1);
+});
+
+test("an import of the core or of a library counts zero", () => {
+  assert.equal(insidesIn(`import Stage from "./Stage";`, at, exists), 0);
+  assert.equal(insidesIn(`import { useState } from "react";`, at, exists), 0);
+});
+
+test("an import of a file that does not exist counts zero", () => {
+  assert.equal(insidesIn(`import x from "./brainsty/gone";`, at, exists), 0);
+});
+
+test("an entry point and the insides add up to the insides only", () => {
+  assert.equal(
+    insidesIn(
+      `import BrainstyView from "./BrainstyView";\nimport { AGENTS_HUE } from "./brainsty/looks";`,
+      at,
+      exists,
+    ),
+    1,
+  );
+});
+
+for (const [name, check, said] of [
+  ["amiss", amiss, /^new\.ts \(undefined\) reaches the core 1 times past app\/src\/api\/ \(allowed 0\)$/],
+  ["amissInside", amissInside, /^new\.ts reaches into an official plugin 1 times past its entry points \(allowed 0\)$/],
+]) {
+  test(`${name}: equal counts are fine`, () => {
+    assert.deepEqual(check({ "a.ts": 2 }, { "a.ts": 2 }), []);
+    assert.deepEqual(check({}, {}), []);
+  });
+
+  test(`${name}: a count that goes up is reported`, () => {
+    assert.equal(check({ "a.ts": 3 }, { "a.ts": 2 }).length, 1);
+    const wrong = check({ "new.ts": 1 }, {});
+    assert.equal(wrong.length, 1);
+    assert.match(wrong[0], said);
+  });
+
+  test(`${name}: a count that goes down asks to lower it`, () => {
+    const wrong = check({ "a.ts": 1 }, { "a.ts": 2 });
+    assert.equal(wrong.length, 1);
+    assert.match(wrong[0], /lower its count from 2$/);
+  });
+
+  test(`${name}: a file gone while still allowed asks to lower it to zero`, () => {
+    const wrong = check({}, { "gone.ts": 2 });
+    assert.equal(wrong.length, 1);
+    assert.match(wrong[0], /^gone\.ts now .* 0 times: lower its count from 2$/);
+  });
+}

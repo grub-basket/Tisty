@@ -5,6 +5,7 @@ import App from "../App";
 import type { Neuron } from "../brainsty";
 import type { Snapshot, Task } from "../core";
 import { adopt, t } from "../locales";
+import { BRAINSTY_PLUGIN } from "../officialPlugins";
 import { openedHere } from "../ui/BrainstyView";
 import SideBrainsty from "../ui/SideBrainsty";
 
@@ -174,7 +175,7 @@ beforeEach(() => {
   Object.assign(sigma, { killed: 0, stopped: 0, hands: null, turns: [] });
 });
 
-describe("Brainsty from the main window", () => {
+describe.skipIf(!BRAINSTY_PLUGIN)("Brainsty from the main window", () => {
   it("opens the network in the content panel, with the sidebar still there", async () => {
     const user = await opened();
 

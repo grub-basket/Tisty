@@ -1,5 +1,5 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { convertFileSrc } from "../api/attachments";
 import { type Group, type Network, type Neuron, OPENED } from "../brainsty";
 import { serve } from "../inUse";
 import { t } from "../locales";

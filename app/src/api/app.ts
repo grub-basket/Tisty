@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import type { Finished } from "tisty-editor/read";
 import type { PieceShowing } from "../pieceWindow";
 
@@ -211,3 +212,6 @@ export const helpDrawn = (body: string): Promise<string> => invoke("help_drawn",
 
 export const helpAnchors = (bodies: string[]): Promise<string[][]> =>
   invoke("help_anchors", { bodies });
+
+export const copied = (text: string): Promise<void> => writeText(text);
+export const copiedHtml = (html: string, plain: string): Promise<void> => writeHtml(html, plain);

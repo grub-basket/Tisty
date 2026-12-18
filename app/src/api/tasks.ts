@@ -649,3 +649,5 @@ export const mothersOffered = (doc: string): Promise<Mother[]> =>
   invoke("mothers_offered", { doc });
 
 export const docsWithTask = (id: string): Promise<string[]> => invoke("docs_with_task", { id });
+
+export const taskAddress = (id: string): string => `tisty://task?id=${id}`;

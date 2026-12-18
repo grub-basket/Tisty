@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { copied } from "../../api/app";
+import { docAddress } from "../../api/documents";
 import {
   brainCard,
   type Card,
@@ -7,7 +9,6 @@ import {
   type Tie,
   taskAddress,
 } from "../../brainsty";
-import { copied, docAddress } from "../../core";
 import { numbered } from "../../format";
 import { fill, hole, t } from "../../locales";
 import { CARDED, factsOf } from "./cardFacts";

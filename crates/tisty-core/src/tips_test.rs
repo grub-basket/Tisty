@@ -262,6 +262,7 @@ fn the_catalog_order_decides_between_two_wanted_tips() {
             "quick-capture",
             "natural",
             "palette",
+            #[cfg(tisty_flag = "brainsty_plugin")]
             "brainsty"
         ]
     );
@@ -303,6 +304,7 @@ fn palette_and_brainsty_wait_for_two_weeks_at_home() {
     assert_eq!(plain_due(&facts, Some(ago(100))), Some("palette"));
 }
 
+#[cfg(tisty_flag = "brainsty_plugin")]
 #[test]
 fn brainsty_is_due_at_fifteen_papers_and_palette_waits_for_twenty() {
     let few = Facts {
@@ -609,6 +611,7 @@ fn palette_wants_twenty_papers_and_two_weeks() {
     assert!(!on("palette", &Facts { papers: 19, ..base }, true));
 }
 
+#[cfg(tisty_flag = "brainsty_plugin")]
 #[test]
 fn brainsty_wants_fifteen_papers_and_two_weeks() {
     let base = Facts {
@@ -619,6 +622,17 @@ fn brainsty_wants_fifteen_papers_and_two_weeks() {
     assert!(on("brainsty", &base, true));
     assert!(!on("brainsty", &base, false));
     assert!(!on("brainsty", &Facts { papers: 14, ..base }, true));
+}
+
+#[cfg(not(tisty_flag = "brainsty_plugin"))]
+#[test]
+fn brainsty_is_never_wanted_without_its_plugin() {
+    let base = Facts {
+        papers: 30,
+        ..Facts::default()
+    };
+
+    assert!(!on("brainsty", &base, true));
 }
 
 #[test]

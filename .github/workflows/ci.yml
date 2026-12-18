@@ -116,6 +116,11 @@ jobs:
         env:
           TISTY_FLAGS: relay,phone
         run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
+      - name: The core and the window still build without the official plugins
+        if: matrix.part == 'clippy'
+        env:
+          TISTY_FLAGS: -brainsty_plugin,-agents_plugin
+        run: cargo clippy -p tisty-flags -p tisty-core -p tisty-cli -p tisty-gui --all-targets -- -D warnings
 
   # A macOS runner can keep a pull request waiting for hours, so macOS runs on main and by hand, and the release requires it.
   test-mac:
@@ -201,6 +206,11 @@ jobs:
         env:
           TISTY_FLAGS: relay
         run: cargo nextest run -p tisty-flags -p tisty-core -p tisty-cli -E 'test(/relay/) | binary(hook_relay) | package(tisty-flags)'
+      - name: The core still passes its tests without the official plugins
+        if: needs.changes.outputs.rust == 'true'
+        env:
+          TISTY_FLAGS: -brainsty_plugin,-agents_plugin
+        run: cargo nextest run -p tisty-flags -p tisty-core
       - name: news.json parses and matches version rules
         if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.news_data == 'true'
         run: cargo test -p tisty-core --lib news
@@ -407,10 +417,44 @@ jobs:
         run: node --test scripts/layers-apart.test.mjs
       - name: Only app/src/api/ calls the core
         run: node scripts/layers-apart.mjs
+      - name: The count of what the official plugins reach does what its tests say
+        run: node --test scripts/plugins-apart.test.mjs
+      - name: The official plugins reach the core through app/src/api/, and the core opens them only at their entries
+        run: node scripts/plugins-apart.mjs
       - name: The light viewer's own tests
         run: npm test -w tisty-light-viewer
       - name: The light viewer stays light, with no React, and the app has no Solid
         run: node scripts/light-viewer.mjs
+
+
+  # The official plugins ship on; the window and the core still build and pass their tests without them.
+  window-without-plugins:
+    name: frontend without the official plugins
+    needs: changes
+    if: >-
+      needs.changes.outputs.window == 'true'
+      || needs.changes.outputs.news_data == 'true'
+      || needs.changes.outputs.locales_data == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    env:
+      TISTY_FLAGS: -brainsty_plugin,-agents_plugin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+        working-directory: .
+      - run: npx tsc && npx vite build
+      - run: npx vitest run
 
   engines:
     name: the page in WebKit and Chromium / ${{ matrix.part }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }}
@@ -1219,7 +1263,7 @@ jobs:
   gate:
     name: CI / gate
     if: always()
-    needs: [changes, tests, lint, window, engines-summed, engines-edge, pace, guide, prose, audit]
+    needs: [changes, tests, lint, window, window-without-plugins, engines-summed, engines-edge, pace, guide, prose, audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -1229,6 +1273,7 @@ jobs:
           TESTS: ${{ needs.tests.result }}
           LINT: ${{ needs.lint.result }}
           WINDOW: ${{ needs.window.result }}
+          WINDOW_BARE: ${{ needs.window-without-plugins.result }}
           ENGINES: ${{ needs.engines-summed.result }}
           EDGE: ${{ needs.engines-edge.result }}
           PACE: ${{ needs.pace.result }}
@@ -1282,6 +1327,7 @@ jobs:
 
           check_when "fmt" "$NEED_FMT" "$LINT"
           check_when "frontend" "$need_front" "$WINDOW"
+          check_when "frontend without the official plugins" "$need_front" "$WINDOW_BARE"
           check_when "engines-edge" "$NEED_NATIVE" "$EDGE"
           check_when "pace" "$NEED_PACE" "$PACE"
           check_when "guide" "$need_guide" "$GUIDE"

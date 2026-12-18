@@ -1,4 +1,5 @@
 import type { Neuron, NeuronKind, Tie } from "../../brainsty";
+import { AGENTS_HUE } from "../../folders";
 
 export type Shape = "square" | "circle";
 
@@ -29,7 +30,7 @@ export interface LineLook {
   alpha: number;
 }
 
-export const AGENTS_HUE = "coral";
+export { AGENTS_HUE };
 
 export const HUE_KEYS = [
   "red",

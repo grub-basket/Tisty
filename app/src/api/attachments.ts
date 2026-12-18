@@ -1,4 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
+
+export { convertFileSrc } from "@tauri-apps/api/core";
+
 import type { Came } from "./sync";
 
 export const attach = (path: string, label?: string, shape?: "full" | "light"): Promise<string> =>

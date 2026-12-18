@@ -195,6 +195,21 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["window"])
         self.assertFalse(scope["rust"])
 
+    def test_the_flags_file_runs_rust_and_the_window(self) -> None:
+        scope, unclassified = ci_scope.classify(["features.toml"], "pull_request")
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["window"])
+        self.assertTrue(scope["rust"])
+
+    def test_the_plugins_apart_check_runs_the_window_without_rust(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            ["app/scripts/plugins-apart.mjs", "app/scripts/plugins-apart.test.mjs"],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["window"])
+        self.assertFalse(scope["rust"])
+
     def test_phone_window_runs_the_window_without_rust(self) -> None:
         scope, unclassified = ci_scope.classify(
             [

@@ -2,6 +2,7 @@ import en from "@locales/en/app/tips.json";
 import es from "@locales/es/app/tips.json";
 import { beforeEach, describe, expect, it } from "vitest";
 import { adopt, fill, t } from "../locales";
+import { BRAINSTY_PLUGIN } from "../officialPlugins";
 import type { Calling, Tip } from "../tipCalls";
 import { commandOf, keysOf, parted, shown, skillOf, stepOf } from "../tipping";
 import { shortcut } from "../ui/macKeys";
@@ -101,7 +102,7 @@ describe("a tip shown to the person", () => {
   it("is made for every id of the catalog, with words in both languages", () => {
     for (const language of ["en", "es"]) {
       adopt(language);
-      for (const id of IDS) {
+      for (const id of IDS.filter((one) => BRAINSTY_PLUGIN || one !== "brainsty")) {
         const made = shown(tip(id), "Ctrl+Shift+T");
         expect(made, `${language} ${id}`).not.toBeNull();
         expect(made?.id).toBe(id);
@@ -258,7 +259,7 @@ describe("a tip shown to the person", () => {
     expect(made?.example).toBeUndefined();
   });
 
-  it("sends the brainsty tip to Brainsty", () => {
+  it.skipIf(!BRAINSTY_PLUGIN)("sends the brainsty tip to Brainsty", () => {
     const made = shown(tip("brainsty"), null);
 
     expect(made?.go).toEqual({ label: t("tipBrainstyGo"), to: "brainsty" });

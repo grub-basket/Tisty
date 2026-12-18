@@ -76,6 +76,7 @@ fn named(name: &str) -> bool {
         && letters.all(|one| one.is_ascii_lowercase() || one.is_ascii_digit() || one == '_')
 }
 
+// `name` turns a flag on and `-name` turns it off, so CI can build either way.
 pub fn turned_on(mut flags: Vec<Flag>, wanted: Option<&str>) -> Result<Vec<Flag>, String> {
     for name in wanted
         .unwrap_or_default()
@@ -83,12 +84,16 @@ pub fn turned_on(mut flags: Vec<Flag>, wanted: Option<&str>) -> Result<Vec<Flag>
         .map(str::trim)
         .filter(|one| !one.is_empty())
     {
+        let (name, on) = match name.strip_prefix('-') {
+            Some(off) => (off.trim(), false),
+            None => (name, true),
+        };
         let Some(flag) = flags.iter_mut().find(|one| one.name == name) else {
             return Err(format!(
                 "{OVERRIDE} names `{name}`, which {FILE} does not hold"
             ));
         };
-        flag.on = true;
+        flag.on = on;
     }
     Ok(flags)
 }

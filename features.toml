@@ -10,3 +10,11 @@ relay = false
 # Joining a phone: the QR in Settings › Security › Let a new computer in, and the command that mints it.
 # Off because the phone app is not released yet; the phone's own code still builds and is tested.
 phone = false
+
+# The brain view, the graph of tasks and documents: its place in the sidebar and the view it opens.
+# On because it ships as an official plugin; CI also builds without it, so the core never leans on it.
+brainsty_plugin = true
+
+# Agents: Settings › Agents, the AGENTS folder's state in the sidebar, rules, skills, hooks and what an agent proposes.
+# On because it ships as an official plugin; nothing is behind it yet, until its interface reaches the core through app/src/api/ alone.
+agents_plugin = true

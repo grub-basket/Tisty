@@ -38,6 +38,47 @@ describe("features.toml in the window", () => {
     expect(() => turnedOn(flags, "relai")).toThrow();
   });
 
+  it("turns a flag off with a dash before its name", () => {
+    const flags: Flags = [
+      ["relay", true],
+      ["b", true],
+    ];
+    expect(turnedOn(flags, "-relay")).toEqual([
+      ["relay", false],
+      ["b", true],
+    ]);
+  });
+
+  it("reads the dash with the spaces around it", () => {
+    const flags: Flags = [
+      ["relay", true],
+      ["b", true],
+    ];
+    expect(turnedOn(flags, " - relay ")).toEqual([
+      ["relay", false],
+      ["b", true],
+    ]);
+  });
+
+  it("refuses a name with a dash that the file does not hold", () => {
+    const flags: Flags = [["relay", true]];
+    expect(() => turnedOn(flags, "-relai")).toThrow();
+    expect(() => turnedOn(flags, "-")).toThrow();
+  });
+
+  it("turns one flag on and another off in the same list", () => {
+    const flags: Flags = [
+      ["relay", false],
+      ["b", true],
+      ["c", true],
+    ];
+    expect(turnedOn(flags, "relay,-b")).toEqual([
+      ["relay", true],
+      ["b", false],
+      ["c", true],
+    ]);
+  });
+
   it("gives each flag a literal of its own for the bundler to fold", () => {
     expect(defines([["relay", false]])).toEqual({
       __TISTY_FLAG_RELAY__: "false",

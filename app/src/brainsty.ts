@@ -27,4 +27,4 @@ export interface Group {
 
 export const OPENED = "brainsty-opened";
 
-export const taskAddress = (id: string): string => `tisty://task?id=${id}`;
+export { taskAddress } from "./api/tasks";

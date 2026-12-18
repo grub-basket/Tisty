@@ -1,4 +1,3 @@
-import { writeHtml, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import type { Settled } from "./api/sync";
 import { closeAsDone, closeAsDropped, type Reading, type Task } from "./api/tasks";
 import { closed } from "./closing";
@@ -442,8 +441,7 @@ export const whatWaits = (said: Settled): (typeof WAITS)[keyof typeof WAITS] | n
   return reason && reason in WAITS ? WAITS[reason as keyof typeof WAITS] : null;
 };
 
-export const copied = (text: string): Promise<void> => writeText(text);
-export const copiedHtml = (html: string, plain: string): Promise<void> => writeHtml(html, plain);
+export { copied, copiedHtml } from "./api/app";
 // The last words typed on its page have to land before letting it go puts the page away.
 export const discard = (id: string): Promise<Task> =>
   closed(id, true, (staying) => closeAsDropped(id, staying));

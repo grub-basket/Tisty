@@ -17,6 +17,7 @@ pub mod agents_wsl;
 pub mod attaching;
 pub mod born;
 pub mod brainstorming;
+#[cfg(tisty_flag = "brainsty_plugin")]
 pub mod brainsty;
 pub mod calendar;
 pub mod cards;
