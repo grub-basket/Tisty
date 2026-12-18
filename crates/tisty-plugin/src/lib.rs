@@ -2,6 +2,7 @@ pub mod api;
 pub mod manifest;
 pub mod package;
 pub mod permission;
+pub mod theme;
 pub mod trust;
 
 use semver::Version;
@@ -59,6 +60,23 @@ pub enum Refusal {
     BadHost(String),
     #[error("{0} is asked for twice")]
     Repeated(String),
+    #[error("the theme sets no token")]
+    EmptyTheme,
+    #[error("Tisty has no theme token called {0:?}")]
+    UnknownToken(String),
+    #[error("{token} in {mode} is not a #rrggbb colour, or its alpha does not fit the token")]
+    BadColor {
+        mode: &'static str,
+        token: &'static str,
+    },
+    #[error("the {0} theme sets only part of the surfaces, text and accent, which go together")]
+    PartPalette(&'static str),
+    #[error("{text} does not read on {surface} in the {mode} theme")]
+    LowContrast {
+        mode: &'static str,
+        text: &'static str,
+        surface: &'static str,
+    },
     #[error("{file} does not hold: {fault:?}")]
     Seal {
         file: &'static str,

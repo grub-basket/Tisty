@@ -60,13 +60,52 @@ fn a_manifest_without_permissions_parses() {
 
 #[test]
 fn a_field_tisty_does_not_know_is_unreadable() {
-    for extra in [r#""styles":"x.css""#, r#""theme":{}"#] {
+    for extra in [r#""styles":"x.css""#, r#""theme":{"styles":"x.css"}"#] {
         let bytes = format!(r#"{{{HEAD}{extra},"permissions":[]}}"#);
         assert!(
             matches!(read(bytes.as_bytes()), Err(Refusal::Unreadable(_))),
             "{extra}"
         );
     }
+}
+
+#[test]
+fn a_manifest_with_a_valid_theme_carries_it() {
+    let bytes =
+        format!(r##"{{{HEAD}"theme":{{"dark":{{"hover":"#ffffff0b"}}}},"permissions":[]}}"##);
+
+    let manifest = read(bytes.as_bytes()).unwrap();
+
+    let theme = manifest.theme.unwrap();
+    assert_eq!(theme.tokens(crate::theme::Mode::Dark).len(), 1);
+}
+
+#[test]
+fn a_manifest_without_a_theme_has_none() {
+    assert!(
+        read(&head("abc", "Name", "1.0.0", "1.0.0"))
+            .unwrap()
+            .theme
+            .is_none()
+    );
+}
+
+#[test]
+fn a_manifest_with_an_empty_theme_is_refused() {
+    let bytes = format!(r#"{{{HEAD}"theme":{{}},"permissions":[]}}"#);
+
+    assert_eq!(read(bytes.as_bytes()), Err(Refusal::EmptyTheme));
+}
+
+#[test]
+fn a_theme_that_fails_its_rules_refuses_the_manifest() {
+    let bytes =
+        format!(r##"{{{HEAD}"theme":{{"light":{{"brand":"#ffffff"}}}},"permissions":[]}}"##);
+
+    assert_eq!(
+        read(bytes.as_bytes()),
+        Err(Refusal::UnknownToken("brand".to_owned()))
+    );
 }
 
 #[test]

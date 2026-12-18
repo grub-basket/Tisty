@@ -6,6 +6,7 @@ use serde::Deserialize;
 use crate::Refusal;
 use crate::api;
 use crate::permission::{Class, EVENTS, Narrowing, Rule, rule_of};
+use crate::theme::{self, SaidTheme, Theme};
 
 const LONGEST_ID: usize = 40;
 const LONGEST_NAME: usize = 60;
@@ -21,6 +22,7 @@ pub struct Manifest {
     pub api: Version,
     pub description: Option<String>,
     pub permissions: Vec<Permission>,
+    pub theme: Option<Theme>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +52,8 @@ struct Said {
     description: Option<String>,
     #[serde(default)]
     permissions: Vec<SaidPermission>,
+    #[serde(default)]
+    theme: Option<SaidTheme>,
 }
 
 #[derive(Deserialize)]
@@ -99,6 +103,7 @@ pub fn read(bytes: &[u8]) -> Result<Manifest, Refusal> {
         }
         permissions.push(permission);
     }
+    let theme = said.theme.map(theme::read).transpose()?;
     Ok(Manifest {
         id: said.id,
         name: said.name,
@@ -106,6 +111,7 @@ pub fn read(bytes: &[u8]) -> Result<Manifest, Refusal> {
         api,
         description: said.description,
         permissions,
+        theme,
     })
 }
 
