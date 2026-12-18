@@ -55,7 +55,7 @@ describe("the way to the website when updating fails", () => {
     expect(screen.queryByText(/did not finish/)).toBeNull();
   });
 
-  it("appears once the install is refused, and opens the releases page", async () => {
+  it("appears once the install is refused, and opens the download section of the website", async () => {
     state.refuse = { code: "updateFailed", name: "no room left" };
     render(<About ready={ready()} onError={vi.fn()} />);
 
@@ -64,7 +64,7 @@ describe("the way to the website when updating fails", () => {
 
     expect(calls).toContainEqual({
       cmd: "open_link",
-      args: { url: "https://github.com/rgdevment/Tisty/releases/latest" },
+      args: { url: "https://www.tisty.app/#download" },
     });
   });
 

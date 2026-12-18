@@ -121,6 +121,8 @@ pub struct About {
     auto_updates: bool,
     auto_updates_apply: bool,
     auto_failed: Option<String>,
+    look_alone: bool,
+    own_source: Option<String>,
     /// Kept by the Microsoft Store: updates come from it alone, and «none» means it has none yet.
     kept_by_the_store: bool,
     /// Installed where the Store installs, by other means: nobody brings this copy updates.
@@ -355,6 +357,8 @@ pub fn about(session: tauri::State<'_, Mutex<Session>>) -> Answer<About> {
             session.config.auto_tried.as_deref(),
             session.config.found_version.as_deref(),
         ),
+        look_alone: session.config.update_look != Some(false),
+        own_source: session.config.update_source.clone(),
         kept_by_the_store: update::route().route == update::Route::Store,
         not_sold: update::route().route == update::Route::Store && !Current.sold(),
         standing,

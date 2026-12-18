@@ -96,6 +96,8 @@ export const ROWS = {
   update: row("about", "lookNow", undefined, ["updateInstall"]),
   candidates: row("about", "betaTake", "betaWarns"),
   autoUpdates: row("about", "autoTake", "autoWhy"),
+  lookAlone: row("about", "lookAlone", "lookAloneWhy"),
+  ownSource: row("about", "ownSource", "ownSourceWhy"),
   greet: row("about", "greetAgain", "greetAgainWhy", ["welcomeGuide"]),
   site: row("about", "helpOnSite", "helpOnSiteWhy"),
   support: row("about", "supportTitle", "supportWhy"),

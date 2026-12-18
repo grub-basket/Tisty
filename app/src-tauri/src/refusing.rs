@@ -2,16 +2,22 @@ use crate::{native, update};
 
 pub use tisty_session::refusal::{Refusal, blamed, or_behind};
 
-pub const RELEASES: &str = "https://github.com/rgdevment/Tisty/releases/latest";
+pub fn download_page(lang: &str) -> &'static str {
+    if lang.to_ascii_lowercase().starts_with("es") {
+        "https://www.tisty.app/es/#download"
+    } else {
+        "https://www.tisty.app/#download"
+    }
+}
 
 /// The releases page hands a copy kept by the Store an installer that would settle beside the
 /// package instead of replacing it, and leave the person with two Tistys.
 const IN_THE_STORE: &str = "https://apps.microsoft.com/detail/9PGVWXD8X93N";
 
-pub fn where_it_comes_from() -> &'static str {
+pub fn where_it_comes_from(lang: &str) -> &'static str {
     match update::route().route {
         update::Route::Store => IN_THE_STORE,
-        _ => RELEASES,
+        _ => download_page(lang),
     }
 }
 

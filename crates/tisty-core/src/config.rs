@@ -460,6 +460,15 @@ pub struct Config {
     pub auto_updates: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_tried: Option<String>,
+    /// Off only once somebody says so: a copy looks for updates on its own until then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update_look: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update_feeds: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update_published: Option<jiff::Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub here_since: Option<jiff::Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -566,6 +575,10 @@ impl Config {
             candidates: None,
             auto_updates: None,
             auto_tried: None,
+            update_look: None,
+            update_source: None,
+            update_feeds: None,
+            update_published: None,
             here_since: Some(jiff::Timestamp::now()),
             asked_for_a_star: None,
             asked_to_wire: None,

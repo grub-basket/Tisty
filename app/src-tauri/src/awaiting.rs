@@ -78,21 +78,13 @@ async fn fetched(
     paths: &tisty_core::Paths,
     version: &str,
 ) -> Result<(), String> {
-    let mut update = crate::answers::updating::offered(app, version)
+    let standing = crate::answers::updating::standing(&held(&app.state::<Mutex<Session>>()).config);
+    let mut update = crate::answers::updating::offered(app, version, standing)
         .await
         .map_err(|why| why.code.to_string())?
         .ok_or_else(|| "the feed no longer offers it".to_string())?;
-    if !update::ours(update.download_url.as_str()) {
+    if !update::ours(update.download_url.as_str(), version) {
         return Err("the feed names a download from elsewhere".into());
-    }
-    let read = update.raw_json.clone();
-    let want = version.to_string();
-    let vouched =
-        tauri::async_runtime::spawn_blocking(move || update::channel_vouched(&read, &want))
-            .await
-            .map_err(|why| why.to_string())?;
-    if !vouched {
-        return Err("the feed's signature does not vouch for what was read".into());
     }
     update.timeout = Some(std::time::Duration::from_secs(600));
     let bytes = update
@@ -220,20 +212,7 @@ fn restored<R: tauri::Runtime>(
     raw: serde_json::Value,
     key: Option<&'static str>,
 ) -> Result<tauri_plugin_updater::Update, String> {
-    use tauri_plugin_updater::UpdaterExt;
-
-    let asked = version.to_string();
-    let mut building = update::fenced(app.updater_builder());
-    if let Some(platform) = update::platform(Current.translated()) {
-        building = building.target(platform);
-    }
-    if let Some(key) = key {
-        building = building.pubkey(key);
-    }
-    building
-        .version_comparator(move |_, release| release.version.to_string() == asked)
-        .build()
-        .and_then(|updater| updater.restore_update(raw))
+    crate::answers::updating::restored(app, version, raw, key)
         .map_err(|why| why.to_string())?
         .ok_or_else(|| "what was kept no longer names this version".to_string())
 }

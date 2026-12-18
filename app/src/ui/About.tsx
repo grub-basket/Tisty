@@ -9,7 +9,6 @@ import {
   licences,
   notices,
   openLink,
-  RELEASES,
   type Ready,
   type Underway,
   updateAutomatic,
@@ -18,10 +17,12 @@ import {
   updateReady,
 } from "../core";
 import { stamped } from "../format";
-import { fill, t } from "../locales";
+import { fill, locale, t } from "../locales";
 import { offerMoved, saidPlainly } from "../refusal";
 import { settingAt } from "../settingsRows";
 import { useMinute } from "../today";
+import { updateLook, updateSource } from "../updateSources";
+import { downloadPage } from "../website";
 import Glyph from "./Glyph";
 import { nothingFound, waitingOn } from "./Older";
 import { Feedback, Note, RowsContext } from "./RowNotes";
@@ -74,6 +75,7 @@ export default function About({
   const [texts, setTexts] = useState<string | null>(null);
   const [looking, setLooking] = useState(false);
   const [found, setFound] = useState<Ready | "none" | null>(null);
+  const [source, setSource] = useState<string | null>(null);
 
   const look = useCallback(() => {
     setTrouble(null);
@@ -95,8 +97,10 @@ export default function About({
   }, [offeredVersion]);
 
   const cards = useCards(() => {});
-  const failed = (card: "update" | "candidates" | "autoUpdates") => (problem: unknown) =>
-    cards.fail({ card, text: saidPlainly(problem) });
+  const failed =
+    (card: "update" | "candidates" | "autoUpdates" | "lookAlone" | "ownSource") =>
+    (problem: unknown) =>
+      cards.fail({ card, text: saidPlainly(problem) });
 
   const lookAgain = () => {
     setLooking(true);
@@ -251,7 +255,7 @@ export default function About({
                   (stumbled || build?.autoFailed === newer.version) && (
                     <button
                       type="button"
-                      onClick={() => openLink(RELEASES).catch(onError)}
+                      onClick={() => openLink(downloadPage(locale())).catch(onError)}
                       className={mild}
                     >
                       {t("updateFromWeb")}
@@ -359,6 +363,95 @@ export default function About({
                 </label>
                 <Feedback which="candidates" />
               </div>
+            )}
+
+            {build && (
+              <div {...settingAt("lookAlone")} className="mt-3">
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={build.lookAlone ?? true}
+                    onChange={(e) => {
+                      const wants = e.target.checked;
+                      setBuild((was) => (was ? { ...was, lookAlone: wants } : was));
+                      cards.clear("lookAlone");
+                      updateLook(wants)
+                        .then(() => cards.tell({ card: "lookAlone", text: t("settingsKept") }))
+                        .catch((problem) => {
+                          setBuild((was) => (was ? { ...was, lookAlone: !wants } : was));
+                          failed("lookAlone")(problem);
+                        });
+                    }}
+                    className="mt-px size-[13px] shrink-0 accent-accent"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[12.5px]">{t("lookAlone")}</span>
+                    <span className="mt-0.5 block text-[11.5px] leading-relaxed text-faint">
+                      {t("lookAloneWhy")}
+                    </span>
+                  </span>
+                </label>
+                <Feedback which="lookAlone" />
+              </div>
+            )}
+
+            {build && !build.keptByTheStore && (
+              <details {...settingAt("ownSource")} className="mt-3" open={!!build.ownSource}>
+                <summary className="cursor-pointer text-[12.5px]">{t("ownSource")}</summary>
+                <span className="mt-1 block text-[11.5px] leading-relaxed text-faint">
+                  {t("ownSourceWhy")}
+                </span>
+                <form
+                  className="mt-2 flex items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const said = (source ?? build.ownSource ?? "").trim() || null;
+                    cards.clear("ownSource");
+                    updateSource(said)
+                      .then((kept) => {
+                        setBuild((was) => (was ? { ...was, ownSource: kept } : was));
+                        setSource(null);
+                        cards.tell({ card: "ownSource", text: t("settingsKept") });
+                        lookAgain();
+                      })
+                      .catch(failed("ownSource"));
+                  }}
+                >
+                  <input
+                    type="url"
+                    inputMode="url"
+                    spellCheck={false}
+                    aria-label={t("ownSource")}
+                    placeholder="https://"
+                    value={source ?? build.ownSource ?? ""}
+                    onChange={(e) => setSource(e.target.value)}
+                    className="min-w-0 flex-1 rounded-[10px] border border-line bg-transparent px-2 py-1 text-[12.5px]"
+                  />
+                  <button type="submit" className={mild}>
+                    {t("ownSourceSave")}
+                  </button>
+                  {build.ownSource && (
+                    <button
+                      type="button"
+                      className={mild}
+                      onClick={() => {
+                        cards.clear("ownSource");
+                        updateSource(null)
+                          .then(() => {
+                            setBuild((was) => (was ? { ...was, ownSource: null } : was));
+                            setSource(null);
+                            cards.tell({ card: "ownSource", text: t("settingsKept") });
+                            lookAgain();
+                          })
+                          .catch(failed("ownSource"));
+                      }}
+                    >
+                      {t("remove")}
+                    </button>
+                  )}
+                </form>
+                <Feedback which="ownSource" />
+              </details>
             )}
 
             {help}

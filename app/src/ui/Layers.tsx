@@ -8,7 +8,6 @@ import {
   folderRename,
   openLink,
   type Pick,
-  RELEASES,
   type Rift,
   undoClose,
   updateInstall,
@@ -16,10 +15,11 @@ import {
 } from "../core";
 import { useDesk } from "../desk";
 import { type Fleeting, useFleeting } from "../fleeting";
-import { fill, t } from "../locales";
+import { fill, locale, t } from "../locales";
 import { offerMoved, saidPlainly } from "../refusal";
 import type { ShapeChoice } from "../reshaping";
 import type { Buttons } from "../sure";
+import { downloadPage } from "../website";
 import { Alarm, Loss, Progress } from "./Banners";
 import BringingBack from "./BringingBack";
 import Cheer from "./Cheer";
@@ -253,7 +253,10 @@ export default function Layers({ parcels }: { parcels: ReactNode }) {
           }}
           onDownload={
             stumbled && ready && ready.route !== "store"
-              ? () => openLink(RELEASES).catch((problem) => setError(saidPlainly(problem)))
+              ? () =>
+                  openLink(downloadPage(locale())).catch((problem) =>
+                    setError(saidPlainly(problem)),
+                  )
               : undefined
           }
           onInstall={() => {

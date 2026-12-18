@@ -100,6 +100,8 @@ pub const IN_LINE: &[&str] = &[
     "update_alone_due",
     "update_automatic",
     "update_candidates",
+    "update_look",
+    "update_source",
     "view_facts",
     "wake_asked",
     "wsl_distros",

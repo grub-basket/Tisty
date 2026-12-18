@@ -107,7 +107,7 @@ O hasta que activas **Instalar actualizaciones automáticamente**, en **Ayuda y 
 - No está en la copia de la Store.
 
 **Si algo falla**
-- Si una actualización falla, **Descargar desde la web** abre la página de versiones.
+- Si una actualización falla, **Descargar desde la web** abre la sección de descarga de tisty.app.
 - Si buscar o instalar una versión falla, el error sale en esa misma fila.
 
 **Versiones candidatas**

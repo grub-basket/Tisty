@@ -24,6 +24,9 @@ env:
   PUBLISHER_SHA256: a06c9096dcb9727c13555b6be26c7effa707b01f06a4c561ba7a3635443cf2cc
   MINISIGN_VERSION: "0.12"
   MINISIGN_SHA256: 9a599b48ba6eb7b1e80f12f36b94ceca7c00b7a5173c95c3efc88d9822957e73
+  # Only for the SLH-DSA signatures: the Ed25519 ones stay on the minisign above.
+  MINISIGN2_VERSION: "2.0.1"
+  MINISIGN2_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
 
 jobs:
   gate:
@@ -110,6 +113,8 @@ jobs:
       HAS_MICROSOFT_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID != '' }}
       HAS_CLOUD_POLICY_KEY: ${{ vars.CLOUD_POLICY_KEY != '' }}
       HAS_FEED_KEY: ${{ vars.FEED_KEY != '' }}
+      FEED_PQ_KEY: ${{ vars.FEED_PQ_KEY }}
+      FEED_PQ_KEY_SPARE: ${{ vars.FEED_PQ_KEY_SPARE }}
     steps:
       - name: Signing secrets come in pairs
         run: |
@@ -152,6 +157,11 @@ jobs:
             want CLOUD_POLICY_KEY "$HAS_CLOUD_POLICY_KEY"
             # Without it the build believes a feed nobody signed.
             want FEED_KEY "$HAS_FEED_KEY"
+            # A key that is not SLH-DSA would ship a build that only ever believes Ed25519.
+            pq() { [[ "$1" =~ ^U0[A-Za-z0-9+/]{54}$ ]]; }
+            pq "$FEED_PQ_KEY" || fail "FEED_PQ_KEY is not a minisign SLH-DSA public key (U0 and 56 characters)"
+            pq "$FEED_PQ_KEY_SPARE" || fail "FEED_PQ_KEY_SPARE is not a minisign SLH-DSA public key (U0 and 56 characters)"
+            [ "$FEED_PQ_KEY" != "$FEED_PQ_KEY_SPARE" ] || fail "FEED_PQ_KEY and FEED_PQ_KEY_SPARE are the same key"
             if [ "$BUILD_MACOS" = "true" ]; then
               want MACOS_CERTIFICATE_P12 "$HAS_P12"
               want MACOS_CERTIFICATE_PASSWORD "$HAS_P12_PASSWORD"
@@ -401,6 +411,8 @@ jobs:
           TISTY_MICROSOFT_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID }}
           TISTY_CLOUD_POLICY_KEY: ${{ vars.CLOUD_POLICY_KEY }}
           TISTY_FEED_KEY: ${{ needs.version.outputs.feed_key }}
+          TISTY_FEED_PQ_KEY: ${{ vars.FEED_PQ_KEY }}
+          TISTY_FEED_PQ_KEY_SPARE: ${{ vars.FEED_PQ_KEY_SPARE }}
         run: |
           # The bundler downloads NSIS and its plugin from GitHub releases, which now and then answer 500.
           for try in 1 2 3; do
@@ -808,6 +820,8 @@ jobs:
           TISTY_MICROSOFT_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID }}
           TISTY_CLOUD_POLICY_KEY: ${{ vars.CLOUD_POLICY_KEY }}
           TISTY_FEED_KEY: ${{ needs.version.outputs.feed_key }}
+          TISTY_FEED_PQ_KEY: ${{ vars.FEED_PQ_KEY }}
+          TISTY_FEED_PQ_KEY_SPARE: ${{ vars.FEED_PQ_KEY_SPARE }}
         run: npm run tauri build -- --target "$TARGET" --bundles app,dmg --config "$RUNNER_TEMP/bundle-config.json"
 
       - name: Clean up temporary signing keychain
@@ -1191,6 +1205,20 @@ jobs:
           fi
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Install pinned minisign 2
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          if [ ! -x "$HOME/.local/bin/minisign2" ]; then
+            tarball="$RUNNER_TEMP/minisign2.tar.gz"
+            curl -fsSL --retry 3 -o "$tarball" \
+              "https://github.com/jedisct1/minisign/releases/download/${MINISIGN2_VERSION}/minisign-${MINISIGN2_VERSION}-linux.tar.gz"
+            echo "${MINISIGN2_SHA256}  ${tarball}" | sha256sum --check --strict
+            mkdir -p "$RUNNER_TEMP/minisign2"
+            tar xzf "$tarball" -C "$RUNNER_TEMP/minisign2" minisign-linux/x86_64/minisign
+            install -m 0755 "$RUNNER_TEMP/minisign2/minisign-linux/x86_64/minisign" "$HOME/.local/bin/minisign2"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       # After publishing, this could only turn red once every copy had been offered the update.
       - name: The signature answers to the key this build ships
         run: |
@@ -1285,7 +1313,27 @@ jobs:
           FEED_SIGNING_KEY: ${{ secrets.FEED_SIGNING_KEY }}
           FEED_SIGNING_PASSWORD: ${{ secrets.FEED_SIGNING_PASSWORD }}
           FEED_KEY: ${{ needs.version.outputs.feed_key }}
+          FEED_PQ_SIGNING_KEY: ${{ secrets.FEED_PQ_SIGNING_KEY }}
+          FEED_PQ_SIGNING_PASSWORD: ${{ secrets.FEED_PQ_SIGNING_PASSWORD }}
+          FEED_PQ_KEY: ${{ vars.FEED_PQ_KEY }}
         run: |
+          if [ -z "$FEED_PQ_SIGNING_KEY" ] || [ -z "$FEED_PQ_SIGNING_PASSWORD" ] || [ -z "$FEED_PQ_KEY" ]; then
+            echo "::error::the feed environment holds no SLH-DSA signing key and password, or FEED_PQ_KEY is empty"
+            exit 1
+          fi
+          pq="$RUNNER_TEMP/feed-pq.key"
+          printf '%s\n' "$FEED_PQ_SIGNING_KEY" > "$pq"
+          printf 'tisty\n' > "$RUNNER_TEMP/trial-pq"
+          signed=true
+          printf '%s\n' "$FEED_PQ_SIGNING_PASSWORD" |
+            minisign2 -S -s "$pq" -m "$RUNNER_TEMP/trial-pq" -x "$RUNNER_TEMP/trial-pq.minisig2" -t trial || signed=false
+          rm -f "$pq"
+          if [ "$signed" != "true" ] ||
+             ! minisign2 -V -P "$FEED_PQ_KEY" -m "$RUNNER_TEMP/trial-pq" -x "$RUNNER_TEMP/trial-pq.minisig2" >/dev/null; then
+            echo "::error::the feed's SLH-DSA key or password does not sign for FEED_PQ_KEY. Nothing was published."
+            exit 1
+          fi
+
           if [ -z "$FEED_SIGNING_KEY" ] || [ -z "$FEED_SIGNING_PASSWORD" ] || [ -z "$FEED_KEY" ]; then
             echo "::error::the feed environment holds no signing key and password, or FEED_KEY is empty"
             exit 1
@@ -1376,6 +1424,9 @@ jobs:
           FEED_SIGNING_KEY: ${{ secrets.FEED_SIGNING_KEY }}
           FEED_SIGNING_PASSWORD: ${{ secrets.FEED_SIGNING_PASSWORD }}
           FEED_KEY: ${{ needs.version.outputs.feed_key }}
+          FEED_PQ_SIGNING_KEY: ${{ secrets.FEED_PQ_SIGNING_KEY }}
+          FEED_PQ_SIGNING_PASSWORD: ${{ secrets.FEED_PQ_SIGNING_PASSWORD }}
+          FEED_PQ_KEY: ${{ vars.FEED_PQ_KEY }}
         run: |
           v="${{ needs.version.outputs.version }}"
           base="https://github.com/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}"
@@ -1416,6 +1467,7 @@ jobs:
             # would be read as the feed and committed as it.
             rm -f release-manifest.json latest.json candidate.json
             rm -f release-manifest.json.sig latest.json.sig candidate.json.sig
+            rm -f release-manifest.json.minisig2 latest.json.minisig2 candidate.json.minisig2
           fi
 
           # Re-running the workflow of a release that has since been passed would otherwise walk
@@ -1437,9 +1489,14 @@ jobs:
 
           latest=$(jq -r '.latest // ""' release-manifest.json 2>/dev/null || echo "")
           ahead=$(jq -r '.latestPrerelease // ""' release-manifest.json 2>/dev/null || echo "")
+          # Copies keep the newest date they believed and the bases announced here, so a move is named before it happens.
+          published=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          feeds=$(jq -nc --arg raw "https://raw.githubusercontent.com/${{ github.repository }}/manifest/" \
+            '["https://www.tisty.app/update/", "https://rgment.dev/update/tisty/", $raw]')
+          dated='. + {published: $p, feeds: $f}'
           if [ "${{ needs.version.outputs.prerelease }}" = "true" ]; then
-            jq -n --arg l "${latest:-0.0.0}" --arg c "$v" \
-              '{schema: 1, latest: $l, latestPrerelease: $c}' > release-manifest.json
+            jq -n --arg l "${latest:-0.0.0}" --arg c "$v" --arg p "$published" --argjson f "$feeds" \
+              "{schema: 1, latest: \$l, latestPrerelease: \$c} | $dated" > release-manifest.json
             [ -s "$RUNNER_TEMP/channel.json" ] && cp "$RUNNER_TEMP/channel.json" candidate.json
           else
             # A candidate of a later series is not retired by a fix to an earlier one: whoever
@@ -1450,11 +1507,12 @@ jobs:
               keep="$ahead"
             fi
             if [ -n "$keep" ]; then
-              jq -n --arg l "$v" --arg c "$keep" \
-                '{schema: 1, latest: $l, latestPrerelease: $c}' > release-manifest.json
+              jq -n --arg l "$v" --arg c "$keep" --arg p "$published" --argjson f "$feeds" \
+                "{schema: 1, latest: \$l, latestPrerelease: \$c} | $dated" > release-manifest.json
             else
-              jq -n --arg l "$v" '{schema: 1, latest: $l}' > release-manifest.json
-              rm -f candidate.json candidate.json.sig
+              jq -n --arg l "$v" --arg p "$published" --argjson f "$feeds" \
+                "{schema: 1, latest: \$l} | $dated" > release-manifest.json
+              rm -f candidate.json candidate.json.sig candidate.json.minisig2
             fi
             [ -s "$RUNNER_TEMP/channel.json" ] && cp "$RUNNER_TEMP/channel.json" latest.json
           fi
@@ -1470,14 +1528,27 @@ jobs:
               minisign -S -s "$key" -m "$one" -x "$one.sig" -t "file:$one tisty feed $v" || signed=false
           done
           rm -f "$key"
+          # SLH-DSA beside the Ed25519 signature, which copies before 1.60 still read.
+          pq="$RUNNER_TEMP/feed-pq.key"
+          printf '%s\n' "$FEED_PQ_SIGNING_KEY" > "$pq"
+          for one in release-manifest.json latest.json candidate.json; do
+            [ -f "$one" ] || continue
+            printf '%s\n' "$FEED_PQ_SIGNING_PASSWORD" |
+              minisign2 -S -s "$pq" -m "$one" -x "$one.minisig2" -t "file:$one tisty feed $v" || signed=false
+          done
+          rm -f "$pq"
           if [ "$signed" != true ]; then
-            echo "::error::the feed could not be signed with the feed's key"
+            echo "::error::the feed could not be signed with the feed's keys"
             exit 1
           fi
           for one in release-manifest.json latest.json candidate.json; do
             [ -f "$one" ] || continue
             if ! minisign -V -P "$FEED_KEY" -m "$one" -x "$one.sig" >/dev/null; then
               echo "::error::$one.sig does not answer to FEED_KEY, so no copy would believe it"
+              exit 1
+            fi
+            if ! minisign2 -V -P "$FEED_PQ_KEY" -m "$one" -x "$one.minisig2" >/dev/null; then
+              echo "::error::$one.minisig2 does not answer to FEED_PQ_KEY, so no copy would believe it"
               exit 1
             fi
           done
@@ -1487,7 +1558,8 @@ jobs:
           # Staged first and compared after, or a channel file would be skipped on any run where
           # the version manifest happened not to change.
           for one in release-manifest.json latest.json candidate.json \
-                     release-manifest.json.sig latest.json.sig candidate.json.sig; do
+                     release-manifest.json.sig latest.json.sig candidate.json.sig \
+                     release-manifest.json.minisig2 latest.json.minisig2 candidate.json.minisig2; do
             git add -A -- "$one" 2>/dev/null || true
           done
           if git diff --cached --quiet; then

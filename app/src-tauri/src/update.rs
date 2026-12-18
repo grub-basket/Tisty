@@ -4,17 +4,19 @@ use tisty_core::witness::{self, Fact, channel};
 
 use crate::platform::{Current, Updates};
 
-/// A branch of its own, holding these three files and nothing else. The address has to stay the
-/// same across every version, and no release can answer for that: one is named after the version
-/// in it, and the one GitHub calls the latest follows the date it was published rather than the
-/// version in it, and is never a candidate.
-const MANIFEST: &str =
-    "https://raw.githubusercontent.com/rgdevment/Tisty/manifest/release-manifest.json";
-/// One holds a stable version and the other a candidate, never both, so the track a copy belongs
-/// to can be read off the version it is being offered.
-pub const LATEST: &str = "https://raw.githubusercontent.com/rgdevment/Tisty/manifest/latest.json";
-pub const CANDIDATE: &str =
-    "https://raw.githubusercontent.com/rgdevment/Tisty/manifest/candidate.json";
+// Every base serves the same signed files; the domains hand the request on to GitHub.
+pub const OURS: [&str; 3] = [
+    "https://www.tisty.app/update/",
+    "https://rgment.dev/update/tisty/",
+    RAW,
+];
+pub const RAW: &str = "https://raw.githubusercontent.com/rgdevment/Tisty/manifest/";
+const MANIFEST: &str = "release-manifest.json";
+pub const LATEST: &str = "latest.json";
+pub const CANDIDATE: &str = "candidate.json";
+pub const POLICY: &str = "cloud.json";
+const ANNOUNCED_AT_MOST: usize = 4;
+const BASE_AT_MOST: usize = 256;
 /// Market and language are fixed, so the request says nothing of the person making it.
 const CATALOG: &str =
     "https://displaycatalog.mp.microsoft.com/v7.0/products/9PGVWXD8X93N?market=US&languages=en-US";
@@ -25,6 +27,9 @@ const STORE_ARCH: &str = if cfg!(target_arch = "aarch64") {
     "x64"
 };
 const PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
+const REACHING: std::time::Duration = std::time::Duration::from_secs(3);
+// A lost domain may hang rather than refuse, and a look walks several of them.
+const A_LOOK_AT_MOST: std::time::Duration = std::time::Duration::from_secs(20);
 const APART: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -108,9 +113,10 @@ pub const fn self_installs(route: Route) -> bool {
 }
 
 /// The plugin fetches whatever address the feed names, and follows any redirect it is handed.
-const OWNER: &str = "rgdevment";
-const REPO: &str = "Tisty";
-const HANDED_TO: [&str; 1] = ["release-assets.githubusercontent.com"];
+const HANDED_TO: [&str; 2] = [
+    "release-assets.githubusercontent.com",
+    "objects.githubusercontent.com",
+];
 const HOPS: usize = 3;
 
 fn plain_https(at: &url::Url) -> bool {
@@ -120,7 +126,9 @@ fn plain_https(at: &url::Url) -> bool {
         && at.password().is_none()
 }
 
-pub fn ours(url: &str) -> bool {
+// Owner and repository are left free so a rename strands nobody; the signed version holds the rest.
+pub fn ours(url: &str, version: &str) -> bool {
+    let tag = format!("v{version}");
     let Ok(at) = url.parse::<url::Url>() else {
         return false;
     };
@@ -136,10 +144,10 @@ pub fn ours(url: &str) -> bool {
     };
     matches!(
         parts.collect::<Vec<_>>().as_slice(),
-        [owner, repo, "releases", "download", tag, file]
-            if owner.eq_ignore_ascii_case(OWNER)
-                && repo.eq_ignore_ascii_case(REPO)
-                && !tag.is_empty()
+        [owner, repo, "releases", "download", said, file]
+            if !owner.is_empty()
+                && !repo.is_empty()
+                && *said == tag
                 && !file.is_empty()
     )
 }
@@ -185,6 +193,10 @@ struct Manifest {
     latest: String,
     #[serde(default)]
     latest_prerelease: Option<String>,
+    #[serde(default)]
+    published: Option<jiff::Timestamp>,
+    #[serde(default)]
+    feeds: Option<Vec<String>>,
 }
 
 /// Which track a copy is on. Nobody having said is not the same as somebody having said no: a
@@ -325,6 +337,46 @@ pub fn feed_keys() -> Option<[&'static str; 2]> {
     feed_key().map(|key| [key, FEED_SPARE])
 }
 
+pub fn feed_pq_keys() -> Vec<&'static str> {
+    [
+        option_env!("TISTY_FEED_PQ_KEY"),
+        option_env!("TISTY_FEED_PQ_KEY_SPARE"),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|key| !key.is_empty())
+    .collect()
+}
+
+/// The keys a feed file may answer to: SLH-DSA in `.minisig2` first, then Ed25519 in `.sig`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Trust<'a> {
+    pub pq: Vec<&'a str>,
+    pub ed: Vec<&'a str>,
+}
+
+impl Trust<'static> {
+    pub fn of_this_build() -> Option<Self> {
+        let trust = Trust {
+            pq: feed_pq_keys(),
+            ed: feed_keys().map(Vec::from).unwrap_or_default(),
+        };
+        (!trust.pq.is_empty() || !trust.ed.is_empty()).then_some(trust)
+    }
+}
+
+impl Trust<'_> {
+    pub fn signatures(&self) -> impl Iterator<Item = (&'static str, &[&str])> {
+        [(PQ_SIGNATURE, &self.pq), (ED_SIGNATURE, &self.ed)]
+            .into_iter()
+            .filter(|(_, keys)| !keys.is_empty())
+            .map(|(suffix, keys)| (suffix, keys.as_slice()))
+    }
+}
+
+pub const PQ_SIGNATURE: &str = ".minisig2";
+pub const ED_SIGNATURE: &str = ".sig";
+
 pub fn trusted(said: &[u8], signature: &[u8], keys: &[&str], name: &str) -> bool {
     std::str::from_utf8(signature)
         .is_ok_and(|signature| tisty_carrier::policy::signed_as(said, signature, keys, name))
@@ -364,7 +416,105 @@ fn named(url: &str) -> &str {
 pub enum Heard {
     Nothing,
     Unsigned,
-    Said(String),
+    Said(Accepted),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Accepted {
+    pub said: String,
+    pub published: Option<jiff::Timestamp>,
+    pub feeds: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Standing {
+    pub own: Option<String>,
+    pub announced: Vec<String>,
+    pub newest: Option<jiff::Timestamp>,
+}
+
+impl Standing {
+    pub fn sources(&self) -> Vec<String> {
+        let chain = self
+            .own
+            .iter()
+            .map(String::as_str)
+            .chain(OURS)
+            .chain(self.announced.iter().map(String::as_str));
+        let mut all: Vec<String> = Vec::new();
+        for one in chain.filter_map(base) {
+            if !all.contains(&one) {
+                all.push(one);
+            }
+        }
+        all
+    }
+
+    // Raw first: with the chain's order, a lost domain replaying an old policy would hold back the remote switch.
+    pub fn policy_sources(&self) -> Vec<String> {
+        let mut all = vec![RAW.to_string()];
+        all.extend(self.sources().into_iter().filter(|one| one != RAW));
+        all
+    }
+}
+
+pub fn base(said: &str) -> Option<String> {
+    let said = said.trim();
+    if said.is_empty() || said.len() > BASE_AT_MOST {
+        return None;
+    }
+    let at: url::Url = said.parse().ok()?;
+    if !plain_https(&at)
+        || at.query().is_some()
+        || at.fragment().is_some()
+        || at.host_str().is_none_or(str::is_empty)
+    {
+        return None;
+    }
+    let mut text = at.to_string();
+    if !text.ends_with('/') {
+        text.push('/');
+    }
+    Some(text)
+}
+
+pub fn announced(feeds: &[String]) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    for one in feeds.iter().filter_map(|one| base(one)) {
+        if !all.contains(&one) && all.len() < ANNOUNCED_AT_MOST {
+            all.push(one);
+        }
+    }
+    all
+}
+
+/// Once a dated manifest was believed, one without a date is read as older.
+pub fn believed(said: &[u8], newest: Option<jiff::Timestamp>) -> Option<Accepted> {
+    let text = std::str::from_utf8(said).ok()?;
+    let read: Manifest = serde_json::from_str(text).ok()?;
+    match (newest, read.published) {
+        (Some(floor), Some(at)) if at < floor => return None,
+        (Some(_), None) => return None,
+        _ => {}
+    }
+    Some(Accepted {
+        said: text.to_owned(),
+        published: read.published,
+        feeds: read.feeds.as_deref().map(announced),
+    })
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Channel {
+    Found(serde_json::Value),
+    Elsewhere,
+    Unbelieved,
+    Unreached,
+}
+
+pub fn offers(said: &[u8], version: &str) -> bool {
+    serde_json::from_slice::<serde_json::Value>(said)
+        .is_ok_and(|one| one.get("version").and_then(serde_json::Value::as_str) == Some(version))
 }
 
 /// How much of an answer to read, and what the log calls the one that does not come.
@@ -386,8 +536,12 @@ const STORE_LISTING: Asking = Asking {
     refused: "the Store's catalog answered with a refusal",
 };
 
-fn asked(client: &reqwest::blocking::Client, url: &str, asking: &Asking) -> Option<Vec<u8>> {
-    let answer = match client.get(url).send() {
+fn asked(
+    request: reqwest::blocking::RequestBuilder,
+    url: &str,
+    asking: &Asking,
+) -> Option<Vec<u8>> {
+    let answer = match request.send() {
         Ok(answer) => answer,
         Err(e) => {
             witness::standing(
@@ -395,6 +549,7 @@ fn asked(client: &reqwest::blocking::Client, url: &str, asking: &Asking) -> Opti
                 asking.unreached,
                 &[
                     ("file", Fact::Id(named(url).to_string())),
+                    ("from", Fact::Id(host(url))),
                     (
                         "why",
                         Fact::Why(tisty_carrier::said::told(&e.without_url())),
@@ -410,6 +565,7 @@ fn asked(client: &reqwest::blocking::Client, url: &str, asking: &Asking) -> Opti
             asking.refused,
             &[
                 ("file", Fact::Id(named(url).to_string())),
+                ("from", Fact::Id(host(url))),
                 ("code", Fact::Count(answer.status().as_u16() as usize)),
             ],
         );
@@ -423,6 +579,22 @@ fn asked(client: &reqwest::blocking::Client, url: &str, asking: &Asking) -> Opti
     Some(held)
 }
 
+// The person's own source stays out of the log, which can travel in a bug report.
+fn host(url: &str) -> String {
+    let of = |one: &str| one.parse::<url::Url>().ok()?.host_str().map(str::to_owned);
+    match of(url) {
+        Some(host)
+            if OURS
+                .iter()
+                .chain([&CATALOG])
+                .any(|one| of(one).as_ref() == Some(&host)) =>
+        {
+            host
+        }
+        _ => "elsewhere".to_owned(),
+    }
+}
+
 fn client() -> Option<reqwest::blocking::Client> {
     reqwest::blocking::Client::builder()
         .timeout(PATIENCE)
@@ -431,67 +603,234 @@ fn client() -> Option<reqwest::blocking::Client> {
         .ok()
 }
 
+fn handed_on() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() > HOPS {
+            attempt.error("the feed was handed on too many times")
+        } else if plain_https(attempt.url()) {
+            attempt.follow()
+        } else {
+            attempt.error("the feed was handed on to an address that is not plain https")
+        }
+    })
+}
+
+pub struct Asker {
+    client: reqwest::blocking::Client,
+    until: std::time::Instant,
+}
+
+impl Asker {
+    pub fn new() -> Option<Self> {
+        let client = reqwest::blocking::Client::builder()
+            .timeout(PATIENCE)
+            .connect_timeout(REACHING)
+            .redirect(handed_on())
+            .user_agent(concat!("tisty/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .ok()?;
+        Some(Self {
+            client,
+            until: std::time::Instant::now() + A_LOOK_AT_MOST,
+        })
+    }
+
+    fn get(&self, url: &str) -> Option<Vec<u8>> {
+        let left = self
+            .until
+            .saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            return None;
+        }
+        asked(
+            self.client.get(url).timeout(left.min(PATIENCE)),
+            url,
+            &FEED_FILE,
+        )
+    }
+
+    pub fn fetch(&self, url: &str) -> Option<Vec<u8>> {
+        self.get(url)
+    }
+}
+
+type Get<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
+
+#[derive(Debug, PartialEq, Eq)]
 enum Signed {
     Nothing,
     Unsigned,
+    Other,
     Said(Vec<u8>),
 }
 
-fn pair(client: &reqwest::blocking::Client, url: &str, past: &str) -> Option<(Vec<u8>, Vec<u8>)> {
-    let said = asked(client, &format!("{url}{past}"), &FEED_FILE)?;
-    let signature = asked(client, &format!("{url}.sig{past}"), &FEED_FILE)?;
-    Some((said, signature))
-}
-
 // The file and its signature are cached apart, so a pair that does not do is asked again past the cache.
-fn read_signed(
-    client: &reqwest::blocking::Client,
-    url: &str,
-    keys: &[&str],
-    wanted: impl Fn(&[u8]) -> bool,
-) -> Signed {
+fn read_signed(get: Get, url: &str, trust: &Trust, wanted: impl Fn(&[u8]) -> bool) -> Signed {
     let fresh = format!("?at={}", jiff::Timestamp::now().as_second());
+    let mut found = Signed::Nothing;
     for past in ["", fresh.as_str()] {
-        let Some((said, signature)) = pair(client, url, past) else {
-            return Signed::Nothing;
+        let Some(said) = get(&format!("{url}{past}")) else {
+            return found;
         };
-        if trusted(&said, &signature, keys, named(url)) && wanted(&said) {
+        let mut offered = false;
+        let vouched = trust.signatures().any(|(suffix, keys)| {
+            get(&format!("{url}{suffix}{past}")).is_some_and(|signature| {
+                offered = true;
+                trusted(&said, &signature, keys, named(url))
+            })
+        });
+        if !vouched {
+            if !offered {
+                return found;
+            }
+            found = Signed::Unsigned;
+        } else if wanted(&said) {
             return Signed::Said(said);
+        } else {
+            found = Signed::Other;
         }
     }
-    Signed::Unsigned
+    found
 }
 
-/// A look that never answered is Nothing; Unsigned is only a feed that answered and did not verify.
-pub fn fetch() -> Heard {
-    let Some(client) = client() else {
+fn read_unsigned(get: Get, url: &str, wanted: impl Fn(&[u8]) -> bool) -> Signed {
+    match get(url) {
+        None => Signed::Nothing,
+        Some(said) if wanted(&said) => Signed::Said(said),
+        Some(_) => Signed::Other,
+    }
+}
+
+fn unkeyed() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        witness::note(
+            channel::UPDATE,
+            "this build has no feed key, so the release feed is read unsigned",
+            &[],
+        );
+    });
+}
+
+/// A look that never answered is Nothing; Unsigned is only a feed that answered and could not be believed.
+pub fn fetch(standing: &Standing, every: bool) -> Heard {
+    let Some(asking) = Asker::new() else {
         return Heard::Nothing;
     };
-    let text = |said: Vec<u8>| match String::from_utf8(said) {
-        Ok(said) => Heard::Said(said),
-        Err(_) => {
-            set_aside(MANIFEST, "not-text");
-            Heard::Nothing
-        }
+    let get = |url: &str| asking.get(url);
+    let sources = standing.sources();
+    let Some(trust) = Trust::of_this_build() else {
+        unkeyed();
+        return sources
+            .iter()
+            .filter_map(|base| get(&format!("{base}{MANIFEST}")))
+            .find_map(|said| believed(&said, None))
+            .map_or(Heard::Nothing, |one| {
+                Heard::Said(Accepted {
+                    published: None,
+                    feeds: None,
+                    ..one
+                })
+            });
     };
-    let Some(keys) = feed_keys() else {
-        static ONCE: std::sync::Once = std::sync::Once::new();
-        ONCE.call_once(|| {
-            witness::note(
-                channel::UPDATE,
-                "this build has no feed key, so the release feed is read unsigned",
-                &[],
-            );
-        });
-        return asked(&client, MANIFEST, &FEED_FILE).map_or(Heard::Nothing, text);
-    };
-    match read_signed(&client, MANIFEST, &keys, |_| true) {
-        Signed::Said(said) => text(said),
-        Signed::Nothing => Heard::Nothing,
-        Signed::Unsigned => {
-            set_aside(MANIFEST, "signature");
-            Heard::Unsigned
+    walk_manifest(&get, &sources, &trust, standing.newest, every)
+}
+
+pub(crate) fn walk_manifest(
+    get: Get,
+    sources: &[String],
+    trust: &Trust,
+    newest: Option<jiff::Timestamp>,
+    every: bool,
+) -> Heard {
+    let mut answered = false;
+    let mut best: Option<Accepted> = None;
+    for base in sources {
+        let url = format!("{base}{MANIFEST}");
+        match read_signed(get, &url, trust, |said| believed(said, newest).is_some()) {
+            Signed::Said(said) => {
+                let Some(one) = believed(&said, newest) else {
+                    continue;
+                };
+                if !every {
+                    return Heard::Said(one);
+                }
+                if best
+                    .as_ref()
+                    .is_none_or(|was| one.published > was.published)
+                {
+                    best = Some(one);
+                }
+            }
+            Signed::Nothing => {}
+            Signed::Unsigned => {
+                answered = true;
+                set_aside(&url, "signature");
+            }
+            Signed::Other => {
+                answered = true;
+                set_aside(&url, "older");
+            }
         }
+    }
+    match best {
+        Some(one) => Heard::Said(one),
+        None if answered => Heard::Unsigned,
+        None => Heard::Nothing,
+    }
+}
+
+// Each file down the whole chain before the next file, so the sources never mix with the tracks.
+pub fn channel(want: &str, standing: &Standing) -> Channel {
+    let Some(asking) = Asker::new() else {
+        return Channel::Unreached;
+    };
+    let trust = Trust::of_this_build();
+    if trust.is_none() {
+        unkeyed();
+    }
+    walk_channel(
+        &|url| asking.get(url),
+        &standing.sources(),
+        trust.as_ref(),
+        want,
+    )
+}
+
+pub(crate) fn walk_channel(
+    get: Get,
+    sources: &[String],
+    trust: Option<&Trust>,
+    want: &str,
+) -> Channel {
+    let (mut elsewhere, mut unbelieved) = (false, false);
+    for file in feeds_for(want) {
+        for base in sources {
+            let url = format!("{base}{file}");
+            let heard = match trust {
+                Some(trust) => read_signed(get, &url, trust, |said| offers(said, want)),
+                None => read_unsigned(get, &url, |said| offers(said, want)),
+            };
+            match heard {
+                Signed::Said(said) => match serde_json::from_slice(&said) {
+                    Ok(raw) => return Channel::Found(raw),
+                    Err(_) => unbelieved = true,
+                },
+                Signed::Other => elsewhere = true,
+                Signed::Unsigned => {
+                    unbelieved = true;
+                    set_aside(&url, "signature");
+                }
+                Signed::Nothing => {}
+            }
+        }
+    }
+    if elsewhere {
+        Channel::Elsewhere
+    } else if unbelieved {
+        Channel::Unbelieved
+    } else {
+        Channel::Unreached
     }
 }
 
@@ -555,7 +894,9 @@ pub fn listed(now: &str, arch: &str, said: &str) -> Ahead {
 }
 
 pub fn catalog(now: &str) -> Ahead {
-    let Some(said) = client().and_then(|client| asked(&client, CATALOG, &STORE_LISTING)) else {
+    let Some(said) =
+        client().and_then(|client| asked(client.get(CATALOG), CATALOG, &STORE_LISTING))
+    else {
         return Ahead::Unheard;
     };
     let answer = listed(now, STORE_ARCH, &String::from_utf8_lossy(&said));
@@ -590,7 +931,7 @@ pub fn ahead(
         return catalog;
     }
     match feed() {
-        Heard::Said(said) => published(now, &said, wants).map_or(Ahead::Nothing, Ahead::Is),
+        Heard::Said(one) => published(now, &one.said, wants).map_or(Ahead::Nothing, Ahead::Is),
         _ => Ahead::Unheard,
     }
 }
@@ -601,42 +942,10 @@ fn set_aside(url: &str, why: &'static str) {
         "a file from the release feed was set aside",
         &[
             ("file", Fact::Id(named(url).to_string())),
+            ("from", Fact::Id(host(url))),
             ("why", Fact::Code(why)),
         ],
     );
-}
-
-pub fn same_channel(said: &[u8], read: &serde_json::Value) -> bool {
-    serde_json::from_slice::<serde_json::Value>(said).is_ok_and(|one| one == *read)
-}
-
-// The plugin reads the channel itself and cannot be handed one, so what it read must be the very JSON the feed's key signed.
-pub fn channel_vouched(read: &serde_json::Value, version: &str) -> bool {
-    let Some(keys) = feed_keys() else {
-        return true;
-    };
-    let Some(client) = client() else {
-        return false;
-    };
-    let feeds = feeds_for(version);
-    let vouched = feeds.iter().any(|url| {
-        matches!(
-            read_signed(&client, url, &keys, |said| same_channel(said, read)),
-            Signed::Said(_)
-        )
-    });
-    if !vouched {
-        let files: Vec<&str> = feeds.iter().map(|url| named(url)).collect();
-        witness::warn(
-            channel::UPDATE,
-            "a file from the release feed was set aside",
-            &[
-                ("file", Fact::Id(files.join(","))),
-                ("why", Fact::Code("channel-differs")),
-            ],
-        );
-    }
-    vouched
 }
 
 pub fn later(now: &str, version: &str) -> bool {

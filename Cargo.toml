@@ -13,7 +13,7 @@ publish = false
 
 [workspace.dependencies]
 insta = { version = "1.49.0", features = ["json"] }
-minisign-verify = "0.3"
+minisign-verify = "0.3.2"
 tisty-carrier = { path = "crates/tisty-carrier" }
 tisty-envelope = { path = "crates/tisty-envelope" }
 tisty-google = { path = "crates/tisty-google" }

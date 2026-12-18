@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import tisty from "../assets/tisty.svg";
 import { openLink } from "../core";
-import { t } from "../locales";
+import { locale, t } from "../locales";
 import { headline, newsSeen, newsWaiting, toldFor } from "../news";
+import { changelogPage } from "../website";
 import Modal from "./Modal";
 import { go } from "./RelocatingSteps";
-
-const RELEASES = "https://github.com/rgdevment/Tisty/releases";
 
 export default function News() {
   const [versions, setVersions] = useState<string[]>([]);
@@ -68,7 +67,7 @@ export default function News() {
       <div className="mt-4 flex items-center gap-4">
         <button
           type="button"
-          onClick={() => void openLink(RELEASES).catch(() => undefined)}
+          onClick={() => void openLink(changelogPage(locale())).catch(() => undefined)}
           className="text-[12.5px] text-accent hover:underline"
         >
           {t("newsAll")}

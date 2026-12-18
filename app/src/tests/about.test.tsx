@@ -511,3 +511,93 @@ describe("whether this copy is on the newest version", () => {
     expect(problems).toEqual([]);
   });
 });
+
+describe("the update rows in settings", () => {
+  const withLook = (extra: Record<string, unknown> = {}) => {
+    const calls: { cmd: string; args?: Record<string, unknown> }[] = [];
+    ipc.answer = (cmd, args) => {
+      if (cmd === "about") return Promise.resolve({ ...build, ...extra });
+      calls.push({ cmd, args });
+      return Promise.resolve(cmd === "update_source" ? (args?.said ?? null) : null);
+    };
+    return calls;
+  };
+
+  it("turns the look on its own off through update_look", async () => {
+    const calls = withLook({ lookAlone: true });
+    render(<About ready={null} onError={() => {}} />);
+    await screen.findByText("0.1.0");
+
+    const box = screen.getByRole("checkbox", { name: new RegExp(t("lookAlone")) });
+    expect((box as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(box);
+
+    await waitFor(() =>
+      expect(calls.filter((one) => one.cmd === "update_look").map((one) => one.args)).toEqual([
+        { wants: false },
+      ]),
+    );
+    expect((box as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("looks on its own until somebody says otherwise", async () => {
+    withLook();
+    render(<About ready={null} onError={() => {}} />);
+    await screen.findByText("0.1.0");
+
+    const box = screen.getByRole("checkbox", { name: new RegExp(t("lookAlone")) });
+    expect((box as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("puts the look back when it could not be kept", async () => {
+    ipc.answer = (cmd) =>
+      cmd === "about"
+        ? Promise.resolve({ ...build, lookAlone: true })
+        : Promise.reject(new Error("not written"));
+    render(<About ready={null} onError={() => {}} />);
+    await screen.findByText("0.1.0");
+
+    const box = screen.getByRole("checkbox", { name: new RegExp(t("lookAlone")) });
+    await userEvent.click(box);
+
+    await waitFor(() => expect((box as HTMLInputElement).checked).toBe(true));
+  });
+
+  it("sends the own source it was given through update_source", async () => {
+    const calls = withLook();
+    render(<About ready={null} onError={() => {}} />);
+    await screen.findByText("0.1.0");
+
+    const field = document.querySelector("[data-setting=ownSource] input") as HTMLInputElement;
+    await userEvent.type(field, "https://mirror.example/update/");
+    await userEvent.click(screen.getByRole("button", { name: t("ownSourceSave") }));
+
+    await waitFor(() =>
+      expect(calls.filter((one) => one.cmd === "update_source").map((one) => one.args)).toEqual([
+        { said: "https://mirror.example/update/" },
+      ]),
+    );
+  });
+
+  it("removes the own source by sending none", async () => {
+    const calls = withLook({ ownSource: "https://mirror.example/update/" });
+    render(<About ready={null} onError={() => {}} />);
+    await screen.findByText("0.1.0");
+
+    await userEvent.click(screen.getByRole("button", { name: t("remove") }));
+
+    await waitFor(() =>
+      expect(calls.filter((one) => one.cmd === "update_source").map((one) => one.args)).toEqual([
+        { said: null },
+      ]),
+    );
+  });
+
+  it("offers no own source to a copy the Store keeps", async () => {
+    withLook({ keptByTheStore: true });
+    render(<About ready={null} onError={() => {}} />);
+    await screen.findByText("0.1.0");
+
+    expect(document.querySelector("[data-setting=ownSource]")).toBeNull();
+  });
+});

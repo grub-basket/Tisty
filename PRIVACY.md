@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Last updated:** December 13, 2026
+**Last updated:** December 17, 2026
 
 ## The short version
 
@@ -418,17 +418,35 @@ on their own are described in their own sections.
 | | |
 | :--- | :--- |
 | **Why** | To tell you a newer Tisty exists |
-| **What it asks for** | `https://raw.githubusercontent.com/rgdevment/Tisty/manifest/release-manifest.json`, and its signature beside it, `release-manifest.json.sig` |
+| **What it asks for** | `release-manifest.json`, and its signatures beside it: `release-manifest.json.minisig2` (SLH-DSA), and `release-manifest.json.sig` (Ed25519) only if that one is missing or does not hold, from the first of these that answers with a file it can believe, in this order: your own source, if you set one; `https://www.tisty.app/update/`; `https://rgment.dev/update/tisty/`; `https://raw.githubusercontent.com/rgdevment/Tisty/manifest/`; and the addresses a signed manifest announced, which Tisty keeps |
+| **Who sees it** | The two domains are served through Cloudflare and hand the request on to GitHub with a redirect, so Cloudflare and GitHub both see it; raw goes to GitHub alone; your own source goes wherever you point it. Whoever runs a domain decides, by that redirect, which host the request reaches next, and Tisty follows it only over HTTPS and at most three times |
 | **Method** | GET. Nothing is uploaded |
-| **What it sends** | The headers a request cannot avoid, and a user agent that says `tisty/<version>` — the same thing the download itself would reveal. No identifier, no store, no task, no name |
-| **How often** | When Tisty opens; while it runs, once a day has passed since the last answer, looked for every six hours; and at once when a sync meets a computer on a newer Tisty |
-| **Timeout** | 5 seconds |
-| **If it fails** | Nothing is said. If the file or its signature cannot be fetched, nothing is recorded, so a later six-hourly look asks again, as the row above says, while Tisty stays open. If both arrive but do not verify — a cache on the way can hand back a stale pair — it asks for both once more with `?at=<now>` added, so no cache answers, and gives up there until the next day or the next time Tisty opens |
+| **What it sends** | The headers a request cannot avoid, which include this computer's network address, and a user agent that says `tisty/<version>` — the same thing the download itself would reveal. No identifier, no store, no task, no name |
+| **How often** | When Tisty opens; while it runs, once a day has passed since the last answer, looked for every six hours; and at once when a sync meets a computer on a newer Tisty. **Check for updates automatically**, in *Help and about*, turns all of that off: then it asks only when you press **Check for updates** |
+| **Timeout** | 5 seconds for each request, 3 to connect, and 20 seconds for the whole look |
+| **If it fails** | Nothing is said. An address that does not answer, answers with a file whose signature does not hold, or with one dated before the newest Tisty already believed, is skipped, and the next one is asked. If both arrive but do not verify — a cache on the way can hand back a stale pair — it asks that address once more with `?at=<now>` added, so no cache answers. When none of them does, nothing is recorded, and a later look asks again |
 
-The file it downloads contains version numbers and nothing else — no address, so
-nothing that arrives from it can send you anywhere. It sits in a branch of its
-own that holds those files and nothing else, which is why the address above
-stays the same however many versions come out.
+The file it downloads contains version numbers, the date it was published, and
+the addresses above where the same files are served, and nothing else. All of it
+is signed, and an address it names is only ever asked for these same signed
+files, so nothing that arrives from it can send you anywhere. Each file carries
+two minisign signatures: SLH-DSA, which Tisty checks first, and Ed25519, which
+older copies read and which Tisty falls back to. It sits in a branch
+of its own that holds those files and nothing else, which is why the addresses
+above stay the same however many versions come out.
+
+When you press **Check for updates**, Tisty asks every address in that list,
+not just the first that answers, and keeps the newest, so a domain that has
+fallen into the wrong hands cannot hold back an update by repeating an older
+signed file.
+
+**Your own source.** Under *Help and about* › **Your own update source**, you
+can give an https address Tisty asks first, before its own. It is meant as a
+last resort, should every address above stop answering: the project would then
+publish a new one, and you would paste it there. It is held to the same rules as
+the others — the signature, the date and the version — so a wrong address can
+only fail, and it sees what the others see: this computer's address and
+`tisty/<version>`.
 
 If you turn on release candidates in *Help and about*, this same request is what
 carries them: nothing else changes, and nothing more is sent.
@@ -444,14 +462,15 @@ Windows asks on its own schedule anyway; the button only asks it now.
 Each time it asks, it also reads Tisty's page in the Store's public catalog, to
 see which version the Store really has. That request goes from Tisty straight to
 Microsoft, and is the same for everyone who makes it. Only if it does not answer
-does Tisty read the file described above instead, with the same headers.
+does Tisty read the file described above instead, with the same headers, from
+the same addresses in the same order.
 
 | | |
 | :--- | :--- |
 | **Why** | To tell you a newer Tisty exists, and to install it if you say so |
-| **What it asks** | Windows, through `StoreContext`, and `https://displaycatalog.mp.microsoft.com/v7.0/products/9PGVWXD8X93N?market=US&languages=en-US`. If that does not answer, GitHub for the file above. No server of ours is involved |
+| **What it asks** | Windows, through `StoreContext`, and `https://displaycatalog.mp.microsoft.com/v7.0/products/9PGVWXD8X93N?market=US&languages=en-US`. If that does not answer, the addresses above for the file above |
 | **What it sends** | To Windows, nothing of Tisty's: what travels is what the Store already sends for any app installed from it. To the catalog, the headers a request cannot avoid, and a user agent that says `tisty/<version>`. The market and language in the address are fixed, not yours |
-| **How often** | When Tisty opens, every six hours for as long as it keeps running, and whenever you ask *Help and about* to look |
+| **How often** | When Tisty opens, every six hours for as long as it keeps running, and whenever you ask *Help and about* to look. With **Check for updates automatically** off, only when you ask |
 | **Timeout** | 10 seconds to ask Windows, 5 seconds for the catalog |
 | **If it fails** | Nothing is said, and *Help and about* falls back to sending you to the Store yourself |
 
@@ -462,25 +481,26 @@ installs the package, and Windows closes Tisty to put it in place.
 
 On every copy but the Store's, pressing **Update** in *Help and about* makes
 Tisty read the release file, which does name an address, and then fetch the
-installer at that address. The updater library reads the release file (the
-candidate file first on a release candidate, and the release file again when it
-was signed with the spare key), and Tisty reads it once more with its signature,
-as the version check does, so both are what the project signed; if they do not
-verify, it asks for both again with `?at=<now>`. They go to
-`raw.githubusercontent.com` and to `github.com`, which hands the download on to
-a download host of its own (`release-assets.githubusercontent.com` when this was
-written), all over HTTPS, and carry what any download carries: an address to
-send the bytes back to, and a user agent — `tauri-plugin-updater/<version>` for
-the library's requests, `tisty/<version>` for Tisty's own. On a Mac the
+installer at that address. Tisty reads the release file and its signature (the
+candidate file first on a release candidate) from the same addresses, in the
+same order, as the version check does, and takes it only if the signature holds
+and it names the version you were shown; if they do not verify, it asks that
+address again with `?at=<now>`. Only then is the updater library handed that
+file, and it asks for nothing but the installer: `github.com`, which hands the
+download on to a download host of its own
+(`release-assets.githubusercontent.com` or `objects.githubusercontent.com`), all
+over HTTPS. Each request carries what any download carries: an address to send
+the bytes back to, and a user agent — `tisty/<version>` for Tisty's own reads,
+`tauri-plugin-updater/<version>` for the installer. On a Mac the
 installer asked for is the one built for its chip, so the name of that download
 says whether the machine is Apple Silicon or Intel — as a
 download made by hand from the releases page would. Nothing about you, nothing
 about what you have written.
 
 The installer's address arrives over the network, which is why it is fenced
-twice. It has to be one of this project's own release downloads on `github.com`,
-and the download may only be handed on, over HTTPS, to GitHub's download host,
-or nothing is downloaded at all. And
+twice. It has to be a release download on `github.com` tagged with the very
+version you were shown, and the download may only be handed on, over HTTPS, to
+GitHub's download hosts, or nothing is downloaded at all. And
 what does arrive is checked against a key compiled into the copy you already
 have, before a single byte is run or written to disk.
 
@@ -491,8 +511,8 @@ one of this project's release downloads, and the installer is checked
 against the key in your copy before it is written to disk. It then waits in
 Tisty's cache, in `update/`, and installs when you quit or open Tisty, never
 while you work. If that install fails, *Help and about* says so and offers
-**Download from the website**, which only opens the releases page in your
-browser.
+**Download from the website**, which only opens the download section of
+`www.tisty.app` in your browser.
 
 On macOS, if the application sits somewhere your account cannot write, the
 system asks for an administrator password to put the new copy in place. You can
@@ -649,7 +669,7 @@ requests.
 | **Checking the way first** | Only while you are choosing Google Drive — connecting it, or moving to it — Tisty first checks that Google's API host answers: a single request to `https://www.googleapis.com/drive/v3/about`, with no account, no token and nothing of yours in it, which Google answers at once by turning a stranger away. It waits at most 5 seconds to reach it and 10 seconds in all, and goes through whatever proxy your system names, never around it. From how it ends, Tisty only tells you whether something on the way — a proxy, a filter at work, an antivirus — blocks Google or inspects secure connections, whether Google was only slow to answer, or whether Google itself is having trouble. It never runs on a round of syncing, and what it learns stays on your screen and in Tisty's own log on this computer. When a round of syncing cannot reach Google, Tisty reads how it failed the same way, sending nothing more, and keeps on this computer only that word — blocked, filtered or slow — with how many rounds in a row failed and since when, to warn you once it lasts: a second failed round in a row, or two minutes after the first. A connection cut halfway through a transfer keeps no word at all |
 | **How often** | Only while Tisty is running, including when it sits in the tray or started on its own at login; never once it is closed. It asks whether anything changed at most every few minutes, and less often while nothing does. There is no background service |
 | **Limits** | A daily allowance per computer — not per person — of 2,000,000 request units and 50 GB downloaded, so one copy cannot spend the shared quota Google grants this project. Attachments are capped at 650 MB, on a task or inside a document alike, and past 25 MB one can stay on the computers you choose instead of travelling to all of them; nothing over 750 MB is taken in from the cloud. *Free up space* lets go of attachments you have not opened in a while; opening one again brings it back down and counts against the same allowance |
-| **The remote switch** | A small file, `cloud.json`, published beside the version manifest at `https://raw.githubusercontent.com/rgdevment/Tisty/manifest/cloud.json`, can lower those limits or pause syncing for a while on every copy, should the project's quota be at risk. It is signed with minisign against a key fixed in the program when it is built, read only up to 16 KiB, and an older one never replaces a newer one. It is fetched at most once an hour while you sync with Google Drive, OneDrive or a WebDAV server, together with its signature, `cloud.json.sig`, following no redirect and giving up after 10 seconds; it sends nothing but the request itself, and carries numbers and nothing of yours. A copy built without that key, as one built from source may be, never asks for it and keeps the limits it ships with |
+| **The remote switch** | A small file, `cloud.json`, published beside the version manifest at `https://raw.githubusercontent.com/rgdevment/Tisty/manifest/cloud.json`, can lower those limits or pause syncing for a while on every copy, should the project's quota be at risk. It is signed with minisign against a key fixed in the program when it is built, read only up to 16 KiB, and an older one never replaces a newer one. It is fetched at most once an hour while you sync with Google Drive, OneDrive or a WebDAV server, together with its signature, `cloud.json.sig`, giving up after 5 seconds a request; it sends nothing but the request itself, and carries numbers and nothing of yours. GitHub is asked first; only if it does not answer with a file that verifies are the other addresses of the version check asked, in their order, following a redirect only over HTTPS. A copy built without that key, as one built from source may be, never asks for it and keeps the limits it ships with |
 | **What it never does** | Send your data to us or to anyone but Google, read a file in your Drive outside its own space, or write tokens and signed addresses into its own log |
 | **Leaving** | Choose *Only on this machine* or a folder through *Move to another place*. Tisty brings home what lives only in your Drive before it lets go of it, and leaves the copies there; disconnecting keeps them too. *Delete my copies in Google Drive for good* deletes them, since that space has no bin. In Drive's settings, under *Manage apps*, *Disconnect from Drive* only withdraws Tisty's access; *Delete hidden app data* deletes the copies as well. When a machine leaves a folder, it writes a short note in it, `README - Tisty.txt`, saying where its copies went and how to come back; it takes the note away when it chooses that folder again |
 

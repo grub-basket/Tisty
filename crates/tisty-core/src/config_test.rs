@@ -179,6 +179,42 @@ fn round_trips_through_toml() {
 }
 
 #[test]
+fn the_update_source_the_feeds_and_the_floor_survive_a_round_trip() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = paths(&tmp);
+
+    let mut config = Config::load_or_init(&p).unwrap();
+    config.update_look = Some(false);
+    config.update_source = Some("https://own.example/update/".into());
+    config.update_feeds = Some(vec![
+        "https://a.example/u/".into(),
+        "https://b.example/u/".into(),
+    ]);
+    config.update_published = Some("2026-12-01T00:00:00Z".parse().unwrap());
+    config.save(&p).unwrap();
+
+    assert_eq!(Config::load(&p.config_file()).unwrap().unwrap(), config);
+}
+
+#[test]
+fn a_config_that_never_chose_an_update_source_writes_none_of_the_fields() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = paths(&tmp);
+
+    Config::load_or_init(&p).unwrap().save(&p).unwrap();
+
+    let written = std::fs::read_to_string(p.config_file()).unwrap();
+    for key in [
+        "update_look",
+        "update_source",
+        "update_feeds",
+        "update_published",
+    ] {
+        assert!(!written.contains(key), "{key}: {written}");
+    }
+}
+
+#[test]
 fn a_missing_config_is_not_an_error() {
     let tmp = tempfile::tempdir().unwrap();
     assert!(
@@ -198,6 +234,10 @@ fn a_table_valued_field_does_not_swallow_what_follows_it() {
         candidates: None,
         auto_updates: None,
         auto_tried: None,
+        update_look: None,
+        update_source: None,
+        update_feeds: None,
+        update_published: None,
         locale: Some("es".into()),
         editor: None,
         opened_by: Some("0.1.0".into()),
@@ -333,6 +373,10 @@ fn bare() -> Config {
         candidates: None,
         auto_updates: None,
         auto_tried: None,
+        update_look: None,
+        update_source: None,
+        update_feeds: None,
+        update_published: None,
         sown: None,
         locale: None,
         editor: None,

@@ -357,7 +357,7 @@ written once with the crates that carry it.
 | `math-core-renderer-internal` | 0.9.0 | MIT |
 | `memchr` | 2.8.3 | Unlicense OR MIT |
 | `mime` | 0.3.18 | MIT OR Apache-2.0 |
-| `minisign-verify` | 0.3.0 | MIT |
+| `minisign-verify` | 0.3.2 | MIT |
 | `miniz_oxide` | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | `miniz_oxide` | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | `mio` | 1.2.5 | MIT |

@@ -454,8 +454,6 @@ export const attachPastedAbort = (upload: string): Promise<string> =>
 
 export const openLink = (url: string): Promise<void> => invoke("open_link", { url });
 
-export const RELEASES = "https://github.com/rgdevment/Tisty/releases/latest";
-
 export type Viewed = { id: string; file: string; title: string; place: string };
 export type Showing = PieceShowing | { kind: "diagram"; paper: Viewed; source: string };
 export const viewShown = (): Promise<Showing> => invoke("view_shown");
@@ -661,6 +659,8 @@ export interface About {
   autoUpdates: boolean;
   autoUpdatesApply: boolean;
   autoFailed?: string | null;
+  lookAlone?: boolean;
+  ownSource?: string | null;
   keptByTheStore: boolean;
   notSold?: boolean;
   standing?: Standing;

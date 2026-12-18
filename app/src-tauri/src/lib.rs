@@ -636,7 +636,10 @@ pub(crate) fn opened(
                     .buttons(MessageDialogButtons::OkCancelCustom(yes.into(), no.into()))
                     .blocking_show()
                 {
-                    let _ = tauri_plugin_opener::open_url(where_it_comes_from(), None::<&str>);
+                    let _ = tauri_plugin_opener::open_url(
+                        where_it_comes_from(native::own_lang()),
+                        None::<&str>,
+                    );
                 }
             } else {
                 said.blocking_show();
@@ -1152,6 +1155,8 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         answers::updating::update_install,
         answers::updating::update_candidates,
         answers::updating::update_automatic,
+        answers::updating::update_look,
+        answers::updating::update_source,
         answers::updating::update_alone_due,
         answers::tasks::star_due,
         answers::tasks::star_done,

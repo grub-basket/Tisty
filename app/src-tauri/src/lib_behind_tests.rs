@@ -1,4 +1,4 @@
-use crate::refusing::{Behind, RELEASES, behind_words};
+use crate::refusing::{Behind, behind_words, download_page};
 
 const STRANGER: &str = "dev_f0ztyvwj";
 
@@ -25,10 +25,10 @@ fn what_a_machine_left_behind_is_told_says_what_to_do_not_what_broke() {
             }
         }
     }
-    assert!(
-        RELEASES.starts_with("https://github.com/rgdevment/Tisty/releases/"),
-        "the offer has to lead where our releases live"
-    );
+    assert_eq!(download_page("es"), "https://www.tisty.app/es/#download");
+    assert_eq!(download_page("es-CL"), "https://www.tisty.app/es/#download");
+    assert_eq!(download_page("en"), "https://www.tisty.app/#download");
+    assert_eq!(download_page("fr"), "https://www.tisty.app/#download");
 }
 
 #[test]

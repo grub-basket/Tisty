@@ -57,6 +57,24 @@ Depende de dónde guardes tus cosas:
 
 [Cada petición, qué pide, cuándo y cada cuánto](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-request-tisty-makes-on-its-own).
 
+## Actualizaciones
+
+Tisty busca una versión nueva en este orden, y pasa a la siguiente dirección si una no responde, manda un archivo cuya firma no es válida o manda uno más viejo que el último que aceptó:
+
+1. Tu fuente propia, si pusiste una en *Ayuda y acerca de* › **Fuente propia de actualizaciones**.
+2. `www.tisty.app/update/`.
+3. `rgment.dev/update/tisty/`.
+4. `raw.githubusercontent.com/rgdevment/Tisty/manifest/`.
+5. Las direcciones que anunció un manifiesto firmado.
+
+- **Qué ve cada una**: la dirección de red de este equipo y `tisty/<versión>`. Nada más.
+- **Quién es**: los dos dominios pasan por Cloudflare y redirigen a GitHub; raw y las descargas son de GitHub.
+- **Cada cuánto**: al abrir Tisty y cada seis horas mientras está abierto. **Buscar actualizaciones** consulta todas las direcciones y se queda con la más nueva.
+- **Todo va firmado**: el manifiesto y los archivos del canal con SLH-DSA (y Ed25519 como respaldo), y el instalador con su propia clave. Un archivo con una firma que no es válida nunca se usa, así que una dirección equivocada solo puede fallar.
+- **Para desactivarlo**: apaga **Buscar actualizaciones automáticamente** en *Ayuda y acerca de*. Tisty solo pregunta cuando pulsas **Buscar actualizaciones**.
+
+[Cada petición en detalle](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-request-tisty-makes-on-its-own).
+
 ## Tu identidad al compartir
 
 Un par de llaves que Tisty crea en este equipo firma cada documento que compartes. La secreta nunca sale de tus equipos; la pública permite comprobar tu firma. Puedes firmar con un alias.

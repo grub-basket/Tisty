@@ -57,6 +57,24 @@ It depends on where you keep your things:
 
 [Each request, what it asks, when and how often](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-request-tisty-makes-on-its-own).
 
+## Updates
+
+Tisty looks for a new version in this order, and moves to the next address when one does not answer, sends a file whose signature does not hold, or sends one older than the newest it already accepted:
+
+1. Your own source, if you set one in *Help and about* › **Your own update source**.
+2. `www.tisty.app/update/`.
+3. `rgment.dev/update/tisty/`.
+4. `raw.githubusercontent.com/rgdevment/Tisty/manifest/`.
+5. The addresses a signed manifest announced.
+
+- **What each one sees**: this computer's network address and `tisty/<version>`. Nothing else.
+- **Who that is**: the two domains go through Cloudflare and hand the request on to GitHub; raw and the downloads are GitHub's.
+- **How often**: when Tisty opens and every six hours while it runs. **Check for updates** asks every address and keeps the newest.
+- **Everything is signed**: the manifest and the channel files with SLH-DSA (and Ed25519 as a fallback), the installer with its own key. A file whose signature does not hold is never used, so a wrong address can only fail.
+- **To stop it**: turn off **Check for updates automatically** in *Help and about*. Tisty then asks only when you press **Check for updates**.
+
+[Each request in detail](https://github.com/rgdevment/Tisty/blob/main/PRIVACY.md#the-request-tisty-makes-on-its-own).
+
 ## Your identity when you share
 
 A pair of keys Tisty makes on this computer signs each document you share. The secret one never leaves your computers; the public one lets others check your signature. You can sign with an alias.

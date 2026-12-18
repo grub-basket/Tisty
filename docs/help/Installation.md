@@ -107,7 +107,7 @@ Or until you turn on **Install updates automatically**, in **Help and about**. T
 - It is not there on the Store's copy.
 
 **If something fails**
-- If an update fails, **Download from the website** opens the releases page.
+- If an update fails, **Download from the website** opens the download section of tisty.app.
 - If checking for or installing a version fails, the error shows on that same row.
 
 **Release candidates**

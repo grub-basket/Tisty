@@ -63,7 +63,9 @@ export type Which =
   | "sealOff"
   | "update"
   | "candidates"
-  | "autoUpdates";
+  | "autoUpdates"
+  | "lookAlone"
+  | "ownSource";
 /** `busy` marks a round turned away by another, whatever its words say. */
 export type Word = { card: Which; text: string; busy?: boolean; again?: () => void };
 
@@ -136,6 +138,8 @@ export const NAMED: Record<Which, Parameters<typeof t>[0]> = {
   update: "lookNow",
   candidates: "betaTake",
   autoUpdates: "autoTake",
+  lookAlone: "lookAlone",
+  ownSource: "ownSource",
 };
 
 const TAKING_LONG = 60;

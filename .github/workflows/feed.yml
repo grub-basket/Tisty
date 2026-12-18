@@ -149,7 +149,10 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           FEED_KEY: ${{ vars.FEED_KEY }}
+          FEED_PQ_KEY: ${{ vars.FEED_PQ_KEY }}
           FIRST_SIGNED: "1.31.0"
+          MINISIGN2_VERSION: "2.0.1"
+          MINISIGN2_SHA256: a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d
         run: |
           set -uo pipefail
           if [ -z "$FEED_KEY" ]; then
@@ -157,6 +160,14 @@ jobs:
             exit 1
           fi
           command -v minisign >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq minisign; }
+          # apt's minisign cannot read SLH-DSA, so the release's own 2.x checks the .minisig2 files.
+          tarball="$RUNNER_TEMP/minisign2.tar.gz"
+          curl -fsSL --retry 3 -o "$tarball" \
+            "https://github.com/jedisct1/minisign/releases/download/${MINISIGN2_VERSION}/minisign-${MINISIGN2_VERSION}-linux.tar.gz"
+          echo "${MINISIGN2_SHA256}  ${tarball}" | sha256sum --check --strict || exit 1
+          mkdir -p "$RUNNER_TEMP/minisign2"
+          tar xzf "$tarball" -C "$RUNNER_TEMP/minisign2" minisign-linux/x86_64/minisign
+          minisign2="$RUNNER_TEMP/minisign2/minisign-linux/x86_64/minisign"
           feed="https://raw.githubusercontent.com/${{ github.repository }}/manifest"
           at=$(date +%s)
           get() {
@@ -168,6 +179,8 @@ jobs:
           }
           latest=$(jq -r '.latest // "0.0.0"' release-manifest.json)
           ahead=$(jq -r '.latestPrerelease // ""' release-manifest.json)
+          # A dated manifest comes from a release that signs with SLH-DSA too, so its files must carry it.
+          dated=$(jq -r '.published // ""' release-manifest.json)
           newest=$(printf '%s\n%s\n' "$latest" "${ahead%%-*}" | sort -V | tail -1)
           signed_from() {
             [ "$(printf '%s\n%s\n' "$FIRST_SIGNED" "${1%%-*}" | sort -V | head -1)" = "$FIRST_SIGNED" ]
@@ -196,6 +209,24 @@ jobs:
               echo "::error::$one.sig was signed for another file, so no copy built with FEED_KEY takes $one"
               return 1
             fi
+            if [ -n "$dated" ]; then
+              if [ -z "$FEED_PQ_KEY" ]; then
+                echo "::error::FEED_PQ_KEY is not a repository variable, so $one.minisig2 cannot be checked"
+                return 1
+              fi
+              if ! get "$one.minisig2"; then
+                echo "::error::$one for $said carries no SLH-DSA signature, so copies from 1.60 on fall back to Ed25519"
+                return 1
+              fi
+              if ! told=$("$minisign2" -V -P "$FEED_PQ_KEY" -m "$one" -x "$one.minisig2"); then
+                echo "::error::$one.minisig2 does not answer to FEED_PQ_KEY"
+                return 1
+              fi
+              if ! grep -qw -- "file:$one" <<<"$told"; then
+                echo "::error::$one.minisig2 was signed for another file"
+                return 1
+              fi
+            fi
             echo "$one for $said is signed"
           }
           failed=0
@@ -219,7 +250,7 @@ jobs:
             echo "::warning::the manifest branch could not be listed, so what it holds was not looked at"
             exit 0
           fi
-          allowed=$(printf '%s\n' candidate.json candidate.json.sig cloud.json cloud.json.sig latest.json latest.json.sig release-manifest.json release-manifest.json.sig | sort)
+          allowed=$(printf '%s\n' candidate.json candidate.json.sig candidate.json.minisig2 cloud.json cloud.json.sig cloud.json.minisig2 latest.json latest.json.sig latest.json.minisig2 release-manifest.json release-manifest.json.sig release-manifest.json.minisig2 | sort)
           extra=$(comm -23 <(echo "$held") <(echo "$allowed"))
           if [ -n "$extra" ]; then
             echo "::warning::the manifest branch carries files that are not the feed: $(echo "$extra" | tr '\n' ' ')"

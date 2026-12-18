@@ -181,6 +181,7 @@ to the code:
 | `TISTY_MICROSOFT_CLIENT_ID` | The Microsoft public client the OneDrive sign-in names; it has no secret |
 | `TISTY_CLOUD_POLICY_KEY` | The minisign public key that `cloud.json` — the signed file that can lower the daily limits or pause syncing on every copy — must be signed with |
 | `TISTY_FEED_KEY` | The minisign public key the update feed (`release-manifest.json`, `latest.json`, `candidate.json`) must be signed with |
+| `TISTY_FEED_PQ_KEY`, `TISTY_FEED_PQ_KEY_SPARE` | The minisign SLH-DSA public keys (`U0…`, 56 characters, different from each other) the feed's `.minisig2` signatures are checked against first; the build refuses any other shape |
 
 A fork or a build compiled without the first two offers no Google Drive, and
 one without the third offers no OneDrive: the choice does not appear and no

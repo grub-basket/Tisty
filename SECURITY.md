@@ -218,11 +218,18 @@ Being explicit here matters more than sounding reassuring.
   it was offered, so an older Tisty — genuinely signed, genuinely ours — cannot
   pose as a newer one. Every file of the feed — the manifest that announces
   versions (`release-manifest.json`) and the channel files the updater reads
-  (`latest.json`, `candidate.json`) — carries a minisign signature of its own,
-  under a key kept apart from the updater's and only where the release publishes
-  the feed. A copy built with its public half announces no version from a
-  manifest it cannot verify, and installs nothing unless the channel the updater
-  read is the very one that key signed.
+  (`latest.json`, `candidate.json`) — carries minisign signatures of its own,
+  SLH-DSA in `.minisig2` beside Ed25519 in `.sig`,
+  under keys kept apart from the updater's and only where the release publishes
+  the feed. A copy built with their public halves announces no version from a
+  manifest it cannot verify, and the updater never reads a channel of its own:
+  Tisty hands it only a channel file those keys signed and that names the very
+  version offered. The manifest is dated, and a copy skips one older than the
+  newest it already believed, so an address that falls into the wrong hands
+  cannot walk it back; pressing **Check for updates** asks every address and
+  keeps the newest. A copy checks the SLH-DSA signature first and falls back to
+  Ed25519 while copies that only read `.sig` are still being updated, so until
+  that fallback is retired the feed is as strong as its Ed25519 key.
   What a signature cannot do is make the feed speak: whoever could write to it
   could still leave it unchanged. Copies from before the feed was signed read it
   as they always did, and update the same way.

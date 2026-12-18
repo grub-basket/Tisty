@@ -14,7 +14,11 @@ pub async fn update_ready(
     look: Option<update::Look>,
 ) -> Answer<Option<update::Ready>> {
     let ready = looked_now(&app, &session, look).await?;
-    let alone = held(&session).config.auto_updates == Some(true);
+    let alone = {
+        let held = held(&session);
+        held.config.auto_updates == Some(true)
+            && (held.config.update_look != Some(false) || look == Some(update::Look::Pressed))
+    };
     if let Some(offer) = ready.as_ref().filter(|one| alone && one.installs) {
         tauri::async_runtime::spawn(crate::awaiting::fetch_ahead(
             app.clone(),
@@ -30,18 +34,21 @@ async fn looked_now(
     look: Option<update::Look>,
 ) -> Answer<Option<update::Ready>> {
     let kept = update::route();
-    let (last, found, the_shop_said, wants) = {
+    let (last, found, the_shop_said, wants, standing, alone) = {
         let held = held(session);
         (
             held.config.checked_at,
             held.config.found_version.clone(),
             held.config.found_in_the_shop,
             held.config.candidates,
+            standing(&held.config),
+            held.config.update_look != Some(false),
         )
     };
     let now = jiff::Timestamp::now();
     let pressed = look == Some(update::Look::Pressed);
     let asked = look.is_some();
+    let quiet = !pressed && !alone;
 
     // A copy kept by the Store goes by what the Store has: a release it is still certifying is
     // out for everyone else, and being told of one this copy cannot take is a button that does
@@ -51,6 +58,9 @@ async fn looked_now(
             version: found,
             offered: the_shop_said,
         };
+        if quiet {
+            return Ok(shop::last_said(HERE, &was));
+        }
         let Some(window) = Current.owner(app) else {
             return Ok(shop::last_said(HERE, &was));
         };
@@ -58,20 +68,28 @@ async fn looked_now(
             .await
             .ok()
             .flatten();
-        let (shelf, ahead) = match settled {
-            Some(shelf) => (shelf, update::Ahead::Unheard),
+        let (shelf, ahead, believed) = match settled {
+            Some(shelf) => (shelf, update::Ahead::Unheard, None),
             None => {
-                let ahead = tauri::async_runtime::spawn_blocking(move || {
-                    update::ahead(HERE, wants, update::catalog(HERE), update::fetch)
+                let (ahead, believed) = tauri::async_runtime::spawn_blocking(move || {
+                    let mut believed = None;
+                    let ahead = update::ahead(HERE, wants, update::catalog(HERE), || {
+                        let heard = update::fetch(&standing, pressed);
+                        if let update::Heard::Said(one) = &heard {
+                            believed = Some(one.clone());
+                        }
+                        heard
+                    });
+                    (ahead, believed)
                 })
                 .await
-                .unwrap_or(update::Ahead::Unheard);
+                .unwrap_or((update::Ahead::Unheard, None));
                 let waits = shop::waits(pressed, &ahead);
                 let shelf =
                     tauri::async_runtime::spawn_blocking(move || Current.asked(window, waits))
                         .await
                         .unwrap_or(shop::Shelf::Silent);
-                (shelf, ahead)
+                (shelf, ahead, believed)
             }
         };
         let heard = answered(&shelf, &ahead);
@@ -83,6 +101,9 @@ async fn looked_now(
             }
             c.found_version = verdict.memory.version.clone();
             c.found_in_the_shop = verdict.memory.offered;
+            if let Some(one) = &believed {
+                floor(c, one);
+            }
         })?;
         if verdict.refused(pressed) {
             return Err(Refusal::of("updateUnanswered"));
@@ -90,11 +111,11 @@ async fn looked_now(
         return Ok(verdict.ready);
     }
 
-    if !asked && !update::due(last, now) {
+    if quiet || (!asked && !update::due(last, now)) {
         return Ok(update::remembered(HERE, found.as_deref(), kept, wants));
     }
 
-    let heard = tauri::async_runtime::spawn_blocking(update::fetch)
+    let heard = tauri::async_runtime::spawn_blocking(move || update::fetch(&standing, pressed))
         .await
         .map_err(|_| Refusal::of("internal"))?;
 
@@ -120,15 +141,38 @@ async fn looked_now(
         }
     };
 
-    let seen = update::newer(HERE, &manifest, kept, wants);
+    let seen = update::newer(HERE, &manifest.said, kept, wants);
     let version = seen.as_ref().map(|one| one.version.clone());
     held(session).keep(|c| {
         c.checked_at = Some(now);
         c.update_heard_at = Some(now);
         c.found_version = version;
         c.found_in_the_shop = None;
+        floor(c, &manifest);
     })?;
     Ok(seen)
+}
+
+pub(crate) fn standing(config: &tisty_core::config::Config) -> update::Standing {
+    update::Standing {
+        own: config.update_source.clone(),
+        announced: config.update_feeds.clone().unwrap_or_default(),
+        newest: config.update_published,
+    }
+}
+
+// Only a dated manifest moves the floor, and only a build holding the feed's key ever reads one dated.
+pub(crate) fn floor(config: &mut tisty_core::config::Config, one: &update::Accepted) {
+    let Some(at) = one.published else {
+        return;
+    };
+    if config.update_published.is_some_and(|was| at < was) {
+        return;
+    }
+    config.update_published = Some(at);
+    if let Some(feeds) = &one.feeds {
+        config.update_feeds = (!feeds.is_empty()).then(|| feeds.clone());
+    }
 }
 
 fn answered(shelf: &shop::Shelf, ahead: &update::Ahead) -> bool {
@@ -178,31 +222,27 @@ async fn installing(
         return Err(Refusal::of("updateNotHere"));
     }
 
-    let (found, wants) = {
+    let (found, wants, standing) = {
         let held = held(&session);
-        (held.config.found_version.clone(), held.config.candidates)
+        (
+            held.config.found_version.clone(),
+            held.config.candidates,
+            standing(&held.config),
+        )
     };
     let Some(want) = update::remembered(HERE, found.as_deref(), kept, wants).map(|one| one.version)
     else {
         return Err(moved_on(&session, kept, wants).await);
     };
 
-    let Some(mut update) = offered(&app, &want).await? else {
+    let Some(mut update) = offered(&app, &want, standing).await? else {
         return Err(moved_on(&session, kept, wants).await);
     };
 
     // The feed names the address the installer comes from, so it is checked against where our
     // releases actually live before a single byte is asked for.
-    if !update::ours(update.download_url.as_str()) {
+    if !update::ours(update.download_url.as_str(), &want) {
         return Err(Refusal::of("updateElsewhere"));
-    }
-    let read = update.raw_json.clone();
-    let vouched =
-        tauri::async_runtime::spawn_blocking(move || update::channel_vouched(&read, &want))
-            .await
-            .map_err(|_| Refusal::of("internal"))?;
-    if !vouched {
-        return Err(Refusal::of("updateUnconfirmed"));
     }
     // The plugin builds the download with no deadline of its own, and a server that dribbles
     // bytes forever would otherwise be waited on forever.
@@ -264,27 +304,44 @@ async fn installing(
     Ok(())
 }
 
-pub(crate) async fn offered(
-    app: &tauri::AppHandle,
+// The plugin is handed only a channel already verified, so it never reads one of its own.
+pub(crate) async fn offered<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     want: &str,
+    standing: update::Standing,
 ) -> Answer<Option<tauri_plugin_updater::Update>> {
-    let Some(update) = looked(app, want, None).await? else {
+    let asked = want.to_owned();
+    let found = tauri::async_runtime::spawn_blocking(move || update::channel(&asked, &standing))
+        .await
+        .map_err(|_| Refusal::of("internal"))?;
+    let raw = match found {
+        update::Channel::Found(raw) => raw,
+        update::Channel::Elsewhere => return Ok(None),
+        update::Channel::Unbelieved => return Err(Refusal::of("updateUnconfirmed")),
+        update::Channel::Unreached => return Err(Refusal::of("updateNoAnswer")),
+    };
+    let restoring = |key| {
+        restored(app, want, raw.clone(), key)
+            .map_err(|why| Refusal::about("updateFailed", why.to_string()))
+    };
+    let Some(update) = restoring(None)? else {
         return Ok(None);
     };
     match update::updater_key(&update.signature) {
         None => Ok(Some(update)),
-        Some(spare) => looked(app, want, Some(spare)).await,
+        Some(spare) => restoring(Some(spare)),
     }
 }
 
-async fn looked(
-    app: &tauri::AppHandle,
-    want: &str,
+pub(crate) fn restored<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    version: &str,
+    raw: serde_json::Value,
     key: Option<&'static str>,
-) -> Answer<Option<tauri_plugin_updater::Update>> {
+) -> Result<Option<tauri_plugin_updater::Update>, tauri_plugin_updater::Error> {
     use tauri_plugin_updater::UpdaterExt;
 
-    let asked = want.to_owned();
+    let asked = version.to_string();
     let mut building = update::fenced(app.updater_builder());
     if let Some(platform) = update::platform(Current.translated()) {
         building = building.target(platform);
@@ -293,23 +350,11 @@ async fn looked(
         building = building.pubkey(key);
     }
     building
-        .endpoints(
-            update::feeds_for(want)
-                .into_iter()
-                .map(|one| one.parse())
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|_| Refusal::of("internal"))?,
-        )
-        .map_err(|why| Refusal::about("updateFailed", why.to_string()))?
         // Pinned to what the person was shown, so a feed that moves in between cannot quietly
         // hand them a different version than the one they agreed to.
         .version_comparator(move |_, release| release.version.to_string() == asked)
-        .timeout(std::time::Duration::from_secs(30))
-        .build()
-        .map_err(|why| Refusal::about("updateFailed", why.to_string()))?
-        .check()
-        .await
-        .map_err(|why| Refusal::about("updateFailed", why.to_string()))
+        .build()?
+        .restore_update(raw)
 }
 
 /// The version the person was shown is not on the feed any more — a copy left closed for weeks
@@ -320,16 +365,18 @@ async fn moved_on(
     kept: update::Kept,
     wants: Option<bool>,
 ) -> Refusal {
+    let standing = standing(&held(session).config);
     let Ok(update::Heard::Said(manifest)) =
-        tauri::async_runtime::spawn_blocking(update::fetch).await
+        tauri::async_runtime::spawn_blocking(move || update::fetch(&standing, false)).await
     else {
         return Refusal::of("updateUnconfirmed");
     };
-    let seen = update::newer(HERE, &manifest, kept, wants);
+    let seen = update::newer(HERE, &manifest.said, kept, wants);
     let version = seen.map(|one| one.version);
     let _ = held(session).keep(|c| {
         c.found_version = version.clone();
         c.found_in_the_shop = None;
+        floor(c, &manifest);
     });
     match version {
         Some(version) => Refusal::about("updateMoved", version),
@@ -377,6 +424,36 @@ pub fn update_candidates(session: tauri::State<'_, Mutex<Session>>, wants: bool)
         c.found_in_the_shop = None;
     })?;
     Ok(())
+}
+
+#[tauri::command]
+pub fn update_look(session: tauri::State<'_, Mutex<Session>>, wants: bool) -> Answer<()> {
+    held(&session).keep(|c| c.update_look = (!wants).then_some(false))?;
+    Ok(())
+}
+
+// What was found through the old source says nothing about the new one, but the date floor stays.
+#[tauri::command]
+pub fn update_source(
+    session: tauri::State<'_, Mutex<Session>>,
+    said: Option<String>,
+) -> Answer<Option<String>> {
+    let wanted = match said.as_deref().map(str::trim).filter(|one| !one.is_empty()) {
+        None => None,
+        Some(one) => Some(update::base(one).ok_or_else(|| Refusal::of("updateSourceBad"))?),
+    };
+    let mut held = held(&session);
+    if held.config.update_source == wanted {
+        return Ok(wanted);
+    }
+    held.keep(|c| {
+        c.update_source = wanted.clone();
+        c.checked_at = None;
+        c.update_heard_at = None;
+        c.found_version = None;
+        c.found_in_the_shop = None;
+    })?;
+    Ok(wanted)
 }
 
 #[tauri::command]

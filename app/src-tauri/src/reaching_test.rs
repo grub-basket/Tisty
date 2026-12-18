@@ -133,7 +133,7 @@ fn a_build_without_the_maintainer_s_key_never_asks() {
         return;
     }
 
-    heed(home.path(), GOOGLE);
+    heed(home.path(), GOOGLE, &[]);
 
     assert!(!home.path().join(POLICY_ASKED).exists());
 }

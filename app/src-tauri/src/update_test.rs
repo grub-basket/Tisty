@@ -212,27 +212,45 @@ fn handed(to: &str) -> bool {
 
 #[test]
 fn an_installer_of_our_release_is_taken() {
-    assert!(ours(INSTALLER), "the real installer address");
+    assert!(ours(INSTALLER, "1.59.0"), "the real installer address");
     assert!(
-        ours("https://github.com/RGDEVMENT/tisty/releases/download/v1/x.exe"),
-        "owner and repo compare without case"
+        ours(
+            "https://github.com/RGDEVMENT/tisty/releases/download/v1/x.exe",
+            "1"
+        ),
+        "owner and repo are not compared"
     );
     assert!(
-        ours("https://github.com:443/rgdevment/Tisty/releases/download/v1/x.exe"),
+        ours(
+            "https://github.com:443/rgdevment/Tisty/releases/download/v1/x.exe",
+            "1"
+        ),
         "the default port is dropped by the parser"
     );
 }
 
 #[test]
-fn an_installer_of_another_owner_or_repo_is_refused() {
+fn an_installer_of_another_owner_or_repo_is_taken_so_a_rename_strands_nobody() {
     for url in [
-        "https://github.com/evil/Tisty/releases/download/v1/x.exe",
-        "https://github.com/rgdevment/Tisty-fork/releases/download/v1/x.exe",
-        "https://github.com/rgdevment/Tist/releases/download/v1/x.exe",
-        "https://github.com/rgdevment/TistyX/releases/download/v1/x.exe",
+        "https://github.com/renamed/Tisty/releases/download/v1/x.exe",
+        "https://github.com/rgdevment/Tisty-next/releases/download/v1/x.exe",
     ] {
-        assert!(!ours(url), "{url}");
+        assert!(ours(url, "1"), "{url}");
     }
+}
+
+#[test]
+fn an_installer_of_another_tag_than_the_version_offered_is_refused() {
+    for url in [
+        "https://github.com/rgdevment/Tisty/releases/download/v2/x.exe",
+        "https://github.com/rgdevment/Tisty/releases/download/1/x.exe",
+        "https://github.com/rgdevment/Tisty/releases/download/v1.0/x.exe",
+        "https://github.com/rgdevment/Tisty/releases/download/V1/x.exe",
+    ] {
+        assert!(!ours(url, "1"), "{url}");
+    }
+    assert!(!ours(INSTALLER, "1.59.1"));
+    assert!(!ours(INSTALLER, "1"));
 }
 
 #[test]
@@ -248,7 +266,7 @@ fn an_installer_from_another_path_is_refused() {
         "https://github.com/rgdevment/Tisty/releases/latest/download/x.exe",
         "https://github.com/",
     ] {
-        assert!(!ours(url), "{url}");
+        assert!(!ours(url, "1"), "{url}");
     }
 }
 
@@ -260,39 +278,54 @@ fn an_installer_cannot_climb_out_of_our_release_with_dots() {
         "https://github.com/rgdevment/Tisty/releases/download/v1/../../../../evil/Tisty/releases/download/v1/x.exe",
         "https://github.com/rgdevment/Tisty/releases/download/%2E%2E/x.exe",
     ] {
-        assert!(!ours(url), "{url}");
+        assert!(!ours(url, "1"), "{url}");
     }
 }
 
 #[test]
 fn an_installer_over_plain_http_or_with_a_port_or_userinfo_is_refused() {
     assert!(
-        !ours("http://github.com/rgdevment/Tisty/releases/download/v1/x.exe"),
+        !ours(
+            "http://github.com/rgdevment/Tisty/releases/download/v1/x.exe",
+            "1"
+        ),
         "plain http"
     );
     assert!(
-        !ours("https://github.com:8443/rgdevment/Tisty/releases/download/v1/x.exe"),
+        !ours(
+            "https://github.com:8443/rgdevment/Tisty/releases/download/v1/x.exe",
+            "1"
+        ),
         "an explicit port"
     );
     assert!(
-        !ours("https://evil@github.com/rgdevment/Tisty/releases/download/v1/x.exe"),
+        !ours(
+            "https://evil@github.com/rgdevment/Tisty/releases/download/v1/x.exe",
+            "1"
+        ),
         "a user name"
     );
     assert!(
-        !ours("https://github.com@evil.example/rgdevment/Tisty/releases/download/v1/x.exe"),
+        !ours(
+            "https://github.com@evil.example/rgdevment/Tisty/releases/download/v1/x.exe",
+            "1"
+        ),
         "the real host hidden in userinfo"
     );
     assert!(
-        !ours("https://:secret@github.com/rgdevment/Tisty/releases/download/v1/x.exe"),
+        !ours(
+            "https://:secret@github.com/rgdevment/Tisty/releases/download/v1/x.exe",
+            "1"
+        ),
         "a password"
     );
 }
 
 #[test]
 fn an_installer_with_a_query_or_a_fragment_is_refused() {
-    assert!(!ours(&format!("{INSTALLER}?x=1")), "a query");
-    assert!(!ours(&format!("{INSTALLER}?")), "an empty query");
-    assert!(!ours(&format!("{INSTALLER}#x")), "a fragment");
+    assert!(!ours(&format!("{INSTALLER}?x=1"), "1.59.0"), "a query");
+    assert!(!ours(&format!("{INSTALLER}?"), "1.59.0"), "an empty query");
+    assert!(!ours(&format!("{INSTALLER}#x"), "1.59.0"), "a fragment");
 }
 
 #[test]
@@ -308,7 +341,7 @@ fn an_installer_from_a_lookalike_or_another_host_is_refused() {
         "nonsense",
         "",
     ] {
-        assert!(!ours(url), "{url}");
+        assert!(!ours(url, "1"), "{url}");
     }
 }
 
@@ -319,10 +352,21 @@ fn a_redirect_is_followed_only_to_where_release_assets_are_served() {
 }
 
 #[test]
+fn objects_githubusercontent_is_accepted_only_as_a_hop_and_never_as_an_installer_address() {
+    assert!(handed("https://objects.githubusercontent.com/x"));
+    assert!(!handed("http://objects.githubusercontent.com/x"));
+    assert!(!handed("https://objects.githubusercontent.com:8443/x"));
+    assert!(!handed("https://evil.objects.githubusercontent.com/x"));
+    assert!(!ours(
+        "https://objects.githubusercontent.com/rgdevment/Tisty/releases/download/v1/x.exe",
+        "1"
+    ));
+}
+
+#[test]
 fn a_redirect_to_any_other_place_is_refused() {
     for url in [
         "https://evil.example/x",
-        "https://objects.githubusercontent.com/x",
         "https://github.com/rgdevment/Tisty/releases/download/v1/x.exe",
         "http://release-assets.githubusercontent.com/x",
         "https://release-assets.githubusercontent.com:8443/x",
@@ -337,15 +381,15 @@ fn a_redirect_to_any_other_place_is_refused() {
 
 #[test]
 fn the_real_installer_chain_passes_both_checks() {
-    assert!(ours(INSTALLER) && handed(HANDED_ON));
+    assert!(ours(INSTALLER, "1.59.0") && handed(HANDED_ON));
 }
 
 #[test]
 fn a_candidate_asks_the_candidates_feed_and_a_stable_one_the_stable_feed() {
-    assert_eq!(feeds_for("0.3.0"), vec![LATEST]);
+    assert_eq!(feeds_for("0.3.0"), vec!["latest.json"]);
     assert_eq!(
         feeds_for("tomorrow"),
-        vec![LATEST],
+        vec!["latest.json"],
         "unreadable means stable"
     );
 }
@@ -355,7 +399,10 @@ fn a_candidate_asks_the_candidates_feed_and_a_stable_one_the_stable_feed() {
 /// anybody can act on.
 #[test]
 fn a_candidate_that_was_retired_is_told_it_is_gone_rather_than_met_with_a_refusal() {
-    assert_eq!(feeds_for("0.4.0-rc1"), vec![CANDIDATE, LATEST]);
+    assert_eq!(
+        feeds_for("0.4.0-rc1"),
+        vec!["candidate.json", "latest.json"]
+    );
 }
 
 #[test]
@@ -366,7 +413,7 @@ fn the_feed_follows_what_is_offered_rather_than_what_is_running() {
 
     assert_eq!(
         feeds_for(&found.version),
-        vec![LATEST],
+        vec!["latest.json"],
         "a candidate sent to a stable release must be pointed at the stable feed"
     );
 }
@@ -529,7 +576,13 @@ fn a_catalog_that_answered_is_not_second_guessed_by_the_feed() {
 
 #[test]
 fn the_feed_stands_in_for_a_catalog_nobody_could_read() {
-    let feed = |said: &str| Heard::Said(format!(r#"{{"schema":1,"latest":"{said}"}}"#));
+    let feed = |said: &str| {
+        Heard::Said(Accepted {
+            said: format!(r#"{{"schema":1,"latest":"{said}"}}"#),
+            published: None,
+            feeds: None,
+        })
+    };
 
     assert_eq!(
         ahead("1.40.1", None, Ahead::Unheard, || feed("1.41.1")),
@@ -743,20 +796,25 @@ fn a_remembered_version_is_later_only_when_it_truly_is() {
 }
 
 #[test]
-fn an_update_installs_only_from_the_very_channel_the_feed_s_key_signed() {
-    let read: serde_json::Value = serde_json::from_str(SIGNED).unwrap();
+fn a_file_signed_under_one_name_does_not_stand_in_for_another() {
     let (said, signature) = (SIGNED.as_bytes(), SIGNATURE.as_bytes());
     assert!(
         !super::trusted(said, signature, &[FEED_KEY], "latest.json"),
         "a file signed under one name stood in for another"
     );
-    assert_eq!(super::named(super::LATEST), "latest.json");
-    assert!(super::same_channel(SIGNED.as_bytes(), &read));
+    assert_eq!(
+        super::named("https://x.example/update/latest.json?at=5"),
+        "latest.json"
+    );
+}
 
-    let mut other = read.clone();
-    other["serial"] = serde_json::json!(9);
-    assert!(!super::same_channel(SIGNED.as_bytes(), &other));
-    assert!(!super::same_channel(b"not json", &read));
+#[test]
+fn a_channel_offers_only_the_version_that_was_wanted() {
+    assert!(offers(br#"{"version":"1.59.0"}"#, "1.59.0"));
+    assert!(!offers(br#"{"version":"1.59.1"}"#, "1.59.0"));
+    assert!(!offers(br#"{"version":59}"#, "59"));
+    assert!(!offers(br#"{"notes":"1.59.0"}"#, "1.59.0"));
+    assert!(!offers(b"not json", "1.59.0"));
 }
 
 const OTHER_FEED_KEY: &str =
@@ -899,4 +957,839 @@ fn nothing_failed_when_no_automatic_update_was_tried() {
 fn nothing_failed_when_the_tried_version_is_already_here_or_behind() {
     assert_eq!(alone_failed("1.1.0", Some("1.1.0"), Some("1.1.0")), None);
     assert_eq!(alone_failed("1.2.0", Some("1.1.0"), Some("1.1.0")), None);
+}
+
+fn say(text: &str) -> Vec<String> {
+    text.split_whitespace().map(str::to_owned).collect()
+}
+
+fn stamp(text: &str) -> jiff::Timestamp {
+    text.parse().unwrap()
+}
+
+#[test]
+fn a_base_is_normalized_to_end_with_a_slash() {
+    assert_eq!(
+        base("https://a.example/update").as_deref(),
+        Some("https://a.example/update/")
+    );
+    assert_eq!(
+        base("  https://a.example/update/  ").as_deref(),
+        Some("https://a.example/update/")
+    );
+    assert_eq!(
+        base("https://a.example").as_deref(),
+        Some("https://a.example/")
+    );
+    assert_eq!(
+        base("https://a.example:443/x").as_deref(),
+        Some("https://a.example/x/"),
+        "the default port is dropped by the parser"
+    );
+}
+
+#[test]
+fn a_base_that_is_not_plain_https_or_is_too_long_is_refused() {
+    let long = format!("https://a.example/{}", "x".repeat(256));
+    let just = format!(
+        "https://a.example/{}",
+        "x".repeat(256 - "https://a.example/".len())
+    );
+    for (said, why) in [
+        ("http://a.example/update/", "plain http"),
+        ("https://a.example:8443/update/", "an explicit port"),
+        ("https://who@a.example/update/", "a user name"),
+        ("https://who:secret@a.example/update/", "a password"),
+        ("https://a.example/update/?x=1", "a query"),
+        ("https://a.example/update/?", "an empty query"),
+        ("https://a.example/update/#x", "a fragment"),
+        ("ftp://a.example/update/", "another scheme"),
+        ("file:///C:/update/", "a file"),
+        ("nonsense", "no address"),
+        ("https://", "no host"),
+        ("", "nothing"),
+        ("   ", "only blanks"),
+        (long.as_str(), "too long"),
+    ] {
+        assert_eq!(base(said), None, "{why}");
+    }
+    assert!(base(&just).is_some(), "the longest one that still fits");
+}
+
+#[test]
+fn what_a_manifest_announces_keeps_only_valid_bases_once_and_at_most_four() {
+    let feeds = say(
+        "https://a.example/u http://bad.example/u https://a.example/u/ https://b.example/u \
+         https://c.example:99/u https://d.example/u https://e.example/u https://f.example/u",
+    );
+
+    assert_eq!(
+        announced(&feeds),
+        say("https://a.example/u/ https://b.example/u/ https://d.example/u/ https://e.example/u/")
+    );
+    assert!(announced(&[]).is_empty());
+}
+
+#[test]
+fn the_sources_go_own_first_then_ours_then_what_was_announced_without_repeats() {
+    let standing = Standing {
+        own: Some("https://own.example/update".into()),
+        announced: say(
+            "https://rgment.dev/update/tisty https://a.example/u/ https://own.example/update/",
+        ),
+        newest: None,
+    };
+
+    assert_eq!(
+        standing.sources(),
+        say("https://own.example/update/ https://www.tisty.app/update/ \
+             https://rgment.dev/update/tisty/ https://raw.githubusercontent.com/rgdevment/Tisty/manifest/ \
+             https://a.example/u/")
+    );
+}
+
+#[test]
+fn a_copy_with_nothing_of_its_own_asks_only_ours() {
+    assert_eq!(
+        Standing::default().sources(),
+        OURS.map(str::to_owned).to_vec()
+    );
+}
+
+#[test]
+fn an_own_source_that_is_not_valid_is_skipped_rather_than_trusted() {
+    let standing = Standing {
+        own: Some("http://own.example/update/".into()),
+        announced: say("http://a.example/"),
+        newest: None,
+    };
+
+    assert_eq!(standing.sources(), OURS.map(str::to_owned).to_vec());
+}
+
+#[test]
+fn the_policy_asks_the_raw_address_first_and_once() {
+    let standing = Standing {
+        own: Some("https://own.example/p/".into()),
+        announced: say("https://a.example/u/"),
+        newest: None,
+    };
+    let policy = standing.policy_sources();
+
+    assert_eq!(policy[0], RAW);
+    assert_eq!(policy.iter().filter(|one| *one == RAW).count(), 1);
+    assert_eq!(
+        policy,
+        say(
+            "https://raw.githubusercontent.com/rgdevment/Tisty/manifest/ https://own.example/p/ \
+             https://www.tisty.app/update/ https://rgment.dev/update/tisty/ https://a.example/u/"
+        )
+    );
+    assert_eq!(Standing::default().policy_sources()[0], RAW);
+}
+
+#[test]
+fn a_manifest_older_than_the_newest_one_believed_is_refused_and_an_equal_one_is_not() {
+    let floor = Some(stamp("2026-06-01T00:00:00Z"));
+    let at = |when: &str| {
+        believed(
+            format!(r#"{{"latest":"1.5.0","published":"{when}"}}"#).as_bytes(),
+            floor,
+        )
+    };
+
+    assert!(at("2026-05-31T23:59:59Z").is_none(), "older");
+    assert!(at("2026-06-01T00:00:00Z").is_some(), "equal");
+    assert!(at("2026-06-02T00:00:00Z").is_some(), "newer");
+}
+
+#[test]
+fn a_manifest_without_a_date_is_read_as_older_only_once_a_floor_exists() {
+    let said = br#"{"latest":"1.5.0"}"#;
+
+    let before = believed(said, None).expect("with no floor it is believed");
+    assert_eq!(before.published, None);
+    assert!(believed(said, Some(stamp("2026-06-01T00:00:00Z"))).is_none());
+}
+
+#[test]
+fn a_dated_manifest_is_believed_with_or_without_a_floor() {
+    let said = br#"{"latest":"1.5.0","published":"2026-06-01T00:00:00Z"}"#;
+
+    assert_eq!(
+        believed(said, None).unwrap().published,
+        Some(stamp("2026-06-01T00:00:00Z"))
+    );
+    assert!(believed(said, Some(stamp("2026-01-01T00:00:00Z"))).is_some());
+}
+
+#[test]
+fn a_manifest_that_is_not_one_is_never_believed() {
+    assert!(believed(b"not json", None).is_none());
+    assert!(believed(&[0xff, 0xfe, 0x00], None).is_none());
+    assert!(believed(br#"{"schema":1}"#, None).is_none());
+    assert!(believed(br#"{"latest":"1.5.0","published":"yesterday"}"#, None).is_none());
+}
+
+#[test]
+fn the_feeds_a_manifest_announces_are_normalized_when_it_is_believed() {
+    let said = br#"{"latest":"1.5.0","feeds":["https://a.example/u","http://bad.example/","https://a.example/u/"]}"#;
+
+    assert_eq!(
+        believed(said, None).unwrap().feeds,
+        Some(say("https://a.example/u/"))
+    );
+    assert_eq!(
+        believed(br#"{"latest":"1.5.0"}"#, None).unwrap().feeds,
+        None
+    );
+    assert_eq!(
+        believed(br#"{"latest":"1.5.0","feeds":[]}"#, None)
+            .unwrap()
+            .feeds,
+        Some(vec![]),
+        "an empty list is a list that says there are none"
+    );
+}
+
+#[test]
+fn the_manifest_installed_copies_read_still_reads_with_the_dates_and_feeds_added() {
+    let old = r#"{"schema":1,"latest":"1.59.0"}"#;
+    let new = r#"{"schema":1,"latest":"1.59.0","latestPrerelease":"1.60.0-rc1","published":"2026-12-01T00:00:00Z","feeds":["https://a.example/u/"]}"#;
+    let kept = Kept::plain(Route::Download);
+
+    assert_eq!(newer("1.58.0", old, kept, None).unwrap().version, "1.59.0");
+    assert_eq!(newer("1.58.0", new, kept, None).unwrap().version, "1.59.0");
+    assert_eq!(
+        newer("1.58.0", new, kept, Some(true)).unwrap().version,
+        "1.60.0-rc1"
+    );
+    assert_eq!(published("1.58.0", new, None).as_deref(), Some("1.59.0"));
+    let accepted = believed(new.as_bytes(), None).unwrap();
+    assert_eq!(accepted.said, new);
+    assert_eq!(accepted.published, Some(stamp("2026-12-01T00:00:00Z")));
+}
+
+const SIGNED_KEY: &str = include_str!("update_signed/key.pub");
+const PQ_KEY: &str = include_str!("update_signed/pq_key.pub");
+
+fn ed_trust() -> Trust<'static> {
+    Trust {
+        pq: vec![],
+        ed: vec![SIGNED_KEY],
+    }
+}
+
+fn pq_trust() -> Trust<'static> {
+    Trust {
+        pq: vec![PQ_KEY],
+        ed: vec![],
+    }
+}
+
+fn both_trust() -> Trust<'static> {
+    Trust {
+        pq: vec![PQ_KEY],
+        ed: vec![SIGNED_KEY],
+    }
+}
+
+fn fixture(name: &str) -> Vec<u8> {
+    match name {
+        "manifest_old.json" => &include_bytes!("update_signed/manifest_old.json")[..],
+        "manifest_old.json.sig" => &include_bytes!("update_signed/manifest_old.json.sig")[..],
+        "manifest_mid.json" => &include_bytes!("update_signed/manifest_mid.json")[..],
+        "manifest_mid.json.sig" => &include_bytes!("update_signed/manifest_mid.json.sig")[..],
+        "manifest_new.json" => &include_bytes!("update_signed/manifest_new.json")[..],
+        "manifest_new.json.sig" => &include_bytes!("update_signed/manifest_new.json.sig")[..],
+        "manifest_undated.json" => &include_bytes!("update_signed/manifest_undated.json")[..],
+        "manifest_undated.json.sig" => {
+            &include_bytes!("update_signed/manifest_undated.json.sig")[..]
+        }
+        "misnamed.json" => &include_bytes!("update_signed/misnamed.json")[..],
+        "misnamed.json.sig" => &include_bytes!("update_signed/misnamed.json.sig")[..],
+        "latest_stable.json" => &include_bytes!("update_signed/latest_stable.json")[..],
+        "latest_stable.json.sig" => &include_bytes!("update_signed/latest_stable.json.sig")[..],
+        "latest_candidate.json" => &include_bytes!("update_signed/latest_candidate.json")[..],
+        "latest_candidate.json.sig" => {
+            &include_bytes!("update_signed/latest_candidate.json.sig")[..]
+        }
+        "candidate_candidate.json" => &include_bytes!("update_signed/candidate_candidate.json")[..],
+        "candidate_candidate.json.sig" => {
+            &include_bytes!("update_signed/candidate_candidate.json.sig")[..]
+        }
+        "pq_manifest_new.json.minisig2" => {
+            &include_bytes!("update_signed/manifest_new.json.minisig2")[..]
+        }
+        "pq_manifest_old.json.minisig2" => {
+            &include_bytes!("update_signed/manifest_old.json.minisig2")[..]
+        }
+        "pq_manifest_misnamed.json.minisig2" => {
+            &include_bytes!("update_signed/manifest_new.json.minisig2.misnamed")[..]
+        }
+        "pq_manifest_otherkey.json.minisig2" => {
+            &include_bytes!("update_signed/manifest_new.json.minisig2.otherkey")[..]
+        }
+        "pq_latest_stable.json.minisig2" => {
+            &include_bytes!("update_signed/latest_stable.json.minisig2")[..]
+        }
+        other => panic!("no fixture named {other}"),
+    }
+    .to_vec()
+}
+
+const A: &str = "https://a.example/";
+const B: &str = "https://b.example/";
+
+#[derive(Default)]
+struct Net {
+    files: std::collections::HashMap<String, Vec<u8>>,
+    asked: std::cell::RefCell<Vec<String>>,
+}
+
+impl Net {
+    fn signed(mut self, url: &str, file: &str) -> Self {
+        self.files.insert(url.to_owned(), fixture(file));
+        self.files
+            .insert(format!("{url}.sig"), fixture(&format!("{file}.sig")));
+        self
+    }
+
+    fn signed_by(mut self, url: &str, file: &str, signature_of: &str) -> Self {
+        self.files.insert(url.to_owned(), fixture(file));
+        self.files.insert(
+            format!("{url}.sig"),
+            fixture(&format!("{signature_of}.sig")),
+        );
+        self
+    }
+
+    fn pq_signed(mut self, url: &str, file: &str, signature: &str) -> Self {
+        self.files.insert(url.to_owned(), fixture(file));
+        self.files
+            .insert(format!("{url}.minisig2"), fixture(signature));
+        self
+    }
+
+    fn bare(mut self, url: &str, file: &str) -> Self {
+        self.files.insert(url.to_owned(), fixture(file));
+        self
+    }
+
+    fn get(&self, url: &str) -> Option<Vec<u8>> {
+        self.asked.borrow_mut().push(url.to_owned());
+        self.files
+            .get(url.split('?').next().unwrap_or(url))
+            .cloned()
+    }
+}
+
+fn manifests(net: &Net, sources: &[&str], newest: Option<&str>, every: bool) -> Heard {
+    let sources: Vec<String> = sources.iter().map(|one| (*one).to_owned()).collect();
+    walk_manifest(
+        &|url| net.get(url),
+        &sources,
+        &ed_trust(),
+        newest.map(stamp),
+        every,
+    )
+}
+
+fn manifests_with(net: &Net, sources: &[&str], trust: &Trust) -> Heard {
+    let sources: Vec<String> = sources.iter().map(|one| (*one).to_owned()).collect();
+    walk_manifest(&|url| net.get(url), &sources, trust, None, false)
+}
+
+fn heard(one: Heard) -> (&'static str, Option<Accepted>) {
+    match one {
+        Heard::Nothing => ("nothing", None),
+        Heard::Unsigned => ("unsigned", None),
+        Heard::Said(one) => ("said", Some(one)),
+    }
+}
+
+const MANIFEST_AT_A: &str = "https://a.example/release-manifest.json";
+const MANIFEST_AT_B: &str = "https://b.example/release-manifest.json";
+
+#[test]
+fn a_source_that_answers_nothing_falls_through_to_the_next() {
+    let net = Net::default().signed(MANIFEST_AT_B, "manifest_new.json");
+
+    let (kind, one) = heard(manifests(&net, &[A, B], None, false));
+
+    assert_eq!(kind, "said");
+    assert_eq!(one.unwrap().said.as_bytes(), fixture("manifest_new.json"));
+}
+
+#[test]
+fn a_walk_that_reached_nothing_says_nothing() {
+    let net = Net::default();
+
+    assert_eq!(heard(manifests(&net, &[A, B], None, false)).0, "nothing");
+    assert_eq!(heard(manifests(&net, &[], None, true)).0, "nothing");
+}
+
+#[test]
+fn a_file_with_the_wrong_signature_falls_through_to_the_next_source() {
+    let net = Net::default()
+        .signed_by(MANIFEST_AT_A, "manifest_new.json", "manifest_undated.json")
+        .signed(MANIFEST_AT_B, "manifest_mid.json");
+
+    let (kind, one) = heard(manifests(&net, &[A, B], None, false));
+
+    assert_eq!(kind, "said");
+    assert_eq!(one.unwrap().published, Some(stamp("2026-06-01T00:00:00Z")));
+}
+
+#[test]
+fn a_file_signed_under_another_name_is_not_believed_and_is_heard_as_unsigned() {
+    let net = Net::default().signed(MANIFEST_AT_A, "misnamed.json");
+
+    assert_eq!(heard(manifests(&net, &[A], None, false)).0, "unsigned");
+}
+
+#[test]
+fn a_file_signed_by_another_key_is_heard_as_unsigned() {
+    let net = Net::default().signed(MANIFEST_AT_A, "manifest_new.json");
+    let other = include_str!("../../../crates/tisty-carrier/src/cloud/signed/key.pub").trim();
+    let sources = vec![A.to_owned()];
+
+    let one = walk_manifest(
+        &|url| net.get(url),
+        &sources,
+        &Trust {
+            pq: vec![],
+            ed: vec![other],
+        },
+        None,
+        false,
+    );
+
+    assert_eq!(heard(one).0, "unsigned");
+}
+
+#[test]
+fn a_file_whose_signature_never_comes_is_heard_as_nothing() {
+    let mut net = Net::default().signed(MANIFEST_AT_A, "manifest_new.json");
+    net.files.remove(&format!("{MANIFEST_AT_A}.sig"));
+
+    assert_eq!(heard(manifests(&net, &[A], None, false)).0, "nothing");
+}
+
+#[test]
+fn an_older_dated_manifest_falls_through_to_a_newer_one() {
+    let net = Net::default()
+        .signed(MANIFEST_AT_A, "manifest_old.json")
+        .signed(MANIFEST_AT_B, "manifest_new.json");
+
+    let (kind, one) = heard(manifests(
+        &net,
+        &[A, B],
+        Some("2026-06-01T00:00:00Z"),
+        false,
+    ));
+
+    assert_eq!(kind, "said");
+    assert_eq!(one.unwrap().published, Some(stamp("2026-12-01T00:00:00Z")));
+}
+
+#[test]
+fn nothing_but_older_manifests_is_not_believed() {
+    let net = Net::default().signed(MANIFEST_AT_A, "manifest_old.json");
+
+    assert_eq!(
+        heard(manifests(&net, &[A], Some("2026-06-01T00:00:00Z"), true)).0,
+        "unsigned"
+    );
+}
+
+#[test]
+fn an_undated_manifest_is_refused_once_a_floor_exists_and_taken_without_one() {
+    let net = Net::default().signed(MANIFEST_AT_A, "manifest_undated.json");
+
+    assert_eq!(
+        heard(manifests(&net, &[A], Some("2026-01-01T00:00:00Z"), false)).0,
+        "unsigned"
+    );
+    assert_eq!(heard(manifests(&net, &[A], None, false)).0, "said");
+}
+
+#[test]
+fn a_walk_that_wants_one_answer_takes_the_first_believed() {
+    let net = Net::default()
+        .signed(MANIFEST_AT_A, "manifest_mid.json")
+        .signed(MANIFEST_AT_B, "manifest_new.json");
+
+    let (_, one) = heard(manifests(&net, &[A, B], None, false));
+
+    assert_eq!(one.unwrap().published, Some(stamp("2026-06-01T00:00:00Z")));
+    assert!(
+        !net.asked.borrow().iter().any(|url| url.starts_with(B)),
+        "and the rest are not asked"
+    );
+}
+
+#[test]
+fn a_walk_that_wants_every_answer_keeps_the_newest_whatever_the_order() {
+    let net = Net::default()
+        .signed(MANIFEST_AT_A, "manifest_mid.json")
+        .signed(MANIFEST_AT_B, "manifest_new.json");
+
+    for sources in [[A, B], [B, A]] {
+        let (_, one) = heard(manifests(&net, &sources, None, true));
+        let one = one.unwrap();
+        assert_eq!(one.published, Some(stamp("2026-12-01T00:00:00Z")));
+        assert!(one.said.contains("1.59.0"));
+    }
+}
+
+#[test]
+fn a_walk_that_wants_every_answer_still_serves_when_one_source_is_dead_or_unsigned() {
+    let net = Net::default()
+        .signed_by(MANIFEST_AT_A, "manifest_new.json", "misnamed.json")
+        .signed(
+            "https://c.example/release-manifest.json",
+            "manifest_mid.json",
+        );
+
+    let (kind, one) = heard(manifests(&net, &[A, B, "https://c.example/"], None, true));
+
+    assert_eq!(kind, "said");
+    assert!(one.unwrap().said.contains("1.55.0"));
+}
+
+#[test]
+fn a_pair_that_the_cache_served_apart_is_asked_again_past_the_cache() {
+    let net = Net::default().signed(MANIFEST_AT_A, "manifest_new.json");
+    let wrong = fixture("manifest_undated.json.sig");
+    let calls = std::cell::RefCell::new(Vec::<String>::new());
+    let get = |url: &str| {
+        calls.borrow_mut().push(url.to_owned());
+        if url == format!("{MANIFEST_AT_A}.sig") {
+            return Some(wrong.clone());
+        }
+        net.get(url)
+    };
+    let sources = vec![A.to_owned()];
+
+    let one = walk_manifest(&get, &sources, &ed_trust(), None, false);
+
+    assert_eq!(heard(one).0, "said");
+    let calls = calls.borrow();
+    assert!(calls.iter().any(|url| url.contains("?at=")));
+    assert!(calls.iter().filter(|url| url.contains(".sig?at=")).count() == 1);
+}
+
+const LATEST_AT_A: &str = "https://a.example/latest.json";
+const LATEST_AT_B: &str = "https://b.example/latest.json";
+const CANDIDATE_AT_B: &str = "https://b.example/candidate.json";
+
+fn channels(net: &Net, sources: &[&str], keys: Option<&Trust>, want: &str) -> Channel {
+    let sources: Vec<String> = sources.iter().map(|one| (*one).to_owned()).collect();
+    walk_channel(&|url| net.get(url), &sources, keys, want)
+}
+
+fn json(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).unwrap()
+}
+
+#[test]
+fn a_stable_channel_is_found_in_the_first_source_that_has_it_signed() {
+    let net = Net::default().signed(LATEST_AT_B, "latest_stable.json");
+
+    let found = channels(&net, &[A, B], Some(&ed_trust()), "1.59.0");
+
+    assert_eq!(
+        found,
+        Channel::Found(json(r#"{"version":"1.59.0","from":"latest"}"#))
+    );
+    assert!(
+        !net.asked
+            .borrow()
+            .iter()
+            .any(|url| url.contains("candidate")),
+        "a stable version never asks the candidates"
+    );
+}
+
+#[test]
+fn a_candidate_is_looked_for_among_candidates_in_every_source_before_the_stable_file() {
+    let net = Net::default()
+        .signed(LATEST_AT_A, "latest_candidate.json")
+        .signed(CANDIDATE_AT_B, "candidate_candidate.json");
+
+    let found = channels(&net, &[A, B], Some(&ed_trust()), "1.60.0-rc1");
+
+    assert_eq!(
+        found,
+        Channel::Found(json(r#"{"version":"1.60.0-rc1","from":"candidate"}"#))
+    );
+}
+
+#[test]
+fn a_candidate_that_was_retired_is_found_gone_when_the_stable_feed_has_another_version() {
+    let net = Net::default().signed(LATEST_AT_A, "latest_stable.json");
+
+    assert_eq!(
+        channels(&net, &[A, B], Some(&ed_trust()), "1.60.0-rc1"),
+        Channel::Elsewhere
+    );
+}
+
+#[test]
+fn a_signed_channel_of_another_version_is_elsewhere() {
+    let net = Net::default().signed(LATEST_AT_A, "latest_stable.json");
+
+    assert_eq!(
+        channels(&net, &[A], Some(&ed_trust()), "1.58.0"),
+        Channel::Elsewhere
+    );
+}
+
+#[test]
+fn a_channel_signed_under_another_name_is_not_believed() {
+    let net = Net::default().signed_by(
+        LATEST_AT_A,
+        "latest_stable.json",
+        "candidate_candidate.json",
+    );
+
+    assert_eq!(
+        channels(&net, &[A], Some(&ed_trust()), "1.59.0"),
+        Channel::Unbelieved
+    );
+}
+
+#[test]
+fn a_channel_that_is_elsewhere_in_one_source_wins_over_one_unbelieved_in_another() {
+    let net = Net::default()
+        .signed_by(
+            LATEST_AT_A,
+            "latest_stable.json",
+            "candidate_candidate.json",
+        )
+        .signed(LATEST_AT_B, "latest_stable.json");
+
+    assert_eq!(
+        channels(&net, &[A, B], Some(&ed_trust()), "1.58.0"),
+        Channel::Elsewhere
+    );
+}
+
+#[test]
+fn a_channel_that_nobody_answers_is_unreached() {
+    let net = Net::default();
+
+    assert_eq!(
+        channels(&net, &[A, B], Some(&ed_trust()), "1.59.0"),
+        Channel::Unreached
+    );
+    assert_eq!(channels(&net, &[A, B], None, "1.59.0"), Channel::Unreached);
+}
+
+#[test]
+fn a_build_without_a_key_reads_the_channel_unsigned() {
+    let net = Net::default()
+        .bare(LATEST_AT_A, "latest_stable.json")
+        .bare(CANDIDATE_AT_B, "candidate_candidate.json");
+
+    assert_eq!(
+        channels(&net, &[A, B], None, "1.59.0"),
+        Channel::Found(json(r#"{"version":"1.59.0","from":"latest"}"#))
+    );
+    assert_eq!(channels(&net, &[A, B], None, "1.58.0"), Channel::Elsewhere);
+    assert_eq!(
+        channels(&net, &[A, B], None, "1.60.0-rc1"),
+        Channel::Found(json(r#"{"version":"1.60.0-rc1","from":"candidate"}"#))
+    );
+    assert!(
+        !net.asked.borrow().iter().any(|url| url.contains(".sig")),
+        "no signature is asked for"
+    );
+}
+
+#[test]
+fn a_file_that_is_no_channel_is_elsewhere_when_read_unsigned() {
+    let net = Net::default().bare(LATEST_AT_A, "manifest_new.json");
+
+    assert_eq!(channels(&net, &[A], None, "1.59.0"), Channel::Elsewhere);
+}
+
+const PQ_ONLY_MANIFEST: &str = "pq_manifest_new.json.minisig2";
+
+#[test]
+fn a_feed_signed_only_with_slh_dsa_is_believed_by_a_trust_holding_only_the_pq_key() {
+    let net = Net::default().pq_signed(MANIFEST_AT_A, "manifest_new.json", PQ_ONLY_MANIFEST);
+    let sources = vec![A.to_owned()];
+
+    let one = walk_manifest(&|url| net.get(url), &sources, &pq_trust(), None, false);
+
+    assert_eq!(heard(one).0, "said");
+}
+
+#[test]
+fn a_feed_signed_only_with_slh_dsa_is_believed_by_a_trust_holding_both_keys() {
+    let net = Net::default().pq_signed(MANIFEST_AT_A, "manifest_new.json", PQ_ONLY_MANIFEST);
+    let sources = vec![A.to_owned()];
+
+    let one = walk_manifest(&|url| net.get(url), &sources, &both_trust(), None, false);
+
+    assert_eq!(heard(one).0, "said");
+}
+
+#[test]
+fn a_feed_signed_only_with_ed25519_is_believed_through_the_fallback() {
+    let net = Net::default().signed(MANIFEST_AT_A, "manifest_new.json");
+    let sources = vec![A.to_owned()];
+
+    let one = walk_manifest(&|url| net.get(url), &sources, &both_trust(), None, false);
+
+    assert_eq!(heard(one).0, "said");
+}
+
+#[test]
+fn a_feed_signed_only_with_ed25519_is_not_believed_and_heard_as_nothing_by_a_trust_holding_only_the_pq_key()
+ {
+    let net = Net::default().signed(MANIFEST_AT_A, "manifest_new.json");
+    let sources = vec![A.to_owned()];
+
+    let one = walk_manifest(&|url| net.get(url), &sources, &pq_trust(), None, false);
+
+    assert_eq!(heard(one).0, "nothing");
+}
+
+#[test]
+fn a_pq_signature_over_other_bytes_falls_back_to_a_valid_ed25519_signature() {
+    let net = Net::default()
+        .signed(MANIFEST_AT_A, "manifest_new.json")
+        .pq_signed(
+            MANIFEST_AT_A,
+            "manifest_new.json",
+            "pq_manifest_old.json.minisig2",
+        );
+    let mut net = net;
+    net.files.insert(
+        format!("{MANIFEST_AT_A}.sig"),
+        fixture("manifest_new.json.sig"),
+    );
+    let sources = vec![A.to_owned()];
+
+    let one = walk_manifest(&|url| net.get(url), &sources, &both_trust(), None, false);
+
+    assert_eq!(heard(one).0, "said");
+}
+
+#[test]
+fn a_pq_signature_by_another_key_falls_back_to_a_valid_ed25519_signature() {
+    let mut net = Net::default().signed(MANIFEST_AT_A, "manifest_new.json");
+    net.files.insert(
+        format!("{MANIFEST_AT_A}.minisig2"),
+        fixture("pq_manifest_otherkey.json.minisig2"),
+    );
+    let sources = vec![A.to_owned()];
+
+    let one = walk_manifest(&|url| net.get(url), &sources, &both_trust(), None, false);
+
+    assert_eq!(heard(one).0, "said");
+}
+
+#[test]
+fn two_invalid_signatures_are_heard_as_unsigned_and_the_walk_moves_to_the_next_source() {
+    let mut net = Net::default()
+        .pq_signed(
+            MANIFEST_AT_A,
+            "manifest_new.json",
+            "pq_manifest_old.json.minisig2",
+        )
+        .signed_by(MANIFEST_AT_B, "manifest_old.json", "manifest_old.json");
+    net.files.insert(
+        format!("{MANIFEST_AT_A}.sig"),
+        fixture("manifest_old.json.sig"),
+    );
+
+    let one = manifests_with(&net, &[A], &both_trust());
+    assert_eq!(heard(one).0, "unsigned");
+
+    let one = manifests_with(&net, &[A, B], &both_trust());
+    let (kind, accepted) = heard(one);
+    assert_eq!(kind, "said");
+    assert!(accepted.unwrap().said.contains("1.5"));
+    assert!(
+        net.asked
+            .borrow()
+            .iter()
+            .any(|url| url.starts_with(MANIFEST_AT_B))
+    );
+}
+
+#[test]
+fn a_pq_signature_naming_another_file_is_refused() {
+    let net = Net::default().pq_signed(
+        MANIFEST_AT_A,
+        "manifest_new.json",
+        "pq_manifest_misnamed.json.minisig2",
+    );
+
+    let one = manifests_with(&net, &[A], &pq_trust());
+
+    assert_eq!(heard(one).0, "unsigned");
+}
+
+#[test]
+fn a_channel_signed_only_with_slh_dsa_is_found() {
+    let net = Net::default().pq_signed(
+        LATEST_AT_A,
+        "latest_stable.json",
+        "pq_latest_stable.json.minisig2",
+    );
+
+    let found = channels(&net, &[A], Some(&pq_trust()), "1.59.0");
+
+    assert_eq!(
+        found,
+        Channel::Found(json(r#"{"version":"1.59.0","from":"latest"}"#))
+    );
+}
+
+#[test]
+fn a_pq_signature_fixture_fits_what_the_policy_reader_takes() {
+    for file in [
+        "update_signed/manifest_new.json.minisig2",
+        "update_signed/latest_stable.json.minisig2",
+    ] {
+        let size = std::fs::metadata(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src")
+                .join(file),
+        )
+        .unwrap()
+        .len() as usize;
+        assert!(size < tisty_carrier::policy::READ_AT_MOST, "{file}");
+    }
+}
+
+#[test]
+fn a_trust_lists_its_signatures_pq_first_and_leaves_out_an_empty_one() {
+    let both = both_trust();
+    let order: Vec<_> = both
+        .signatures()
+        .map(|(suffix, keys)| (suffix, keys.len()))
+        .collect();
+    assert_eq!(order, vec![(".minisig2", 1), (".sig", 1)]);
+
+    assert_eq!(
+        pq_trust()
+            .signatures()
+            .map(|(suffix, _)| suffix)
+            .collect::<Vec<_>>(),
+        vec![".minisig2"]
+    );
+    assert_eq!(
+        ed_trust()
+            .signatures()
+            .map(|(suffix, _)| suffix)
+            .collect::<Vec<_>>(),
+        vec![".sig"]
+    );
+    assert_eq!(Trust::default().signatures().count(), 0);
 }

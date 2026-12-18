@@ -20,6 +20,7 @@ const KNOWN = [
   "updateFailed",
   "updateUnanswered",
   "updateNoAnswer",
+  "updateSourceBad",
   "untitled",
   "ideaTooLong",
   "noSuchList",

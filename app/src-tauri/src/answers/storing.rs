@@ -859,16 +859,17 @@ pub(crate) async fn carried_round(
     let pushing = (home.clone(), carrier.clone(), alive.clone());
     let heeding = {
         let session = held(session);
+        let sources = crate::answers::updating::standing(&session.config).policy_sources();
         tisty_carrier::cloud_of(session.config.sync.as_ref())
-            .map(|at| (session.reach.home_of(at), at.provider.clone()))
+            .map(|at| (session.reach.home_of(at), at.provider.clone(), sources))
     };
     let ours = heeding
         .as_ref()
-        .and_then(|(cloud, _)| crate::sealing::stopped_here(app, cloud));
+        .and_then(|(cloud, _, _)| crate::sealing::stopped_here(app, cloud));
     // A slow or unreachable GitHub must not hold back the round it rides along with.
     let to = if heeding.is_some() { "cloud" } else { "folder" };
-    if let Some((cloud, provider)) = heeding {
-        std::thread::spawn(move || crate::reaching::heed(&cloud, &provider));
+    if let Some((cloud, provider, sources)) = heeding {
+        std::thread::spawn(move || crate::reaching::heed(&cloud, &provider, &sources));
     }
     let began = std::time::Instant::now();
     let done = tauri::async_runtime::spawn_blocking(move || {
