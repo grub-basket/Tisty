@@ -243,3 +243,7 @@ fn guides(manifest: &Manifest, package: &Package) -> Result<BTreeMap<String, Str
 #[cfg(test)]
 #[path = "lib_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "officials_test.rs"]
+mod officials;

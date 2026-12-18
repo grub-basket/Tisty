@@ -1,0 +1,23 @@
+{
+  "id": "agentes",
+  "name": "Agents",
+  "version": "0.1.0",
+  "api": "1.0.0",
+  "description": "Rules, skills, hooks and memory for every assistant, kept in the AGENTS folder and written to each one's files only after you approve them.",
+  "permissions": [
+    { "id": "docs.read", "required": true, "folder": "AGENTS" },
+    { "id": "docs.write", "required": true, "folder": "AGENTS" },
+    { "id": "docs.protect", "required": true },
+    { "id": "linked.status", "required": true },
+    { "id": "linked.read", "required": true },
+    { "id": "linked.write", "required": true },
+    { "id": "linked.resolve", "required": true },
+    { "id": "processes.run", "required": true },
+    { "id": "platform.wsl", "required": false },
+    { "id": "mcp.guard", "required": true },
+    { "id": "mcp.guide", "required": true },
+    { "id": "store.own", "required": true },
+    { "id": "settings.own", "required": true },
+    { "id": "sync.status", "required": false }
+  ]
+}
