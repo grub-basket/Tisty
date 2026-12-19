@@ -136,10 +136,12 @@ fn primary(lang: &str) -> Option<String> {
 
 // The diary stays out whether or not agents may read it: its words are the person's alone.
 pub(super) fn kept_out(state: &State, docs: &Docs) -> HashSet<String> {
-    let books = crate::diary::books(&docs.root, state);
+    let classes = crate::policy::Classes::read(&docs.root, state);
     let diary = state
         .papers()
-        .filter(|kept| crate::diary::within(&books, kept))
+        .filter(|kept| {
+            !crate::policy::counted(state, classes.of(kept), crate::policy::Index::Alike)
+        })
         .map(|kept| kept.file.clone());
     let folded = state
         .tasks

@@ -9,8 +9,8 @@ use super::asked::text;
 use super::jsonrpc::told;
 use super::mistaken::{named_document, no_document_called};
 use super::{Refused, hitch, opened};
-use tisty_core::api::documents::diary;
 use tisty_core::api::documents::docs;
+use tisty_core::api::documents::policy;
 
 pub(super) const A_GIST_IN_A_LINE: usize = 120;
 
@@ -137,7 +137,7 @@ pub(super) fn gist_of(
     print: &str,
 ) -> Option<Value> {
     // A note an earlier build let an agent keep on the diary stays in the log, but no reader gets it.
-    if diary::holds(&paths.docs(), state, kept) {
+    if !policy::keeps_notes(state, policy::class_held(&paths.docs(), state, kept)) {
         return None;
     }
     let held = match state.agent_notes.get(&kept.id) {

@@ -232,3 +232,132 @@ fn undo_and_the_plugins_layers_leave_a_doc_policy_alone() {
     assert_eq!(op.layer(), None);
     assert!(crate::undo::inverse(&ev(AFTER, "dev_here", op), &State::default()).is_none());
 }
+
+fn written(room: &std::path::Path, state: &mut State, body: &str, page_of: Option<DocId>) -> DocId {
+    let made = crate::docs::create(room, &DeviceId("dev_here".into()), body).unwrap();
+    let id = ulid::Ulid::generate();
+    state.apply(&ev(
+        2,
+        "dev_here",
+        Op::DocAdd {
+            id,
+            d: crate::event::DocAdd {
+                file: made.id,
+                order: "a".into(),
+                said: Some(crate::event::Said::of(body)),
+                page_of,
+                ..Default::default()
+            },
+        },
+    ));
+    id
+}
+
+struct Desk {
+    _room: tempfile::TempDir,
+    root: std::path::PathBuf,
+    state: State,
+    book: DocId,
+    month: DocId,
+    sheet: DocId,
+    both: DocId,
+    plain: DocId,
+}
+
+fn a_desk() -> Desk {
+    let room = tempfile::tempdir().unwrap();
+    let root = room.path().to_path_buf();
+    let mut state = State::default();
+    let book = written(
+        &root,
+        &mut state,
+        "---\ndiary: on\n---\n\n# Diario 2026\n",
+        None,
+    );
+    let month = written(&root, &mut state, "# Diciembre\n", Some(book));
+    let sheet = written(
+        &root,
+        &mut state,
+        "---\nbrainstorm: on\n---\n\n# Ideas\n",
+        None,
+    );
+    let both = written(
+        &root,
+        &mut state,
+        "---\ndiary: on\nbrainstorm: on\n---\n\n# Las dos\n",
+        None,
+    );
+    let plain = written(&root, &mut state, "# Paseos\n", None);
+    Desk {
+        _room: room,
+        root,
+        state,
+        book,
+        month,
+        sheet,
+        both,
+        plain,
+    }
+}
+
+#[test]
+fn each_document_is_read_as_its_class_and_the_diary_wins_over_ideas() {
+    let desk = a_desk();
+    let classes = Classes::read(&desk.root, &desk.state);
+    let class = |id: DocId| classes.of(&desk.state.docs[&id]);
+    assert_eq!(class(desk.book), DIARY);
+    assert_eq!(class(desk.month), DIARY, "a month is its book's");
+    assert_eq!(class(desk.sheet), IDEAS);
+    assert_eq!(class(desk.both), DIARY);
+    assert_eq!(class(desk.plain), DOC);
+    for id in [desk.book, desk.month, desk.sheet, desk.both, desk.plain] {
+        assert_eq!(
+            class_held(&desk.root, &desk.state, &desk.state.docs[&id]),
+            class(id)
+        );
+    }
+}
+
+#[test]
+fn an_agent_sees_the_diary_only_when_it_is_open_and_never_while_it_asks() {
+    let mut desk = a_desk();
+    let seen = |state: &State, root: &std::path::Path| {
+        let mut view = state.clone();
+        out_of_sight(root, &mut view);
+        let mut ids: Vec<DocId> = view.docs.keys().copied().collect();
+        ids.sort();
+        ids
+    };
+    let mut kept_open = vec![desk.sheet, desk.plain];
+    kept_open.sort();
+    assert_eq!(seen(&desk.state, &desk.root), kept_open);
+
+    desk.state.apply(&ev(
+        AFTER,
+        "dev_here",
+        said(DIARY, json!({ "agents": "ask" })),
+    ));
+    assert_eq!(agents_see(&desk.state, DIARY), Sight::Asks);
+    assert_eq!(seen(&desk.state, &desk.root), kept_open);
+
+    desk.state
+        .apply(&ev(AFTER + 1, "dev_here", Op::DiaryAgents { open: true }));
+    assert_eq!(seen(&desk.state, &desk.root).len(), 5);
+}
+
+#[test]
+fn every_axis_answers_as_the_native_checks_did_while_the_log_says_nothing() {
+    let state = State::default();
+    for index in [Index::Brain, Index::Alike, Index::Review, Index::Forgotten] {
+        assert!(!counted(&state, DIARY, index), "{index:?}");
+        assert!(counted(&state, DOC, index), "{index:?}");
+    }
+    assert!(counted(&state, IDEAS, Index::Brain));
+    assert!(counted(&state, IDEAS, Index::Alike));
+    assert!(counted(&state, IDEAS, Index::Review));
+    assert!(!counted(&state, IDEAS, Index::Forgotten));
+    assert!(!shared(&state, DIARY) && !shared(&state, IDEAS) && shared(&state, DOC));
+    assert!(!keeps_notes(&state, DIARY) && keeps_notes(&state, IDEAS) && keeps_notes(&state, DOC));
+    assert_eq!(agents_see(&state, DIARY), Sight::Hidden);
+    assert_eq!(agents_see(&state, IDEAS), Sight::Shown);
+}

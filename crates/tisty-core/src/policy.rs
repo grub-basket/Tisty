@@ -1,10 +1,12 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::State;
 use crate::event::{DeviceId, Event};
+use crate::model::{DocId, Kept};
 
 /// A `doc.policy` dated before this decides nothing, so a log replayed by any build lands the same way.
 pub const POLICY_FROM: jiff::Timestamp = jiff::Timestamp::constant(1_801_440_000, 0);
@@ -202,6 +204,100 @@ pub fn of(state: &State, kind: &str) -> Effective {
         plugins: said.plugins.unwrap_or(under.plugins),
         indices: said.indices.unwrap_or(under.indices),
         notes: said.notes.unwrap_or(under.notes),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sight {
+    Shown,
+    Asks,
+    Hidden,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Index {
+    Brain,
+    Alike,
+    Review,
+    Forgotten,
+}
+
+/// Which class each document is, read once: the diary by its books on disk, as its readers always did.
+pub struct Classes {
+    books: BTreeSet<DocId>,
+}
+
+impl Classes {
+    pub fn read(root: &Path, state: &State) -> Self {
+        Self {
+            books: crate::diary::books(root, state),
+        }
+    }
+
+    pub fn of(&self, kept: &Kept) -> &'static str {
+        if crate::diary::within(&self.books, kept) {
+            DIARY
+        } else if kept.brainstorm {
+            IDEAS
+        } else {
+            DOC
+        }
+    }
+}
+
+pub fn class_held(root: &Path, state: &State, kept: &Kept) -> &'static str {
+    if crate::diary::holds(root, state, kept) {
+        DIARY
+    } else if kept.brainstorm {
+        IDEAS
+    } else {
+        DOC
+    }
+}
+
+pub fn agents_see(state: &State, class: &str) -> Sight {
+    match of(state, class).agents {
+        Agents::Open => Sight::Shown,
+        Agents::Ask => Sight::Asks,
+        Agents::Closed => Sight::Hidden,
+    }
+}
+
+pub fn counted(state: &State, class: &str, index: Index) -> bool {
+    let indices = of(state, class).indices;
+    match index {
+        Index::Brain => indices.brain,
+        Index::Alike => indices.alike,
+        Index::Review => indices.review,
+        Index::Forgotten => indices.forgotten,
+    }
+}
+
+pub fn shared(state: &State, class: &str) -> bool {
+    of(state, class).share == Share::Yes
+}
+
+pub fn keeps_notes(state: &State, class: &str) -> bool {
+    of(state, class).notes
+}
+
+/// An agent's view of the store: every document its class keeps from agents, until they ask and are let in, leaves.
+pub fn out_of_sight(root: &Path, state: &mut State) {
+    if [DOC, IDEAS, DIARY]
+        .iter()
+        .all(|class| agents_see(state, class) == Sight::Shown)
+    {
+        return;
+    }
+    let classes = Classes::read(root, state);
+    let hidden: Vec<DocId> = state
+        .docs
+        .values()
+        .filter(|one| agents_see(state, classes.of(one)) != Sight::Shown)
+        .map(|one| one.id)
+        .collect();
+    for id in hidden {
+        state.docs.remove(&id);
     }
 }
 

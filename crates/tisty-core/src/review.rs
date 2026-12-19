@@ -53,7 +53,7 @@ pub fn unlisted(state: &State) -> impl Iterator<Item = &Task> {
 }
 
 pub fn waiting(root: &Path, state: &State, opened: &Used, now: u64) -> Waiting {
-    let diaries = crate::diary::books(root, state);
+    let classes = crate::policy::Classes::read(root, state);
     Waiting {
         unlisted: unlisted(state).count(),
         ideas: crate::brainstorm::said_sheet(root, state)
@@ -64,7 +64,7 @@ pub fn waiting(root: &Path, state: &State, opened: &Used, now: u64) -> Waiting {
                 kept.flagged.is_some()
                     && kept.page_of.is_none()
                     && !state.held_away(kept)
-                    && !crate::diary::within(&diaries, kept)
+                    && crate::policy::counted(state, classes.of(kept), crate::policy::Index::Review)
             })
             .count(),
         forgotten: crate::forgotten::forgotten(root, state, opened, now).len(),

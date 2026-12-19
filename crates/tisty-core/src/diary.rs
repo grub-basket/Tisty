@@ -158,19 +158,7 @@ pub fn holds(root: &Path, state: &State, kept: &Kept) -> bool {
 }
 
 pub fn out_of_sight(root: &Path, state: &mut State) {
-    if state.diary_open {
-        return;
-    }
-    let books = books(root, state);
-    let hidden: Vec<DocId> = state
-        .docs
-        .values()
-        .filter(|one| within(&books, one))
-        .map(|one| one.id)
-        .collect();
-    for id in hidden {
-        state.docs.remove(&id);
-    }
+    crate::policy::out_of_sight(root, state);
 }
 
 fn year_of(kept: &Kept) -> Option<i16> {

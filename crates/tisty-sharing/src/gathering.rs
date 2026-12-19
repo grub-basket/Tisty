@@ -8,6 +8,7 @@ use tisty_contracts::{
     Attachment, Cited, Document, Editor, Orientation, OwnDesign, Page, Paper, Review, Sealing,
     Sheet, Translation,
 };
+use tisty_core::api::documents::policy;
 use tisty_core::model::{DocId, Kept};
 use tisty_core::person::Persons;
 use tisty_core::{Paths, State, docs, person};
@@ -190,10 +191,10 @@ fn sharable<'a>(
     if kept.page_of.is_some() || kept.task_of.is_some() {
         return Err(Unshared::NotADocument);
     }
-    if kept.brainstorm {
+    if kept.brainstorm && !policy::shared(state, policy::IDEAS) {
         return Err(Unshared::Brainstorm);
     }
-    if kept.diary {
+    if kept.diary && !policy::shared(state, policy::DIARY) {
         return Err(Unshared::Diary);
     }
     let edits_through_a_link = shelf

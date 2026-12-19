@@ -147,11 +147,14 @@ pub fn kept_out(root: &std::path::Path, state: &State) -> HashSet<String> {
         .values()
         .filter(|task| task.folded())
         .map(|task| task.id.to_string());
-    let diary = crate::diary::books(root, state);
+    let classes = crate::policy::Classes::read(root, state);
     let words = state
         .docs
         .values()
-        .filter(|kept| !state.doc_in_sight(kept) || crate::diary::within(&diary, kept))
+        .filter(|kept| {
+            !state.doc_in_sight(kept)
+                || !crate::policy::counted(state, classes.of(kept), crate::policy::Index::Brain)
+        })
         .map(|kept| kept.file.clone());
     tasks.chain(words).collect()
 }

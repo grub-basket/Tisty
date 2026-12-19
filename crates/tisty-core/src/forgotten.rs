@@ -77,7 +77,7 @@ pub fn at_random(root: &Path, state: &State, opened: &Used, now: u64, roll: u32)
 // A page is read as part of its document, and every language of a document as that document.
 fn seen(root: &Path, state: &State, opened: &Used) -> BTreeMap<DocId, Seen> {
     let on_disk = crate::docs::names(root);
-    let diaries = crate::diary::books(root, state);
+    let classes = crate::policy::Classes::read(root, state);
     let mut seen: BTreeMap<DocId, Seen> = BTreeMap::new();
     let mut in_view = BTreeSet::new();
     for kept in state.papers() {
@@ -89,9 +89,8 @@ fn seen(root: &Path, state: &State, opened: &Used) -> BTreeMap<DocId, Seen> {
         let counts = whole.page_of.is_none()
             && !state.held_away(whole)
             && whole.flagged.is_none()
-            && !whole.brainstorm
             && !whole.sown
-            && !crate::diary::within(&diaries, whole)
+            && crate::policy::counted(state, classes.of(whole), crate::policy::Index::Forgotten)
             && on_disk.contains(&whole.file);
         if counts {
             in_view.insert(group);
