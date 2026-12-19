@@ -24,3 +24,11 @@ export const pluginCancel = (id: string, call: string): Promise<void> =>
 // With the plugins flag off the command is not built, so nothing is open.
 export const pluginsOpen = (): Promise<OpenPlugin[]> =>
   PLUGINS ? invoke<OpenPlugin[]>("plugins_open") : Promise.resolve([]);
+
+// Rust keeps each plugin's count of failures: it says whether to go on, stop it, or open it again from the installer.
+export const pluginFailed = (
+  id: string,
+  fault: string,
+): Promise<"again" | "stopped" | "restored"> => invoke("plugin_failed", { id, fault });
+
+export const pluginWorked = (id: string): Promise<void> => invoke("plugin_worked", { id });

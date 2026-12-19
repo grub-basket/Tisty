@@ -52,7 +52,6 @@ impl Approved {
         true
     }
 
-    #[cfg(test)]
     pub fn close(&self, id: &str) {
         self.open
             .write()
@@ -60,7 +59,7 @@ impl Approved {
             .remove(id);
     }
 
-    fn record(&self, id: &str) -> Option<Installed> {
+    pub fn record(&self, id: &str) -> Option<Installed> {
         self.open
             .read()
             .unwrap_or_else(PoisonError::into_inner)

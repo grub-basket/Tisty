@@ -7,6 +7,9 @@ const LARGEST_MESSAGE = 1_000_000;
 
 export type Refusal = "unknown" | "denied" | "invalid" | "timeout" | "busy" | "failed" | "stopped";
 
+// What a plugin fails at, as Rust's health counts it: never what Tisty refused it.
+export type Fault = "silent" | "unreadable" | "flooded" | "navigated";
+
 export class BridgeRefusal extends Error {
   readonly code: Refusal;
 
@@ -38,13 +41,16 @@ export interface Wiring {
   timeoutMs?: number;
   mostPending?: number;
   mostPerSecond?: number;
-  onStopped?: () => void;
+  // With the fault when the plugin broke the bridge; without one when the window let it go.
+  onStopped?: (fault?: Fault) => void;
 }
 
 export interface Bridge {
   call(method: string, args?: unknown, withinMs?: number): Promise<unknown>;
   stop(): void;
   readonly stopped: boolean;
+  // Whether the plugin ever sent a message: only one that talks to Tisty is expected to answer it.
+  readonly heard: boolean;
 }
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: Refusal };
@@ -123,6 +129,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
   let running = 0;
   let asked = 0;
   let stopped = false;
+  let heard = false;
 
   const send = (message: unknown) => {
     if (!stopped) port.postMessage(message);
@@ -158,7 +165,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     try {
       args = decoded(data.args);
     } catch (error) {
-      if (error instanceof Flooded) return bridge.stop();
+      if (error instanceof Flooded) return end("unreadable");
       return reply({ ok: false, error: "invalid" });
     }
     if (!allowed(method, wiring.grants.get(method.permission), args))
@@ -189,7 +196,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     } catch (error) {
       if (error instanceof Flooded) {
         pending.refuse(new BridgeRefusal("stopped"));
-        return bridge.stop();
+        return end("unreadable");
       }
       pending.refuse(new BridgeRefusal("invalid"));
     }
@@ -207,7 +214,8 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
 
   port.onmessage = (event: MessageEvent) => {
     if (stopped) return;
-    if (flooding()) return bridge.stop();
+    if (flooding()) return end("flooded");
+    heard = true;
     if (!isRecord(event.data)) return;
     if (event.data.kind === "call") void answer(event.data);
     else if (event.data.kind === "reply") settle(event.data);
@@ -216,6 +224,9 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
   const bridge: Bridge = {
     get stopped() {
       return stopped;
+    },
+    get heard() {
+      return heard;
     },
     call(method, args, withinMs = timeoutMs) {
       if (stopped) return Promise.reject(new BridgeRefusal("stopped"));
@@ -238,19 +249,23 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
       });
     },
     stop() {
-      if (stopped) return;
-      stopped = true;
-      for (const pending of waiting.values()) {
-        clearTimeout(pending.timer);
-        pending.refuse(new BridgeRefusal("stopped"));
-      }
-      waiting.clear();
-      for (const halt of halting) halt.abort();
-      halting.clear();
-      port.onmessage = null;
-      port.close();
-      wiring.onStopped?.();
+      end();
     },
   };
+
+  function end(fault?: Fault) {
+    if (stopped) return;
+    stopped = true;
+    for (const pending of waiting.values()) {
+      clearTimeout(pending.timer);
+      pending.refuse(new BridgeRefusal("stopped"));
+    }
+    waiting.clear();
+    for (const halt of halting) halt.abort();
+    halting.clear();
+    port.onmessage = null;
+    port.close();
+    wiring.onStopped?.(fault);
+  }
   return bridge;
 }

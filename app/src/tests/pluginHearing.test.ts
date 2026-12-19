@@ -18,7 +18,12 @@ vi.mock("../api/events", () => ({
   }),
 }));
 
-vi.mock("../api/plugins", () => ({ pluginsHear: vi.fn(async () => undefined) }));
+vi.mock("../api/plugins", () => ({
+  pluginsHear: vi.fn(async () => undefined),
+  pluginWorked: vi.fn(async () => undefined),
+  pluginFailed: vi.fn(async () => "again"),
+  pluginsOpen: vi.fn(async () => []),
+}));
 
 vi.mock("../featureFlags", () => ({
   get PLUGINS() {
@@ -61,7 +66,7 @@ function plugin(hears: EventKind[]) {
     timeoutMs: 5_000,
   });
   open.push(channel.port1, channel.port2);
-  return { bridge, listener: { bridge, hears: new Set(hears) }, seen };
+  return { bridge, listener: { plugin: "hearing-plugin", bridge, hears: new Set(hears) }, seen };
 }
 
 const told = (word: string, payload?: unknown) => mocks.handlers.get(word)?.({ payload });

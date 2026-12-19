@@ -26,8 +26,15 @@ vi.mock("../plugins/frame", async (original) => {
 });
 
 vi.mock("../featureFlags", () => ({ PICK_UP_AND_RELAY: true }));
+vi.mock("../plugins/health", async (original) => ({
+  ...(await original<typeof import("../plugins/health")>()),
+  failed: vi.fn(async () => undefined),
+  worked: vi.fn(),
+}));
 
 import { actions } from "../commanding";
+import { BridgeRefusal } from "../plugins/bridge";
+import { failed, worked } from "../plugins/health";
 import { runCommand, setOpen } from "../plugins/host";
 import PluginHost from "../plugins/PluginHost";
 import PluginStage from "../plugins/PluginStage";
@@ -75,6 +82,26 @@ describe("PluginHost", () => {
     expect(container.firstElementChild?.hasAttribute("hidden")).toBe(true);
   });
 
+  it("mounts a hidden frame for a plugin that only hears events, and not for one that hears through its views", async () => {
+    const hearing = (id: string, views: boolean): OpenPlugin => ({
+      id,
+      name: `Name ${id}`,
+      contributes: { ...contributes(id), commands: [] },
+      granted: views ? ["ui.views", "events.hear"] : ["events.hear"],
+      hears: ["tasks"],
+    });
+    const deaf = plugin("deaf-plugin", ["events.hear"]);
+    render(
+      <PluginHost
+        load={() =>
+          Promise.resolve([hearing("ears-only", false), hearing("with-view", true), deaf])
+        }
+      />,
+    );
+    await waitFor(() => expect(mounted).toHaveLength(1));
+    expect(srcs()).toEqual(["http://tisty-plugin.localhost/ears-only/index.html"]);
+  });
+
   it("does not mount a frame for a plugin whose commands are not granted", async () => {
     const load = vi.fn().mockResolvedValue([plugin("no-grant", [])]);
     render(<PluginHost load={load} />);
@@ -106,6 +133,44 @@ describe("PluginHost", () => {
     await expect(runCommand("both-kinds", asked)).resolves.toBe("answer of both-kinds");
     expect(mounted[1]?.call).toHaveBeenCalledWith("command", asked);
     expect(mounted[0]?.call).not.toHaveBeenCalled();
+  });
+
+  it("tells a command answered in time as work done, and a silent one as a failure", async () => {
+    vi.mocked(failed).mockClear();
+    vi.mocked(worked).mockClear();
+    render(<PluginHost load={() => Promise.resolve([withCommands])} />);
+    await waitFor(() => expect(mounted).toHaveLength(1));
+    await runCommand("with-commands", { command: "x" });
+    expect(worked).toHaveBeenCalledWith("with-commands");
+    mounted[0]?.call.mockRejectedValueOnce(new BridgeRefusal("timeout"));
+    await expect(runCommand("with-commands", { command: "x" })).rejects.toMatchObject({
+      code: "timeout",
+    });
+    expect(failed).toHaveBeenCalledWith("with-commands", "silent");
+    mounted[0]?.call.mockRejectedValueOnce(new BridgeRefusal("failed"));
+    await expect(runCommand("with-commands", { command: "x" })).rejects.toBeDefined();
+    expect(failed).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts nothing for a command the plugin never got, or one that found the frame let go", async () => {
+    vi.mocked(failed).mockClear();
+    render(<PluginHost load={() => Promise.resolve([withCommands])} />);
+    await waitFor(() => expect(mounted).toHaveLength(1));
+    for (const code of ["denied", "unknown", "stopped"] as const) {
+      mounted[0]?.call.mockRejectedValueOnce(new BridgeRefusal(code));
+      await expect(runCommand("with-commands", { command: "x" })).rejects.toBeDefined();
+    }
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  // A busy refusal never reached the frame, so it cannot be the answer that resets a count of failures.
+  it("does not take a busy refusal of a command as work done", async () => {
+    vi.mocked(worked).mockClear();
+    render(<PluginHost load={() => Promise.resolve([withCommands])} />);
+    await waitFor(() => expect(mounted).toHaveLength(1));
+    mounted[0]?.call.mockRejectedValueOnce(new BridgeRefusal("busy"));
+    await expect(runCommand("with-commands", { command: "x" })).rejects.toBeDefined();
+    expect(worked).not.toHaveBeenCalled();
   });
 
   it("refuses a command for a plugin with no frame", async () => {

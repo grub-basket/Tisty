@@ -1,4 +1,7 @@
 import { BRIDGE_VERSION, type Bridge, openBridge, type Wiring } from "./bridge";
+import { kindsOf } from "./events";
+import { failed, held, watched } from "./health";
+import { theHall } from "./hearing";
 import { LOOK_METHOD, LOOK_TIMEOUT_MS, lookNow, onLook } from "./look";
 
 export const PLUGIN_ORIGIN = "http://tisty-plugin.localhost";
@@ -19,9 +22,11 @@ export function pluginAddress(id: string, entry = "index.html") {
   return `${PLUGIN_ORIGIN}/${id}/${entry}`;
 }
 
+let frames = 0;
+
 export function mountPlugin(
   into: HTMLElement,
-  plugin: { id: string; entry?: string },
+  plugin: { id: string; entry?: string; hears?: readonly string[] },
   wiring: Wiring,
   lookFrom: HTMLElement = document.documentElement,
 ): PluginFrame {
@@ -35,14 +40,28 @@ export function mountPlugin(
   const channel = new MessageChannel();
   let mounted: PluginFrame | undefined;
   let unwatch = () => {};
+  let letGo = () => {};
+  let unpinged = () => {};
+  let deaf = () => {};
   const bridge = openBridge(channel.port1, {
     ...wiring,
-    onStopped: () => {
+    onStopped: (fault) => {
       unwatch();
+      letGo();
+      unpinged();
+      deaf();
       frame.remove();
-      wiring.onStopped?.();
+      if (fault) void failed(plugin.id, fault);
+      wiring.onStopped?.(fault);
     },
   });
+  letGo = held(plugin.id, () => bridge.stop());
+  unpinged = watched(plugin.id, bridge);
+  const hears = kindsOf(plugin.hears);
+  if (hears.size) {
+    frames += 1;
+    deaf = theHall().join(`${plugin.id}#${frames}`, { plugin: plugin.id, bridge, hears });
+  }
   // A plugin that does not answer a change of look keeps the one it had; it is told again at the next.
   unwatch = onLook((look) => {
     if (!bridge.stopped) void bridge.call(LOOK_METHOD, look, LOOK_TIMEOUT_MS).catch(() => {});
@@ -52,7 +71,10 @@ export function mountPlugin(
   frame.addEventListener("load", () => {
     loads += 1;
     // A later load means the frame navigated: it never gets another port, and the first one carries only this plugin's grants.
-    if (loads > 1) return mounted?.stop();
+    if (loads > 1) {
+      void failed(plugin.id, "navigated");
+      return mounted?.stop();
+    }
     // A frame held to scripts alone has an opaque origin, so "*" is the only target that reaches it; the hello carries only the look and its port.
     const hello = { tisty: BRIDGE_VERSION, kind: "hello", look: lookNow(lookFrom) };
     frame.contentWindow?.postMessage(hello, "*", [channel.port2]); // NOSONAR

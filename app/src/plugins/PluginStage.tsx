@@ -29,7 +29,7 @@ export default function PluginStage({ plugin, view, onGone }: Props) {
     let here = true;
     const mounted = mountPlugin(
       into.current,
-      { id: owner.id, entry },
+      { id: owner.id, entry, hears: owner.hears },
       { methods: { ...reads(owner.id), ...opens(owner.id, () => here) }, grants: grantsOf(owner) },
     );
     mounted.frame.className = "h-full w-full border-0";

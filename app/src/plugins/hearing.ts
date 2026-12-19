@@ -5,6 +5,14 @@ import { type EventKind, type Hall, isEventKind, openHall } from "./events";
 
 type Unlisten = () => void;
 
+let shared: Hall | null = null;
+
+// One hall for the window: every plugin frame that hears joins it, and the core is heard once for all of them.
+export function theHall(): Hall {
+  shared ??= hearTheCore();
+  return shared;
+}
+
 // The core is heard only while some plugin hears a kind, and told which kinds, so it does nothing more until then.
 export function hearTheCore(timeoutMs?: number): Hall {
   let stopping: Promise<Unlisten[]> | null = null;

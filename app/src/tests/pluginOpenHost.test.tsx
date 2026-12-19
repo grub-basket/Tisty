@@ -11,6 +11,8 @@ const calls = new Map<string, ReturnType<typeof vi.fn>>();
 vi.mock("../api/plugins", () => ({
   pluginCall: vi.fn().mockResolvedValue({}),
   pluginsOpen: vi.fn(),
+  pluginWorked: vi.fn(async () => undefined),
+  pluginFailed: vi.fn(async () => "again"),
 }));
 vi.mock("../plugins/frame", async (original) => {
   const real = await original<typeof import("../plugins/frame")>();

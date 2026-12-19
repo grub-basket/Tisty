@@ -38,6 +38,8 @@ export interface OpenPlugin {
   readonly name: string;
   readonly contributes: Contributes;
   readonly granted: readonly string[];
+  // The kinds of event the person let it hear; its frames are told of each, with no answer expected.
+  readonly hears?: readonly string[];
 }
 
 // What the window sends a plugin's main page when the person runs one of its commands.

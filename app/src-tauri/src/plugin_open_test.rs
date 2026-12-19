@@ -208,3 +208,57 @@ fn a_folder_nested_too_deep_leaves_the_plugin_out() {
 
     assert!(listed(tmp.path()).is_empty());
 }
+
+#[test]
+fn a_plugin_stopped_for_failing_stays_out_until_turned_on_again() {
+    let tmp = tempfile::tempdir().unwrap();
+    install(tmp.path(), "kanban-board");
+    install(tmp.path(), "calendar-view");
+    let mut marks = tisty_plugin::health::Marks::default();
+    marks.stop("kanban-board", tisty_plugin::health::Fault::Silent);
+    std::fs::write(
+        tmp.path().join(tisty_plugin::health::HEALTH),
+        marks.written(),
+    )
+    .unwrap();
+
+    assert_eq!(ids(tmp.path()), vec!["calendar-view".to_owned()]);
+}
+
+#[test]
+fn a_plugin_hears_the_kinds_its_grants_name_once_each_and_nothing_else() {
+    let tmp = tempfile::tempdir().unwrap();
+    let files = files_of("kanban-board");
+    write_package(tmp.path(), "kanban-board", &files);
+    let mut record = record_for("kanban-board", &files);
+    let hears = |kind: &str| Grant {
+        id: "events.hear".to_owned(),
+        required: true,
+        reach: Reach::Event(kind.to_owned()),
+    };
+    record.granted = vec![
+        grant("ui.views"),
+        hears("tasks"),
+        hears("links"),
+        hears("tasks"),
+        hears("calendar"),
+        Grant {
+            id: "tasks.read".to_owned(),
+            required: true,
+            reach: Reach::Event("docs".to_owned()),
+        },
+    ];
+    write_record(tmp.path(), "kanban-board", &record);
+
+    let all = listed(tmp.path());
+
+    assert_eq!(all[0].1.hears, vec!["links".to_owned(), "tasks".to_owned()]);
+}
+
+#[test]
+fn a_plugin_with_no_event_granted_hears_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    install(tmp.path(), "kanban-board");
+
+    assert!(listed(tmp.path())[0].1.hears.is_empty());
+}

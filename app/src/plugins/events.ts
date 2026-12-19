@@ -1,8 +1,10 @@
-import type { Bridge, Grant } from "./bridge";
+import type { Bridge, Fault, Grant } from "./bridge";
+import { answered, counted, failed, PING_WITHIN_MS, worked } from "./health";
 
 export const EVENT_KINDS = ["tasks", "docs", "links", "sync"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
-export const EVENT_TIMEOUT_MS = 2_000;
+// As long as the watch waits for a ping: a frame busy drawing is slow, not gone.
+export const EVENT_TIMEOUT_MS = PING_WITHIN_MS;
 const HEAR = "events.hear";
 
 export const isEventKind = (said: unknown): said is EventKind =>
@@ -17,7 +19,14 @@ export function kindsHeard(approved: readonly Grant[]): ReadonlySet<EventKind> {
   return kinds;
 }
 
+// The kinds a plugin was let hear, as its open record lists them; any other word is dropped.
+export function kindsOf(hears: readonly string[] | undefined): ReadonlySet<EventKind> {
+  return new Set((hears ?? []).filter(isEventKind));
+}
+
+// One per frame: a plugin has a hidden page and its views, and each hears on its own; its health is the plugin's.
 export interface Listener {
+  plugin: string;
   bridge: Bridge;
   hears: ReadonlySet<EventKind>;
 }
@@ -34,10 +43,18 @@ interface Line {
   more: Set<EventKind>;
 }
 
+export interface Ward {
+  failed(id: string, fault: Fault): unknown;
+  worked(id: string): unknown;
+}
+
+const HEALTH: Ward = { failed, worked };
+
 // One delivery in flight and one mark of more per plugin and kind: a stuck plugin never piles anything up.
 export function openHall(
   timeoutMs = EVENT_TIMEOUT_MS,
   onWants?: (kinds: ReadonlySet<EventKind>) => void,
+  ward: Ward = HEALTH,
 ): Hall {
   const lines = new Map<string, Line>();
   let wanted = "";
@@ -58,9 +75,19 @@ export function openHall(
 
   const deliver = (id: string, line: Line, kind: EventKind) => {
     line.busy.add(kind);
-    line.listener.bridge
+    // An event answered in time shows the plugin works; silence or garbage is a failure told to its health.
+    const { plugin, bridge } = line.listener;
+    const asked = Date.now();
+    bridge
       .call("event", { kind }, timeoutMs)
-      .catch(() => undefined)
+      .then(
+        () => ward.worked(plugin),
+        (error: unknown) => {
+          const fault = counted(bridge, error, asked, timeoutMs);
+          if (fault) ward.failed(plugin, fault);
+          else if (answered(error)) ward.worked(plugin);
+        },
+      )
       .finally(() => {
         line.busy.delete(kind);
         if (lines.get(id) !== line || line.listener.bridge.stopped) {

@@ -41,7 +41,7 @@ impl Live {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = fresh;
     }
 
-    #[allow(dead_code)]
+    #[cfg_attr(not(tisty_flag = "plugins"), allow(dead_code))]
     pub fn close(&self, id: &str) {
         self.open
             .write()
@@ -49,7 +49,7 @@ impl Live {
             .remove(id);
     }
 
-    fn folder(&self, id: &str) -> Option<PathBuf> {
+    pub(crate) fn folder(&self, id: &str) -> Option<PathBuf> {
         self.open
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -194,6 +194,21 @@ pub fn served<R: tauri::Runtime>(building: tauri::Builder<R>) -> tauri::Builder<
                 responder.respond(serve(&live, &request));
             });
         })
+}
+
+// What the plugins keep while Tisty runs: what they hear, what was approved, the calls running and their health.
+#[cfg(tisty_flag = "plugins")]
+pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    building
+        .manage(crate::plugin_events::Hearing::default())
+        .manage(crate::plugin_bridge::Approved::default())
+        .manage(crate::plugin_bridge::Calls::default())
+        .manage(crate::plugin_health::Warding::default())
+}
+
+#[cfg(not(tisty_flag = "plugins"))]
+pub fn hearing(building: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    building
 }
 
 #[cfg(test)]
