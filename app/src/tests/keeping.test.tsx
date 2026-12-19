@@ -4,7 +4,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { heard, toldAside } from "../coming";
 import { credit } from "../crediting";
-import { PICK_UP_AND_RELAY } from "../featureFlags";
+import { PICK_UP_AND_RELAY, PLUGINS } from "../featureFlags";
 import { adopt, fill, perCount, t } from "../locales";
 import {
   offered,
@@ -3912,6 +3912,7 @@ describe("the settings search index", () => {
     "copies",
     "storage",
     "agents",
+    ...(PLUGINS ? (["plugins"] as const) : []),
     "health",
   ];
 

@@ -4,6 +4,7 @@ import type connected from "@locales/en/app/connected.json";
 import type editing from "@locales/en/app/editing.json";
 import type help from "@locales/en/app/help.json";
 import type layers from "@locales/en/app/layers.json";
+import type plugins from "@locales/en/app/plugins.json";
 import type relay from "@locales/en/app/relay.json";
 import type relayRecord from "@locales/en/app/relayRecord.json";
 import type tips from "@locales/en/app/tips.json";
@@ -18,6 +19,7 @@ export type Word = keyof (typeof app &
   typeof editing &
   typeof help &
   typeof layers &
+  typeof plugins &
   typeof relay &
   typeof relayRecord &
   typeof tips) &

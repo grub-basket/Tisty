@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import type { About, Carrying, Freeing, Reach, Reviewed, Settings, Toward, Waking } from "../core";
+import { PLUGINS } from "../featureFlags";
 import type { KnownAgents } from "../knownAgents";
 import type { Shelf } from "../settingsRows";
 import type { Tab } from "../views";
 import Agents from "./Agents";
 import type { Run, Which, Word } from "./Card";
 import Notices from "./Notices";
+import Plugins from "./Plugins";
 import Security from "./Security";
 import type { Signs } from "./Signing";
 import Storage from "./Storage";
@@ -165,6 +167,8 @@ export default function KeepingPage(all: Shared) {
           onDoc={all.onDoc}
         />
       );
+    case "plugins":
+      return PLUGINS ? <Plugins tell={tell} fail={fail} /> : null;
     case "health":
       return (
         <Upkeep

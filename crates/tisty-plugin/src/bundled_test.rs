@@ -152,6 +152,7 @@ fn a_newer_copy_updates_and_keeps_what_was_granted() {
         id: "docs.locked".to_owned(),
         required: false,
         reach: manifest::Reach::Everything,
+        within: None,
     });
 
     let Settled::Updated(record) = settled(&sealed("1.1.0", "b"), Some(&was), false) else {

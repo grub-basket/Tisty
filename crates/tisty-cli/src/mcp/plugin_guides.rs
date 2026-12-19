@@ -10,10 +10,17 @@ use tisty_plugin::record::{Installed, PACKAGES, RECORDS};
 use super::catalogue::{SECTIONED_PAST, size};
 use super::jsonrpc::said_alone;
 
-// Settings have no switch for community plugins yet, so only Tisty's own offer a guide.
-const COMMUNITY_ON: bool = false;
+// Off unless the person turned on community plugins on this computer, in Settings › Plugins.
+fn community_on(paths: &Paths) -> bool {
+    tisty_core::Config::load(&paths.config_file())
+        .ok()
+        .flatten()
+        .and_then(|config| config.plugins_community)
+        .unwrap_or(false)
+}
 
 fn offering(paths: &Paths) -> Vec<Installed> {
+    let community = community_on(paths);
     let Ok(records) = std::fs::read_dir(paths.cache().join(RECORDS)) else {
         return Vec::new();
     };
@@ -26,7 +33,7 @@ fn offering(paths: &Paths) -> Vec<Installed> {
             (path.extension()? == "json" && record.id == stem && id_well_formed(&record.id))
                 .then_some(record)
         })
-        .filter(|record| record.offers_guide(SERVED, COMMUNITY_ON))
+        .filter(|record| record.offers_guide(SERVED, community))
         .collect();
     all.sort_by(|one, other| one.id.cmp(&other.id));
     all

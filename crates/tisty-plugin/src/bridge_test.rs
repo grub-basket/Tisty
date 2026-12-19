@@ -10,6 +10,7 @@ fn grant(id: &str, reach: Reach) -> Grant {
         id: id.to_owned(),
         required: false,
         reach,
+        within: None,
     }
 }
 
@@ -282,12 +283,73 @@ fn only_a_locked_grant_unlocks() {
     assert!(!unlocks(&holding(Vec::new())));
 }
 
+fn chosen(id: &str, within: &str) -> Grant {
+    Grant {
+        within: Some(within.to_owned()),
+        ..grant(id, Reach::Everything)
+    }
+}
+
 fn diary_doc(chain: &[String]) -> Target<'_> {
     Target::Doc {
         folders: chain,
         held_back: false,
         diary: true,
     }
+}
+
+#[test]
+fn a_list_the_person_chose_narrows_a_grant_declared_for_everything() {
+    let record = holding(vec![chosen("tasks.read", "L1")]);
+
+    assert!(reaches(
+        &record,
+        "tasks.read",
+        Target::Task { list: Some("L1") }
+    ));
+    assert!(!reaches(
+        &record,
+        "tasks.read",
+        Target::Task { list: Some("L2") }
+    ));
+    assert!(!reaches(&record, "tasks.read", Target::Task { list: None }));
+}
+
+#[test]
+fn a_folder_the_person_chose_reaches_its_subfolders_and_nothing_else() {
+    let record = holding(vec![chosen("docs.read", "F1")]);
+    let under = folders(&["F2", "F1"]);
+    let beside = folders(&["F3"]);
+
+    let doc = |folders| Target::Doc {
+        folders,
+        held_back: false,
+        diary: false,
+    };
+    assert!(reaches(&record, "docs.read", doc(&under)));
+    assert!(!reaches(&record, "docs.read", doc(&beside)));
+}
+
+#[test]
+fn the_chosen_list_wins_over_the_list_the_plugin_suggested() {
+    let suggested = Grant {
+        within: Some("L1".to_owned()),
+        ..grant("tasks.read", Reach::List("Inbox".to_owned()))
+    };
+    let record = holding(vec![suggested]);
+
+    assert!(reaches(
+        &record,
+        "tasks.read",
+        Target::Task { list: Some("L1") }
+    ));
+    assert!(!reaches(
+        &record,
+        "tasks.read",
+        Target::Task {
+            list: Some("Inbox")
+        }
+    ));
 }
 
 #[test]
@@ -349,4 +411,12 @@ fn a_held_back_diary_doc_needs_the_locked_grant_besides_the_diary_reach() {
         grant(LOCKED, Reach::Everything),
     ]);
     assert!(reaches(&with, "docs.read", held));
+}
+
+#[test]
+fn a_folder_the_person_chose_never_reaches_the_diary_inside_it() {
+    let record = holding(vec![chosen("docs.read", "F1")]);
+    let chain = folders(&["F1"]);
+
+    assert!(!reaches(&record, "docs.read", diary_doc(&chain)));
 }

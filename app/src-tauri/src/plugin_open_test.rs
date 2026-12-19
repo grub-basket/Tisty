@@ -19,6 +19,7 @@ fn grant(id: &str) -> Grant {
         id: id.to_owned(),
         required: true,
         reach: Reach::Everything,
+        within: None,
     }
 }
 
@@ -235,6 +236,7 @@ fn a_plugin_hears_the_kinds_its_grants_name_once_each_and_nothing_else() {
         id: "events.hear".to_owned(),
         required: true,
         reach: Reach::Event(kind.to_owned()),
+        within: None,
     };
     record.granted = vec![
         grant("ui.views"),
@@ -246,6 +248,7 @@ fn a_plugin_hears_the_kinds_its_grants_name_once_each_and_nothing_else() {
             id: "tasks.read".to_owned(),
             required: true,
             reach: Reach::Event("docs".to_owned()),
+            within: None,
         },
     ];
     write_record(tmp.path(), "kanban-board", &record);

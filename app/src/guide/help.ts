@@ -54,6 +54,7 @@ const KEEPING: Record<Tab, Twice[]> = {
     twice("helpSlugTools"),
     twice("helpSlugAgentsFolder"),
   ],
+  plugins: [twice("helpSlugSettings"), FAQ],
   health: [twice("helpSlugSettings", "helpHeadHealth"), FAQ],
   about: [twice("helpSlugSettings"), FAQ, twice("helpSlugPrivacy")],
 };

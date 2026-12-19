@@ -433,6 +433,9 @@ pub struct Config {
     pub heard_at: Option<jiff::Timestamp>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quiet: Option<Vec<String>>,
+    /// Plugins from outside Tisty may load on this computer. Off unless the person turns it on here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugins_community: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<jiff::Timestamp>,
     /// What the last look found. Kept so that closing the window does not take the offer with it:
@@ -554,6 +557,7 @@ impl Config {
             locale: None,
             editor: None,
             quiet: None,
+            plugins_community: None,
             checked_at: None,
             found_version: None,
             found_in_the_shop: None,

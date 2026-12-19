@@ -4,6 +4,9 @@ use crate::RESERVED_IDS;
 
 const FAILED_STARTS_BEFORE_SAFE: u8 = 2;
 
+/// Where the starts are kept, beside the records in the cache.
+pub const LAUNCHES: &str = "addon-launches.json";
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Launches {
     failed: u8,
@@ -122,6 +125,14 @@ impl Launches {
 
     pub fn safe(&self) -> Option<&Safe> {
         self.safe.as_ref()
+    }
+
+    /// The plugin a crash was laid on: the suspect of safe mode, or an official that starts without itself.
+    pub fn failed(&self, id: &str) -> bool {
+        self.safe
+            .as_ref()
+            .is_some_and(|safe| safe.suspect.as_deref() == Some(id))
+            || self.without.iter().any(|one| one == id)
     }
 }
 

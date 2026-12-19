@@ -33,6 +33,7 @@ mod news;
 mod pdf;
 mod pieces;
 mod platform;
+mod plugged;
 #[cfg(tisty_flag = "plugins")]
 mod plugin_bridge;
 #[cfg(tisty_flag = "plugins")]
@@ -878,25 +879,6 @@ fn context() -> tauri::Context<tauri::Wry> {
     context
 }
 
-fn plugged() -> tauri::Builder<tauri::Wry> {
-    let mut building = tauri::Builder::default();
-    if tisty_core::paths::profile().is_none() {
-        building = building.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            if !viewing::heard(app, &argv, Some(std::path::Path::new(&cwd))) {
-                tray::surface(app);
-            }
-        }));
-    }
-    building
-        .plugin(engine::kept_home())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-}
-
 // Every command the window calls sits in one list: Tauri takes one handler and two cannot be chained.
 #[allow(clippy::too_many_lines)]
 fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static {
@@ -979,6 +961,22 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
         plugin_events::plugins_hear,
         #[cfg(tisty_flag = "plugins")]
         plugin_bridge::plugin_call,
+        #[cfg(tisty_flag = "plugins")]
+        answers::plugins::plugin_look,
+        #[cfg(tisty_flag = "plugins")]
+        answers::plugins::plugin_install,
+        #[cfg(tisty_flag = "plugins")]
+        answers::plugins::plugins_listed,
+        #[cfg(tisty_flag = "plugins")]
+        answers::plugins::plugin_remove,
+        #[cfg(tisty_flag = "plugins")]
+        answers::plugins::plugin_grant,
+        #[cfg(tisty_flag = "plugins")]
+        answers::plugins::plugins_community,
+        #[cfg(tisty_flag = "plugins")]
+        answers::plugins::plugin_places,
+        #[cfg(tisty_flag = "plugins")]
+        answers::plugins::plugin_forget,
         #[cfg(tisty_flag = "plugins")]
         plugin_bridge::plugin_cancel,
         #[cfg(tisty_flag = "plugins")]
@@ -1400,7 +1398,7 @@ fn commands() -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync +
 }
 
 pub fn run() {
-    plugin_frame::hearing(plugin_frame::served(plugged()))
+    plugin_frame::hearing(plugin_frame::served(plugged::plugged()))
         .setup(settled)
         .on_window_event(window_event)
         .manage(OneAtATime::default())

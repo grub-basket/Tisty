@@ -3533,5 +3533,12 @@
   "quietBarMore": "Más herramientas",
   "quietBarPin": "Fijar la barra de herramientas",
   "quietBarUnpin": "Soltar la barra de herramientas",
-  "quietBarWords": "barra herramientas formato cinta fijar mostrar"
+  "quietBarWords": "barra herramientas formato cinta fijar mostrar",
+  "communityOff": "Los complementos de la comunidad están apagados. Actívalos en Configuración › Complementos.",
+  "gone": "Eso ya no está aquí.",
+  "invalid": "Tisty no entendió esa petición.",
+  "notOffered": "El complemento no pide ese permiso.",
+  "scopeGone": "La lista o carpeta elegida ya no existe. Elige otra.",
+  "scopeMissing": "Primero elige una lista o carpeta.",
+  "unwritable": "Tisty no pudo guardarlo en el disco."
 }

@@ -1,7 +1,7 @@
 import { PICK_UP_AND_RELAY } from "./featureFlags";
 import { t } from "./locales";
 import { AGENTS_PLUGIN } from "./officialPlugins";
-import { GROUPS, pageOf } from "./settingsPages";
+import { GROUPS, pageOf, shown } from "./settingsPages";
 import type { Chosen, Tab } from "./views";
 
 type Word = Parameters<typeof t>[0];
@@ -103,6 +103,8 @@ export const ROWS = {
   site: row("about", "helpOnSite", "helpOnSiteWhy"),
   support: row("about", "supportTitle", "supportWhy"),
   tools: row("about", "otherTools"),
+  pluginsCommunity: row("plugins", "pluginsCommunity", "pluginsCommunityWhy"),
+  pluginsInstalled: row("plugins", "pluginsInstalled", "pluginsInstallWhy", ["pluginsInstall"]),
 } satisfies Record<string, Row>;
 
 export type RowId = keyof typeof ROWS;
@@ -115,6 +117,7 @@ export const shelfOffered = (shelf: Shelf): boolean => shelf !== "folder" || AGE
 /// Whether this build draws the row, so search never sends the person to one that is not there.
 export const offered = (id: RowId): boolean => {
   if (id === "relay" && !PICK_UP_AND_RELAY) return false;
+  if (!shown(ROWS[id].page)) return false;
   const shelf = ROWS[id].shelf;
   return shelf === undefined || shelfOffered(shelf);
 };

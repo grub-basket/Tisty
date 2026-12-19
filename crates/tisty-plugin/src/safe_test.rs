@@ -181,3 +181,73 @@ fn an_official_crash_is_seen_even_in_safe_mode() {
     assert!(matches!(launches.begin(true), Start::Safe(_)));
     assert_eq!(launches.take_restore().as_deref(), Some("cerebro"));
 }
+
+#[test]
+fn two_crashed_starts_with_a_community_plugin_loading_fail_that_plugin() {
+    let mut launches = Launches::default();
+    crash(&mut launches, "kanban-board");
+    crash(&mut launches, "kanban-board");
+    launches.begin(true);
+
+    assert!(launches.failed("kanban-board"));
+    assert!(!launches.failed("other-board"));
+}
+
+#[test]
+fn only_the_plugin_the_crash_was_laid_on_is_failed() {
+    let mut launches = Launches::default();
+    crash(&mut launches, "kanban-board");
+    crash(&mut launches, "other-board");
+    launches.begin(true);
+
+    assert!(launches.failed("other-board"));
+    assert!(!launches.failed("kanban-board"));
+}
+
+#[test]
+fn an_official_that_crashed_twice_ends_without_and_is_failed() {
+    let mut launches = Launches::default();
+    for _ in 0..3 {
+        crash(&mut launches, "agentes");
+    }
+    launches.begin(true);
+
+    assert_eq!(launches.without(), ["agentes"]);
+    assert!(launches.failed("agentes"));
+}
+
+#[test]
+fn an_official_that_crashed_once_is_not_failed() {
+    let mut launches = Launches::default();
+    crash(&mut launches, "agentes");
+    launches.begin(true);
+
+    assert!(!launches.failed("agentes"));
+}
+
+#[test]
+fn crashes_with_no_plugin_loading_fail_none() {
+    let mut launches = Launches::default();
+    for _ in 0..3 {
+        launches.begin(true);
+        launches.loading("kanban-board");
+        launches.loaded();
+    }
+    launches.begin(true);
+
+    assert!(launches.safe().is_some());
+    assert!(!launches.failed("kanban-board"));
+}
+
+#[test]
+fn nothing_is_failed_before_any_crash_or_after_resuming() {
+    let mut launches = Launches::default();
+    assert!(!launches.failed("kanban-board"));
+
+    crash(&mut launches, "kanban-board");
+    crash(&mut launches, "kanban-board");
+    launches.begin(true);
+    launches.resume();
+
+    assert!(!launches.failed("kanban-board"));
+}

@@ -409,6 +409,14 @@ const KNOWN = [
   "agentDraftNoYes",
   "agentDraftTaken",
   "agentDraftForeign",
+  "communityOff",
+  "gone",
+  "invalid",
+  "lookAgain",
+  "notOffered",
+  "scopeGone",
+  "scopeMissing",
+  "unwritable",
 ] as const;
 
 type Known = (typeof KNOWN)[number];

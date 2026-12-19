@@ -21,6 +21,9 @@ pub struct Grant {
     pub id: String,
     pub required: bool,
     pub reach: Reach,
+    /// The list or folder the person chose for a permission that can be narrowed, by its id, so renaming it keeps the grant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub within: Option<String>,
 }
 
 impl Grant {
@@ -29,6 +32,7 @@ impl Grant {
             id: permission.rule.id.to_owned(),
             required: permission.required,
             reach: permission.reach.clone(),
+            within: None,
         }
     }
 

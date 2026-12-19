@@ -12,6 +12,7 @@ fn record(id: &str) -> Installed {
         id: "tasks.read".to_owned(),
         required: true,
         reach: Reach::Everything,
+        within: None,
     };
     Installed {
         id: id.to_owned(),

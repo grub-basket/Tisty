@@ -82,6 +82,7 @@ fn a_tampered_cache_copy_is_replaced_by_the_carried_one_on_the_next_start() {
         id: "docs.locked".to_owned(),
         required: false,
         reach: tisty_plugin::manifest::Reach::Everything,
+        within: None,
     });
     std::fs::write(
         cache.path().join(RECORDS).join("cerebro.json"),
@@ -192,6 +193,7 @@ fn a_damaged_cache_copy_is_laid_down_again_and_keeps_its_grants() {
         id: "docs.locked".to_owned(),
         required: false,
         reach: tisty_plugin::manifest::Reach::Everything,
+        within: None,
     });
     std::fs::write(
         cache.path().join(RECORDS).join("cerebro.json"),

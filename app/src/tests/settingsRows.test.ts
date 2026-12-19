@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { PICK_UP_AND_RELAY } from "../featureFlags";
+import { PICK_UP_AND_RELAY, PLUGINS } from "../featureFlags";
 import { adopt, t } from "../locales";
 import { found, landedOn, offered, ROW_IDS, ROWS, settingAt, shelfOffered } from "../settingsRows";
 
@@ -78,11 +78,15 @@ describe("the rows", () => {
     });
   });
 
-  it("offer every row, except relay and the folder shelf while their flags are off", () => {
+  it("offer every row, except relay, the plugins page and the folder shelf while their flags are off", () => {
     for (const id of ROW_IDS) {
-      const { shelf } = ROWS[id];
+      const { page, shelf } = ROWS[id];
       const expected =
-        id === "relay" ? PICK_UP_AND_RELAY : shelf === undefined || shelfOffered(shelf);
+        id === "relay"
+          ? PICK_UP_AND_RELAY
+          : page === "plugins"
+            ? PLUGINS
+            : shelf === undefined || shelfOffered(shelf);
       expect(offered(id)).toBe(expected);
     }
   });

@@ -21,7 +21,7 @@ import { FOCUS_KEY, Focused, FocusSaid, focusRules, useFocusMode } from "../ui/F
 import FocusOptions from "../ui/FocusOptions";
 import { findNow } from "../ui/finding";
 
-vi.mock("../featureFlags", () => ({ PICK_UP_AND_RELAY: true }));
+vi.mock("../featureFlags", () => ({ PICK_UP_AND_RELAY: true, PLUGINS: false }));
 
 const full = vi.hoisted(() => ({ calls: [] as boolean[], was: false, fail: false }));
 

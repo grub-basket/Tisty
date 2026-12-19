@@ -3533,5 +3533,12 @@
   "quietBarMore": "More tools",
   "quietBarPin": "Pin the toolbar",
   "quietBarUnpin": "Unpin the toolbar",
-  "quietBarWords": "bar toolbar formatting ribbon pin show"
+  "quietBarWords": "bar toolbar formatting ribbon pin show",
+  "communityOff": "Community plugins are off. Turn them on in Settings › Plugins.",
+  "gone": "That is no longer here.",
+  "invalid": "Tisty could not make sense of that request.",
+  "notOffered": "The plugin does not ask for that permission.",
+  "scopeGone": "The list or folder chosen for it no longer exists. Choose another.",
+  "scopeMissing": "Choose a list or folder for it first.",
+  "unwritable": "Tisty could not write it to disk."
 }

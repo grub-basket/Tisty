@@ -32,6 +32,7 @@ export type Tab =
   | "copies"
   | "storage"
   | "agents"
+  | "plugins"
   | "health"
   | "about";
 
