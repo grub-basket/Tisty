@@ -11,7 +11,7 @@ vi.mock("../api/plugins", () => ({
 
 import { pluginCall, pluginCancel } from "../api/plugins";
 import { BridgeRefusal } from "../plugins/bridge";
-import { READS, reads } from "../plugins/methods";
+import { KEEPS, READS, reads } from "../plugins/methods";
 
 const call = vi.mocked(pluginCall);
 const cancel = vi.mocked(pluginCancel);
@@ -22,11 +22,19 @@ beforeEach(() => {
 });
 
 describe("reads", () => {
-  it("makes a method of each read with its permission", () => {
+  it("makes a method of each read and each store call with its permission", () => {
     const methods = reads("kanban-board");
-    expect(Object.keys(methods).sort()).toEqual(Object.keys(READS).sort());
-    for (const [name, permission] of Object.entries(READS)) {
+    const all = { ...READS, ...KEEPS };
+    expect(Object.keys(methods).sort()).toEqual(Object.keys(all).sort());
+    for (const [name, permission] of Object.entries(all)) {
       expect(methods[name].permission).toBe(permission);
+    }
+  });
+
+  it("asks for store.own on every store call", () => {
+    const methods = reads("kanban-board");
+    for (const name of ["store.get", "store.set", "store.delete", "store.keys"]) {
+      expect(methods[name].permission).toBe("store.own");
     }
   });
 
@@ -43,7 +51,7 @@ describe("reads", () => {
     expect(call).toHaveBeenCalledWith("kanban-board", "tasks.list", args, expect.any(String));
   });
 
-  it.each(["unknown", "denied", "invalid", "busy"])(
+  it.each(["unknown", "denied", "invalid", "busy", "full"])(
     "turns a %s rejection into its refusal",
     async (code) => {
       call.mockRejectedValue(code);
@@ -54,6 +62,29 @@ describe("reads", () => {
       expect((error as BridgeRefusal).code).toBe(code);
     },
   );
+
+  it("forwards a store.set call with its key and value untouched", async () => {
+    call.mockResolvedValue(null);
+    const args = { key: "board", value: { cols: [1, "two", null], nested: { a: true } } };
+    await expect(reads("kanban-board")["store.set"].run(args)).resolves.toBeNull();
+    expect(call).toHaveBeenCalledWith("kanban-board", "store.set", args, expect.any(String));
+    expect(call.mock.calls[0]?.[2]).toBe(args);
+  });
+
+  it("passes a store.get value through, and a store.keys list", async () => {
+    call.mockResolvedValueOnce({ cols: 3 }).mockResolvedValueOnce(["board"]);
+    const methods = reads("kanban-board");
+    await expect(methods["store.get"].run({ key: "board" })).resolves.toEqual({ cols: 3 });
+    await expect(methods["store.keys"].run({})).resolves.toEqual(["board"]);
+  });
+
+  it("tells a full store apart from a failure of the plugin", async () => {
+    call.mockRejectedValue("full");
+    const error = await reads("p")
+      ["store.set"].run({ key: "k", value: 1 })
+      .catch((e: unknown) => e);
+    expect((error as BridgeRefusal).code).toBe("full");
+  });
 
   it("turns a call Rust stopped into a timeout, never a failure", async () => {
     call.mockRejectedValue("cancelled");

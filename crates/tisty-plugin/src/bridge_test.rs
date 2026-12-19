@@ -447,6 +447,64 @@ fn a_held_back_diary_doc_needs_the_locked_grant_besides_the_diary_reach() {
 }
 
 #[test]
+fn every_method_has_exactly_one_name_and_each_name_maps_back_to_it() {
+    let all = [
+        Method::TasksList,
+        Method::TasksGet,
+        Method::DocsList,
+        Method::DocsRead,
+        Method::LinksNetwork,
+        Method::LinksCard,
+        Method::StoreGet,
+        Method::StoreSet,
+        Method::StoreDelete,
+        Method::StoreKeys,
+        Method::WslList,
+    ];
+    for method in all {
+        let names: Vec<&str> = METHODS
+            .iter()
+            .filter(|(_, one)| *one == method)
+            .map(|(name, _)| *name)
+            .collect();
+        assert_eq!(names.len(), 1, "{method:?}");
+        assert_eq!(Method::named(names[0]), Some(method));
+    }
+    assert_eq!(METHODS.len(), all.len());
+}
+
+#[test]
+fn the_store_methods_ask_for_store_own_and_it_is_no_longer_waiting() {
+    for name in ["store.get", "store.set", "store.delete", "store.keys"] {
+        let method = Method::named(name).unwrap();
+        assert_eq!(method.permission(), "store.own", "{name}");
+    }
+    assert!(!NOT_YET.contains(&"store.own"));
+}
+
+#[test]
+fn a_plugin_holds_only_the_permissions_granted_to_it() {
+    let one = holding(vec![grant("store.own", Reach::Everything)]);
+
+    assert!(holds(&one, "store.own"));
+    assert!(!holds(&one, "docs.read"));
+    assert!(!holds(&holding(Vec::new()), "store.own"));
+}
+
+#[test]
+fn a_grant_above_what_its_provenance_allows_is_not_held() {
+    let one = holding(vec![
+        grant("store.own", Reach::Everything),
+        grant("sync.linked", Reach::Everything),
+        grant("not.a.permission", Reach::Everything),
+    ]);
+
+    assert!(holds(&one, "store.own"));
+    assert!(!holds(&one, "sync.linked"));
+    assert!(!holds(&one, "not.a.permission"));
+}
+
+#[test]
 fn the_wsl_list_is_named_served_and_asks_for_platform_wsl() {
     assert_eq!(Method::named("platform.wsl.list"), Some(Method::WslList));
     assert!(METHODS.iter().any(|(name, _)| *name == "platform.wsl.list"));

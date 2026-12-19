@@ -38,3 +38,12 @@ export interface ReadMethods {
   "docs.list": { args: { folder?: string }; value: DocCard[] };
   "docs.read": { args: { id: string }; value: DocRead };
 }
+
+// The plugin's own keys and values, kept by Tisty under store.own: a key is up to 128 characters,
+// a value any JSON up to 64 KB, and the store up to 1 MB and 1000 keys; past that a set is refused as "full".
+export interface StoreMethods {
+  "store.get": { args: { key: string }; value: unknown };
+  "store.set": { args: { key: string; value: unknown }; value: null };
+  "store.delete": { args: { key: string }; value: boolean };
+  "store.keys": { args: Record<string, never>; value: string[] };
+}

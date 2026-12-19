@@ -9,6 +9,10 @@ pub enum Method {
     DocsRead,
     LinksNetwork,
     LinksCard,
+    StoreGet,
+    StoreSet,
+    StoreDelete,
+    StoreKeys,
     WslList,
 }
 
@@ -19,6 +23,10 @@ pub const METHODS: &[(&str, Method)] = &[
     ("docs.read", Method::DocsRead),
     ("links.network", Method::LinksNetwork),
     ("links.card", Method::LinksCard),
+    ("store.get", Method::StoreGet),
+    ("store.set", Method::StoreSet),
+    ("store.delete", Method::StoreDelete),
+    ("store.keys", Method::StoreKeys),
     ("platform.wsl.list", Method::WslList),
 ];
 
@@ -33,7 +41,6 @@ pub const ELSEWHERE: &[&str] = &["events.hear", "mcp.guide"];
 pub const NOT_YET: &[&str] = &[
     "tasks.write",
     "docs.write",
-    "store.own",
     "settings.own",
     "sync.status",
     "sync.round",
@@ -57,17 +64,12 @@ impl Method {
             Self::TasksList | Self::TasksGet => "tasks.read",
             Self::DocsList | Self::DocsRead => "docs.read",
             Self::LinksNetwork | Self::LinksCard => "links.read",
+            Self::StoreGet | Self::StoreSet | Self::StoreDelete | Self::StoreKeys => {
+                crate::own::PERMISSION
+            }
             Self::WslList => "platform.wsl",
         }
     }
-}
-
-// A permission with nothing to narrow: held, within the plugin's ceiling, or not at all.
-pub fn holds(record: &Installed, permission: &str) -> bool {
-    record
-        .granted
-        .iter()
-        .any(|grant| grant.id == permission && record.within_ceiling(grant))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,6 +110,14 @@ pub fn reaches(record: &Installed, permission: &str, target: Target<'_>) -> bool
         _ => true,
     };
     granted && open
+}
+
+// What the window checks is checked again here: a call reaches Rust only from a frame, and Rust trusts no frame.
+pub fn holds(record: &Installed, permission: &str) -> bool {
+    record
+        .granted
+        .iter()
+        .any(|grant| grant.id == permission && record.within_ceiling(grant))
 }
 
 pub fn unlocks(record: &Installed) -> bool {

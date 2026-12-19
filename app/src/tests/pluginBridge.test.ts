@@ -237,6 +237,23 @@ describe("the bridge answering the plugin", () => {
     expect(await call(1, "boom")).toMatchObject({ ok: false, error: "failed" });
   });
 
+  it("answers full to a store call that Rust refused as full", async () => {
+    const { call } = connect({
+      "store.set": {
+        permission: "store.own",
+        run: async () => {
+          throw new BridgeRefusal("full");
+        },
+      },
+    });
+    expect(await call(1, "store.set", JSON.stringify({ key: "k", value: 1 }))).toEqual({
+      kind: "reply",
+      id: 1,
+      ok: false,
+      error: "full",
+    });
+  });
+
   it("answers busy to calls beyond the most pending", async () => {
     const run = () => new Promise<never>(() => {});
     const { plugin, seen, settled } = connect(

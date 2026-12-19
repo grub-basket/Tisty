@@ -5,7 +5,15 @@ export const MOST_PER_SECOND = 200;
 const LONGEST_METHOD = 64;
 const LARGEST_MESSAGE = 1_000_000;
 
-export type Refusal = "unknown" | "denied" | "invalid" | "timeout" | "busy" | "failed" | "stopped";
+export type Refusal =
+  | "unknown"
+  | "denied"
+  | "invalid"
+  | "timeout"
+  | "busy"
+  | "full"
+  | "failed"
+  | "stopped";
 
 // What a plugin fails at, as Rust's health counts it: never what Tisty refused it.
 export type Fault = "silent" | "unreadable" | "flooded" | "navigated";
