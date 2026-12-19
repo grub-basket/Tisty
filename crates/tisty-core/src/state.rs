@@ -61,6 +61,7 @@ pub struct State {
     pub drafts: BTreeMap<crate::event::DraftId, crate::model::Drafted>,
     /// Folders the person guarded in the log, besides AGENTS, which its name and icon guard.
     pub guards: BTreeMap<FolderId, crate::guarded::Guarded>,
+    pub policies: crate::policy::Policies,
     pub(crate) fill: Fill,
     pub(crate) tombstones: BTreeSet<Ulid>,
 }
@@ -503,7 +504,7 @@ impl State {
                 let by_person = !self.assistants.contains(&event.device);
                 self.shelve(*id, true, by_person)
             }
-            Op::DiaryAgents { open } => self.diary_let(event, *open),
+            Op::DiaryAgents { .. } | Op::DocPolicy { .. } => crate::policy::applied(self, event),
             Op::RelayPass { task, seen } => self.relay_pass(event, *task, *seen),
             Op::RelayShow { task } => self.relay_show(event, *task),
             Op::DocLock { id } => self.bolt(*id, true),

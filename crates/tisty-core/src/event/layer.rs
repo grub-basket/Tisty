@@ -92,6 +92,7 @@ impl Op {
             | Op::DocTongue { .. } => Some(Layer::Docs),
             Op::AgentDraft { .. }
             | Op::DiaryAgents { .. }
+            | Op::DocPolicy { .. }
             | Op::RelayPass { .. }
             | Op::RelayShow { .. }
             | Op::DeviceJoin { .. }

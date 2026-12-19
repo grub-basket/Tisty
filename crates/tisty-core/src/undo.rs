@@ -445,6 +445,7 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
         Op::DocTongue { id, .. } => untongued(*id, before),
         Op::DocSigned { .. }
         | Op::DiaryAgents { .. }
+        | Op::DocPolicy { .. }
         | Op::RelayPass { .. }
         | Op::RelayShow { .. }
         | Op::AgentDraft { .. }

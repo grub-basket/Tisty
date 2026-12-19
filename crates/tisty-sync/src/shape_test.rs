@@ -148,7 +148,7 @@ fn a_release_is_later_only_when_its_numbers_say_so_and_one_unread_is_taken_for_l
     assert!(!needs_later("1.35.0-rc.1"));
     assert!(!needs_later(SEALS));
     assert!(!needs_later(TURNS));
-    assert!(needs_later("1.48.1"));
+    assert!(needs_later("1.61.1"));
     assert!(needs_later("1.100.0"));
     assert!(needs_later("2.0.0"));
     assert!(needs_later("pronto"));
@@ -697,4 +697,17 @@ fn a_turn_stirs_only_its_own_claim_and_the_stir_goes_with_it() {
     let closed_word = closed(&stirred_word, "dev_a:n1").unwrap();
     let sealed_word = switched(&closed_word, "dev_a:n1", Some("store_one")).unwrap();
     assert_eq!(stirred_in(&sealed_word), None);
+}
+
+#[test]
+fn a_store_with_a_doc_policy_is_not_handed_to_a_build_before_it() {
+    assert!(
+        !needs_later(tisty_core::policy::POLICY_SINCE),
+        "a place raised for a policy would lock this build out"
+    );
+    let mut told = tisty_core::State::default();
+    assert_eq!(floor(&told), NEEDS);
+    told.policies.told_by_doc_policy = true;
+    assert_eq!(floor(&told), tisty_core::policy::POLICY_SINCE);
+    assert!(needs_earlier(tisty_core::diary::SINCE, floor(&told)));
 }

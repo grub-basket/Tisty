@@ -103,6 +103,7 @@ pub fn needs_later(needs: &str) -> bool {
         SEALS,
         TURNS,
         tisty_core::diary::SINCE,
+        tisty_core::policy::POLICY_SINCE,
         tisty_core::VERSION,
     ]
     .into_iter()
@@ -120,6 +121,9 @@ fn needs_earlier(needs: &str, floor: &str) -> bool {
 
 /// The oldest release that may read this store: one before the diary hands it to its agents.
 pub(crate) fn floor(told: &tisty_core::State) -> &'static str {
+    if told.policies.told_by_doc_policy {
+        return tisty_core::policy::POLICY_SINCE;
+    }
     match tisty_core::diary::begun(told) {
         true => tisty_core::diary::SINCE,
         false => NEEDS,

@@ -200,6 +200,7 @@ impl Event {
             | Op::ShareCertified { .. }
             | Op::ShareRevoked { .. }
             | Op::DiaryAgents { .. }
+            | Op::DocPolicy { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
             | Op::RelayShow { .. } => None,

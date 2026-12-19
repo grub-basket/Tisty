@@ -1431,6 +1431,43 @@ fn the_diary_s_door_survives_the_cache_whether_built_whole_or_advanced_by_a_writ
 }
 
 #[test]
+fn the_policies_survive_the_cache_whether_built_whole_or_advanced_by_a_write() {
+    let f = loaded();
+    project(&f.store_root, &f.cache_dir).unwrap();
+    let mut cache = Cache::open(&f.cache_dir).unwrap();
+    let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
+    let mut state = State::replay(&store.read_all().unwrap());
+    let after = crate::policy::POLICY_FROM.as_millisecond();
+    for (n, agents) in ["ask", "open", "closed"].into_iter().enumerate() {
+        let word = Event::new(
+            DeviceId("dev_a".into()),
+            jiff::Timestamp::from_millisecond(after + n as i64 * 1_000).unwrap(),
+            Op::DocPolicy(crate::policy::Declared {
+                kind: crate::policy::DIARY.into(),
+                d: crate::policy::Word::from(serde_json::json!({ "agents": agents })),
+            }),
+        );
+        store.append_event(&word).unwrap();
+        state.apply(&word);
+        advance(cache.as_mut(), &state, &[word], &f.store_root, false);
+        let opened = project(&f.store_root, &f.cache_dir).unwrap();
+        assert_eq!(
+            opened.policies, state.policies,
+            "the cache kept old policies"
+        );
+        assert_eq!(opened.diary_open, agents == "open");
+        assert!(opened.policies.told_by_doc_policy);
+
+        cache.as_mut().unwrap().invalidate();
+        let whole = project(&f.store_root, &f.cache_dir).unwrap();
+        assert_eq!(
+            whole.policies, state.policies,
+            "a whole rebuild read them otherwise"
+        );
+    }
+}
+
+#[test]
 fn an_agent_s_note_survives_the_cache_whether_built_whole_or_advanced_by_a_write() {
     let f = loaded();
     let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();

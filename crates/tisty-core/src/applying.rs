@@ -765,12 +765,6 @@ impl State {
         crate::guarded::approved(self, event, d)
     }
 
-    pub(crate) fn diary_let(&mut self, event: &Event, open: bool) {
-        if !self.assistants.contains(&event.device) {
-            self.diary_open = open;
-        }
-    }
-
     pub(crate) fn relay_pass(&mut self, event: &Event, task: TaskId, seen: jiff::Timestamp) {
         if self.assistants.contains(&event.device) {
             return;

@@ -117,6 +117,7 @@ pub const KNOWN_OPS: &[&str] = &[
     "doc.idea.flag",
     "doc.idea.unflag",
     "diary.agents",
+    "doc.policy",
     "relay.pass",
     "relay.show",
     "doc.gist",
@@ -363,6 +364,8 @@ pub enum Op {
     /// The person lets agents into the diary, or shuts them out again.
     #[serde(rename = "diary.agents")]
     DiaryAgents { open: bool },
+    #[serde(rename = "doc.policy")]
+    DocPolicy(crate::policy::Declared),
     /// The person takes a task out of Pick up until an agent writes on it again. `seen` is when
     /// the agent last wrote on it as the row showed, so another computer's clock cannot move it.
     #[serde(rename = "relay.pass")]
@@ -558,6 +561,7 @@ impl Op {
                 | Op::DocProposal { .. }
                 | Op::FolderGuard { .. }
                 | Op::DiaryAgents { .. }
+                | Op::DocPolicy { .. }
                 | Op::RelayPass { .. }
                 | Op::RelayShow { .. }
                 | Op::Signed { .. }
@@ -614,6 +618,7 @@ impl Op {
                 | Op::DocRestore { .. }
                 | Op::DocPurge { .. }
                 | Op::DiaryAgents { .. }
+                | Op::DocPolicy { .. }
                 | Op::RelayPass { .. }
                 | Op::RelayShow { .. }
                 | Op::TaskPaged { .. }
@@ -717,6 +722,7 @@ impl Op {
             | Op::ShareCertified { .. }
             | Op::ShareRevoked { .. }
             | Op::DiaryAgents { .. }
+            | Op::DocPolicy { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
             | Op::RelayShow { .. } => self,
@@ -902,6 +908,7 @@ impl Op {
             | Op::ShareCertified { .. }
             | Op::ShareRevoked { .. }
             | Op::DiaryAgents { .. }
+            | Op::DocPolicy { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
             | Op::RelayShow { .. } => None,

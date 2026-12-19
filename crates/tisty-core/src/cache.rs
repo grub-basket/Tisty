@@ -11,7 +11,7 @@ use crate::{
 
 /// Tied to the event schema: an older build then misses the cache and meets the version guard.
 /// Moved on when a cache already written may hold rows the log never had, so it is built again.
-const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 49;
+const SCHEMA: i64 = crate::event::SCHEMA_VERSION as i64 + 50;
 
 pub struct Cache {
     db: Connection,
@@ -336,6 +336,7 @@ impl Cache {
             .unwrap_or_default();
         // Read back whole or not at all: a guard lost here would let the next write loosen its folder.
         state.guards = serde_json::from_str(&self.meta("guards")?).ok()?;
+        state.policies = serde_json::from_str(&self.meta("policies")?).ok()?;
         state.came = self
             .meta("came")
             .and_then(|said| serde_json::from_str(&said).ok())
@@ -529,7 +530,7 @@ impl Cache {
                 }
             }
             tx.execute(
-                "INSERT OR REPLACE INTO meta VALUES ('schema', ?), ('fingerprint', ?), ('signed', ?), ('signed_before', ?), ('devices', ?), ('keys', ?), ('dropped', ?), ('retired', ?), ('shed', ?), ('agents', ?), ('assistants', ?), ('forebears', ?), ('hosts', ?), ('named', ?), ('runs', ?), ('heard', ?), ('sealed_at', ?), ('sealed', ?), ('persons', ?), ('sharing', ?), ('sharing_stopped', ?), ('sharing_editors', ?), ('diary_open', ?), ('relay_passed', ?), ('came', ?), ('trash', ?), ('unhung', ?), ('drafts', ?), ('guards', ?)",
+                "INSERT OR REPLACE INTO meta VALUES ('schema', ?), ('fingerprint', ?), ('signed', ?), ('signed_before', ?), ('devices', ?), ('keys', ?), ('dropped', ?), ('retired', ?), ('shed', ?), ('agents', ?), ('assistants', ?), ('forebears', ?), ('hosts', ?), ('named', ?), ('runs', ?), ('heard', ?), ('sealed_at', ?), ('sealed', ?), ('persons', ?), ('sharing', ?), ('sharing_stopped', ?), ('sharing_editors', ?), ('diary_open', ?), ('relay_passed', ?), ('came', ?), ('trash', ?), ('unhung', ?), ('drafts', ?), ('guards', ?), ('policies', ?)",
                 rusqlite::params![
                     SCHEMA.to_string(),
                     fingerprint,
@@ -560,6 +561,7 @@ impl Cache {
                     serde_json::to_string(&state.unhung).unwrap_or_default(),
                     serde_json::to_string(&state.drafts).unwrap_or_default(),
                     serde_json::to_string(&state.guards).unwrap_or_default(),
+                    serde_json::to_string(&state.policies).unwrap_or_default(),
                 ],
             )?;
             match last {
@@ -1096,6 +1098,7 @@ fn reached(
                 | crate::Op::CloudSealed { .. }
                 | crate::Op::DeviceRemove { .. }
                 | crate::Op::DiaryAgents { .. }
+                | crate::Op::DocPolicy { .. }
                 | crate::Op::AttachKept { .. }
                 | crate::Op::AttachLetGo { .. }
                 | crate::Op::AttachRetire { .. }

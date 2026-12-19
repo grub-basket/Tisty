@@ -79,6 +79,7 @@ pub mod pen;
 pub mod person;
 pub(crate) mod places;
 pub mod platform;
+pub mod policy;
 pub mod processes;
 pub(crate) mod record_link;
 pub mod refs;
