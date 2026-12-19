@@ -48,6 +48,7 @@ pub mod i18n;
 pub(crate) mod ics;
 pub(crate) mod joining;
 pub mod keepers;
+pub mod kinds;
 pub mod lately;
 pub(crate) mod layered;
 pub mod lcs;

@@ -48,49 +48,48 @@ pub struct Rules {
 }
 
 impl Place {
-    /// What can be made inside: only a folder makes anything, and AGENTS makes only its rules.
+    fn declared(self) -> Option<&'static crate::kinds::Declaration> {
+        match self {
+            Place::Ideas => Some(&crate::kinds::IDEAS),
+            Place::Diary => Some(&crate::kinds::DIARY),
+            Place::Plain | Place::Agents => None,
+        }
+    }
+
+    // The diary and Ideas take their rules from their declaration; AGENTS keeps its own.
+    fn ruled(
+        self,
+        rule: &'static str,
+        allowed: impl Fn(&crate::kinds::Place) -> bool,
+    ) -> Result<(), Ruled> {
+        match self.declared() {
+            Some(kind) if !allowed(&kind.place) => Err(Ruled(kind.refused(rule))),
+            _ => Ok(()),
+        }
+    }
+
     pub fn makes(self, what: Making) -> Result<(), Ruled> {
         match (self, what) {
-            (Place::Plain, _) | (Place::Agents, Making::Doc) => Ok(()),
+            (Place::Agents, Making::Doc) => Ok(()),
             (Place::Agents, _) => Err(Ruled("agentsHoldOnlyRules")),
-            (Place::Ideas, _) => Err(Ruled("ideasHoldOnlyIdeas")),
-            (Place::Diary, _) => Err(Ruled("diaryHoldsOnlyDays")),
+            _ => self.ruled("makes", |place| place.makes),
         }
     }
 
-    /// Whether a document of this place takes a page hung from elsewhere.
     pub fn takes_pages(self) -> Result<(), Ruled> {
-        match self {
-            Place::Ideas => Err(Ruled("ideasHoldNoPages")),
-            Place::Diary => Err(Ruled("diaryHoldsOnlyDays")),
-            Place::Plain | Place::Agents => Ok(()),
-        }
+        self.ruled("takes_pages", |place| place.takes_pages)
     }
 
-    /// Whether a document of this place leaves where it stands: into a folder, or as somebody's page.
     pub fn moves(self) -> Result<(), Ruled> {
-        match self {
-            Place::Ideas => Err(Ruled("ideasStayPut")),
-            Place::Diary => Err(Ruled("diaryStaysPut")),
-            Place::Plain | Place::Agents => Ok(()),
-        }
+        self.ruled("moves", |place| place.moves)
     }
 
-    /// Whether a document of this place is copied: there is one Ideas sheet, and a copied diary would be a second one.
     pub fn copies(self) -> Result<(), Ruled> {
-        match self {
-            Place::Ideas => Err(Ruled("ideasAreOne")),
-            Place::Diary => Err(Ruled("diaryIsOne")),
-            Place::Plain | Place::Agents => Ok(()),
-        }
+        self.ruled("copies", |place| place.copies)
     }
 
-    /// Whether a document of this place is archived or deleted: without Ideas, Tisty would start an empty sheet and leave every idea behind.
     pub fn goes(self) -> Result<(), Ruled> {
-        match self {
-            Place::Ideas => Err(Ruled("ideasStay")),
-            Place::Plain | Place::Diary | Place::Agents => Ok(()),
-        }
+        self.ruled("goes", |place| place.goes)
     }
 
     pub fn rules(self) -> Rules {
