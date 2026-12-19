@@ -10,7 +10,7 @@ If you sync nothing, syncing opens no connection at all. The few other requests 
 
 Tisty offers you two ways:
 
-- **Google Drive, OneDrive, iCloud and Dropbox**: whichever it finds installed, with the folder already worked out.
+- **Google Drive, OneDrive, iCloud and Dropbox**, and on Windows also **Proton Drive, Tresorit and Filen**: whichever it finds installed, with the folder already worked out. Tresorit and Filen are found by the drive letter their own program mounts, so that drive has to be connected.
 - **any other folder** both computers reach: a NAS, Syncthing, an external disk you plug in on Fridays.
 
 > [!IMPORTANT]

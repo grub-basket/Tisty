@@ -6,6 +6,9 @@ pub mod cloud {
     pub const ONEDRIVE: &str = "onedrive";
     pub const ICLOUD: &str = "icloud";
     pub const DROPBOX: &str = "dropbox";
+    pub const PROTON: &str = "proton";
+    pub const TRESORIT: &str = "tresorit";
+    pub const FILEN: &str = "filen";
 }
 
 use cloud::{DRIVE, DROPBOX, ICLOUD, ONEDRIVE};

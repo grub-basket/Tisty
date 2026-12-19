@@ -1,9 +1,14 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
+
+use winreg::RegKey;
+use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
 
 use super::System;
 use crate::CloudFolders;
-use crate::contracts::clouds::cloud::{DRIVE, DROPBOX, ICLOUD, ONEDRIVE};
+use crate::contracts::clouds::cloud::{DRIVE, DROPBOX, FILEN, ICLOUD, ONEDRIVE, PROTON, TRESORIT};
 use crate::contracts::clouds::{here, mine, told_by};
+
+const SYNC_ROOTS: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
 
 impl CloudFolders for System {
     fn ordered(&self) -> Vec<(&'static str, &'static str)> {
@@ -12,6 +17,9 @@ impl CloudFolders for System {
             (ONEDRIVE, "OneDrive"),
             (DROPBOX, "Dropbox"),
             (ICLOUD, "iCloud Drive"),
+            (PROTON, "Proton Drive"),
+            (TRESORIT, "Tresorit"),
+            (FILEN, "Filen"),
         ]
     }
 
@@ -29,6 +37,13 @@ impl CloudFolders for System {
                 .map(|at| PathBuf::from(at).join("Dropbox").join("info.json"))
                 .find_map(|at| told_by(&at)),
             ICLOUD => here(home.join("iCloudDrive")),
+            PROTON => shallowest(synced_roots("ProtonDrive!")),
+            TRESORIT => {
+                lettered(|server, _| server.to_ascii_lowercase().ends_with(".drive.tresorit.com"))
+            }
+            FILEN => lettered(|server, share| {
+                server.eq_ignore_ascii_case("Filen") && share.eq_ignore_ascii_case("Filen")
+            }),
             _ => None,
         }
     }
@@ -45,6 +60,61 @@ fn my_drive() -> Option<PathBuf> {
         return None;
     }
     (b'C'..=b'Z').find_map(|letter| mine(&PathBuf::from(format!("{}:\\", letter as char))))
+}
+
+fn synced_roots(starting: &str) -> Vec<PathBuf> {
+    let Ok(all) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(SYNC_ROOTS, KEY_READ)
+    else {
+        return Vec::new();
+    };
+    all.enum_keys()
+        .filter_map(Result::ok)
+        .filter(|named| named.starts_with(starting))
+        .filter_map(|named| {
+            all.open_subkey_with_flags(format!(r"{named}\UserSyncRoots"), KEY_READ)
+                .ok()
+        })
+        .flat_map(|users| {
+            users
+                .enum_values()
+                .filter_map(Result::ok)
+                .map(|(_, value)| value.to_string())
+                .collect::<Vec<_>>()
+        })
+        .map(PathBuf::from)
+        .filter(|at| at.is_dir())
+        .collect()
+}
+
+// Other computers' backups sit deeper than the folder every machine shares.
+pub(crate) fn shallowest(roots: Vec<PathBuf>) -> Option<PathBuf> {
+    roots.into_iter().min_by_key(|at| at.components().count())
+}
+
+// A cloud that mounts a drive letter is told by the share the letter stands for.
+fn lettered(is: impl Fn(&str, &str) -> bool) -> Option<PathBuf> {
+    (b'D'..=b'Z')
+        .map(|letter| PathBuf::from(format!("{}:\\", letter as char)))
+        .filter(|root| root.exists())
+        .find(|root| {
+            std::fs::canonicalize(root)
+                .ok()
+                .and_then(|behind| shared_as(&behind))
+                .is_some_and(|(server, share)| is(&server, &share))
+        })
+}
+
+pub(crate) fn shared_as(at: &Path) -> Option<(String, String)> {
+    match at.components().next()? {
+        Component::Prefix(prefix) => match prefix.kind() {
+            Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => Some((
+                server.to_string_lossy().into_owned(),
+                share.to_string_lossy().into_owned(),
+            )),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 #[cfg(test)]

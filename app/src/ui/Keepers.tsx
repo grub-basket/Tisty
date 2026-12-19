@@ -33,6 +33,7 @@ const HUE: Record<string, string> = {
   onedrive: "bg-[#0f6cbd]",
   icloud: "bg-[#5b8def]",
   dropbox: "bg-[#0061ff]",
+  proton: "bg-[#6d4aff]",
 };
 
 const row =
