@@ -52,6 +52,12 @@ pub fn update(installed: &Installed, incoming: &Admission) -> Result<Update, Ref
         declared: manifest.permissions.iter().map(Grant::of).collect(),
         granted: kept,
         guides: incoming.guides().clone(),
+        linked: installed
+            .linked
+            .iter()
+            .filter(|one| manifest.linked.contains(one))
+            .cloned()
+            .collect(),
     };
     if asks.is_empty() {
         Ok(Update::Ready(record))

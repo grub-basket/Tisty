@@ -33,6 +33,7 @@ fn record(id: &str, provenance: Provenance, files: &[(&str, &str)]) -> Installed
             .iter()
             .map(|(file, text)| ((*file).to_owned(), sha256(text.as_bytes())))
             .collect(),
+        linked: Vec::new(),
     }
 }
 

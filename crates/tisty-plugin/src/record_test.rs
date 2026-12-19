@@ -23,6 +23,7 @@ fn record(id: &str, api: &str, provenance: Provenance) -> Installed {
         ],
         granted: vec![grant("docs.read", false, Reach::Folder("A".to_owned()))],
         guides: BTreeMap::new(),
+        linked: Vec::new(),
     }
 }
 
@@ -177,4 +178,55 @@ fn the_diary_reach_serializes_in_lowercase_and_reads_back() {
     let one = grant("docs.read", true, Reach::Diary);
     let back: Grant = serde_json::from_str(&serde_json::to_string(&one).unwrap()).unwrap();
     assert_eq!(back, one);
+}
+
+fn texts(all: &[&str]) -> Vec<String> {
+    all.iter().map(|one| (*one).to_owned()).collect()
+}
+
+#[test]
+fn approving_linked_patterns_adds_the_named_ones_once_and_sorted() {
+    let mut one = record("kanban-board", "1.0.0", Provenance::Reviewed);
+    let named = texts(&["b/**", "a/**", "c/**"]);
+
+    one.approve_linked(&named, &texts(&["c/**", "a/**"]))
+        .unwrap();
+    one.approve_linked(&named, &texts(&["a/**", "b/**", "b/**"]))
+        .unwrap();
+
+    assert_eq!(one.linked, texts(&["a/**", "b/**", "c/**"]));
+}
+
+#[test]
+fn approving_a_linked_pattern_the_manifest_does_not_name_is_refused_and_changes_nothing() {
+    let mut one = record("kanban-board", "1.0.0", Provenance::Reviewed);
+    let named = texts(&["a/**", "b/**"]);
+    one.approve_linked(&named, &texts(&["a/**"])).unwrap();
+
+    let refused = one.approve_linked(&named, &texts(&["b/**", "z/**"]));
+
+    assert_eq!(refused, Err(Refusal::NotOffered("z/**".to_owned())));
+    assert_eq!(one.linked, texts(&["a/**"]));
+}
+
+#[test]
+fn a_record_saved_before_linked_existed_reads_with_none_approved() {
+    let was = record("kanban-board", "1.0.0", Provenance::Listed);
+    let mut value = serde_json::to_value(&was).unwrap();
+    value.as_object_mut().unwrap().remove("linked");
+
+    let read: Installed = serde_json::from_value(value).unwrap();
+
+    assert!(read.linked.is_empty());
+}
+
+#[test]
+fn a_record_with_no_linked_approved_is_saved_without_the_key() {
+    let mut one = record("kanban-board", "1.0.0", Provenance::Listed);
+    assert!(!serde_json::to_string(&one).unwrap().contains("linked"));
+
+    one.approve_linked(&texts(&["a/**"]), &texts(&["a/**"]))
+        .unwrap();
+
+    assert!(serde_json::to_string(&one).unwrap().contains("linked"));
 }

@@ -16,9 +16,14 @@ fn share() -> ShareKey {
     ShareKey::from_bytes(&[2; 32])
 }
 
-fn contents(id: &str, version: &str, permissions: &str) -> BTreeMap<String, Vec<u8>> {
+fn contents_with(
+    id: &str,
+    version: &str,
+    permissions: &str,
+    extra: &str,
+) -> BTreeMap<String, Vec<u8>> {
     let manifest = format!(
-        r#"{{"id":"{id}","name":"Kanban","version":"{version}","api":"1.0.0","permissions":[{permissions}]}}"#
+        r#"{{"id":"{id}","name":"Kanban","version":"{version}","api":"1.0.0","permissions":[{permissions}]{extra}}}"#
     );
     let mut all = BTreeMap::new();
     all.insert("manifest.json".to_owned(), manifest.into_bytes());
@@ -34,10 +39,20 @@ enum Seal {
 }
 
 fn admitted(id: &str, version: &str, permissions: &[&str], seal: Seal) -> Admission {
+    admitted_with(id, version, permissions, seal, "")
+}
+
+fn admitted_with(
+    id: &str,
+    version: &str,
+    permissions: &[&str],
+    seal: Seal,
+    extra: &str,
+) -> Admission {
     let permissions = permissions.join(",");
-    let bare = Package::from_contents(contents(id, version, &permissions)).unwrap();
+    let bare = Package::from_contents(contents_with(id, version, &permissions, extra)).unwrap();
     let parsed = manifest::read(bare.manifest()).unwrap();
-    let mut all = contents(id, version, &permissions);
+    let mut all = contents_with(id, version, &permissions, extra);
     let at = Timestamp::from_second(1_000).unwrap();
     match seal {
         Seal::None => {}
@@ -387,4 +402,68 @@ fn one_more_network_host_pauses_a_plugin_reviewed_to_change_tisty() {
     let paused = paused(update(&was, &changing_tisty("1.1.0", &[more])));
 
     assert_eq!(ids(&paused.asks), ["network"]);
+}
+
+const SKILLS: &str = "{home}/.claude/skills/**";
+const AGENTS: &str = "{env:CODEX_HOME}/skills/**";
+const PROMPTS: &str = "{env:CODEX_HOME}/prompts/**";
+
+fn linking(version: &str, named: &[&str]) -> Admission {
+    let list = named
+        .iter()
+        .map(|one| format!("\"{one}\""))
+        .collect::<Vec<_>>()
+        .join(",");
+    admitted_with(
+        "kanban-board",
+        version,
+        &[&perm("linked.read", true)],
+        Seal::ReviewedToChangeTisty,
+        &format!(r#","linked":[{list}]"#),
+    )
+}
+
+fn approved(named: &[&str], approve: &[&str]) -> Installed {
+    let mut record = installed(&linking("1.0.0", named), Path::All);
+    let named: Vec<String> = named.iter().map(|one| (*one).to_owned()).collect();
+    let approve: Vec<String> = approve.iter().map(|one| (*one).to_owned()).collect();
+    record.approve_linked(&named, &approve).unwrap();
+    record
+}
+
+#[test]
+fn an_update_keeps_the_approved_linked_patterns_the_new_manifest_still_names() {
+    let was = approved(&[SKILLS, AGENTS], &[SKILLS, AGENTS]);
+
+    let record = ready(update(&was, &linking("1.1.0", &[SKILLS, AGENTS])));
+
+    assert_eq!(record.linked, was.linked);
+    assert_eq!(record.linked.len(), 2);
+}
+
+#[test]
+fn an_update_drops_the_approved_linked_patterns_the_new_manifest_no_longer_names() {
+    let was = approved(&[SKILLS, AGENTS], &[SKILLS, AGENTS]);
+
+    let record = ready(update(&was, &linking("1.1.0", &[AGENTS])));
+
+    assert_eq!(record.linked, [AGENTS]);
+}
+
+#[test]
+fn an_update_does_not_approve_a_linked_pattern_it_newly_adds() {
+    let was = approved(&[SKILLS], &[SKILLS]);
+
+    let record = ready(update(&was, &linking("1.1.0", &[SKILLS, PROMPTS])));
+
+    assert_eq!(record.linked, [SKILLS]);
+}
+
+#[test]
+fn an_update_of_a_plugin_with_nothing_approved_approves_nothing() {
+    let was = approved(&[SKILLS], &[]);
+
+    let record = ready(update(&was, &linking("1.1.0", &[SKILLS, PROMPTS])));
+
+    assert!(record.linked.is_empty());
 }

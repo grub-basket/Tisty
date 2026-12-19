@@ -41,6 +41,7 @@ fn record_for(id: &str, files: &BTreeMap<String, Vec<u8>>) -> Installed {
         declared: vec![grant("ui.views")],
         granted: vec![grant("ui.views")],
         guides: BTreeMap::new(),
+        linked: Vec::new(),
     }
 }
 

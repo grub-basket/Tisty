@@ -104,6 +104,7 @@ fn holding(granted: Vec<Grant>) -> Installed {
         declared: granted.clone(),
         granted,
         guides: BTreeMap::new(),
+        linked: Vec::new(),
     }
 }
 

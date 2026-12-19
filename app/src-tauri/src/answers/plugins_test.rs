@@ -111,6 +111,7 @@ fn record(id: &str, api: &str, provenance: Provenance) -> Installed {
         declared: Vec::new(),
         granted: Vec::new(),
         guides: BTreeMap::new(),
+        linked: Vec::new(),
     }
 }
 

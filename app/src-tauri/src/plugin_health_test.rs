@@ -24,6 +24,7 @@ fn record(id: &str) -> Installed {
         declared: vec![grant.clone()],
         granted: vec![grant],
         guides: BTreeMap::new(),
+        linked: Vec::new(),
     }
 }
 

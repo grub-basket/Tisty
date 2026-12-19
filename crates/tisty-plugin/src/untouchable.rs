@@ -14,6 +14,10 @@ pub enum Approved {
     Privacy,
     AgentsConnection,
     NetworkApproved,
+    LinkedTargets,
+    LinkedWrite,
+    ProcessYes,
+    FolderGuard,
 }
 
 pub const APPROVED: &[Approved] = &[
@@ -25,6 +29,10 @@ pub const APPROVED: &[Approved] = &[
     Approved::Privacy,
     Approved::AgentsConnection,
     Approved::NetworkApproved,
+    Approved::LinkedTargets,
+    Approved::LinkedWrite,
+    Approved::ProcessYes,
+    Approved::FolderGuard,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

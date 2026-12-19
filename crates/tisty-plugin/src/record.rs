@@ -55,6 +55,9 @@ pub struct Installed {
     pub granted: Vec<Grant>,
     #[serde(default)]
     pub guides: BTreeMap<String, String>,
+    /// The files outside Tisty the person approved on this computer, each among those the manifest names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub linked: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,6 +108,20 @@ impl Installed {
 
     pub fn within_ceiling(&self, grant: &Grant) -> bool {
         rule_of(&grant.id).is_some_and(|rule| self.provenance.allows(rule))
+    }
+
+    // Approved one by one when first needed, never at install, and only among what the manifest names.
+    pub fn approve_linked(&mut self, named: &[String], asked: &[String]) -> Result<(), Refusal> {
+        if let Some(one) = asked.iter().find(|one| !named.contains(one)) {
+            return Err(Refusal::NotOffered(one.clone()));
+        }
+        for one in asked {
+            if !self.linked.contains(one) {
+                self.linked.push(one.clone());
+            }
+        }
+        self.linked.sort();
+        Ok(())
     }
 }
 

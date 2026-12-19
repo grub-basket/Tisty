@@ -42,6 +42,7 @@ fn record(id: &str, provenance: Provenance, granted: &[&str]) -> Installed {
         declared: granted.iter().map(|one| grant(one)).collect(),
         granted: granted.iter().map(|one| grant(one)).collect(),
         guides: BTreeMap::new(),
+        linked: Vec::new(),
     }
 }
 
@@ -75,15 +76,19 @@ fn approved_lists_every_surface_exactly_once() {
         | Approved::About
         | Approved::Privacy
         | Approved::AgentsConnection
-        | Approved::NetworkApproved => 1,
+        | Approved::NetworkApproved
+        | Approved::LinkedTargets
+        | Approved::LinkedWrite
+        | Approved::ProcessYes
+        | Approved::FolderGuard => 1,
     };
     let mut seen = APPROVED.to_vec();
     seen.sort();
     seen.dedup();
 
     assert_eq!(seen.len(), APPROVED.len());
-    assert_eq!(APPROVED.iter().map(|one| covered(*one)).sum::<usize>(), 8);
-    assert_eq!(APPROVED.len(), 8);
+    assert_eq!(APPROVED.iter().map(|one| covered(*one)).sum::<usize>(), 12);
+    assert_eq!(APPROVED.len(), 12);
 }
 
 #[test]
@@ -188,4 +193,24 @@ fn a_plugin_on_an_api_major_tisty_no_longer_serves_changes_nothing() {
 
     assert!(!may_change(&installed, SERVED, Part::Editor));
     assert!(!may_change(&installed, SERVED, Part::Tisty));
+}
+
+#[test]
+fn the_linked_dialogs_are_approved_surfaces_no_seal_or_grant_changes() {
+    let all = everything();
+    for one in [
+        Approved::LinkedTargets,
+        Approved::LinkedWrite,
+        Approved::ProcessYes,
+        Approved::FolderGuard,
+    ] {
+        assert!(APPROVED.contains(&one), "{one:?}");
+        for provenance in PROVENANCES {
+            let installed = record("agentes", provenance, &all);
+            assert!(
+                !may_change(&installed, SERVED, Part::Approved(one)),
+                "{one:?} changeable at {provenance:?}"
+            );
+        }
+    }
 }

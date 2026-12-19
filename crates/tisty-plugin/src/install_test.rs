@@ -237,3 +237,17 @@ fn an_official_plugin_reviewed_to_change_tisty_installs_critical_permissions_wit
 
     assert_eq!(ids(&record.granted), ["sync.linked"]);
 }
+
+#[test]
+fn a_fresh_install_approves_no_linked_files() {
+    let a = perm("store.own", true);
+    let admission = loose(&[&a]);
+
+    let all = choose(&admission, Path::All, false, &[]).unwrap().unwrap();
+    let required = choose(&admission, Path::RequiredOnly, false, &[])
+        .unwrap()
+        .unwrap();
+
+    assert!(all.linked.is_empty());
+    assert!(required.linked.is_empty());
+}

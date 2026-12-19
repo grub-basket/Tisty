@@ -59,6 +59,7 @@ pub fn choose(
         declared: manifest.permissions.iter().map(Grant::of).collect(),
         granted,
         guides: admission.guides().clone(),
+        linked: Vec::new(),
     }))
 }
 
