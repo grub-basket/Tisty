@@ -88,6 +88,7 @@ RUST_ISOLATED_CRATES = (
     "crates/tisty-flags/",
     "crates/tisty-locales/",
     "crates/tisty-plugin/",
+    "crates/tisty-sign-plugin/",
 )
 
 PACE_CRATES = ("crates/tisty-gauge/",)
@@ -364,8 +365,16 @@ def _classify_path(path: str, scope: dict[str, bool]) -> bool:
         "app/scripts/layers-apart.test.mjs",
         "app/scripts/plugins-apart.mjs",
         "app/scripts/plugins-apart.test.mjs",
+        "app/scripts/plugin-deps.mjs",
+        "app/scripts/plugin-deps.test.mjs",
+        "app/scripts/plugins-rebuilt.mjs",
+        "app/scripts/plugins-rebuilt.test.mjs",
     ) or path.startswith("plugins/"):
         _mark(scope, "window")
+        # The Rust tests read what a plugin ships (manifest, guides, built package, review); its code and build stay the window's.
+        shipped = path.split("/")
+        if shipped[0] == "plugins" and len(shipped) >= 3 and shipped[2] not in ("src", "build.mjs", "package.json", "package-lock.json", "tsconfig.json"):
+            _mark(scope, "rust", "rust_os")
         return True
 
     if path.startswith(

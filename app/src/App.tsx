@@ -12,6 +12,7 @@ import { destinations } from "./folders";
 import { cameFrom } from "./guide/help";
 import { fill, t } from "./locales";
 import { AGENTS_PLUGIN, BRAINSTY_PLUGIN } from "./officialPlugins";
+import { drawsTheBrain, useHosted } from "./plugins/host";
 import type { Found } from "./plugins/opening";
 import PluginHost from "./plugins/PluginHost";
 import { saidPlainly } from "./refusal";
@@ -54,6 +55,8 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
   const { data, error } = held;
   const shown = data ? deskOf(held, data) : null;
   const acting = useDeskActsHeld(held, shown);
+  // While the brain plugin draws its own view, the built-in one steps aside: one Brain, not two.
+  const brainPlugged = drawsTheBrain(useHosted().plugins);
   if (!data || !shown) {
     return (
       <div className="grid h-full font-sans" style={{ gridTemplateColumns: "1fr" }}>
@@ -246,7 +249,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
             onPage={(doc, pageOf) => hangIt(doc, pageOf)}
             onDiary={toDiary}
             onIdeas={toIdeas}
-            onBrainsty={BRAINSTY_PLUGIN ? openNetwork : undefined}
+            onBrainsty={BRAINSTY_PLUGIN && !brainPlugged ? openNetwork : undefined}
             onDiaryMenu={diaryMenu}
             onIdeasMenu={ideasMenu}
             onAgentsMenu={agentsMenu}

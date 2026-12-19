@@ -430,6 +430,14 @@ jobs:
         run: node --test scripts/plugins-apart.test.mjs
       - name: The official plugins reach the core through app/src/api/, and the core opens them only at their entries
         run: node scripts/plugins-apart.mjs
+      - name: The check on what each plugin takes does what its tests say
+        run: node --test scripts/plugin-deps.test.mjs
+      - name: Each plugin takes only the packages its package.json names, under licences that fit the AGPL and with no install scripts
+        run: node scripts/plugin-deps.mjs
+      - name: The check on which plugins are rebuilt does what its tests say
+        run: node --test scripts/plugins-rebuilt.test.mjs
+      - name: Each plugin's code type-checks and its package is what that code builds, byte for byte
+        run: node scripts/plugins-rebuilt.mjs
       - name: The Agents parity harness does what its tests say
         run: node --test scripts/agents-parity.test.mjs
       - name: The Agents parity list names every agents suite in the window

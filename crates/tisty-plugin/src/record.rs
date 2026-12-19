@@ -12,6 +12,8 @@ use crate::{RESERVED_IDS, Refusal, api};
 // so a package never brings its own approval.
 pub const PACKAGES: &str = "addons";
 pub const RECORDS: &str = "addon-records";
+// One empty file per official the person removed, so the installer never brings it back.
+pub const REMOVED: &str = "addon-removed";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

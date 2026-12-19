@@ -6041,6 +6041,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tisty-sign-plugin"
+version = "0.1.0"
+dependencies = [
+ "jiff 1.1.0",
+ "serde_json",
+ "tisty-core",
+ "tisty-plugin",
+ "tisty-share-proto",
+ "tisty-sharing",
+]
+
+[[package]]
 name = "tisty-sync"
 version = "0.1.0"
 dependencies = [

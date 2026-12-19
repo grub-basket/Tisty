@@ -1,0 +1,19 @@
+{
+  "id": "cerebro",
+  "name": "Brain viewer",
+  "version": "0.2.0",
+  "api": "1.0.0",
+  "description": "The brain view: a graph of your tasks and documents, drawn from the links between them.",
+  "permissions": [
+    { "id": "links.read", "required": true },
+    { "id": "tasks.read", "required": true },
+    { "id": "docs.read", "required": true },
+    { "id": "docs.locked", "required": false },
+    { "id": "events.hear", "required": true, "on": "links" },
+    { "id": "ui.views", "required": true },
+    { "id": "mcp.guide", "required": true }
+  ],
+  "contributes": {
+    "views": [{ "id": "brain", "title": "Brain", "icon": "map", "entry": "index.html" }]
+  }
+}

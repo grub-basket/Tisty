@@ -134,6 +134,10 @@ pub fn plugins_open(
         return Vec::new();
     };
     let cache = held(&session).paths.cache().to_path_buf();
+    // What the person sees of a refused copy is its absence: their own plugins open the same.
+    if let Ok(resources) = app.path().resource_dir() {
+        let _ = crate::plugin_bundled::settle_officials(&resources, &cache);
+    }
     let all = listed(&cache);
     approved.keep(all.iter().map(|(record, _)| record.clone()));
     live.keep(

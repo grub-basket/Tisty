@@ -9,6 +9,7 @@ import { useRounds } from "../freshness";
 import { cameFrom as helpFrom } from "../guide/help";
 import { fill } from "../locales";
 import { BRAINSTY_PLUGIN } from "../officialPlugins";
+import { brainViewOf, useHosted } from "../plugins/host";
 import PluginStage from "../plugins/PluginStage";
 import { saidPlainly } from "../refusal";
 import { afterMove } from "../relocation";
@@ -90,6 +91,8 @@ export default function Stage() {
   } = desk;
   const tagNames = useMemo(() => data.tags.map((one) => one.tag), [data.tags]);
   const pinned = usePinned(papers);
+  // A tip or a kept place that asks for the brain lands on the plugin's view while it draws one.
+  const brainView = brainViewOf(useHosted().plugins);
   const rounds = useRounds(carried);
   const agentsFolders = useMemo(() => agentsTree(papers.folders), [papers.folders]);
   const groups = useMemo(
@@ -136,6 +139,12 @@ export default function Stage() {
       article={chosen.article}
       heading={chosen.heading}
       from={chosen.from}
+    />
+  ) : chosen.named === "brainsty" && brainView ? (
+    <PluginStage
+      plugin={brainView.plugin.id}
+      view={brainView.item.id}
+      onGone={() => setChosen({ named: "tasks" })}
     />
   ) : chosen.named === "brainsty" && BRAINSTY_PLUGIN ? (
     <BrainstyView

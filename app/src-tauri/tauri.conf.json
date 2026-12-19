@@ -110,9 +110,11 @@
     "externalBin": [
       "binaries/tisty"
     ],
-    "resources": [
-      "resources/guide/**/*",
-      "resources/brain/*"
-    ]
+    "resources": {
+      "resources/guide": "resources/guide",
+      "resources/brain": "resources/brain",
+      "../../plugins/cerebro/package": "plugins/cerebro",
+      "../../plugins/cerebro/review.json": "plugins/cerebro/review.json"
+    }
   }
 }

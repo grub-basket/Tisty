@@ -58,6 +58,14 @@ export const blocksOf = (plugins: readonly OpenPlugin[]): Shown<PluginBlock>[] =
 export const viewsOf = (plugins: readonly OpenPlugin[]): Shown<PluginView>[] =>
   plugins.flatMap((plugin) => offered(plugin).views.map((item) => ({ plugin, item })));
 
+export const BRAIN_PLUGIN = "cerebro";
+
+export const brainViewOf = (plugins: readonly OpenPlugin[]): Shown<PluginView> | undefined =>
+  viewsOf(plugins).find((one) => one.plugin.id === BRAIN_PLUGIN);
+
+export const drawsTheBrain = (plugins: readonly OpenPlugin[]): boolean =>
+  brainViewOf(plugins) !== undefined;
+
 export const viewOf = (
   plugins: readonly OpenPlugin[],
   plugin: string | undefined,

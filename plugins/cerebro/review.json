@@ -1,0 +1,12 @@
+{
+  "level": "reviewed",
+  "signed": {
+    "certificate": {
+      "root": "n0lDnp2wlbxBEe0l01eV2DG8VaBH9LHX9q7jd3u0EiA",
+      "share": "xoImN8fTEOxXYnvgC6JZ0lN0n0qvZERwz_vlOjX3MkI",
+      "since": "2026-01-01T00:00:00Z",
+      "sig": "PKC6lvRtJk6DtNRiQ7etDVdgCVhqHtGCEfGztJQLeSOHgVM2UAy0Lgd0DvsPOO5FVgAEGywGHajTkuK2l_b_Dw"
+    },
+    "sig": "aDN1yKldhRZ4JumzYFkC72KaZZUhp6MbSYaOjo_54fAb154i9zkiCLulVxLxu91ks6PCTmlaiI_eO0ORHjplDg"
+  }
+}

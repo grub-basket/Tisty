@@ -219,6 +219,42 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(scope["window"])
         self.assertFalse(scope["rust"])
 
+    def test_what_a_plugin_ships_runs_rust_too(self) -> None:
+        for path in (
+            "plugins/cerebro/manifest.json",
+            "plugins/cerebro/guide.md",
+            "plugins/cerebro/package/view.js",
+            "plugins/cerebro/review.json",
+        ):
+            scope, unclassified = ci_scope.classify([path], "pull_request")
+            self.assertEqual(unclassified, [], path)
+            self.assertTrue(scope["window"], path)
+            self.assertTrue(scope["rust"], path)
+            self.assertTrue(scope["rust_os"], path)
+
+    def test_a_plugin_s_code_and_build_run_the_window_without_rust(self) -> None:
+        scope, unclassified = ci_scope.classify(
+            [
+                "plugins/cerebro/src/main.ts",
+                "plugins/cerebro/build.mjs",
+                "plugins/cerebro/package.json",
+                "plugins/cerebro/package-lock.json",
+                "plugins/cerebro/tsconfig.json",
+                "app/scripts/plugin-deps.mjs",
+                "app/scripts/plugin-deps.test.mjs",
+            ],
+            "pull_request",
+        )
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["window"])
+        self.assertFalse(scope["rust"])
+
+    def test_a_file_loose_in_plugins_runs_the_window_without_rust(self) -> None:
+        scope, unclassified = ci_scope.classify(["plugins/biome.json"], "pull_request")
+        self.assertEqual(unclassified, [])
+        self.assertTrue(scope["window"])
+        self.assertFalse(scope["rust"])
+
     def test_the_public_api_types_run_the_window_without_rust(self) -> None:
         scope, unclassified = ci_scope.classify(["packages/tisty-api/src/index.ts"], "pull_request")
         self.assertEqual(unclassified, [])

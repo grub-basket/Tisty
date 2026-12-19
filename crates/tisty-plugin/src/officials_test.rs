@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use tisty_share_proto::identity::{Root, ShareKey};
 
+use crate::archive::LIMITS;
 use crate::manifest::{self, Manifest};
 use crate::package::{LISTING, Package, REVIEW};
 use crate::permission::Class;
@@ -39,7 +41,34 @@ fn file(id: &str, name: &str) -> Vec<u8> {
     std::fs::read(&path).unwrap_or_else(|why| panic!("{path}: {why}"))
 }
 
+fn plugin_dir(id: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../plugins/{id}"))
+}
+
+fn walk(root: &Path, at: &Path, into: &mut BTreeMap<String, Vec<u8>>) {
+    for entry in std::fs::read_dir(at).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            walk(root, &path, into);
+            continue;
+        }
+        let name = path
+            .strip_prefix(root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        into.insert(name, std::fs::read(&path).unwrap());
+    }
+}
+
+// A plugin with code ships what its build leaves in package/; one without ships its six files.
 fn contents(id: &str) -> BTreeMap<String, Vec<u8>> {
+    let built = plugin_dir(id).join("package");
+    if built.is_dir() {
+        let mut all = BTreeMap::new();
+        walk(&built, &built, &mut all);
+        return all;
+    }
     CARRIED
         .iter()
         .map(|name| ((*name).to_owned(), file(id, name)))
@@ -255,4 +284,50 @@ fn agentes_is_the_only_official_asking_to_change_tisty() {
 
     assert!(changes("agentes"));
     assert!(!changes("cerebro"));
+}
+
+#[test]
+fn a_built_package_carries_the_same_six_files_its_plugin_keeps() {
+    for id in IDS {
+        let built = plugin_dir(id).join("package");
+        if !built.is_dir() {
+            continue;
+        }
+        for name in CARRIED {
+            let shipped = std::fs::read(built.join(name)).unwrap();
+            assert_eq!(
+                shipped,
+                file(id, name),
+                "{id}/package/{name} is stale: run its build"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_built_package_holds_no_seal_and_fits_the_archive_limits() {
+    for id in IDS {
+        let all = contents(id);
+        assert!(
+            !all.contains_key(REVIEW) && !all.contains_key(LISTING),
+            "{id}"
+        );
+        let total: u64 = all.values().map(|bytes| bytes.len() as u64).sum();
+        assert!(all.len() <= LIMITS.files, "{id}");
+        assert!(total <= LIMITS.total_bytes, "{id}: {total}");
+        for (name, bytes) in &all {
+            assert!(bytes.len() as u64 <= LIMITS.file_bytes, "{id}/{name}");
+        }
+        assert!(Package::from_contents(all).is_ok(), "{id}");
+    }
+}
+
+#[test]
+fn each_view_an_official_contributes_is_a_file_its_package_holds() {
+    for id in IDS {
+        let all = contents(id);
+        for view in &manifest_of(id).contributes.views {
+            assert!(all.contains_key(&view.entry), "{id}: {}", view.entry);
+        }
+    }
 }

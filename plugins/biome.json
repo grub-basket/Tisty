@@ -3,8 +3,48 @@
   "extends": ["../app/biome.json"],
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true, "root": ".." },
   "files": {
-    "includes": ["**/*.ts", "**/*.tsx", "**/*.css", "**/*.json"]
+    "includes": ["**/*.ts", "**/*.tsx", "**/*.css", "**/*.json", "!*/package"]
   },
+  "overrides": [
+    {
+      "includes": ["cerebro/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**",
+                      "!tisty-api",
+                      "!./**",
+                      "!../**",
+                      "!graphology",
+                      "!graphology-layout-forceatlas2",
+                      "!sigma"
+                    ],
+                    "message": "Cerebro takes only tisty-api, its own files and the packages its package.json names."
+                  },
+                  {
+                    "group": [
+                      "**/app",
+                      "**/app/**",
+                      "**/crates/**",
+                      "**/packages/**",
+                      "**/node_modules/**"
+                    ],
+                    "message": "A plugin reaches into Tisty only through tisty-api."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "linter": {
     "rules": {
       "style": {
