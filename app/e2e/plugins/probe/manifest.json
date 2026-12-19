@@ -21,5 +21,17 @@
       { "id": "count-task", "title": "Count from this task", "where": "tasks", "command": "count-docs" }
     ],
     "blocks": [{ "language": "probe-points:chart", "title": "Probe chart", "entry": "block.html" }]
+  },
+  "theme": {
+    "light": {
+      "bg": "#fbf7f0", "panel": "#f6f0e6", "rail": "#f3ecdf", "desk": "#ece3d3", "sheet": "#fffdf8",
+      "ink": "#2a2118", "soft": "#57493a", "faint": "#5f5241", "accent": "#9a3412",
+      "accent-soft": "#9a341214"
+    },
+    "dark": {
+      "bg": "#1d1a16", "panel": "#221e19", "rail": "#1a1714", "desk": "#15120f", "sheet": "#27221c",
+      "ink": "#f3ece2", "soft": "#c9bba8", "faint": "#b0a28f", "accent": "#f59e6b",
+      "accent-soft": "#f59e6b1c"
+    }
   }
 }

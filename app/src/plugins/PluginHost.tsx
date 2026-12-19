@@ -5,9 +5,10 @@ import { BridgeRefusal } from "./bridge";
 import { kindsOf } from "./events";
 import { mountPlugin, type PluginFrame } from "./frame";
 import { answered, failed, faultOf, worked } from "./health";
-import { COMMAND_METHOD, grantsOf, offered, setOpen, setRunner } from "./host";
+import { COMMAND_METHOD, grantsOf, offered, setOpen, setRunner, useHosted } from "./host";
 import { reads } from "./methods";
 import { type Found, opens, setOpener } from "./opening";
+import { useThemeChosen, wearTheme } from "./theming";
 
 interface Props {
   readonly load?: () => Promise<readonly OpenPlugin[]>;
@@ -31,6 +32,13 @@ export default function PluginHost({ load = pluginsOpen, onOpen }: Props) {
     setOpener((asked) => opened.current?.(asked));
     return () => setOpener(null);
   }, []);
+
+  const { plugins } = useHosted();
+  const wanted = useThemeChosen();
+  useEffect(() => {
+    wearTheme(plugins);
+    return () => wearTheme([]);
+  }, [plugins, wanted]);
 
   useEffect(() => {
     let live = true;

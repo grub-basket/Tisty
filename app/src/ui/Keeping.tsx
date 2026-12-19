@@ -266,8 +266,10 @@ export default function Keeping({
     fill("someAttachments", String(state.attachments)),
   ].join(" · ");
 
+  // Plugins are asked for permissions on this page, so no plugin's theme dresses it.
+  const ownColours = !finding && tab === "plugins";
   return (
-    <main className="flex flex-col overflow-hidden">
+    <main className={`flex flex-col overflow-hidden ${ownColours ? "tisty-own bg-bg" : ""}`}>
       {picking && (
         <Modal title={t("welcomeCopies")} wide onClose={() => setPicking(false)}>
           <Choosing

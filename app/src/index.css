@@ -5,9 +5,9 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  --tisty-bg: #ffffff;
-  --tisty-panel: #fbfbfd;
-  --tisty-active: rgb(0 0 0 / 0.06);
+  --tisty-own-bg: #ffffff;
+  --tisty-own-panel: #fbfbfd;
+  --tisty-own-active: rgb(0 0 0 / 0.06);
   --tisty-urgent: #c6292e;
   --tisty-high: #902800;
   --tisty-mark-date: rgb(10 124 255 / 0.15);
@@ -46,9 +46,9 @@
 }
 
 [data-theme="dark"] {
-  --tisty-bg: #1c1c1e;
-  --tisty-panel: #202022;
-  --tisty-active: rgb(255 255 255 / 0.08);
+  --tisty-own-bg: #1c1c1e;
+  --tisty-own-panel: #202022;
+  --tisty-own-active: rgb(255 255 255 / 0.08);
   --tisty-urgent: #ff6860;
   --tisty-high: #ffaa54;
   --tisty-mark-date: rgb(61 149 255 / 0.2);
@@ -1728,4 +1728,13 @@ html[data-previewing] [data-chrome] {
 
 .diary-mark {
   color: var(--tisty-diary);
+}
+
+/* Tisty's own colours stay under --tisty-own-*: a plugin's theme takes the place of --tisty-* on the root, while a block drawn dark inside it and a .tisty-own surface keep Tisty's. */
+:root,
+[data-theme="dark"],
+.tisty-own {
+  --tisty-bg: var(--tisty-own-bg);
+  --tisty-panel: var(--tisty-own-panel);
+  --tisty-active: var(--tisty-own-active);
 }

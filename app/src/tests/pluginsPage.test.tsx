@@ -329,6 +329,36 @@ describe("Settings > Plugins", () => {
     expect(await screen.findByRole("dialog", { name: "Install Tidy Helper" })).toBeTruthy();
   });
 
+  // A plugin's theme never dresses what asks for a plugin's permissions: the page and its dialogs keep Tisty's colours.
+  it("keeps the page, the install dialog and the permission rows inside Tisty's own colours", async () => {
+    ipc.folder = "C:/plugins/tidy";
+    ipc.looked = {
+      kind: "card",
+      print: "p1",
+      id: "acme.tidy",
+      name: "Tidy Helper",
+      version: "1.0.0",
+      description: null,
+      provenance: "loose",
+      official: false,
+      required: [asking("tasks.read")],
+      optional: [],
+      withheld: [],
+      warnedAll: null,
+      warnedRequired: null,
+    } satisfies Looked;
+    await mount(listing([row()]));
+    const own = screen.getByTestId("plugins-own");
+    expect(own.classList.contains("tisty-own")).toBe(true);
+    expect(own.contains(document.querySelector('[data-plugin="acme.tidy"]'))).toBe(true);
+
+    await userEvent.click(screen.getByRole("button", { name: t("pluginsInstall") }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Install Tidy Helper" });
+    expect(dialog.closest(".tisty-own")).toBe(own);
+    expect(dialog.querySelector("[data-permission]")?.closest(".tisty-own")).toBe(own);
+  });
+
   it("says why a folder was refused", async () => {
     ipc.folder = "C:/plugins/tidy";
     ipc.looked = { kind: "refused", code: "communityOff", about: null };

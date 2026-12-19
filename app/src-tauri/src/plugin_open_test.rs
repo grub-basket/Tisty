@@ -266,3 +266,62 @@ fn a_plugin_with_no_event_granted_hears_nothing() {
 
     assert!(listed(tmp.path())[0].1.hears.is_empty());
 }
+
+const THEMED_MANIFEST: &str = r##"{"id":"ID","name":"Kanban","version":"1.0.0","api":"1.0.0",
+    "permissions":[{"id":"ui.views","required":true}],
+    "contributes":{"views":[{"id":"board","title":"Board","icon":"kanban","entry":"board.html"}]},
+    "theme":{
+      "light":{"bg":"#FBF7F0","panel":"#f6f0e6","rail":"#f3ecdf","desk":"#ece3d3","sheet":"#fffdf8",
+        "ink":"#2a2118","soft":"#57493a","faint":"#5f5241","accent":"#9a3412","accent-soft":"#9A341214"},
+      "dark":{"bg":"#1d1a16","panel":"#221e19","rail":"#1a1714","desk":"#15120f","sheet":"#27221c",
+        "ink":"#f3ece2","soft":"#c9bba8","faint":"#b0a28f","accent":"#f59e6b","accent-soft":"#f59e6b1c"}}}"##;
+
+fn install_themed(cache: &Path, id: &str) -> Installed {
+    let mut files = files_of(id);
+    files.insert(
+        "manifest.json".to_owned(),
+        THEMED_MANIFEST.replace("ID", id).into_bytes(),
+    );
+    write_package(cache, id, &files);
+    let record = record_for(id, &files);
+    write_record(cache, id, &record);
+    record
+}
+
+#[test]
+fn a_plugin_with_a_theme_comes_back_with_it_painted_in_lowercase_hex() {
+    let tmp = tempfile::tempdir().unwrap();
+    let record = install_themed(tmp.path(), "warm-theme");
+
+    let open = opened(tmp.path(), &record).expect("opens");
+
+    let painted = open.theme.expect("theme");
+    assert_eq!(painted.light.get("bg").map(String::as_str), Some("#fbf7f0"));
+    assert_eq!(
+        painted.light.get("accent-soft").map(String::as_str),
+        Some("#9a341214")
+    );
+    assert_eq!(
+        painted.dark.get("accent").map(String::as_str),
+        Some("#f59e6b")
+    );
+    assert_eq!(painted.light.len(), 10);
+    assert_eq!(painted.dark.len(), 10);
+    for colour in painted.light.values().chain(painted.dark.values()) {
+        assert!(colour.starts_with('#'), "{colour}");
+        assert_eq!(colour, &colour.to_lowercase());
+    }
+    let sent = serde_json::to_value(&painted).unwrap();
+    assert_eq!(sent["light"]["ink"], "#2a2118");
+}
+
+#[test]
+fn a_plugin_without_a_theme_has_none_and_sends_no_field() {
+    let tmp = tempfile::tempdir().unwrap();
+    let record = install(tmp.path(), "plain-one");
+
+    let open = opened(tmp.path(), &record).expect("opens");
+
+    assert_eq!(open.theme, None);
+    assert!(serde_json::to_value(&open).unwrap().get("theme").is_none());
+}

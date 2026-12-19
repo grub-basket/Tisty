@@ -1,17 +1,17 @@
 /* The colours a drawn page wears, in each theme: the window and the web page both take them from here. */
 :root {
-  --tisty-rail: #f6f6f8;
-  --tisty-desk: #eceef1;
-  --tisty-sheet: #ffffff;
+  --tisty-own-rail: #f6f6f8;
+  --tisty-own-desk: #eceef1;
+  --tisty-own-sheet: #ffffff;
   --tisty-cast: rgb(0 0 0 / 0.1);
-  --tisty-ink: #1d1d1f;
-  --tisty-soft: #57575c;
-  --tisty-faint: #67676b;
-  --tisty-line: rgb(0 0 0 / 0.16);
-  --tisty-hair: rgb(0 0 0 / 0.09);
-  --tisty-hover: rgb(0 0 0 / 0.035);
-  --tisty-accent: #0060e3;
-  --tisty-accent-soft: rgb(0 96 227 / 0.08);
+  --tisty-own-ink: #1d1d1f;
+  --tisty-own-soft: #57575c;
+  --tisty-own-faint: #67676b;
+  --tisty-own-line: rgb(0 0 0 / 0.16);
+  --tisty-own-hair: rgb(0 0 0 / 0.09);
+  --tisty-own-hover: rgb(0 0 0 / 0.035);
+  --tisty-own-accent: #0060e3;
+  --tisty-own-accent-soft: rgb(0 96 227 / 0.08);
   --tisty-hue-red: #c62f45;
   --tisty-hue-orange: #b35c00;
   --tisty-hue-amber: #8a6a00;
@@ -52,18 +52,18 @@
 }
 
 [data-theme="dark"] {
-  --tisty-rail: #191919;
-  --tisty-desk: #151516;
-  --tisty-sheet: #232326;
+  --tisty-own-rail: #191919;
+  --tisty-own-desk: #151516;
+  --tisty-own-sheet: #232326;
   --tisty-cast: rgb(0 0 0 / 0.45);
-  --tisty-ink: #f2f2f7;
-  --tisty-soft: #adadb4;
-  --tisty-faint: #9a9aa1;
-  --tisty-line: rgb(255 255 255 / 0.2);
-  --tisty-hair: rgb(255 255 255 / 0.12);
-  --tisty-hover: rgb(255 255 255 / 0.045);
-  --tisty-accent: #439bff;
-  --tisty-accent-soft: rgb(67 155 255 / 0.11);
+  --tisty-own-ink: #f2f2f7;
+  --tisty-own-soft: #adadb4;
+  --tisty-own-faint: #9a9aa1;
+  --tisty-own-line: rgb(255 255 255 / 0.2);
+  --tisty-own-hair: rgb(255 255 255 / 0.12);
+  --tisty-own-hover: rgb(255 255 255 / 0.045);
+  --tisty-own-accent: #439bff;
+  --tisty-own-accent-soft: rgb(67 155 255 / 0.11);
   --tisty-hue-red: #ff7a8a;
   --tisty-hue-orange: #ff9d4d;
   --tisty-hue-amber: #d9b02e;
@@ -101,4 +101,21 @@
   --tisty-idea-pin-3: #3dd68c;
   --tisty-idea-tape: rgb(255 255 255 / 0.26);
   --tisty-idea-needle: #c3c8ce;
+}
+
+/* Tisty's own colours stay under --tisty-own-*: a plugin's theme takes the place of --tisty-* on the root, while a block drawn dark inside it and a .tisty-own surface keep Tisty's. */
+:root,
+[data-theme="dark"],
+.tisty-own {
+  --tisty-rail: var(--tisty-own-rail);
+  --tisty-desk: var(--tisty-own-desk);
+  --tisty-sheet: var(--tisty-own-sheet);
+  --tisty-ink: var(--tisty-own-ink);
+  --tisty-soft: var(--tisty-own-soft);
+  --tisty-faint: var(--tisty-own-faint);
+  --tisty-line: var(--tisty-own-line);
+  --tisty-hair: var(--tisty-own-hair);
+  --tisty-hover: var(--tisty-own-hover);
+  --tisty-accent: var(--tisty-own-accent);
+  --tisty-accent-soft: var(--tisty-own-accent-soft);
 }

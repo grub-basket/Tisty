@@ -20,6 +20,7 @@ import { ROWS } from "../settingsRows";
 import { FOCUS_KEY, Focused, FocusSaid, focusRules, useFocusMode } from "../ui/Focusing";
 import FocusOptions from "../ui/FocusOptions";
 import { findNow } from "../ui/finding";
+import { owned } from "./theme";
 
 vi.mock("../featureFlags", () => ({ PICK_UP_AND_RELAY: true, PLUGINS: false }));
 
@@ -859,7 +860,7 @@ const contrast = (one: string, other: string) => {
 
 describe("the count's colour", () => {
   const read = (path: string) =>
-    readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+    owned(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8"));
   const tokens = read("../../../packages/tisty-sheet/src/tokens.css");
   const page = read("../index.css");
   const split = (css: string) => {

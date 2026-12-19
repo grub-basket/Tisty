@@ -9,7 +9,9 @@ import {
   type Waking,
   wakeFor,
 } from "../core";
+import { PLUGINS } from "../featureFlags";
 import { adopt, fill, spokenTongues, t } from "../locales";
+import ThemePicker from "../plugins/ThemePicker";
 import { saidPlainly } from "../refusal";
 import { SHOWN_SIZE, sizeText, TEXT_SIZES, useTextSize } from "../textSize";
 import { QUIET, switched, tell as tellBeaver } from "./Beaver";
@@ -104,6 +106,8 @@ export default function Window({
             </select>
           </Line>
         )}
+
+        {PLUGINS && <ThemePicker tell={tell} />}
 
         <TextSize tell={tell} />
 

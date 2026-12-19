@@ -45,7 +45,10 @@ const sheet = (CONTRACTS.sheet as Sheet).values;
 // A page wears the sheets of its blocks after its own, as the window and the light viewer lay them.
 const page = ["page.css", "callouts.css", "code.css", "diagrams.css"].map(source).join("\n");
 const tables = source("tables.css");
-const tokens = source("tokens.css");
+// Tisty's own colours are written as --tisty-own-*, each token pointing at its own: read them as the tokens.
+const tokens = source("tokens.css")
+  .replace(/^\s*--tisty-[a-z0-9-]+: var\(--tisty-own-[a-z0-9-]+\);\n/gm, "")
+  .replace(/--tisty-own-/g, "--tisty-");
 
 // A comma inside :is() or :not() does not end a selector.
 const selectorsIn = (said: string) => said.split(/,(?![^(]*\))/).map((one) => one.trim());

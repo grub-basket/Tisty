@@ -86,8 +86,9 @@ export default function Plugins({ tell, fail }: Props) {
   };
 
   const community = listed?.community ?? false;
+  // What a plugin may do is asked here, so a plugin's theme never dresses this page or its dialogs.
   return (
-    <>
+    <div className="tisty-own contents" data-testid="plugins-own">
       {card && (
         <PluginInstall
           card={card}
@@ -166,7 +167,7 @@ export default function Plugins({ tell, fail }: Props) {
           ))}
         </ul>
       </Card>
-    </>
+    </div>
   );
 }
 

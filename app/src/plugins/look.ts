@@ -47,7 +47,7 @@ export function onLook(
   const watching = new View(changed);
   watching.observe(root, {
     attributes: true,
-    attributeFilter: ["data-theme", "style", "class", "lang"],
+    attributeFilter: ["data-theme", "data-plugin-theme", "style", "class", "lang"],
   });
   const head = root.ownerDocument.head;
   if (head) watching.observe(head, { childList: true, subtree: true, characterData: true });
