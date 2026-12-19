@@ -25,10 +25,12 @@ pub const LOCKED: &str = "docs.locked";
 // Served by the window itself, never as bridge methods.
 pub const IN_WINDOW: &[&str] = &["ui.commands", "ui.views", "ui.bars", "ui.blocks", "ui.open"];
 
+// Served outside the bridge too: the window tells a plugin the saves it may hear, and the MCP reads its guide to agents.
+pub const ELSEWHERE: &[&str] = &["events.hear", "mcp.guide"];
+
 pub const NOT_YET: &[&str] = &[
     "tasks.write",
     "docs.write",
-    "events.hear",
     "store.own",
     "settings.own",
     "sync.status",
@@ -36,7 +38,6 @@ pub const NOT_YET: &[&str] = &[
     "share.folio",
     "share.provider",
     "network",
-    "mcp.guide",
     "mcp.tools",
     "linked.status",
 ];

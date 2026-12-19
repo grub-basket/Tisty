@@ -246,6 +246,7 @@ fn every_permission_below_critical_has_a_place() {
                 && *id != LOCKED
                 && !NOT_YET.contains(id)
                 && !IN_WINDOW.contains(id)
+                && !ELSEWHERE.contains(id)
         })
         .collect();
     assert!(missing.is_empty(), "left without a place: {missing:?}");
@@ -259,10 +260,41 @@ fn nothing_served_or_waiting_is_missing_from_the_table() {
         .map(|(_, method)| method.permission())
         .chain(NOT_YET.iter().copied())
         .chain(IN_WINDOW.iter().copied())
+        .chain(ELSEWHERE.iter().copied())
         .chain([LOCKED])
         .filter(|id| !known(id))
         .collect();
     assert!(unknown.is_empty(), "not in the table: {unknown:?}");
+}
+
+#[test]
+fn each_permission_has_one_place_only() {
+    let places: Vec<&str> = METHODS
+        .iter()
+        .map(|(_, method)| method.permission())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .chain(NOT_YET.iter().copied())
+        .chain(IN_WINDOW.iter().copied())
+        .chain(ELSEWHERE.iter().copied())
+        .chain([LOCKED])
+        .collect();
+    let mut twice: Vec<&str> = places
+        .iter()
+        .copied()
+        .filter(|id| places.iter().filter(|one| *one == id).count() > 1)
+        .collect();
+    twice.dedup();
+    assert!(twice.is_empty(), "in more than one place: {twice:?}");
+}
+
+#[test]
+fn events_and_guides_wait_no_longer() {
+    for id in ["events.hear", "mcp.guide"] {
+        assert!(ELSEWHERE.contains(&id), "{id}");
+        assert!(!NOT_YET.contains(&id), "{id}");
+    }
+    assert!(NOT_YET.contains(&"share.provider"));
 }
 
 #[test]
