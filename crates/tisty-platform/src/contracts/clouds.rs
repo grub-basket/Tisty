@@ -11,6 +11,8 @@ pub mod cloud {
     pub const FILEN: &str = "filen";
     pub const PCLOUD: &str = "pcloud";
     pub const SYNC_COM: &str = "synccom";
+    pub const SYNCTHING: &str = "syncthing";
+    pub const RESILIO: &str = "resilio";
 }
 
 use cloud::{DRIVE, DROPBOX, ICLOUD, ONEDRIVE};

@@ -6,7 +6,7 @@ use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
 use super::System;
 use crate::CloudFolders;
 use crate::contracts::clouds::cloud::{
-    DRIVE, DROPBOX, FILEN, ICLOUD, ONEDRIVE, PCLOUD, PROTON, SYNC_COM, TRESORIT,
+    DRIVE, DROPBOX, FILEN, ICLOUD, ONEDRIVE, PCLOUD, PROTON, RESILIO, SYNC_COM, SYNCTHING, TRESORIT,
 };
 use crate::contracts::clouds::{here, mine, told_by};
 
@@ -24,6 +24,8 @@ impl CloudFolders for System {
             (FILEN, "Filen"),
             (PCLOUD, "pCloud"),
             (SYNC_COM, "Sync.com"),
+            (SYNCTHING, "Syncthing"),
+            (RESILIO, "Resilio Sync"),
         ]
     }
 
@@ -57,6 +59,16 @@ impl CloudFolders for System {
                     .flatten()
             }
             SYNC_COM => shallowest(synced_roots("SyncCom!")),
+            SYNCTHING => {
+                let kept = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+                    .join("Syncthing")
+                    .join("config.xml");
+                only(syncthing_folders(
+                    &std::fs::read_to_string(kept).ok()?,
+                    home,
+                ))
+            }
+            RESILIO => only(resilio_shares(&home.join("Resilio Sync"))),
             _ => None,
         }
     }
@@ -128,6 +140,54 @@ pub(crate) fn stored_root(kept: &Path) -> Option<String> {
             row.get(0)
         })
         .ok()
+}
+
+// These keep several folders, each shared with whoever the person chose: with more than one, only the person knows which.
+pub(crate) fn only(mut folders: Vec<PathBuf>) -> Option<PathBuf> {
+    folders.retain(|at| at.is_dir());
+    match folders.as_slice() {
+        [_] => folders.pop(),
+        _ => None,
+    }
+}
+
+pub(crate) fn syncthing_folders(config: &str, home: &Path) -> Vec<PathBuf> {
+    let Ok(read) = roxmltree::Document::parse(config) else {
+        return Vec::new();
+    };
+    read.root_element()
+        .children()
+        .filter(|one| one.has_tag_name("folder"))
+        .filter(|one| matches!(one.attribute("type"), None | Some("sendreceive")))
+        .filter(|one| {
+            !one.children()
+                .any(|said| said.has_tag_name("paused") && said.text() == Some("true"))
+        })
+        // This computer is one of the devices, so a folder with no other goes nowhere.
+        .filter(|one| {
+            one.children()
+                .filter(|said| said.has_tag_name("device"))
+                .count()
+                > 1
+        })
+        .filter_map(|one| one.attribute("path"))
+        .filter(|at| !at.is_empty())
+        .map(|at| match at.strip_prefix('~') {
+            Some(rest) => home.join(rest.trim_start_matches(['\\', '/'])),
+            None => PathBuf::from(at),
+        })
+        .collect()
+}
+
+// Resilio syncs each share, never the folder that holds them, so a file left beside them would stay here.
+pub(crate) fn resilio_shares(root: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|one| one.path())
+        .filter(|at| at.join(".sync").join("ID").is_file())
+        .collect()
 }
 
 // pCloud mounts the letter it stored when that one is free, and P: otherwise.
