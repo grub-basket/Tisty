@@ -37,6 +37,8 @@ mod plugged;
 #[cfg(tisty_flag = "plugins")]
 mod plugin_bridge;
 #[cfg(tisty_flag = "plugins")]
+mod plugin_bridge_platform;
+#[cfg(tisty_flag = "plugins")]
 mod plugin_bundled;
 // Only the bridge reads it, and the bridge is built with the plugins flag alone.
 #[cfg(not(tisty_flag = "plugins"))]

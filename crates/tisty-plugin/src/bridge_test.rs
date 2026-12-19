@@ -446,6 +446,33 @@ fn a_held_back_diary_doc_needs_the_locked_grant_besides_the_diary_reach() {
 }
 
 #[test]
+fn the_wsl_list_is_named_served_and_asks_for_platform_wsl() {
+    assert_eq!(Method::named("platform.wsl.list"), Some(Method::WslList));
+    assert!(METHODS.iter().any(|(name, _)| *name == "platform.wsl.list"));
+    assert_eq!(Method::WslList.permission(), "platform.wsl");
+}
+
+#[test]
+fn a_permission_is_held_when_granted_within_the_ceiling() {
+    let mut one = holding(vec![grant("platform.wsl", Reach::Everything)]);
+    one.provenance = Provenance::Reviewed;
+    assert!(holds(&one, "platform.wsl"));
+}
+
+#[test]
+fn a_permission_not_granted_is_not_held() {
+    let one = holding(vec![grant("tasks.read", Reach::Everything)]);
+    assert!(!holds(&one, "platform.wsl"));
+    assert!(!holds(&holding(Vec::new()), "platform.wsl"));
+}
+
+#[test]
+fn a_permission_granted_above_the_ceiling_is_not_held() {
+    let one = holding(vec![grant("platform.wsl", Reach::Everything)]);
+    assert!(!holds(&one, "platform.wsl"));
+}
+
+#[test]
 fn a_folder_the_person_chose_never_reaches_the_diary_inside_it() {
     let record = holding(vec![chosen("docs.read", "F1")]);
     let chain = folders(&["F1"]);

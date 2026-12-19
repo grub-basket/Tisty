@@ -30,6 +30,11 @@ describe("reads", () => {
     }
   });
 
+  it("asks platform.wsl for the list of WSL distros", () => {
+    expect(READS["platform.wsl.list"]).toBe("platform.wsl");
+    expect(reads("kanban-board")["platform.wsl.list"].permission).toBe("platform.wsl");
+  });
+
   it("forwards the plugin, the name and the args, and returns the answer", async () => {
     call.mockResolvedValue([{ id: "1" }]);
     const methods = reads("kanban-board");

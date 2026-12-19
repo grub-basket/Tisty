@@ -11,7 +11,7 @@ use tisty_core::api::tasks::task_docs;
 use tisty_core::model::{DocId, FolderId, Kept};
 use tisty_core::{State, Status, Task, TaskId};
 use tisty_plugin::api::SERVED;
-use tisty_plugin::bridge::{Method, Target, reaches, unlocks};
+use tisty_plugin::bridge::{Method, Target, holds, reaches, unlocks};
 use tisty_plugin::record::{Installed, Standing};
 
 use crate::{Session, held};
@@ -364,6 +364,7 @@ pub enum Planned {
     Doc(DocCard, String),
     Network(Drawn),
     Card(Sight, String),
+    Distros,
 }
 
 #[cfg(test)]
@@ -486,6 +487,10 @@ fn planned(
             }
             Ok(Planned::Card(sight, id))
         }
+        Method::WslList => match holds(record, method.permission()) {
+            true => Ok(Planned::Distros),
+            false => Err(Refused::Denied),
+        },
     }
 }
 
@@ -548,6 +553,7 @@ fn finished(
             });
             json(&card)
         }
+        Planned::Distros => json(&crate::plugin_bridge_platform::distros()),
     }
 }
 

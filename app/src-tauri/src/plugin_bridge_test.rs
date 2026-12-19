@@ -1692,5 +1692,50 @@ fn the_diary_opened_to_agents_stays_out_of_a_broad_reach() {
     assert!(!sight(&state, &everything()).shows(&seen_file(&state, book)));
 }
 
+#[test]
+fn wsl_list_without_the_grant_is_denied() {
+    let state = State::default();
+    assert_eq!(
+        ask(
+            &state,
+            Path::new("."),
+            &everything(),
+            Method::WslList,
+            json!({})
+        ),
+        Err(Refused::Denied)
+    );
+    assert!(matches!(
+        plan(&state, &everything(), Method::WslList, &json!({})),
+        Err(Refused::Denied)
+    ));
+}
+
+#[test]
+fn wsl_list_with_the_grant_plans_the_distros() {
+    let state = State::default();
+    let mut record = holding(vec![grant("platform.wsl", Reach::Everything)]);
+    record.provenance = Provenance::Reviewed;
+    assert!(matches!(
+        plan(&state, &record, Method::WslList, &json!({})),
+        Ok(Planned::Distros)
+    ));
+    assert!(
+        ask(&state, Path::new("."), &record, Method::WslList, json!({}))
+            .unwrap()
+            .is_array()
+    );
+}
+
+#[test]
+fn wsl_list_granted_above_the_ceiling_is_denied() {
+    let state = State::default();
+    let record = holding(vec![grant("platform.wsl", Reach::Everything)]);
+    assert!(matches!(
+        plan(&state, &record, Method::WslList, &json!({})),
+        Err(Refused::Denied)
+    ));
+}
+
 #[path = "plugin_cancel_test.rs"]
 mod cancelling;

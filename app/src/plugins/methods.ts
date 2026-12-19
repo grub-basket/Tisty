@@ -12,6 +12,7 @@ export const READS = {
   "docs.read": "docs.read",
   "links.network": "links.read",
   "links.card": "links.read",
+  "platform.wsl.list": "platform.wsl",
 } as const;
 
 function refused(error: unknown): never {

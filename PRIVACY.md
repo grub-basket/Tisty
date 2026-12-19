@@ -1246,6 +1246,10 @@ the ones that will come, and for Tisty's own, Agents and Brain.
   credential, a private key or folders like `.ssh` and `.aws`. A folder such a
   name reaches may still hold scripts, like an assistant's skills. Nothing
   reads or writes those files through a plugin yet.
+- **Your WSL distributions.** With `platform.wsl`, a plugin sees the name and
+  identifier of each WSL distribution on this computer and whether it is
+  running, read from what Windows keeps. Tisty never opens or starts one for
+  it.
 - **Sharing through a plugin.** Folio stays the way a document is shared
   unless you choose otherwise. A plugin may offer another way, with its own
   servers, only with both `share.provider` and `network` to those hosts

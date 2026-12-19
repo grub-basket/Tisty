@@ -9,6 +9,7 @@ pub enum Method {
     DocsRead,
     LinksNetwork,
     LinksCard,
+    WslList,
 }
 
 pub const METHODS: &[(&str, Method)] = &[
@@ -18,6 +19,7 @@ pub const METHODS: &[(&str, Method)] = &[
     ("docs.read", Method::DocsRead),
     ("links.network", Method::LinksNetwork),
     ("links.card", Method::LinksCard),
+    ("platform.wsl.list", Method::WslList),
 ];
 
 pub const LOCKED: &str = "docs.locked";
@@ -55,8 +57,17 @@ impl Method {
             Self::TasksList | Self::TasksGet => "tasks.read",
             Self::DocsList | Self::DocsRead => "docs.read",
             Self::LinksNetwork | Self::LinksCard => "links.read",
+            Self::WslList => "platform.wsl",
         }
     }
+}
+
+// A permission with nothing to narrow: held, within the plugin's ceiling, or not at all.
+pub fn holds(record: &Installed, permission: &str) -> bool {
+    record
+        .granted
+        .iter()
+        .any(|grant| grant.id == permission && record.within_ceiling(grant))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

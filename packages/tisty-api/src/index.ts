@@ -6,4 +6,5 @@ export type * from "./links";
 export type * from "./look";
 export type * from "./mcp";
 export type * from "./meters";
+export type * from "./platform";
 export type * from "./plugins";
