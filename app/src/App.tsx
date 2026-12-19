@@ -103,6 +103,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
     diaryMenu,
     ideasMenu,
     agentsMenu,
+    pluginViewMenu,
     listMenu,
     papered,
     lane,
@@ -253,6 +254,7 @@ function Drawn({ held }: { held: ReturnType<typeof useWindow> }) {
             onDiaryMenu={diaryMenu}
             onIdeasMenu={ideasMenu}
             onAgentsMenu={agentsMenu}
+            onPluginViewMenu={pluginViewMenu}
             onFolderMenu={folderMenu}
             onDocMenu={docMenu}
             onHereMenu={hereMenu}

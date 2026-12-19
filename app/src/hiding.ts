@@ -24,6 +24,11 @@ export const show = (...keys: string[]) =>
 
 export const showAll = () => kept.put({ keys: [] });
 
+// A plugin's view is hidden by its plugin and its own id, so two plugins never share a key.
+export const PLUGIN_VIEW = "plugin:";
+export const pluginViewKey = (plugin: string, view: string): string =>
+  `${PLUGIN_VIEW}${plugin}:${view}`;
+
 // AGENTS stands in the sidebar even without its folder, and a folder made again gets a new id.
 export const agentsKeys = (root?: string | null): string[] => (root ? [AGENTS, root] : [AGENTS]);
 

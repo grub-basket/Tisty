@@ -1,10 +1,12 @@
 import { useCallback, useRef, useState } from "react";
+import type { PluginView } from "tisty-api";
 import { railed, sideWidth, useBreadth, useRoomFor, WIDE_WINDOW } from "../breadth";
 import type { Counted, Filed, Folded, List, Papers } from "../core";
 import { cameFrom } from "../guide/help";
 import { useKnocking } from "../knocking";
 import type { KnownAgents } from "../knownAgents";
 import { t } from "../locales";
+import type { Shown } from "../plugins/host";
 import SidePluginViews from "../plugins/SidePluginViews";
 import { landedOn } from "../settingsRows";
 import type { Chosen, Lean } from "../views";
@@ -51,6 +53,7 @@ interface Props {
   onDiaryMenu?: (at: { x: number; y: number }) => void;
   onIdeasMenu?: (at: { x: number; y: number }) => void;
   onAgentsMenu?: (at: { x: number; y: number }) => void;
+  onPluginViewMenu?: (view: Shown<PluginView>, at: { x: number; y: number }) => void;
   onFolderMenu: (folder: Folded, at: { x: number; y: number }) => void;
   onDocMenu: (doc: Filed, at: { x: number; y: number }, first?: Choice[]) => void;
   onDocsMenu: (at: { x: number; y: number }) => void;
@@ -86,6 +89,7 @@ export default function Sidebar({
   onDiaryMenu,
   onIdeasMenu,
   onAgentsMenu,
+  onPluginViewMenu,
   onFolderMenu,
   onDocMenu,
   onDocsMenu,
@@ -171,7 +175,7 @@ export default function Sidebar({
             pickup={pickup}
           />
           {onBrainsty && <SideBrainsty on={chosen.named === "brainsty"} onOpen={onBrainsty} />}
-          <SidePluginViews chosen={chosen} onChoose={onChoose} />
+          <SidePluginViews chosen={chosen} onChoose={onChoose} onMenu={onPluginViewMenu} />
           <SideLibrary
             papers={papers}
             folds={folds}

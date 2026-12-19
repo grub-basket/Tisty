@@ -1,13 +1,15 @@
 import { createContext, use, useContext, useLayoutEffect, useRef, useState } from "react";
+import type { PluginView } from "tisty-api";
 import { brainstormBegun } from "./brainstorm";
 import type { Filed, Folded, List, Snapshot, Task } from "./core";
 import { detailOf, erasing } from "./detailing";
 import { diaryToday } from "./diary";
 import { docChoices, folderChoices, type Hands, hereChoices, stageFor } from "./docMenus";
-import { AGENTS, BRAINSTORM, DIARY, hideChoice } from "./hiding";
+import { AGENTS, BRAINSTORM, DIARY, hideChoice, pluginViewKey } from "./hiding";
 import { layoutOf } from "./layout";
 import { type ListHands, listChoices } from "./listMenus";
 import { t } from "./locales";
+import type { Shown } from "./plugins/host";
 import { barChoices } from "./plugins/pluginChoices";
 import { saidPlainly } from "./refusal";
 import { taskChoices } from "./taskMenus";
@@ -191,6 +193,14 @@ export function deskOf(state: State, data: Snapshot) {
       choices: [{ ...hideChoice(BRAINSTORM), apart: false }],
     });
 
+  const pluginViewMenu = ({ plugin, item }: Shown<PluginView>, at: { x: number; y: number }) =>
+    setMenu({
+      at,
+      on: pluginViewKey(plugin.id, item.id),
+      label: `${item.title} · ${plugin.name}`,
+      choices: [{ ...hideChoice(pluginViewKey(plugin.id, item.id)), apart: false }],
+    });
+
   const docMenu = (doc: Filed, at: { x: number; y: number }, first: Choice[] = []) => {
     const own = [
       ...docChoices(doc, hands, doc.file === board),
@@ -318,6 +328,7 @@ export function deskOf(state: State, data: Snapshot) {
     diaryMenu,
     ideasMenu,
     agentsMenu,
+    pluginViewMenu,
     docMenu,
     shown,
     shut,

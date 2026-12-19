@@ -1,8 +1,18 @@
+import type { OpenPlugin } from "tisty-api";
 import { agentsRoot } from "../agentsSync";
 import type { Papers } from "../core";
 import { trail } from "../folders";
-import { agentsHidden, agentsKeys, BRAINSTORM, DIARY, show, useHidden } from "../hiding";
+import {
+  agentsHidden,
+  agentsKeys,
+  BRAINSTORM,
+  DIARY,
+  pluginViewKey,
+  show,
+  useHidden,
+} from "../hiding";
 import { fill, t } from "../locales";
+import { useHosted, viewsOf } from "../plugins/host";
 import { settingAt } from "../settingsRows";
 import { usePinned } from "../usePinned";
 import { Band, Line, mild } from "./Rows";
@@ -18,12 +28,22 @@ export const hiddenRows = (
   hidden: readonly string[],
   papers: Papers,
   board?: string | null,
+  plugins: readonly OpenPlugin[] = [],
 ): Row[] => {
+  // A view of a plugin that is not open now stays hidden, with no row, as a folder gone does.
+  const views = new Map(
+    viewsOf(plugins).map(({ plugin, item }) => [
+      pluginViewKey(plugin.id, item.id),
+      `${item.title} · ${plugin.name}`,
+    ]),
+  );
   const root = agentsRoot(papers.folders)?.id ?? null;
   const ideas = papers.docs.find((one) => board && one.file === board)?.title;
   const shelf = (key: string): Row | null => {
     if (key === BRAINSTORM) return { keys: [key], name: ideas || t("brainstorm") };
     if (key === DIARY) return { keys: [key], name: t("diary") };
+    const view = views.get(key);
+    if (view) return { keys: [key], name: view };
     const folder = papers.folders.find((one) => one.id === key && !one.away);
     if (!folder || folder.id === root) return null;
     return { keys: [key], name: trail(papers.folders, key) };
@@ -40,7 +60,7 @@ interface Props {
 
 export default function HiddenFolders({ papers }: Readonly<Props>) {
   // The sheet goes by its own title in the sidebar, so it does here too.
-  const rows = hiddenRows(useHidden(), papers, usePinned(papers)?.file);
+  const rows = hiddenRows(useHidden(), papers, usePinned(papers)?.file, useHosted().plugins);
   return (
     <div {...settingAt("hidden")}>
       <Band label={t("hiddenTitle")} tag={<Scope here />} />
