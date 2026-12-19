@@ -1,8 +1,8 @@
 //! Documents: bodies, versions, attachments, folders, the diary, the trash and what comes in from elsewhere.
 
 pub use crate::{
-    address, arriving, attach, beside, diary, diary_day, docs, guide_seal, history, keepers, merge,
-    policy, tidy, trash, untouched,
+    address, arriving, attach, beside, diary, diary_day, docs, guide_seal, history, keepers, kinds,
+    merge, policy, tidy, trash, untouched,
 };
 
 pub mod forgotten {

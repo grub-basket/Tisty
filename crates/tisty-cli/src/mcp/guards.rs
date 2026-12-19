@@ -7,6 +7,8 @@ use tisty_core::Paths;
 
 use super::Refused;
 
+pub(super) mod kinds;
+
 /// Lets the call pass with `None`, answers it with `Some`, or refuses it.
 pub(super) type Guard = fn(&Paths, &str, &Value) -> Result<Option<Value>, Refused>;
 

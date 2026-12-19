@@ -21,6 +21,8 @@ fn the_diary_is_declared_as_its_manifest_will_say_it() {
                 "notes": false,
             },
             "texts": {
+                "agents.marker": DIARY.texts["agents.marker"],
+                "agents.rewrite": DIARY.texts["agents.rewrite"],
                 "copies": "diaryIsOne",
                 "makes": "diaryHoldsOnlyDays",
                 "moves": "diaryStaysPut",
@@ -121,4 +123,33 @@ fn the_places_of_the_diary_and_ideas_refuse_as_they_always_did() {
         Err(Ruled("agentsHoldOnlyRules"))
     );
     assert_eq!(Where::Agents.moves(), Ok(()));
+}
+
+#[test]
+fn the_diary_is_told_by_its_mark_in_any_case_and_names_the_document_it_refuses() {
+    assert!(DIARY.marks("---\ndiary: on\n---\n# Diario\n"));
+    assert!(DIARY.marks("---\nDiary: ON\n---\n# Diario\n"));
+    assert!(!DIARY.marks("---\ndiary: off\n---\n# Diario\n"));
+    assert!(!DIARY.marks("# diary: on\n"));
+    assert!(IDEAS.marks("---\nview: notes\nbrainstorm: on\n---\n# Ideas\n"));
+    assert!(!IDEAS.marks("---\ndiary: on\n---\n"));
+    for body in [
+        "---\ndiary: on\n---\n",
+        "---\nDiary: ON\n---\n",
+        "---\ndiary: off\n---\n",
+        "# diary: on\n",
+        "",
+    ] {
+        assert_eq!(
+            DIARY.marks(body),
+            tisty_markdown::front::diary(body),
+            "{body:?}"
+        );
+    }
+    assert!(
+        DIARY
+            .said("agents.rewrite", "«Diario 2026»")
+            .starts_with("«Diario 2026» is the person's diary")
+    );
+    assert_eq!(DIARY.said("nothing", "x"), "");
 }

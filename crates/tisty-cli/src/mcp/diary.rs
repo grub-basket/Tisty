@@ -4,7 +4,6 @@ use tisty_core::api::documents::diary::Opening;
 use tisty_core::model::Kept;
 use tisty_core::{Paths, State, Store, api::documents::diary};
 
-use super::asked::text;
 use super::jsonrpc::told;
 use super::{Refused, UNSETTLED, doc_named, hitch, retold};
 use tisty_core::api::documents::attach;
@@ -12,21 +11,12 @@ use tisty_core::api::documents::docs;
 use tisty_core::api::syncing::agents;
 use tisty_core::api::tasks::assistant_notes;
 
-fn says_diary(body: &str) -> bool {
-    tisty_markdown::front::diary(body)
-}
-
 pub(super) fn may_start(body: &str) -> Result<(), Refused> {
-    match says_diary(body) {
-        true => Err(started_by_the_person()),
-        false => Ok(()),
-    }
+    super::guards::kinds::may_start(body)
 }
 
 pub(super) fn body_kept(before: &str, after: &str) -> Result<(), Refused> {
-    if !says_diary(before) && says_diary(after) {
-        return Err(started_by_the_person());
-    }
+    super::guards::kinds::marker_kept(before, after)?;
     agent_line_kept(before, after)
 }
 
@@ -44,63 +34,8 @@ fn agent_line_kept(before: &str, after: &str) -> Result<(), Refused> {
     }
 }
 
-fn started_by_the_person() -> Refused {
-    Refused::Tool(
-        "`diary: on` makes the person's diary, and only the person starts one, from the window. \
-         Leave that line out. Nothing was written."
-            .into(),
-    )
-}
-
-const LEFT_ALONE: [&str; 6] = [
-    "doc_create",
-    "doc_edit",
-    "doc_edit_table",
-    "doc_organize",
-    "doc_annotate",
-    "file_transfer",
-];
-
-// One door for every change but adding to a day, so no tool can rewrite what the person wrote.
 pub(super) fn left_alone(paths: &Paths, name: &str, args: &Value) -> Result<(), Refused> {
-    let allowed = (name == "doc_edit" && text(args, "mode").as_deref() == Some("append"))
-        || (name == "file_transfer" && text(args, "action").as_deref() == Some("export_doc"));
-    if !LEFT_ALONE.contains(&name) || allowed {
-        return Ok(());
-    }
-    let named = every_name(args);
-    if named.is_empty() {
-        return Ok(());
-    }
-    let state = tisty_core::cache::summarised(&paths.store(), paths.cache()).map_err(hitch)?;
-    if !state.diary_open {
-        return Ok(());
-    }
-    match named.iter().find(|file| in_the_diary(paths, &state, file)) {
-        Some(file) => Err(Refused::Tool(format!(
-            "{} is the person's diary, and its words are theirs: nothing in it is rewritten, \
-             moved, marked, summed up or put away. Add to a day with `doc_edit` (`mode: \"append\"`, \
-             `under` that day as YYYY-MM-DD, or none for today), and only when they ask. Nothing was written.",
-            doc_named(&state, file)
-        ))),
-        None => Ok(()),
-    }
-}
-
-// A tool names a document under more than one key, alone or in a list, so the door reads them all.
-fn every_name(args: &Value) -> Vec<&str> {
-    let Some(given) = args.as_object() else {
-        return Vec::new();
-    };
-    given
-        .values()
-        .flat_map(|one| match one {
-            Value::Array(many) => many.iter().filter_map(Value::as_str).collect(),
-            other => other.as_str().into_iter().collect::<Vec<_>>(),
-        })
-        .map(str::trim)
-        .filter(|said| !said.is_empty())
-        .collect()
+    super::guards::kinds::left_alone(paths, name, args)
 }
 
 pub(super) fn in_the_diary(paths: &Paths, state: &State, file: &str) -> bool {

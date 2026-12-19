@@ -93,6 +93,24 @@ impl Declaration {
     pub fn refused<'a>(&'a self, rule: &'a str) -> &'a str {
         self.texts.get(rule).map_or(rule, String::as_str)
     }
+
+    /// What it tells an agent, with `{doc}` naming the document.
+    pub fn said(&self, key: &str, doc: &str) -> String {
+        self.texts
+            .get(key)
+            .map(|text| text.replace("{doc}", doc))
+            .unwrap_or_default()
+    }
+
+    pub fn marks(&self, body: &str) -> bool {
+        tisty_markdown::front::fields(body).iter().any(|one| {
+            one.key.eq_ignore_ascii_case(&self.marker.field)
+                && one
+                    .values
+                    .first()
+                    .is_some_and(|value| value.eq_ignore_ascii_case(&self.marker.value))
+        })
+    }
 }
 
 fn texts(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
@@ -136,6 +154,17 @@ pub static DIARY: LazyLock<Declaration> = LazyLock::new(|| Declaration {
         ("takes_pages", "diaryHoldsOnlyDays"),
         ("moves", "diaryStaysPut"),
         ("copies", "diaryIsOne"),
+        (
+            "agents.rewrite",
+            "{doc} is the person's diary, and its words are theirs: nothing in it is rewritten, \
+             moved, marked, summed up or put away. Add to a day with `doc_edit` (`mode: \"append\"`, \
+             `under` that day as YYYY-MM-DD, or none for today), and only when they ask. Nothing was written.",
+        ),
+        (
+            "agents.marker",
+            "`diary: on` makes the person's diary, and only the person starts one, from the window. \
+             Leave that line out. Nothing was written.",
+        ),
     ]),
 });
 
