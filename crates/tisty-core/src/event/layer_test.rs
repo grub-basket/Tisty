@@ -204,3 +204,25 @@ fn the_layers_are_named_for_the_plugin_kinds() {
     assert_eq!(Layer::Tasks.name(), "tasks");
     assert_eq!(Layer::Docs.name(), "docs");
 }
+
+// What a plugin hears is only the layer's name: a write to the diary or Ideas tells it "docs" and
+// nothing of which document, and the person's word on the diary tells it nothing at all.
+#[test]
+fn the_diary_and_ideas_are_heard_only_as_the_docs_layer_and_their_door_not_at_all() {
+    let said = |body: &str| Op::DocSaid {
+        id: Ulid::generate(),
+        d: crate::event::Said::of(body),
+    };
+    assert_eq!(
+        said("---\ndiary: on\n---\n\n# Diario 2026\n").layer(),
+        Some(Layer::Docs)
+    );
+    assert_eq!(
+        said("---\nbrainstorm: on\n---\n\n# Ideas\n").layer(),
+        Some(Layer::Docs)
+    );
+    for open in [true, false] {
+        assert_eq!(Op::DiaryAgents { open }.layer(), None);
+    }
+    assert_eq!(Layer::Docs.name(), "docs");
+}

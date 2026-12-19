@@ -814,3 +814,33 @@ fn a_note_an_agent_left_on_the_diary_before_reaches_no_reader() {
         );
     }
 }
+
+// A body that says both marks is the diary to an agent: shut, it is a document that is not there.
+#[test]
+fn a_body_with_both_marks_is_kept_from_agents_as_the_diary() {
+    let served = Served::new();
+    let both = served.person().writes_doc(
+        "---\ndiary: on\nbrainstorm: on\n---\n\n# Diario doble\n\nPaseo con Rina por el cerro.\n",
+    );
+
+    answered_as_missing(
+        &served,
+        "workspace_read",
+        |doc| json!({ "doc": doc }),
+        &both,
+    );
+    let found = served.call(
+        "workspace_search",
+        json!({ "query": "cerro", "scope": "either" }),
+    );
+    assert!(!refused(&found), "{found}");
+    untold(&found);
+    assert_eq!(found["structuredContent"]["docsTotal"], json!(0), "{found}");
+
+    served.person().opens_the_diary_to_agents(true);
+    let seen = served.call(
+        "workspace_search",
+        json!({ "query": "cerro", "scope": "either" }),
+    );
+    assert_eq!(seen["structuredContent"]["docsTotal"], json!(1), "{seen}");
+}

@@ -1595,3 +1595,98 @@ fn a_document_saves_while_the_bridge_is_full_of_parked_calls_and_one_more_call_i
         assert!(worker.join().unwrap().is_ok());
     }
 }
+
+fn ideas_sheet(state: &mut State, docs: &Path) -> Ulid {
+    let id = Ulid::generate();
+    let file = format!("dev_a-{}", state.docs.len() + 1);
+    std::fs::write(
+        docs.join(format!("{file}.md")),
+        "---\nview: notes\nbrainstorm: on\n---\n\n# Ideas\n",
+    )
+    .unwrap();
+    let d = DocAdd {
+        step_of: None,
+        wrote: None,
+        guest: false,
+        sown: false,
+        made: None,
+        by: None,
+        said: Some(tisty_core::event::Said {
+            brainstorm: true,
+            ..Default::default()
+        }),
+        file,
+        order: "a0".into(),
+        folder: None,
+        page_of: None,
+        task_of: None,
+        edited: None,
+    };
+    apply(state, Op::DocAdd { id, d });
+    id
+}
+
+// Ideas is a document like any other to a plugin: a broad reach lists it, reads it and sees it.
+#[test]
+fn the_ideas_sheet_is_in_docs_read_for_everything_in_list_read_and_sight() {
+    let tmp = room();
+    let mut state = State::default();
+    let ordinary = doc(&mut state, tmp.path(), "plain", None);
+    let sheet = ideas_sheet(&mut state, tmp.path());
+
+    let listed = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsList,
+        json!({}),
+    )
+    .unwrap();
+    assert_eq!(
+        ids(&listed),
+        sorted(vec![ordinary.to_string(), sheet.to_string()])
+    );
+    let read = ask(
+        &state,
+        tmp.path(),
+        &everything(),
+        Method::DocsRead,
+        json!({"id": sheet.to_string()}),
+    )
+    .unwrap();
+    assert!(read.to_string().contains("brainstorm: on"), "{read}");
+    assert!(sight(&state, &everything()).shows(&seen_file(&state, sheet)));
+    assert!(
+        ask(
+            &state,
+            tmp.path(),
+            &diary_only(),
+            Method::DocsRead,
+            json!({"id": sheet.to_string()})
+        )
+        .is_err(),
+        "the diary's own reach does not hold Ideas"
+    );
+}
+
+// What the person lets agents read is not what plugins reach: the diary opened to agents stays out of a broad reach.
+#[test]
+fn the_diary_opened_to_agents_stays_out_of_a_broad_reach() {
+    let tmp = room();
+    let mut state = State::default();
+    let book = diary_book(&mut state, tmp.path(), None);
+    apply(&mut state, Op::DiaryAgents { open: true });
+    assert!(state.diary_open);
+
+    assert_eq!(
+        ask(
+            &state,
+            tmp.path(),
+            &everything(),
+            Method::DocsRead,
+            json!({"id": book.to_string()})
+        ),
+        Err(Refused::Denied)
+    );
+    assert!(!sight(&state, &everything()).shows(&seen_file(&state, book)));
+}

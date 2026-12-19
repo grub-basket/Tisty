@@ -520,3 +520,60 @@ fn new_words_go_at_the_end_of_today_past_a_heading_that_names_no_day() {
         "# Noviembre\n\n## Domingo 15\n\nMañana.\n\n## Para recordar\n\nLa llave.\n\nCena.\n\n## Sábado 14\n\nFeria.\n"
     );
 }
+
+#[test]
+fn the_diary_and_ideas_marks_stay_once_said_whoever_writes_a_body_without_them() {
+    let mut state = State::default();
+    state.apply(&ev(
+        1,
+        "dev_agent",
+        Op::DeviceJoin {
+            d: DeviceId("dev_agent".into()),
+            k: Some(crate::event::DeviceKind::Agent),
+            p: None,
+        },
+    ));
+    let marked = |body: &str, id: DocId| Op::DocAdd {
+        id,
+        d: DocAdd {
+            file: id.to_string(),
+            order: "a".into(),
+            said: Some(Said::of(body)),
+            ..DocAdd::default()
+        },
+    };
+    let book = ulid::Ulid::generate();
+    let sheet = ulid::Ulid::generate();
+    state.apply(&ev(
+        2,
+        "dev_here",
+        marked("---\ndiary: on\n---\n\n# Diario 2026\n", book),
+    ));
+    state.apply(&ev(
+        3,
+        "dev_here",
+        marked("---\nbrainstorm: on\n---\n\n# Ideas\n", sheet),
+    ));
+    assert!(state.docs[&book].diary && state.docs[&sheet].brainstorm);
+
+    for (n, device) in ["dev_here", "dev_agent"].into_iter().enumerate() {
+        for id in [book, sheet] {
+            state.apply(&ev(
+                10 + n as i64,
+                device,
+                Op::DocSaid {
+                    id,
+                    d: Said::of("# Ya no\n"),
+                },
+            ));
+        }
+        assert!(
+            state.docs[&book].diary,
+            "a body without the mark, written by {device}, leaves the diary a diary"
+        );
+        assert!(
+            state.docs[&sheet].brainstorm,
+            "a body without the mark, written by {device}, leaves Ideas a sheet"
+        );
+    }
+}

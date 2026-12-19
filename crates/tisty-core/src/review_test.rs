@@ -256,3 +256,38 @@ fn what_waits_is_counted_once_and_never_the_review_or_a_hidden_task() {
     );
     assert_eq!(counted.ideas, 2);
 }
+
+#[test]
+fn a_marked_diary_page_is_never_counted_as_waiting_whether_or_not_agents_may_read_it() {
+    let mut desk = Desk::new();
+    let book = desk.doc("hevp3wf9-0001", "---\ndiary: on\n---\n", |add| {
+        if let Some(said) = add.said.as_mut() {
+            said.diary = true;
+        }
+    });
+    let month = desk.doc("hevp3wf9-0002", "", |add| add.page_of = Some(book));
+    let plain = desk.doc("hevp3wf9-0003", "", |_| {});
+    for id in [book, month, plain] {
+        desk.apply(Op::DocFlag {
+            id,
+            d: Flag {
+                body: "Revisar".into(),
+                at: None,
+                by: None,
+                via: None,
+                reason: None,
+                instead: None,
+            },
+        });
+    }
+
+    let shut = waiting(desk.root(), &desk.state, &Used::new(), 1_800_000_000);
+    desk.apply(Op::DiaryAgents { open: true });
+    let open = waiting(desk.root(), &desk.state, &Used::new(), 1_800_000_000);
+
+    assert_eq!(shut.marked, 1, "only the plain document waits");
+    assert_eq!(
+        open, shut,
+        "opening the diary to agents counts nothing more"
+    );
+}

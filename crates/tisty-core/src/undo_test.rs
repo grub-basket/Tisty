@@ -922,3 +922,14 @@ fn restaging_that_added_a_branch_is_undone_to_none_and_its_commit_and_stage_come
     assert_eq!(one.branch, None);
     assert_eq!(one.commit.as_deref(), Some("old1"));
 }
+
+#[test]
+fn undo_never_opens_or_shuts_the_diary_to_agents() {
+    let before = State::default();
+    for open in [true, false] {
+        assert!(
+            inverse(&ev(1, Op::DiaryAgents { open }), &before).is_none(),
+            "the person's word on the diary is theirs to change in Settings, not to undo"
+        );
+    }
+}
