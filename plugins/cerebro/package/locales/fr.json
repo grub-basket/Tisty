@@ -1,0 +1,5 @@
+{
+  "name": "Visionneuse du cerveau",
+  "description": "La vue du cerveau : un graphe de tes tâches et de tes documents, tracé à partir des liens entre eux.",
+  "views": { "brain": "Cerveau" }
+}

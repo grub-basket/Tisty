@@ -13,13 +13,16 @@ use crate::{Admission, RESERVED_IDS, Refusal, admit, api, guide};
 
 const IDS: [&str; 2] = ["agentes", "cerebro"];
 const GUIDES: [&str; 3] = ["guide.md", "guide.en.md", "guide.fr.md"];
-const CARRIED: [&str; 6] = [
+const CARRIED: [&str; 9] = [
     "manifest.json",
     "guide.md",
     "guide.en.md",
     "guide.fr.md",
     "LICENSE",
     "README.md",
+    "locales/es.json",
+    "locales/en.json",
+    "locales/fr.json",
 ];
 
 enum Seal {
@@ -287,7 +290,7 @@ fn agentes_is_the_only_official_asking_to_change_tisty() {
 }
 
 #[test]
-fn a_built_package_carries_the_same_six_files_its_plugin_keeps() {
+fn a_built_package_carries_the_same_files_its_plugin_keeps() {
     for id in IDS {
         let built = plugin_dir(id).join("package");
         if !built.is_dir() {
@@ -328,6 +331,65 @@ fn each_view_an_official_contributes_is_a_file_its_package_holds() {
         let all = contents(id);
         for view in &manifest_of(id).contributes.views {
             assert!(all.contains_key(&view.entry), "{id}: {}", view.entry);
+        }
+    }
+}
+
+#[test]
+fn each_official_names_itself_and_titles_all_it_adds_in_every_language_tisty_speaks() {
+    for id in IDS {
+        let manifest = manifest_of(id);
+        let admission = admitted(id, Seal::Review(Level::ReviewedToChangeTisty)).unwrap();
+        for tongue in crate::guide::TONGUES {
+            let said = admission
+                .locales()
+                .get(*tongue)
+                .unwrap_or_else(|| panic!("{id} has no locales/{tongue}.json"));
+            assert!(said.name.is_some(), "{id}/{tongue}: name");
+            assert_eq!(
+                said.description.is_some(),
+                manifest.description.is_some(),
+                "{id}/{tongue}: description"
+            );
+            let adds = &manifest.contributes;
+            for (kind, ids, titled) in [
+                (
+                    "views",
+                    adds.views
+                        .iter()
+                        .map(|one| one.id.as_str())
+                        .collect::<Vec<_>>(),
+                    &said.views,
+                ),
+                (
+                    "commands",
+                    adds.commands.iter().map(|one| one.id.as_str()).collect(),
+                    &said.commands,
+                ),
+                (
+                    "bars",
+                    adds.bars.iter().map(|one| one.id.as_str()).collect(),
+                    &said.bars,
+                ),
+            ] {
+                for one in ids {
+                    assert!(titled.contains_key(one), "{id}/{tongue}: {kind}.{one}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_english_words_of_each_official_are_its_manifest_s_own() {
+    for id in IDS {
+        let manifest = manifest_of(id);
+        let admission = admitted(id, Seal::Review(Level::ReviewedToChangeTisty)).unwrap();
+        let en = &admission.locales()[crate::locale::FALLBACK];
+        assert_eq!(en.name.as_deref(), Some(manifest.name.as_str()), "{id}");
+        assert_eq!(en.description, manifest.description, "{id}");
+        for view in &manifest.contributes.views {
+            assert_eq!(en.views.get(&view.id), Some(&view.title), "{id}");
         }
     }
 }

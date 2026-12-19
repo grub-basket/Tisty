@@ -1,0 +1,5 @@
+{
+  "name": "Visor del cerebro",
+  "description": "La vista del cerebro: un grafo de tus tareas y documentos, dibujado con los enlaces entre ellos.",
+  "views": { "brain": "Cerebro" }
+}

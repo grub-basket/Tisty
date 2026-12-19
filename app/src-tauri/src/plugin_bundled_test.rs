@@ -238,3 +238,17 @@ fn two_starts_at_once_leave_one_whole_copy() {
 
     assert_eq!(listed(cache.path()).len(), 1);
 }
+
+#[test]
+fn the_carried_copy_opens_with_its_words_in_each_language_in_the_shape_the_window_reads() {
+    let (carried, cache) = (carried(), tempfile::tempdir().unwrap());
+    settle_one(&carried, cache.path(), "cerebro", &makers()).unwrap();
+
+    let opened = listed(cache.path());
+    let said = serde_json::to_value(&opened[0].1).unwrap();
+
+    assert_eq!(said["locales"]["es"]["name"], "Visor del cerebro");
+    assert_eq!(said["locales"]["es"]["views"]["brain"], "Cerebro");
+    assert_eq!(said["locales"]["en"]["name"], said["name"]);
+    assert!(said["locales"]["fr"]["commands"].is_null());
+}

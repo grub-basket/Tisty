@@ -1,0 +1,4 @@
+{
+  "name": "Agents",
+  "description": "Règles, skills, hooks et mémoires pour chaque assistant, gardés dans le dossier AGENTS et écrits dans les fichiers de chacun seulement après ton accord."
+}

@@ -1,0 +1,5 @@
+{
+  "name": "Brain viewer",
+  "description": "The brain view: a graph of your tasks and documents, drawn from the links between them.",
+  "views": { "brain": "Brain" }
+}

@@ -17,6 +17,7 @@ pub struct Package {
     review: Option<Vec<u8>>,
     listing: Option<Vec<u8>>,
     guides: BTreeMap<String, Vec<u8>>,
+    locales: BTreeMap<String, Vec<u8>>,
 }
 
 impl Package {
@@ -29,6 +30,11 @@ impl Package {
             .map(|(path, bytes)| (path.clone(), sha256(bytes)))
             .collect();
         let mut package = Self::from_parts(files, manifest, review, listing)?;
+        package.locales = contents
+            .iter()
+            .filter(|(path, _)| crate::locale::is_locale(path))
+            .map(|(path, bytes)| (path.clone(), bytes.clone()))
+            .collect();
         package.guides = contents
             .into_iter()
             .filter(|(path, _)| crate::guide::is_guide(path))
@@ -67,6 +73,7 @@ impl Package {
             review,
             listing,
             guides: BTreeMap::new(),
+            locales: BTreeMap::new(),
         })
     }
 
@@ -88,6 +95,10 @@ impl Package {
 
     pub fn guides(&self) -> &BTreeMap<String, Vec<u8>> {
         &self.guides
+    }
+
+    pub fn locales(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.locales
     }
 
     pub fn print(&self) -> String {

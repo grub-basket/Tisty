@@ -211,6 +211,57 @@ fn a_folder_nested_too_deep_leaves_the_plugin_out() {
     assert!(listed(tmp.path()).is_empty());
 }
 
+fn install_with(cache: &Path, id: &str, extra: &[(&str, &str)]) {
+    let mut files = files_of(id);
+    for (path, text) in extra {
+        files.insert((*path).to_owned(), text.as_bytes().to_vec());
+    }
+    let folder = cache.join(PACKAGES).join(id).join("locales");
+    std::fs::create_dir_all(folder).unwrap();
+    write_package(cache, id, &files);
+    write_record(cache, id, &record_for(id, &files));
+}
+
+#[test]
+fn a_plugin_without_locales_sends_none() {
+    let tmp = tempfile::tempdir().unwrap();
+    install(tmp.path(), "kanban-board");
+
+    let said = serde_json::to_value(&listed(tmp.path())[0].1).unwrap();
+
+    assert!(said.get("locales").is_none(), "{said}");
+}
+
+#[test]
+fn a_plugin_s_locales_reach_the_window_by_language() {
+    let tmp = tempfile::tempdir().unwrap();
+    install_with(
+        tmp.path(),
+        "kanban-board",
+        &[(
+            "locales/es.json",
+            r#"{"name":"Tablero","views":{"board":"Tablero"}}"#,
+        )],
+    );
+
+    let said = serde_json::to_value(&listed(tmp.path())[0].1).unwrap();
+
+    assert_eq!(said["locales"]["es"]["name"], "Tablero");
+    assert_eq!(said["locales"]["es"]["views"]["board"], "Tablero");
+}
+
+#[test]
+fn a_locale_that_does_not_read_leaves_the_plugin_out() {
+    let tmp = tempfile::tempdir().unwrap();
+    install_with(
+        tmp.path(),
+        "kanban-board",
+        &[("locales/es.json", r#"{"views":{"ghost":"X"}}"#)],
+    );
+
+    assert!(listed(tmp.path()).is_empty());
+}
+
 #[test]
 fn a_plugin_stopped_for_failing_stays_out_until_turned_on_again() {
     let tmp = tempfile::tempdir().unwrap();

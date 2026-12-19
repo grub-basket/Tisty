@@ -157,7 +157,7 @@ describe("the store", () => {
   it("holds the plugins it is given", () => {
     const list = [plugin(ALL)];
     setOpen(list);
-    expect(openPlugins()).toBe(list);
+    expect(openPlugins()).toStrictEqual(list);
   });
 
   it("an empty load is still loaded, null is not", async () => {

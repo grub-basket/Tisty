@@ -90,6 +90,7 @@
   "pluginCanUiViews": "Add its own views",
   "pluginCanUiBars": "Add items to the bars",
   "pluginCanUiBlocks": "Add blocks to documents",
+  "pluginCanUiOpen": "Open your tasks and documents in the window",
   "pluginNoMalformed": "The folder is not a plugin Tisty can read: its manifest or its files are wrong.",
   "pluginNoApiOther": "It was made for another version of Tisty ({{name}}).",
   "pluginNoApiAhead": "It needs a newer Tisty ({{name}}). Update Tisty first.",

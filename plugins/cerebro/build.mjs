@@ -7,7 +7,17 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "package");
 
 // What travels beside the built view: the package Tisty reads, checks and serves, byte for byte.
-export const CARRIED = ["manifest.json", "guide.md", "guide.en.md", "guide.fr.md", "LICENSE", "README.md"];
+export const CARRIED = [
+  "manifest.json",
+  "guide.md",
+  "guide.en.md",
+  "guide.fr.md",
+  "LICENSE",
+  "README.md",
+  "locales/es.json",
+  "locales/en.json",
+  "locales/fr.json",
+];
 
 rmSync(out, { recursive: true, force: true });
 await build({
@@ -32,7 +42,10 @@ await build({
   },
 });
 mkdirSync(out, { recursive: true });
-for (const name of CARRIED) copyFileSync(join(here, name), join(out, name));
+for (const name of CARRIED) {
+  mkdirSync(dirname(join(out, name)), { recursive: true });
+  copyFileSync(join(here, name), join(out, name));
+}
 
 // The minified view drops its packages' licence headers, so their notices travel beside it.
 const lock = JSON.parse(readFileSync(join(here, "package-lock.json"), "utf8"));

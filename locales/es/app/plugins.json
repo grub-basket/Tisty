@@ -90,6 +90,7 @@
   "pluginCanUiViews": "Sumar vistas propias",
   "pluginCanUiBars": "Sumar elementos a las barras",
   "pluginCanUiBlocks": "Sumar bloques a los documentos",
+  "pluginCanUiOpen": "Abrir tus tareas y documentos en la ventana",
   "pluginNoMalformed": "La carpeta no es un complemento que Tisty pueda leer: su manifiesto o sus archivos están mal.",
   "pluginNoApiOther": "Se hizo para otra versión de Tisty ({{name}}).",
   "pluginNoApiAhead": "Necesita un Tisty más nuevo ({{name}}). Actualiza Tisty primero.",

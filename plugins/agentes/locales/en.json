@@ -1,0 +1,4 @@
+{
+  "name": "Agents",
+  "description": "Rules, skills, hooks and memory for every assistant, kept in the AGENTS folder and written to each one's files only after you approve them."
+}

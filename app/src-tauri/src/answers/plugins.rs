@@ -127,6 +127,7 @@ pub fn code(refused: &Refused) -> (&'static str, Option<String>) {
         | Refused::ContributionUnasked { .. }
         | Refused::TooManyContributions { .. }
         | Refused::BadContribution { .. }
+        | Refused::BadLocale { .. }
         | Refused::EntryMissing(_) => ("malformed", None),
         Refused::ArchiveUnreadable(_) => ("unreadable", None),
         Refused::ArchiveLink(_) | Refused::ArchiveTooBig(_) => ("tooMuch", None),
