@@ -10,7 +10,7 @@ Si no sincronizas nada, sincronizar no abre ninguna conexión. Las pocas otras p
 
 Tisty te ofrece dos caminos:
 
-- **Google Drive, OneDrive, iCloud y Dropbox**, y en Windows también **Proton Drive, Tresorit y Filen**: los que encuentre instalados, con la carpeta ya resuelta. Tresorit y Filen se encuentran por la letra de unidad que monta su propio programa, así que esa unidad tiene que estar conectada.
+- **Google Drive, OneDrive, iCloud y Dropbox**, y en Windows también **Proton Drive, Tresorit, Filen, pCloud y Sync.com**: los que encuentre instalados, con la carpeta ya resuelta. Tresorit, Filen y pCloud se encuentran por la letra de unidad que monta su propio programa, así que esa unidad tiene que estar conectada.
 - **cualquier otra carpeta** que alcancen los dos equipos: un NAS, Syncthing, un disco externo que conectas los viernes.
 
 > [!IMPORTANT]

@@ -9,6 +9,8 @@ pub mod cloud {
     pub const PROTON: &str = "proton";
     pub const TRESORIT: &str = "tresorit";
     pub const FILEN: &str = "filen";
+    pub const PCLOUD: &str = "pcloud";
+    pub const SYNC_COM: &str = "synccom";
 }
 
 use cloud::{DRIVE, DROPBOX, ICLOUD, ONEDRIVE};

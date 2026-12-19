@@ -5,7 +5,9 @@ use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
 
 use super::System;
 use crate::CloudFolders;
-use crate::contracts::clouds::cloud::{DRIVE, DROPBOX, FILEN, ICLOUD, ONEDRIVE, PROTON, TRESORIT};
+use crate::contracts::clouds::cloud::{
+    DRIVE, DROPBOX, FILEN, ICLOUD, ONEDRIVE, PCLOUD, PROTON, SYNC_COM, TRESORIT,
+};
 use crate::contracts::clouds::{here, mine, told_by};
 
 const SYNC_ROOTS: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
@@ -20,6 +22,8 @@ impl CloudFolders for System {
             (PROTON, "Proton Drive"),
             (TRESORIT, "Tresorit"),
             (FILEN, "Filen"),
+            (PCLOUD, "pCloud"),
+            (SYNC_COM, "Sync.com"),
         ]
     }
 
@@ -44,6 +48,15 @@ impl CloudFolders for System {
             FILEN => lettered(|server, share| {
                 server.eq_ignore_ascii_case("Filen") && share.eq_ignore_ascii_case("Filen")
             }),
+            PCLOUD => {
+                let kept = PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
+                    .join("pCloud")
+                    .join("data.db");
+                kept.is_file()
+                    .then(|| here(drive_of(&stored_root(&kept).unwrap_or_default())))
+                    .flatten()
+            }
+            SYNC_COM => shallowest(synced_roots("SyncCom!")),
             _ => None,
         }
     }
@@ -102,6 +115,29 @@ fn lettered(is: impl Fn(&str, &str) -> bool) -> Option<PathBuf> {
                 .and_then(|behind| shared_as(&behind))
                 .is_some_and(|(server, share)| is(&server, &share))
         })
+}
+
+pub(crate) fn stored_root(kept: &Path) -> Option<String> {
+    let opened = rusqlite::Connection::open_with_flags(
+        kept,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .ok()?;
+    opened
+        .query_row("SELECT value FROM setting WHERE id = 'fsroot'", [], |row| {
+            row.get(0)
+        })
+        .ok()
+}
+
+// pCloud mounts the letter it stored when that one is free, and P: otherwise.
+pub(crate) fn drive_of(stored: &str) -> PathBuf {
+    let mut said = stored.chars();
+    let letter = match (said.next(), said.next()) {
+        (Some(letter), Some(':')) if letter.is_ascii_alphabetic() => letter.to_ascii_uppercase(),
+        _ => 'P',
+    };
+    PathBuf::from(format!("{letter}:\\"))
 }
 
 pub(crate) fn shared_as(at: &Path) -> Option<(String, String)> {

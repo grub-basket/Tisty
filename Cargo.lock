@@ -5932,6 +5932,7 @@ dependencies = [
  "directories",
  "getrandom 0.4.3",
  "machine-uid",
+ "rusqlite",
  "same-file",
  "serde_json",
  "sys-locale",

@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use super::{System, shallowest, shared_as};
+use super::{System, drive_of, shallowest, shared_as, stored_root};
 use crate::CloudFolders;
-use crate::contracts::clouds::cloud::{DRIVE, FILEN, PROTON, TRESORIT};
+use crate::contracts::clouds::cloud::{DRIVE, FILEN, PCLOUD, PROTON, SYNC_COM, TRESORIT};
 
 #[test]
 fn a_share_is_away_and_a_local_disk_is_not() {
@@ -47,5 +47,29 @@ fn the_folder_every_machine_shares_wins_over_other_computers() {
 #[test]
 fn the_new_clouds_are_offered_after_the_known_ones() {
     let keys: Vec<_> = System.ordered().into_iter().map(|(key, _)| key).collect();
-    assert_eq!(&keys[4..], &[PROTON, TRESORIT, FILEN]);
+    assert_eq!(&keys[4..], &[PROTON, TRESORIT, FILEN, PCLOUD, SYNC_COM]);
+}
+
+#[test]
+fn pcloud_is_on_the_letter_it_stored_or_on_p() {
+    assert_eq!(drive_of("Q:"), PathBuf::from(r"Q:\"));
+    assert_eq!(drive_of("q:\\"), PathBuf::from(r"Q:\"));
+    assert_eq!(drive_of(""), PathBuf::from(r"P:\"));
+    assert_eq!(drive_of("pCloud Drive"), PathBuf::from(r"P:\"));
+}
+
+#[test]
+fn pcloud_says_its_letter_in_its_own_settings() {
+    let room = tempfile::tempdir().unwrap();
+    let kept = room.path().join("data.db");
+    let made = rusqlite::Connection::open(&kept).unwrap();
+    made.execute_batch(
+        "CREATE TABLE setting (id VARCHAR(16) PRIMARY KEY, value TEXT);
+         INSERT INTO setting VALUES ('fsroot', 'R:');",
+    )
+    .unwrap();
+    drop(made);
+
+    assert_eq!(stored_root(&kept).as_deref(), Some("R:"));
+    assert_eq!(stored_root(&room.path().join("missing.db")), None);
 }
