@@ -1373,3 +1373,225 @@ fn a_real_card_names_the_diary_page_it_cites_once_the_diary_is_in_reach() {
     .to_string();
     assert!(said.contains(&d.page), "{said}");
 }
+
+fn opened_session(tmp: &Path) -> Mutex<crate::Session> {
+    let paths = Paths::new(tmp.join("data"), tmp.join("config"));
+    std::fs::create_dir_all(paths.docs()).unwrap();
+    Mutex::new(crate::Session::at(paths).unwrap())
+}
+
+fn filed(session: &Mutex<crate::Session>, body: &str) -> String {
+    let mut now = session.lock().unwrap();
+    let made = tisty_core::docs::create(&now.paths.docs(), &now.config.device_id, body).unwrap();
+    let d = DocAdd {
+        step_of: None,
+        wrote: None,
+        guest: false,
+        sown: false,
+        made: None,
+        by: None,
+        said: None,
+        file: made.id.clone(),
+        order: made.id.clone(),
+        folder: None,
+        page_of: None,
+        task_of: None,
+        edited: None,
+    };
+    now.commit(Op::DocAdd {
+        id: Ulid::generate(),
+        d,
+    })
+    .unwrap();
+    made.id
+}
+
+fn saving(session: &Mutex<crate::Session>, file: &str, body: &str) -> bool {
+    crate::answers::laying::saved(session, file.to_owned(), body.to_owned(), None, None, None)
+        .is_ok()
+}
+
+#[test]
+fn a_plugin_runs_at_most_its_share_of_calls_and_all_together_at_most_the_bridge_s() {
+    let calls = Calls::default();
+
+    let mine: Vec<Ticket> = (0..MOST_RUNNING_EACH)
+        .map(|n| calls.begin("one-plugin", &format!("c{n}")).unwrap())
+        .collect();
+    assert_eq!(calls.begin("one-plugin", "more").err(), Some(Refused::Busy));
+    let others: Vec<Ticket> = (MOST_RUNNING_EACH..MOST_RUNNING)
+        .map(|n| calls.begin(&format!("plugin-{}", n % 7), &format!("c{n}")))
+        .filter_map(Result::ok)
+        .collect();
+    assert_eq!(calls.running(), MOST_RUNNING.min(mine.len() + others.len()));
+    if calls.running() == MOST_RUNNING {
+        assert_eq!(calls.begin("fresh-plugin", "c").err(), Some(Refused::Busy));
+    }
+    drop(mine);
+    assert!(calls.begin("one-plugin", "again").is_ok());
+}
+
+#[test]
+fn a_call_token_must_be_short_and_not_already_running() {
+    let calls = Calls::default();
+    let _first = calls.begin("one-plugin", "same").unwrap();
+
+    assert_eq!(
+        calls.begin("one-plugin", "same").err(),
+        Some(Refused::Invalid)
+    );
+    assert_eq!(calls.begin("one-plugin", "").err(), Some(Refused::Invalid));
+    assert_eq!(
+        calls.begin("one-plugin", &"x".repeat(65)).err(),
+        Some(Refused::Invalid)
+    );
+    assert!(calls.begin("other-plugin", "same").is_ok());
+}
+
+#[test]
+fn cancelling_stops_only_that_call_and_its_place_comes_back_when_it_ends() {
+    let tmp = room();
+    let session = opened_session(tmp.path());
+    filed(&session, "# One");
+    let calls = Calls::default();
+    let stopped = calls.begin("kanban-board", "a").unwrap();
+    let running = calls.begin("kanban-board", "b").unwrap();
+
+    calls.cancel("kanban-board", "a");
+    calls.cancel("kanban-board", "unknown");
+    calls.cancel("other-plugin", "b");
+
+    assert!(stopped.stopped());
+    assert!(!running.stopped());
+    let got = call_now(
+        &session,
+        &everything(),
+        &stopped,
+        Method::DocsList,
+        &json!({}),
+    );
+    assert_eq!(got, Err(Refused::Cancelled));
+    assert!(
+        call_now(
+            &session,
+            &everything(),
+            &running,
+            Method::DocsList,
+            &json!({})
+        )
+        .is_ok()
+    );
+    drop((stopped, running));
+    assert_eq!(calls.running(), 0);
+}
+
+#[test]
+fn a_call_plans_with_the_session_free_and_lets_go_of_its_snapshot_before_it_reads() {
+    let tmp = room();
+    let session = opened_session(tmp.path());
+    let file = filed(&session, "# Notes");
+    filed(&session, "# Other");
+    let seen = std::cell::RefCell::new(Vec::new());
+    let saved_meanwhile = std::cell::Cell::new(false);
+
+    let got = call_until(
+        &session,
+        &everything(),
+        Method::DocsList,
+        &json!({}),
+        &|| {
+            let now = session
+                .try_lock()
+                .expect("the session is free while a plugin call runs");
+            seen.borrow_mut().push(Arc::strong_count(&now.state));
+            drop(now);
+            if !saved_meanwhile.get() {
+                saved_meanwhile.set(saving(&session, &file, "# Notes\n\nWritten meanwhile."));
+            }
+            false
+        },
+    );
+
+    assert!(got.is_ok());
+    assert!(
+        saved_meanwhile.get(),
+        "a document saves while a plugin call plans"
+    );
+    let seen = seen.into_inner();
+    assert_eq!(seen.first(), Some(&2), "{seen:?}");
+    assert_eq!(
+        seen.last(),
+        Some(&1),
+        "the snapshot is let go before the files are read: {seen:?}"
+    );
+    let body = std::fs::read_to_string(
+        session
+            .lock()
+            .unwrap()
+            .paths
+            .docs()
+            .join(format!("{file}.md")),
+    )
+    .unwrap();
+    assert!(body.contains("Written meanwhile."), "{body}");
+}
+
+#[test]
+fn a_document_saves_while_the_bridge_is_full_of_parked_calls_and_one_more_call_is_busy() {
+    let tmp = room();
+    let session = Arc::new(opened_session(tmp.path()));
+    let file = filed(&session, "# Notes");
+    let calls = Arc::new(Calls::default());
+    let (parked, all_parked) = std::sync::mpsc::channel::<()>();
+    let gate = Arc::new(std::sync::Barrier::new(MOST_RUNNING + 1));
+    let workers: Vec<_> = (0..MOST_RUNNING)
+        .map(|n| {
+            let (session, calls, gate, parked) = (
+                Arc::clone(&session),
+                Arc::clone(&calls),
+                Arc::clone(&gate),
+                parked.clone(),
+            );
+            let plugin = format!("plugin-{}", n / MOST_RUNNING_EACH);
+            let ticket = calls.begin(&plugin, &format!("c{n}")).unwrap();
+            std::thread::spawn(move || {
+                let once = std::sync::Once::new();
+                call_until(
+                    &session,
+                    &everything(),
+                    Method::DocsList,
+                    &json!({}),
+                    &|| {
+                        once.call_once(|| {
+                            parked.send(()).unwrap();
+                            gate.wait();
+                        });
+                        ticket.stopped()
+                    },
+                )
+            })
+        })
+        .collect();
+    for _ in 0..MOST_RUNNING {
+        all_parked.recv().unwrap();
+    }
+
+    assert!(
+        session.try_lock().is_ok(),
+        "no parked call holds the session"
+    );
+    assert!(saving(&session, &file, "# Notes\n\nSaved under load."));
+    assert_eq!(
+        calls.begin("plugin-0", "one-more").err(),
+        Some(Refused::Busy)
+    );
+    assert_eq!(
+        calls.begin("fresh-plugin", "one-more").err(),
+        Some(Refused::Busy)
+    );
+
+    gate.wait();
+    for worker in workers {
+        assert!(worker.join().unwrap().is_ok());
+    }
+}

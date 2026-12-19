@@ -94,6 +94,44 @@ describe("the bridge answering the plugin", () => {
     expect(seen).toHaveLength(1);
   });
 
+  it("aborts the signal of a call that runs out of time, so the work behind it can stop", async () => {
+    let given: AbortSignal | undefined;
+    const run = (_: unknown, signal?: AbortSignal) => {
+      given = signal;
+      return new Promise(() => {});
+    };
+    const { call } = connect({ hang: { permission: "read", run } }, { timeoutMs: 30 });
+    expect(given).toBeUndefined();
+    expect(await call(1, "hang")).toMatchObject({ error: "timeout" });
+    expect(given?.aborted).toBe(true);
+  });
+
+  it("leaves the signal of a call that answers in time alone", async () => {
+    let given: AbortSignal | undefined;
+    const run = async (args: unknown, signal?: AbortSignal) => {
+      given = signal;
+      return args;
+    };
+    const { call } = connect({ quick: { permission: "read", run } }, { timeoutMs: 1_000 });
+    expect(await call(1, "quick", '"x"')).toMatchObject({ ok: true });
+    expect(given?.aborted).toBe(false);
+  });
+
+  it("aborts every running call when the bridge stops", async () => {
+    const signals: AbortSignal[] = [];
+    const run = (_: unknown, signal?: AbortSignal) => {
+      if (signal) signals.push(signal);
+      return new Promise(() => {});
+    };
+    const { bridge, plugin } = connect({ hang: { permission: "read", run } }, { timeoutMs: 5_000 });
+    plugin.postMessage({ kind: "call", id: 1, method: "hang" });
+    plugin.postMessage({ kind: "call", id: 2, method: "hang" });
+    for (let i = 0; i < 100 && signals.length < 2; i++) await nap(5);
+    bridge.stop();
+    expect(signals).toHaveLength(2);
+    expect(signals.every((one) => one.aborted)).toBe(true);
+  });
+
   it("answers unknown to a method nobody wired", async () => {
     const { call } = connect(echo);
     expect(await call(1, "nope")).toMatchObject({ ok: false, error: "unknown" });

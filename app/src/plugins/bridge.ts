@@ -25,7 +25,8 @@ export type Grants = ReadonlyMap<string, Grant>;
 
 export interface Method {
   permission: string;
-  run(args: unknown): Promise<unknown>;
+  // Aborted when the call runs out of time or the bridge stops, so the work behind it can stop too.
+  run(args: unknown, signal?: AbortSignal): Promise<unknown>;
   reach?(args: unknown): string | undefined;
 }
 
@@ -118,6 +119,7 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     }
   >();
   const unanswered = new Set<number>();
+  const halting = new Set<AbortController>();
   let running = 0;
   let asked = 0;
   let stopped = false;
@@ -126,11 +128,12 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     if (!stopped) port.postMessage(message);
   };
 
-  const outcome = async (work: Promise<unknown>): Promise<Reply> => {
+  const outcome = async (work: Promise<unknown>, halt: AbortController): Promise<Reply> => {
     try {
       const value = await cutOff(work, timeoutMs);
       return { ok: true, value: encoded(value) };
     } catch (error) {
+      if (error instanceof BridgeRefusal && error.code === "timeout") halt.abort();
       return { ok: false, error: error instanceof BridgeRefusal ? error.code : "failed" };
     }
   };
@@ -161,13 +164,16 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
     if (!allowed(method, wiring.grants.get(method.permission), args))
       return reply({ ok: false, error: "denied" });
     running += 1;
-    const work = Promise.resolve().then(() => method.run(args));
+    const halt = new AbortController();
+    halting.add(halt);
+    const work = Promise.resolve().then(() => method.run(args, halt.signal));
     // A run that outlives its time limit keeps its slot until it really ends.
     const release = () => {
       running -= 1;
+      halting.delete(halt);
     };
     work.then(release, release);
-    reply(await outcome(work));
+    reply(await outcome(work, halt));
   };
 
   const settle = (data: Record<string, unknown>) => {
@@ -239,6 +245,8 @@ export function openBridge(port: MessagePort, wiring: Wiring): Bridge {
         pending.refuse(new BridgeRefusal("stopped"));
       }
       waiting.clear();
+      for (const halt of halting) halt.abort();
+      halting.clear();
       port.onmessage = null;
       port.close();
       wiring.onStopped?.();

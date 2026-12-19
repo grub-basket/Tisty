@@ -1,7 +1,9 @@
-import { pluginCall } from "../api/plugins";
+import { callToken, pluginCall, pluginCancel } from "../api/plugins";
 import { BridgeRefusal, type Methods, type Refusal } from "./bridge";
 
-const SAID_BY_TISTY: readonly Refusal[] = ["unknown", "denied", "invalid"];
+// Rust's own words: a busy or stopped call is not a failure of the plugin.
+const SAID_BY_TISTY: readonly Refusal[] = ["unknown", "denied", "invalid", "busy"];
+const STOPPED_IN_RUST = "cancelled";
 
 export const READS = {
   "tasks.list": "tasks.read",
@@ -13,8 +15,18 @@ export const READS = {
 } as const;
 
 function refused(error: unknown): never {
+  if (error === STOPPED_IN_RUST) throw new BridgeRefusal("timeout");
   const code = SAID_BY_TISTY.find((one) => one === error);
   throw new BridgeRefusal(code ?? "failed");
+}
+
+function called(plugin: string, name: string, args: unknown, signal?: AbortSignal) {
+  const call = callToken();
+  const stop = () => void pluginCancel(plugin, call).catch(() => undefined);
+  signal?.addEventListener("abort", stop, { once: true });
+  return pluginCall(plugin, name, args, call)
+    .catch(refused)
+    .finally(() => signal?.removeEventListener("abort", stop));
 }
 
 // Reach is judged in Rust on what it loads, so these grants carry no `within` of their own.
@@ -23,7 +35,7 @@ export function reads(plugin: string): Methods {
   for (const [name, permission] of Object.entries(READS)) {
     methods[name] = {
       permission,
-      run: (args) => pluginCall(plugin, name, args).catch(refused),
+      run: (args, signal) => called(plugin, name, args, signal),
     };
   }
   return methods;
