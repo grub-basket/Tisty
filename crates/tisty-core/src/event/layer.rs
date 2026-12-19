@@ -93,6 +93,7 @@ impl Op {
             Op::AgentDraft { .. }
             | Op::DiaryAgents { .. }
             | Op::DocPolicy { .. }
+            | Op::DocAsk { .. }
             | Op::RelayPass { .. }
             | Op::RelayShow { .. }
             | Op::DeviceJoin { .. }

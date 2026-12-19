@@ -1,7 +1,7 @@
 use serde_json::Value;
 use tisty_core::Paths;
 use tisty_core::api::documents::kinds::{self, Maker, Rewrite};
-use tisty_core::api::documents::policy::{self, Sight};
+use tisty_core::api::documents::policy;
 
 use crate::mcp::asked::text;
 use crate::mcp::{Refused, doc_named, hitch};
@@ -19,6 +19,11 @@ fn rewrites(name: &str, args: &Value) -> bool {
     let adds = (name == "doc_edit" && text(args, "mode").as_deref() == Some("append"))
         || (name == "file_transfer" && text(args, "action").as_deref() == Some("export_doc"));
     REWRITING.contains(&name) && !adds
+}
+
+pub(super) fn refused_rewrite(name: &str, args: &Value, class: &str) -> bool {
+    rewrites(name, args)
+        && kinds::declared(class).is_some_and(|declared| declared.write.rewrite == Rewrite::No)
 }
 
 // A class kept out of sight is not found at all, so only one agents see is guarded here.
@@ -40,7 +45,7 @@ pub(in crate::mcp) fn left_alone(paths: &Paths, name: &str, args: &Value) -> Res
             continue;
         };
         if declared.write.rewrite == Rewrite::No
-            && policy::agents_see(&state, class) == Sight::Shown
+            && super::asking::seen_here(paths, &state, kept, class)
         {
             return Err(Refused::Tool(
                 declared.said("agents.rewrite", &doc_named(&state, file)),

@@ -1,16 +1,18 @@
 mod draft;
 mod layer;
+mod names;
 mod op;
 mod words;
 
 pub use crate::guarded::Guarding;
 pub use draft::{Draft, DraftFile, DraftHook, DraftId, DraftMade};
 pub use layer::{Layer, written_between};
+pub use names::{KNOWN_OPS, RETIRED_OPS};
 pub use op::{
     ALIAS_AT_MOST, Body, DeviceKind, DocAdd, Edited, Filed, Flag, FolderAdd, Gist, Held, Idea,
-    KNOWN_OPS, ListAdd, LogAdd, LogEdit, Look, Mark, NAME_AT_MOST, Name, Op, PageChange, Paged,
-    Proposal, RETIRED_OPS, RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop,
-    StepRef, StepReorder, StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
+    ListAdd, LogAdd, LogEdit, Look, Mark, NAME_AT_MOST, Name, Op, PageChange, Paged, Proposal,
+    RecordAdd, Remembered, Restage, Said, Signature, StepAdd, StepDrop, StepRef, StepReorder,
+    StepText, Stitch, TaskAdd, TaskMove, TaskPatch, Tongue,
 };
 pub use words::{Handing, Resolve};
 
@@ -201,6 +203,7 @@ impl Event {
             | Op::ShareRevoked { .. }
             | Op::DiaryAgents { .. }
             | Op::DocPolicy { .. }
+            | Op::DocAsk { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
             | Op::RelayShow { .. } => None,

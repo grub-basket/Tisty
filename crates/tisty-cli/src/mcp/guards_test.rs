@@ -70,9 +70,9 @@ fn is_tool_refusal(said: &Result<Option<Value>, Refused>) -> bool {
 }
 
 #[test]
-fn agents_kept_is_the_first_guard_and_the_diary_the_next() {
+fn an_ask_is_noted_first_then_agents_kept_and_the_diary() {
     let names: Vec<&str> = GUARDS.iter().map(|(name, _)| *name).collect();
-    assert_eq!(names, ["agents_kept", "diary"]);
+    assert_eq!(names, ["asked", "agents_kept", "diary"]);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_write_aimed_at_a_document_in_agents_is_refused_by_agents_kept_first() {
     let (_room, paths, file) = home();
     let args = json!({ "action": "archive", "docs": [file] });
 
-    let (_, agents_kept) = GUARDS[0];
+    let (_, agents_kept) = GUARDS[1];
     assert!(is_tool_refusal(&agents_kept(&paths, "doc_annotate", &args)));
 
     // The registry's answer is the first guard's, not the diary's or a pass.
@@ -114,7 +114,7 @@ fn a_write_aimed_at_a_document_in_agents_is_refused_by_agents_kept_first() {
     assert_eq!(said, first);
 
     // The diary guard alone, with the diary closed, has nothing to say about it.
-    let (_, diary) = GUARDS[1];
+    let (_, diary) = GUARDS[2];
     assert!(matches!(diary(&paths, "doc_annotate", &args), Ok(None)));
 }
 

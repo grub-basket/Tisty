@@ -212,7 +212,7 @@ fn every_tool_says_all_four_hints_and_one_that_only_reads_stirs_nothing() {
         }
         assert_eq!(
             one["annotations"]["readOnlyHint"] == json!(true),
-            ONLY_READS.contains(&name),
+            catalogue::ONLY_READS.contains(&name),
             "{name} says whether it only reads differently from ONLY_READS"
         );
     }
@@ -683,19 +683,22 @@ fn a_copy_that_could_not_be_kept_tells_the_agent_to_stop_and_says_why() {
 
 #[test]
 fn showing_a_table_stirs_nothing_and_changing_one_does() {
-    assert!(only_reads(
+    assert!(catalogue::only_reads(
         "workspace_read",
         &json!({ "arguments": { "doc": "q7ntmzbm-0001", "view": "table" } })
     ));
-    assert!(only_reads(
+    assert!(catalogue::only_reads(
         "file_transfer",
         &json!({ "arguments": { "action": "export_doc", "doc": "q7ntmzbm-0001", "path": "/tmp" } })
     ));
-    assert!(!only_reads(
+    assert!(!catalogue::only_reads(
         "doc_edit_table",
         &json!({ "arguments": { "action": "add_row" } })
     ));
-    assert!(!only_reads("doc_edit", &json!({ "arguments": {} })));
+    assert!(!catalogue::only_reads(
+        "doc_edit",
+        &json!({ "arguments": {} })
+    ));
 }
 
 #[test]

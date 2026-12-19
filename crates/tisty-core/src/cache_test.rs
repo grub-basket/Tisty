@@ -2122,3 +2122,67 @@ fn what_the_cache_gives_back_still_knows_the_pages_waiting_to_hang_again() {
 
     assert_eq!(back.unhung, state.unhung);
 }
+
+#[test]
+fn the_asks_survive_the_cache_whether_built_whole_or_advanced_by_a_write() {
+    use crate::policy::asks::{Answer, Asking, Reach, Step};
+    let f = loaded();
+    project(&f.store_root, &f.cache_dir).unwrap();
+    let mut cache = Cache::open(&f.cache_dir).unwrap();
+    let mut store = Store::open(&f.store_root, DeviceId("dev_a".into())).unwrap();
+    let mut state = State::replay(&store.read_all().unwrap());
+    let after = crate::policy::POLICY_FROM.as_millisecond();
+    let agent = DeviceId("dev_agent".into());
+    let (id, doc) = (Ulid::generate(), Ulid::generate());
+    let words = [
+        (
+            agent.clone(),
+            Op::DeviceJoin {
+                d: agent.clone(),
+                k: Some(crate::event::DeviceKind::Agent),
+                p: None,
+            },
+        ),
+        (
+            agent.clone(),
+            Op::DocAsk(Asking {
+                id,
+                d: Step::Ask { doc },
+            }),
+        ),
+        (
+            DeviceId("dev_a".into()),
+            Op::DocAsk(Asking {
+                id,
+                d: Step::Answer(Answer {
+                    yes: true,
+                    reach: Reach::Once,
+                }),
+            }),
+        ),
+        (agent.clone(), Op::DocAsk(Asking { id, d: Step::Spend })),
+    ];
+    let mut agents_store = Store::open(&f.store_root, agent.clone()).unwrap();
+    for (n, (by, op)) in words.into_iter().enumerate() {
+        let word = Event::new(
+            by.clone(),
+            jiff::Timestamp::from_millisecond(after + n as i64 * 1_000).unwrap(),
+            op,
+        );
+        match by == agent {
+            true => agents_store.append_event(&word).unwrap(),
+            false => store.append_event(&word).unwrap(),
+        }
+        state.apply(&word);
+        advance(cache.as_mut(), &state, &[word], &f.store_root, false);
+        let opened = project(&f.store_root, &f.cache_dir).unwrap();
+        assert_eq!(opened.asks, state.asks, "the cache kept old asks at {n}");
+    }
+    assert!(state.asks.asked[&id].spent);
+    cache.as_mut().unwrap().invalidate();
+    let whole = project(&f.store_root, &f.cache_dir).unwrap();
+    assert_eq!(
+        whole.asks, state.asks,
+        "a whole rebuild read them otherwise"
+    );
+}

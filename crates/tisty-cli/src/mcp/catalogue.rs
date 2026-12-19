@@ -1079,3 +1079,16 @@ pub(super) fn tools() -> Value {
 #[cfg(test)]
 #[path = "catalogue_test.rs"]
 mod tests;
+
+// A tool missing here only rings for nothing; the window's own round still catches what it wrote.
+pub(super) const ONLY_READS: [&str; 4] = [
+    "workspace_resume",
+    "workspace_search",
+    "workspace_read",
+    "workspace_help",
+];
+
+pub(super) fn only_reads(name: &str, params: &Value) -> bool {
+    ONLY_READS.contains(&name)
+        || (name == "file_transfer" && params["arguments"]["action"].as_str() == Some("export_doc"))
+}

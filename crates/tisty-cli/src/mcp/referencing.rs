@@ -11,7 +11,6 @@ use super::both_ways::Back;
 use super::catalogue::Effect;
 use super::jsonrpc::{with_ask, with_said};
 use tisty_core::api::documents::attach;
-use tisty_core::api::documents::diary;
 use tisty_core::api::documents::docs;
 use tisty_core::api::tasks::task_docs;
 use tisty_core::api::tasks::task_state;
@@ -558,7 +557,7 @@ fn put_back(value: &mut Value, field: &str, link: &mut impl FnMut(&str) -> Strin
 // The whole projection catches a stale cache up from the log's tail, and leaves it fresh for the write.
 pub(super) fn seen(paths: &Paths) -> Option<State> {
     let mut state = tisty_core::cache::project(&paths.store(), paths.cache()).ok()?;
-    diary::out_of_sight(&paths.docs(), &mut state);
+    super::guards::asking::out_of_sight(paths, &mut state, None);
     state.hung_out_of_sight();
     Some(state)
 }

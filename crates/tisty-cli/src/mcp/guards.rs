@@ -7,13 +7,15 @@ use tisty_core::Paths;
 
 use super::Refused;
 
+pub(super) mod asking;
 pub(super) mod kinds;
 
 /// Lets the call pass with `None`, answers it with `Some`, or refuses it.
 pub(super) type Guard = fn(&Paths, &str, &Value) -> Result<Option<Value>, Refused>;
 
-/// Every guard, first to last: AGENTS keeps its documents and folders, then the diary is left alone.
+/// Every guard, first to last: an ask is noted, AGENTS keeps its documents and folders, then the diary is left alone.
 pub(super) const GUARDS: &[(&str, Guard)] = &[
+    ("asked", asking::asked),
     ("agents_kept", super::agents_kept::proposed_or_left),
     ("diary", diary_left_alone),
 ];

@@ -62,6 +62,7 @@ pub struct State {
     /// Folders the person guarded in the log, besides AGENTS, which its name and icon guard.
     pub guards: BTreeMap<FolderId, crate::guarded::Guarded>,
     pub policies: crate::policy::Policies,
+    pub asks: crate::policy::asks::Asks,
     pub(crate) fill: Fill,
     pub(crate) tombstones: BTreeSet<Ulid>,
 }
@@ -504,7 +505,9 @@ impl State {
                 let by_person = !self.assistants.contains(&event.device);
                 self.shelve(*id, true, by_person)
             }
-            Op::DiaryAgents { .. } | Op::DocPolicy { .. } => crate::policy::applied(self, event),
+            Op::DiaryAgents { .. } | Op::DocPolicy { .. } | Op::DocAsk { .. } => {
+                crate::policy::applied(self, event);
+            }
             Op::RelayPass { task, seen } => self.relay_pass(event, *task, *seen),
             Op::RelayShow { task } => self.relay_show(event, *task),
             Op::DocLock { id } => self.bolt(*id, true),
@@ -564,13 +567,7 @@ impl State {
                     }
                 }
             }
-            Op::AttachRetire { d, .. } => {
-                if let Some(at) = crate::attach::canonical(d) {
-                    self.retired.insert(at.clone());
-                    self.kept.remove(&at);
-                    self.holders.remove(&at);
-                }
-            }
+            Op::AttachRetire { d, .. } => self.attach_retired(d),
             Op::StoresJoined { d } => self.stores_joined(d),
             Op::ShareKey { .. }
             | Op::ShareRoot { .. }

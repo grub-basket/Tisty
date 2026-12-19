@@ -571,6 +571,43 @@ impl Person {
         self.wrote(vec![Op::DiaryAgents { open }]);
     }
 
+    // A word on a policy counts only from its cut, so it is dated past it and past all the log holds.
+    fn after_the_cut(&self, op: Op) {
+        let mut store = self.store();
+        let newest = store
+            .read_all()
+            .unwrap()
+            .iter()
+            .map(|one| one.timestamp)
+            .max();
+        let cut = tisty_core::policy::POLICY_FROM + jiff::SignedDuration::from_mins(1);
+        let at =
+            newest.map_or(cut, |newest| newest.max(cut)) + jiff::SignedDuration::from_millis(1);
+        let config = Config::load_or_init(&self.paths).unwrap();
+        store
+            .append_event(&tisty_core::Event::new(config.device_id, at, op))
+            .unwrap();
+    }
+
+    pub fn sets_the_policy(&self, kind: &str, word: serde_json::Value) {
+        self.after_the_cut(Op::DocPolicy(tisty_core::policy::Declared {
+            kind: kind.into(),
+            d: tisty_core::policy::Word::from(word),
+        }));
+    }
+
+    pub fn the_asks(&self) -> Vec<(Ulid, tisty_core::policy::asks::Asked)> {
+        self.state().asks.asked.into_iter().collect()
+    }
+
+    pub fn answers_the_ask(&self, id: Ulid, yes: bool, reach: tisty_core::policy::asks::Reach) {
+        use tisty_core::policy::asks::{Answer, Asking, Step};
+        self.after_the_cut(Op::DocAsk(Asking {
+            id,
+            d: Step::Answer(Answer { yes, reach }),
+        }));
+    }
+
     pub fn saves_doc(&self, file: &str, body: &str) {
         tisty_core::docs::write(&self.paths.docs(), file, body).unwrap();
     }

@@ -28,105 +28,6 @@ mod null_clears {
     }
 }
 
-/// Every name `Op` serialises to. A reader uses it to tell an operation it has never heard of
-/// from one it knows that arrived corrupt.
-pub const KNOWN_OPS: &[&str] = &[
-    "task.add",
-    "task.update",
-    "task.done",
-    "task.reopen",
-    "task.drop",
-    "task.delete",
-    "task.hide",
-    "task.show",
-    "task.move",
-    "task.describe",
-    "task.log",
-    "task.log.edit",
-    "task.resolve",
-    "task.unresolve",
-    "task.reopen.ask",
-    "task.reopen.unask",
-    "task.owner",
-    "task.owner.ask",
-    "task.owner.unask",
-    "task.step.add",
-    "task.step.done",
-    "task.step.said",
-    "task.step.unsaid",
-    "task.step.undone",
-    "task.step.text",
-    "task.step.remove",
-    "task.paged",
-    "task.step.reorder",
-    "task.step.drop",
-    "task.step.undrop",
-    "task.record",
-    "task.record.stage",
-    "task.mark",
-    "list.add",
-    "list.rename",
-    "list.look",
-    "list.archive",
-    "list.unarchive",
-    "list.delete",
-    "folder.add",
-    "folder.rename",
-    "folder.look",
-    "folder.move",
-    "folder.delete",
-    "folder.archive",
-    "folder.unarchive",
-    "folder.guard",
-    "doc.add",
-    "doc.move",
-    "doc.said",
-    "doc.delete",
-    "doc.archive",
-    "doc.unarchive",
-    "doc.trash",
-    "doc.restore",
-    "doc.purge",
-    "doc.flag",
-    "doc.unflag",
-    "doc.compacted",
-    "doc.uncompacted",
-    "doc.lock",
-    "doc.unlock",
-    "doc.signed",
-    "device.join",
-    "device.remove",
-    "device.host",
-    "device.key",
-    "device.rotate",
-    "device.named",
-    "person.signed",
-    "attach.kept",
-    "attach.let_go",
-    "attach.retire",
-    "stores.joined",
-    "device.release",
-    "cloud.sealed",
-    "share.key",
-    "share.root",
-    "share.certified",
-    "share.revoked",
-    "doc.tongue",
-    "sharing.kept",
-    "sharing.forgotten",
-    "doc.idea.flag",
-    "doc.idea.unflag",
-    "diary.agents",
-    "doc.policy",
-    "relay.pass",
-    "relay.show",
-    "doc.gist",
-    "doc.proposal",
-    "agent.draft",
-];
-
-pub const RETIRED_OPS: &[&str] = &["share.doc", "share.version", "share.stop"];
-
 // What a person's computers need to keep managing a share; its keys travel as safe as the rest of the log (52 and 88).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Remembered {
@@ -366,6 +267,8 @@ pub enum Op {
     DiaryAgents { open: bool },
     #[serde(rename = "doc.policy")]
     DocPolicy(crate::policy::Declared),
+    #[serde(rename = "doc.ask")]
+    DocAsk(crate::policy::asks::Asking),
     /// The person takes a task out of Pick up until an agent writes on it again. `seen` is when
     /// the agent last wrote on it as the row showed, so another computer's clock cannot move it.
     #[serde(rename = "relay.pass")]
@@ -562,6 +465,7 @@ impl Op {
                 | Op::FolderGuard { .. }
                 | Op::DiaryAgents { .. }
                 | Op::DocPolicy { .. }
+                | Op::DocAsk { .. }
                 | Op::RelayPass { .. }
                 | Op::RelayShow { .. }
                 | Op::Signed { .. }
@@ -619,6 +523,7 @@ impl Op {
                 | Op::DocPurge { .. }
                 | Op::DiaryAgents { .. }
                 | Op::DocPolicy { .. }
+                | Op::DocAsk { .. }
                 | Op::RelayPass { .. }
                 | Op::RelayShow { .. }
                 | Op::TaskPaged { .. }
@@ -723,6 +628,7 @@ impl Op {
             | Op::ShareRevoked { .. }
             | Op::DiaryAgents { .. }
             | Op::DocPolicy { .. }
+            | Op::DocAsk { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
             | Op::RelayShow { .. } => self,
@@ -909,6 +815,7 @@ impl Op {
             | Op::ShareRevoked { .. }
             | Op::DiaryAgents { .. }
             | Op::DocPolicy { .. }
+            | Op::DocAsk { .. }
             | Op::RelayPass { .. }
             | Op::AgentDraft { .. }
             | Op::RelayShow { .. } => None,

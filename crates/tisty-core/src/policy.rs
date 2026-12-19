@@ -8,6 +8,8 @@ use crate::State;
 use crate::event::{DeviceId, Event};
 use crate::model::{DocId, Kept};
 
+pub mod asks;
+
 /// A `doc.policy` dated before this decides nothing, so a log replayed by any build lands the same way.
 pub const POLICY_FROM: jiff::Timestamp = jiff::Timestamp::constant(1_801_440_000, 0);
 
@@ -283,6 +285,16 @@ pub fn keeps_notes(state: &State, class: &str) -> bool {
 
 /// An agent's view of the store: every document its class keeps from agents, until they ask and are let in, leaves.
 pub fn out_of_sight(root: &Path, state: &mut State) {
+    out_of_sight_for(root, state, None, &BTreeSet::new());
+}
+
+/// As [`out_of_sight`], but a document its class only asks about stays for an agent told yes for always, or for the call that spent a yes for once.
+pub fn out_of_sight_for(
+    root: &Path,
+    state: &mut State,
+    agent: Option<&DeviceId>,
+    spent_now: &BTreeSet<DocId>,
+) {
     if [DOC, IDEAS, DIARY]
         .iter()
         .all(|class| agents_see(state, class) == Sight::Shown)
@@ -290,10 +302,22 @@ pub fn out_of_sight(root: &Path, state: &mut State) {
         return;
     }
     let classes = Classes::read(root, state);
+    let let_in = |one: &Kept| {
+        let book = asks::asked_for(state, one.id);
+        spent_now.contains(&book)
+            || agent.is_some_and(|agent| {
+                asks::let_in(state, agent, one.id)
+                    .is_some_and(|(_, reach)| reach == asks::Reach::Always)
+            })
+    };
     let hidden: Vec<DocId> = state
         .docs
         .values()
-        .filter(|one| agents_see(state, classes.of(one)) != Sight::Shown)
+        .filter(|one| match agents_see(state, classes.of(one)) {
+            Sight::Shown => false,
+            Sight::Asks => !let_in(one),
+            Sight::Hidden => true,
+        })
         .map(|one| one.id)
         .collect();
     for id in hidden {
@@ -309,6 +333,7 @@ pub(crate) fn applied(state: &mut State, event: &Event) {
     match &event.op {
         crate::Op::DiaryAgents { open } => diary_let(state, event, *open),
         crate::Op::DocPolicy(said) => declared(state, event, &said.kind, &said.d),
+        crate::Op::DocAsk(asking) => asks::stepped(state, event, asking),
         _ => {}
     }
 }

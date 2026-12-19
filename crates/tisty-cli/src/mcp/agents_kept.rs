@@ -11,7 +11,7 @@ pub(super) fn proposed_or_left(
     name: &str,
     args: &Value,
 ) -> Result<Option<Value>, Refused> {
-    if super::only_reads(name, &serde_json::json!({ "arguments": args })) {
+    if super::catalogue::only_reads(name, &serde_json::json!({ "arguments": args })) {
         return Ok(None);
     }
     let state = tisty_core::cache::project(&paths.store(), paths.cache()).map_err(super::hitch)?;

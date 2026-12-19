@@ -446,6 +446,7 @@ fn undoing(event: &Event, before: &State) -> Option<Op> {
         Op::DocSigned { .. }
         | Op::DiaryAgents { .. }
         | Op::DocPolicy { .. }
+        | Op::DocAsk { .. }
         | Op::RelayPass { .. }
         | Op::RelayShow { .. }
         | Op::AgentDraft { .. }

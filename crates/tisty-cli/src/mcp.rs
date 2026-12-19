@@ -247,6 +247,7 @@ fn answer(
         introduced(&params);
     }
 
+    guards::asking::afresh();
     let clock = witnessed::Clock::starts();
     Some(match method {
         "server/discover" => reply(id, discovered()),
@@ -284,6 +285,7 @@ fn answer(
             let name = catalogue::current(asked_as);
             let (stage, check, done, aimed) = match vetted(name, &params) {
                 Ok((args, taken)) => {
+                    guards::asking::noted(paths, name, &args);
                     let args = lenient::as_meant(paths, name, args);
                     let args = held_prints::filled(paths, name, args);
                     let aimed = open_task::aimed(&args);
@@ -297,7 +299,7 @@ fn answer(
                 }
                 Err((check, refused)) => ("arguments", Some(check), Err(refused), None),
             };
-            let writes = !only_reads(name, &params);
+            let writes = !catalogue::only_reads(name, &params);
             if done.is_ok() && writes {
                 tisty_core::api::syncing::stirring::stir(paths);
             }
@@ -486,19 +488,6 @@ fn answered(
     }
 }
 
-// A tool missing here only rings for nothing; the window's own round still catches what it wrote.
-const ONLY_READS: [&str; 4] = [
-    "workspace_resume",
-    "workspace_search",
-    "workspace_read",
-    "workspace_help",
-];
-
-fn only_reads(name: &str, params: &Value) -> bool {
-    ONLY_READS.contains(&name)
-        || (name == "file_transfer" && params["arguments"]["action"].as_str() == Some("export_doc"))
-}
-
 fn pointed(name: &str) -> Option<&'static str> {
     const ERASING_A_DOCUMENT: &str = "There is no deleting a document here, on purpose. Mark it \
          with `doc_annotate` (`action: \"flag\"`), saying what makes it old and how you know: the \
@@ -589,7 +578,7 @@ fn seen_by(
     agent: tisty_core::DeviceId,
 ) -> Result<Option<(State, tisty_core::DeviceId)>, Refused> {
     let mut state = tisty_core::cache::project(&paths.store(), paths.cache()).map_err(hitch)?;
-    tisty_core::api::documents::diary::out_of_sight(&paths.docs(), &mut state);
+    guards::asking::out_of_sight(paths, &mut state, Some(&agent));
     state.hung_out_of_sight();
     // The log says who may write, not the settings file an agent could edit itself.
     Ok(state.agents.contains(&agent).then_some((state, agent)))

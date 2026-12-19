@@ -765,6 +765,14 @@ impl State {
         crate::guarded::approved(self, event, d)
     }
 
+    pub(crate) fn attach_retired(&mut self, d: &str) {
+        if let Some(at) = crate::attach::canonical(d) {
+            self.retired.insert(at.clone());
+            self.kept.remove(&at);
+            self.holders.remove(&at);
+        }
+    }
+
     pub(crate) fn relay_pass(&mut self, event: &Event, task: TaskId, seen: jiff::Timestamp) {
         if self.assistants.contains(&event.device) {
             return;
