@@ -7,6 +7,7 @@ use crate::Refusal;
 use crate::api;
 use crate::contributes::{self, Contributes, SaidContributes};
 use crate::permission::{Class, EVENTS, Narrowing, Rule, rule_of};
+use crate::targets;
 use crate::theme::{self, SaidTheme, Theme};
 
 const LONGEST_ID: usize = 40;
@@ -15,6 +16,7 @@ const LONGEST_DESCRIPTION: usize = 300;
 const LONGEST_PLACE: usize = 200;
 const LONGEST_HOST: usize = 253;
 pub const DIARY: &str = "diary";
+const LINKED: &str = "linked.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
@@ -24,6 +26,7 @@ pub struct Manifest {
     pub api: Version,
     pub description: Option<String>,
     pub permissions: Vec<Permission>,
+    pub linked: Vec<String>,
     pub theme: Option<Theme>,
     pub contributes: Contributes,
 }
@@ -57,6 +60,8 @@ struct Said {
     description: Option<String>,
     #[serde(default)]
     permissions: Vec<SaidPermission>,
+    #[serde(default)]
+    linked: Option<Vec<String>>,
     #[serde(default)]
     theme: Option<SaidTheme>,
     #[serde(default)]
@@ -110,6 +115,7 @@ pub fn read(bytes: &[u8]) -> Result<Manifest, Refusal> {
         }
         permissions.push(permission);
     }
+    let linked = linked(&permissions, said.linked.as_deref())?;
     let theme = said.theme.map(theme::read).transpose()?;
     let contributes =
         contributes::read(said.contributes.unwrap_or_default(), &said.id, &permissions)?;
@@ -120,9 +126,29 @@ pub fn read(bytes: &[u8]) -> Result<Manifest, Refusal> {
         api,
         description: said.description,
         permissions,
+        linked,
         theme,
         contributes,
     })
+}
+
+// The files outside Tisty every `linked.*` permission reaches, named once for all of them.
+fn linked(permissions: &[Permission], said: Option<&[String]>) -> Result<Vec<String>, Refusal> {
+    let asked = permissions
+        .iter()
+        .find(|one| one.rule.id.starts_with(LINKED));
+    match (asked, said) {
+        (None, None) => Ok(Vec::new()),
+        (Some(one), None | Some([])) => Err(Refusal::Unfitting {
+            id: one.rule.id.to_owned(),
+            field: "linked",
+        }),
+        (None, Some(_)) => Err(Refusal::Unfitting {
+            id: LINKED.trim_end_matches('.').to_owned(),
+            field: "linked",
+        }),
+        (Some(_), Some(said)) => targets::read(said),
+    }
 }
 
 fn permission(said: SaidPermission) -> Result<Permission, Refusal> {

@@ -405,3 +405,81 @@ fn any_other_folder_on_docs_read_stays_a_folder_reach() {
         Reach::Folder("work".to_owned())
     );
 }
+
+fn linked_manifest(permissions: &str, linked: &str) -> Result<Manifest, Refusal> {
+    read(format!(r#"{{{HEAD}"permissions":[{permissions}],"linked":{linked}}}"#).as_bytes())
+}
+
+const LINKED_READ: &str = r#"{"id":"linked.read","required":true}"#;
+
+#[test]
+fn a_linked_permission_without_linked_targets_is_refused() {
+    assert_eq!(perms(LINKED_READ), Err(unfitting("linked.read", "linked")));
+}
+
+#[test]
+fn a_linked_permission_with_an_empty_linked_list_is_refused() {
+    assert_eq!(
+        linked_manifest(LINKED_READ, "[]"),
+        Err(unfitting("linked.read", "linked"))
+    );
+}
+
+#[test]
+fn the_first_linked_permission_is_the_one_named_when_linked_is_missing() {
+    let both = r#"{"id":"linked.status","required":true},{"id":"linked.write","required":true}"#;
+
+    assert_eq!(perms(both), Err(unfitting("linked.status", "linked")));
+}
+
+#[test]
+fn linked_targets_without_a_linked_permission_are_refused() {
+    assert_eq!(
+        linked_manifest(
+            r#"{"id":"tasks.read","required":true}"#,
+            r#"["{home}/.claude/skills/**"]"#
+        ),
+        Err(unfitting("linked", "linked"))
+    );
+}
+
+#[test]
+fn a_bad_linked_pattern_is_refused_naming_it() {
+    assert_eq!(
+        linked_manifest(LINKED_READ, r#"["{home}/.claude/**"]"#),
+        Err(Refusal::BadTarget("{home}/.claude/**".to_owned()))
+    );
+}
+
+#[test]
+fn a_repeated_linked_pattern_is_refused() {
+    assert_eq!(
+        linked_manifest(
+            LINKED_READ,
+            r#"["{home}/.claude/skills/**","{home}/.Claude/skills/**"]"#
+        ),
+        Err(Refusal::BadTarget("{home}/.Claude/skills/**".to_owned()))
+    );
+}
+
+#[test]
+fn a_good_linked_list_is_read_into_the_manifest() {
+    let manifest = linked_manifest(
+        LINKED_READ,
+        r#"["{home}/.claude/skills/**","{env:CODEX_HOME}/skills/**"]"#,
+    )
+    .unwrap();
+
+    assert_eq!(
+        manifest.linked,
+        vec![
+            "{home}/.claude/skills/**".to_owned(),
+            "{env:CODEX_HOME}/skills/**".to_owned()
+        ]
+    );
+}
+
+#[test]
+fn a_manifest_without_linked_has_no_targets() {
+    assert!(perms("").unwrap().linked.is_empty());
+}

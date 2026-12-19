@@ -1238,6 +1238,14 @@ the ones that will come, and for Tisty's own, Agents and Brain.
   folder that holds it included, unless you approve the diary itself. The
   links between tasks and documents show it only what those reads already
   reach.
+- **Files outside Tisty.** A plugin may name, behind its `linked`
+  permissions, the files outside Tisty it would reach: each one by name, or a
+  folder well inside one app's own, never your whole home or an app's whole
+  folder. No name reaches a file that says what runs, such as
+  `settings.json`, `hooks.json`, `mcp.json` or a shell profile, nor a
+  credential, a private key or folders like `.ssh` and `.aws`. A folder such a
+  name reaches may still hold scripts, like an assistant's skills. Nothing
+  reads or writes those files through a plugin yet.
 - **Sharing through a plugin.** Folio stays the way a document is shared
   unless you choose otherwise. A plugin may offer another way, with its own
   servers, only with both `share.provider` and `network` to those hosts

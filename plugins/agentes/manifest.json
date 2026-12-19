@@ -5,19 +5,120 @@
   "api": "1.0.0",
   "description": "Rules, skills, hooks and memory for every assistant, kept in the AGENTS folder and written to each one's files only after you approve them.",
   "permissions": [
-    { "id": "docs.read", "required": true, "folder": "AGENTS" },
-    { "id": "docs.write", "required": true, "folder": "AGENTS" },
-    { "id": "docs.protect", "required": true },
-    { "id": "linked.status", "required": true },
-    { "id": "linked.read", "required": true },
-    { "id": "linked.write", "required": true },
-    { "id": "linked.resolve", "required": true },
-    { "id": "processes.run", "required": true },
-    { "id": "platform.wsl", "required": false },
-    { "id": "mcp.guard", "required": true },
-    { "id": "mcp.guide", "required": true },
-    { "id": "store.own", "required": true },
-    { "id": "settings.own", "required": true },
-    { "id": "sync.status", "required": false }
+    {
+      "id": "docs.read",
+      "required": true,
+      "folder": "AGENTS"
+    },
+    {
+      "id": "docs.write",
+      "required": true,
+      "folder": "AGENTS"
+    },
+    {
+      "id": "docs.protect",
+      "required": true
+    },
+    {
+      "id": "linked.status",
+      "required": true
+    },
+    {
+      "id": "linked.read",
+      "required": true
+    },
+    {
+      "id": "linked.write",
+      "required": true
+    },
+    {
+      "id": "linked.resolve",
+      "required": true
+    },
+    {
+      "id": "processes.run",
+      "required": true
+    },
+    {
+      "id": "platform.wsl",
+      "required": false
+    },
+    {
+      "id": "mcp.guard",
+      "required": true
+    },
+    {
+      "id": "mcp.guide",
+      "required": true
+    },
+    {
+      "id": "store.own",
+      "required": true
+    },
+    {
+      "id": "settings.own",
+      "required": true
+    },
+    {
+      "id": "sync.status",
+      "required": false
+    }
+  ],
+  "linked": [
+    "{home}/.claude/CLAUDE.md",
+    "{home}/.claude/rules/**",
+    "{home}/.claude/skills/**",
+    "{home}/.claude/projects/*/memory/**",
+    "{home}/.codex/AGENTS.md",
+    "{home}/.codex/AGENTS.override.md",
+    "{home}/.copilot/copilot-instructions.md",
+    "{home}/.copilot/instructions/**",
+    "{home}/.copilot/skills/**",
+    "{home}/.gemini/tisty-rules.md",
+    "{home}/.gemini/GEMINI.md",
+    "{home}/.gemini/tisty-memory.md",
+    "{home}/.gemini/skills/**",
+    "{home}/.gemini/config/skills/**",
+    "{home}/.gemini/antigravity/skills/**",
+    "{home}/.cursor/skills/**",
+    "{home}/.dsh/AGENTS.md",
+    "{home}/.agents/skills/**",
+    "{home}/.kiro/skills/**",
+    "{home}/.cline/skills/**",
+    "{env:CLAUDE_CONFIG_DIR}/CLAUDE.md",
+    "{env:CLAUDE_CONFIG_DIR}/rules/**",
+    "{env:CLAUDE_CONFIG_DIR}/skills/**",
+    "{env:CLAUDE_CONFIG_DIR}/projects/*/memory/**",
+    "{env:CODEX_HOME}/AGENTS.md",
+    "{env:CODEX_HOME}/AGENTS.override.md",
+    "{env:COPILOT_HOME}/copilot-instructions.md",
+    "{env:COPILOT_HOME}/instructions/**",
+    "{env:COPILOT_HOME}/skills/**",
+    "{env:GEMINI_CLI_HOME}/.gemini/tisty-rules.md",
+    "{env:GEMINI_CLI_HOME}/.gemini/GEMINI.md",
+    "{env:GEMINI_CLI_HOME}/.gemini/tisty-memory.md",
+    "{env:GEMINI_CLI_HOME}/.gemini/skills/**",
+    "{env:DSH_HOME}/AGENTS.md",
+    "{env:DSH_AGENTS_HOME}/skills/**",
+    "{wsl}/.claude/CLAUDE.md",
+    "{wsl}/.claude/rules/**",
+    "{wsl}/.claude/skills/**",
+    "{wsl}/.claude/projects/*/memory/**",
+    "{wsl}/.codex/AGENTS.md",
+    "{wsl}/.codex/AGENTS.override.md",
+    "{wsl}/.copilot/copilot-instructions.md",
+    "{wsl}/.copilot/instructions/**",
+    "{wsl}/.copilot/skills/**",
+    "{wsl}/.gemini/tisty-rules.md",
+    "{wsl}/.gemini/GEMINI.md",
+    "{wsl}/.gemini/tisty-memory.md",
+    "{wsl}/.gemini/skills/**",
+    "{wsl}/.gemini/config/skills/**",
+    "{wsl}/.gemini/antigravity/skills/**",
+    "{wsl}/.cursor/skills/**",
+    "{wsl}/.dsh/AGENTS.md",
+    "{wsl}/.agents/skills/**",
+    "{wsl}/.kiro/skills/**",
+    "{wsl}/.cline/skills/**"
   ]
 }

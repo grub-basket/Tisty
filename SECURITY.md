@@ -164,12 +164,15 @@ report will never be dismissed for being inconvenient.
   plugin fetch only its own files, and WebRTC, which that policy does not
   govern, is taken out of the frame and of any frame it makes, so a plugin
   reaches no network: the hosts a manifest names behind `network` are not
-  opened yet. Each read is weighed in Rust against what Tisty loaded, never
-  against what the call claims, and only within the lists and folders you
-  approved; the diary is never inside a wider reach, the root included, but
-  only its own. No seal and no permission reaches what you approve with: the
-  permissions dialog, installing, Settings › Plugins, the seal check, About,
-  Privacy, connecting agents and the network you approved.
+  opened yet. The files outside Tisty a manifest names behind `linked` are
+  not reached yet either, and no name may cover a whole home or an app's
+  whole folder, nor a file that says what runs, a credential, a private key or
+  a folder like `.ssh`. Each read is weighed in Rust against what Tisty
+  loaded, never against what the call claims, and only within the lists and
+  folders you approved; the diary is never inside a wider reach, the root
+  included, but only its own. No seal and no permission reaches what you
+  approve with: the permissions dialog, installing, Settings › Plugins, the
+  seal check, About, Privacy, connecting agents and the network you approved.
 - **`unsafe` is forbidden** at the workspace level, not merely discouraged. The
   window's crate is the one exception, and a narrow one: it denies `unsafe`
   too, and lets it in only where the operating system offers no other door,
